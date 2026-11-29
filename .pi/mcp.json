@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "cloudflare": {
+      "url": "https://mcp.cloudflare.com/mcp",
+      "exposure": "codemode",
+      "description": "Cloudflare API (Tunnels, DNS, Zero Trust) for the board's Named Tunnel setup in .scratch/waiter-board/issues/06-hitl-live-github-and-tunnel-smoke.md"
+    }
+  }
+}

@@ -20,10 +20,27 @@ Human smoke verification of Slice 1 on the home PC behind the real Cloudflare Na
 ## Implementation map
 
 - **Setup (one-time on home PC)**:
-  1. In Cloudflare Zero Trust → *Networks → Tunnels*, route `board.<your-domain>` → `http://127.0.0.1:3000` (with **no** Cloudflare Access policy blocking friends).
+  1. In Cloudflare Zero Trust → *Networks → Tunnels*, route `board.<your-domain>` → `http://127.0.0.1:3000` (with **no** Cloudflare Access policy blocking friends). An agent can do this through the Cloudflare API MCP server declared in `.pi/mcp.json` (`cloudflare` → `https://mcp.cloudflare.com/mcp`; sign in once with `pi mcp login cloudflare -l`; the OAuth grant needs Cloudflare Tunnel Write and DNS Write):
+     1. `GET /accounts/{account_id}/cfd_tunnel` to reuse an existing tunnel, else `POST /accounts/{account_id}/cfd_tunnel` with `{ "name": "tkitchen-board", "config_src": "cloudflare" }`.
+     2. `PUT /accounts/{account_id}/cfd_tunnel/{tunnel_id}/configurations` with ingress `[{ "hostname": "board.<your-domain>", "service": "http://127.0.0.1:3000" }, { "service": "http_status:404" }]`.
+     3. `POST /zones/{zone_id}/dns_records` with a proxied `CNAME` `board` → `<tunnel_id>.cfargotunnel.com`.
+     4. `GET /accounts/{account_id}/cfd_tunnel/{tunnel_id}/token`, then on the home PC run `cloudflared service install <token>` (the token is a secret: never commit it or paste it into a card).
+     - Done 2026-11-29 for `board.ailau.org` on the home PC (see **Hosts** below). Access is not enabled on the account.
+     5. Check that no Access application covers `board.<your-domain>` (`GET /accounts/{account_id}/access/apps`), and after `tkitchen board` starts, `GET .../cfd_tunnel/{tunnel_id}/connections` shows live connectors.
   2. Create a GitHub OAuth App with Authorization callback URL = `https://board.<your-domain>/v1/auth/github/callback`.
   3. Set `TKITCHEN_BOARD_PUBLIC_URL=https://board.<your-domain>`, `TKITCHEN_BOARD_OWNER_GITHUB_ID=<your numeric GitHub id>`, `TKITCHEN_GITHUB_CLIENT_ID`, and `TKITCHEN_GITHUB_CLIENT_SECRET`.
 - **Run**: `npm run build:web && tkitchen board --public-url https://board.<your-domain>`
+- **Hosts**: one tunnel per machine, so no tunnel identity is ever copied between machines. Each token is created on its own machine and stays in `~/.cloudflared/`. The proxied `board.ailau.org` CNAME points at exactly one tunnel: the machine hosting right now.
+
+  | Host | Tunnel | Id | Token |
+  | --- | --- | --- | --- |
+  | alpha (home PC) | `tkitchen-board-alpha` | `eb4f30b2-d694-48c9-8838-69e260122004` | `~/.cloudflared/tkitchen-board-alpha.token` |
+  | beta (second laptop) | `tkitchen-board-beta` | not created yet | `~/.cloudflared/tkitchen-board-beta.token` |
+
+  - **Set up beta** (once, on the second laptop, in Pi with the `cloudflare` MCP signed in): ask the agent to "set up tunnel tkitchen-board-beta for this machine". It creates the tunnel with `config_src: cloudflare`, sets the same ingress as alpha, downloads `cloudflared.exe` to `~/.cloudflared/bin/`, and saves the token to `~/.cloudflared/tkitchen-board-beta.token` without printing it. It leaves DNS alone. The laptop also needs its own `.env` (same OAuth App) and `npm install && npm run build:web`.
+  - **Switch host** (ask the agent to "host the board from beta", or from alpha): `PATCH /zones/{zone_id}/dns_records/{record_id}` on the `board` CNAME with `content: <tunnel_id>.cfargotunnel.com`, then check that `GET .../cfd_tunnel/{tunnel_id}/connections` lists connectors. Stop the old host's `cloudflared` first; each machine keeps its own `board.db`, so cards do not follow the switch.
+  - **Host**: `npm run host` (`deploy/host-board.ts`) starts the board and this machine's tunnel together; set `TKITCHEN_BOARD_HOST_NAME=alpha` or `beta` in that machine's `.env`. Ctrl+C stops both, and if either stops the other is stopped too. By hand it is `npm run board` plus `~/.cloudflared/bin/cloudflared.exe tunnel --no-autoupdate run --token-file ~/.cloudflared/tkitchen-board-<alpha|beta>.token`.
+  - **Lost machine**: `DELETE /accounts/{account_id}/cfd_tunnel/{tunnel_id}` for that machine's tunnel only (after `DELETE .../connections`); the other host keeps working.
 
 ## Acceptance criteria
 
