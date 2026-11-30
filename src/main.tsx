@@ -9,6 +9,4 @@ if (rootElement === null) throw new Error("index.html is missing the #root eleme
 
 const isPrototype = import.meta.env.DEV && window.location.pathname.startsWith("/prototype/work-dag");
 
-createRoot(rootElement).render(
-  <StrictMode>{isPrototype ? <WorkDagPrototype /> : <App />}</StrictMode>,
-);
+createRoot(rootElement).render(<StrictMode>{isPrototype ? <WorkDagPrototype /> : <App />}</StrictMode>);
