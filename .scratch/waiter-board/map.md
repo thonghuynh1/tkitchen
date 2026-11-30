@@ -48,6 +48,8 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 
 ## Parked ideas
 
+- **Per-card `@waiter` Work DAG** ([work-dag-plan.md](work-dag-plan.md)): When `@waiter` spins up inside a card thread, show a wide 3-pane workspace (Variant B: `Chat | Live Work DAG | Live Queue`) plus a compact progress pill on `CardItem`, backed by `modules/work-dag/` and SSE `work_dag_updated` frames. Throwaway 3-variant UI prototype saved on branch `prototype/work-dag` (`59b5664`).
+
 ## Out of scope
 
 - The aiNho viewer and the tstack companion UI (user, 2026-11-25).
