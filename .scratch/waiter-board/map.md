@@ -35,7 +35,7 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 
 ## Slice outcomes
 
-- [Slice 1 — Board and card chat](wayfinder/01-board-and-card-chat.md#slice-1--board-and-card-chat): Planned (issues `01`–`06`; implementation and `/indicate` pending).
+- [Slice 1 — Board and card chat](wayfinder/01-board-and-card-chat.md#slice-1--board-and-card-chat): Delivered and accepted 2026-12-01 at `4a9c21c` ([journal](journal.md#slice-1--board-and-card-chat), [report](verification-slice-1.md)). D12–D18 confirmed in delivered behavior, except D12's tunnel path: issue 06 (real GitHub + Cloudflare tunnel) is still open and unverified.
 
 ## Not yet specified
 
@@ -49,6 +49,8 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 ## Parked ideas
 
 - **Per-card `@waiter` Work DAG** ([work-dag-plan.md](work-dag-plan.md)): When `@waiter` spins up inside a card thread, show a wide 3-pane workspace (Variant B: `Chat | Live Work DAG | Live Queue`) plus a compact progress pill on `CardItem`, backed by `modules/work-dag/` and SSE `work_dag_updated` frames. Throwaway 3-variant UI prototype saved on branch `prototype/work-dag` (`59b5664`).
+
+- **Slice 1 review judgement calls** (not queued at acceptance; see [journal](journal.md#review)): live-stream timer callbacks calling SQLite outside the error handler, host-owner change, two boards on one `board.db`, hand-rolled New card modal, and smaller items.
 
 ## Out of scope
 

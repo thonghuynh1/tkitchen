@@ -1,0 +1,53 @@
+Preparing worktree (detached HEAD 3f301e4)
+Updating files:  99% (690/692)
+Updating files: 100% (692/692)
+Updating files: 100% (692/692), done.
+HEAD is now at 3f301e4 fix(waiter-board): fix slice 1 feedback FB-1 to FB-6
+BASELINE unbroken code passes
+CAUGHT inv001-route.patch
+ FAIL  modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks
+CAUGHT inv002-sqlite.patch
+ FAIL  modules/board-http/tests/cards.test.ts > board cards HTTP > removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin
+ FAIL  modules/cards/tests/cards.test.ts > CardService > revokes active invite on member removal, refuses removing owner, and mints fresh token
+check gate: taskkill failed for 67284: Command failed: taskkill /pid 67284 /t /f
+ERROR: The process with PID 72228 (child process of PID 33340) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 33340 (child process of PID 53204) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 52236 (child process of PID 36328) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 36328 (child process of PID 58008) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 53204 (child process of PID 52404) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 63944 (child process of PID 55316) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 54816 (child process of PID 64488) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 63496 (child process of PID 70820) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 43204 (child process of PID 15164) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 58008 (child process of PID 27896) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 64488 (child process of PID 70408) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 55316 (child process of PID 39564) could not be terminated.
+Reason: The operation attempted is not supported.
+
+ERROR: The process with PID 70820 (child process of PID 45608) could not be terminated.
+Reason: The operation attempted is not supported.
+
+
+{"id":"d03aa824-2871-499c-bf8a-60479e4dfa6f","exitCode":124}

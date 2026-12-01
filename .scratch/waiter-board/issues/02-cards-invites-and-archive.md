@@ -3,7 +3,7 @@ repo: C:/Hackathon/tkitchen
 slice: 1
 parent_tickets: [01-board-and-card-chat]
 covers_decisions: [D5, D13, D14, D15, D17]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -64,25 +64,25 @@ Build `modules/cards/` (cards, `Todo / Doing / Done` columns, per-card membershi
 
 ## Acceptance criteria
 
-- [ ] Owner creates a card, invites Alice and Charlie via one multi-use link, both see it on `GET /v1/cards` and can move its column; stranger Bob gets `403` on create and sees `[]`
+- [x] Owner creates a card, invites Alice and Charlie via one multi-use link, both see it on `GET /v1/cards` and can move its column; stranger Bob gets `403` on create and sees `[]`
   - Run: `npx vitest run modules/board-http/tests/cards.test.ts`
   - Test: `planned` → `modules/board-http/tests/cards.test.ts` → `owner creates card, multi-use invite admits Alice and Charlie, stranger Bob is denied`
   - Expected: Owner `POST /v1/cards` returns `201`; Bob `POST /v1/cards` returns `403` with zero cards added; Alice and Charlie redeem `T1` → `200`, see Card 1 on `GET /v1/cards`, and Alice moves it to `"doing"` (`200`).
   - Fails when: non-owner can create a card, invite is single-use, or stranger sees cards.
 
-- [ ] Removing Alice deletes only Alice's membership and revokes `T1` (`INV-002`); Charlie remains a member, Alice cannot replay `T1` (`410`), and a new `T2` lets Alice rejoin
+- [x] Removing Alice deletes only Alice's membership and revokes `T1` (`INV-002`); Charlie remains a member, Alice cannot replay `T1` (`410`), and a new `T2` lets Alice rejoin
   - Run: `npx vitest run modules/board-http/tests/cards.test.ts`
   - Test: `planned` → `modules/board-http/tests/cards.test.ts` → `removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin`
   - Expected: `DELETE /v1/cards/:id/members/github:2` returns `200`; Alice gets `403` on card move and `410` on redeeming `T1`; Charlie still sees Card 1; owner creates `T2 !== T1`, Alice redeems `T2` → `200`.
   - Fails when: `T1` still works after Alice's removal, Charlie is accidentally kicked, or `T2` equals `T1`.
 
-- [ ] Close sharing kicks every non-owner member and revokes the active invite atomically, and soft-delete (`DELETE /v1/cards/:id`) sets `archived_at` in `board.db` while hiding the card from all endpoints (`INV-004`)
+- [x] Close sharing kicks every non-owner member and revokes the active invite atomically, and soft-delete (`DELETE /v1/cards/:id`) sets `archived_at` in `board.db` while hiding the card from all endpoints (`INV-004`)
   - Run: `npx vitest run modules/board-http/tests/cards.test.ts`
   - Test: `planned` → `modules/board-http/tests/cards.test.ts` → `close sharing kicks all non-owners and soft-delete archives card while keeping SQLite row`
   - Expected: Close sharing returns `removedUserIds` containing both Alice and Charlie and revokes `T2` (`410`); non-owner `DELETE /v1/cards/:id` returns `403` with `archived_at` still `NULL`; owner `DELETE /v1/cards/:id` sets `archived_at` (row still exists in `board.db`), `GET /v1/cards` excludes it, and `PATCH`/`POST` return `404` (`410` on invite).
   - Fails when: card row is hard-deleted instead of `archived_at`, non-owner can delete, or archived card stays reachable.
 
-- [ ] Full repo verification passes
+- [x] Full repo verification passes
   - Run: `npm run verify`
   - Test: repo gate
   - Expected: exit 0.

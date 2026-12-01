@@ -1,0 +1,42 @@
+
+ RUN  v5.1.0 C:/Users/920287/AppData/Local/Temp/tkitchen-qa-3f301e4-after-focused
+
+(node:66592) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:43588) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:34680) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ¥» modules/cards/tests/cards.test.ts (6 tests | 1 failed) 125ms
+   Γ¥» CardService (5)
+     ├ù closes sharing, soft-deletes while keeping the SQLite row, and persists across restarts 31ms
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  modules/cards/tests/cards.test.ts > CardService > closes sharing, soft-deletes while keeping the SQLite row, and persists across restarts
+AssertionError: expected [ 'github:1', 'github:2' ] to deeply equal [ 'github:1' ]
+
+- Expected
++ Received
+
+  [
+    "github:1",
++   "github:2",
+  ]
+
+ Γ¥» modules/cards/tests/cards.test.ts:197:43
+    195|     expect(archived.archivedAt).toBe(clock.now().toISOString());
+    196|     expect(archived.removedUserIds).toEqual([ALICE.user.id]);
+    197|     expect(service.listMemberIds(cardId)).toEqual([OWNER.user.id]);
+       |                                           ^
+    198|     expect(store.getActiveInvite(cardId)).toBeNull();
+    199|
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 15 passed (16)
+   Start at  11:51:26
+   Duration  759ms (tests 63%, transform 20%, import 16%, worker 2%)
+

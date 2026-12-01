@@ -3,7 +3,7 @@ repo: C:/Hackathon/tkitchen
 slice: 1
 parent_tickets: [01-board-and-card-chat]
 covers_decisions: [D13, D14, D15, D16, D17, D18]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -58,19 +58,19 @@ Build the deterministic simulation testing (DST) harness in `sim/board.sim.ts` e
 
 ## Acceptance criteria
 
-- [ ] Seeded DST sweep runs 200 seeds over the real pure board modules and passes `INV-001`..`INV-004` and `PRG-001` after every step, with deterministic single-seed replay via `DST_SEED`
+- [x] Seeded DST sweep runs 200 seeds over the real pure board modules and passes `INV-001`..`INV-004` and `PRG-001` after every step, with deterministic single-seed replay via `DST_SEED`
   - Run: `DST_SEEDS=200 npm run test:sim` and `DST_SEED=42 npm run test:sim`
   - Test: `planned` → `sim/board.sim.ts` → `board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules`
   - Expected: exit 0; running `DST_SEED=42` twice produces identical step count and final state; all 6 fault-matrix scenarios execute.
   - Fails when: any invariant fails, replay is nondeterministic, or a fault category is never exercised.
 
-- [ ] Exported `dst-trace.jsonl` conforms 100% to `.scratch/waiter-board/model/model.mjs`
+- [x] Exported `dst-trace.jsonl` conforms 100% to `.scratch/waiter-board/model/model.mjs`
   - Run: `DST_SEED=1 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace.jsonl npx vitest run --config vitest.sim.config.ts sim/board.sim.ts && node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace .scratch/waiter-board/model/dst-trace.jsonl`
   - Test: `planned` → `sim/board.sim.ts` + formal trace conformance CLI
   - Expected: `cli.js --trace` exits 0 with 0 illegal transitions and 0 invariant violations.
   - Fails when: trace actions/states drift from `model.mjs` or real code takes an illegal transition.
 
-- [ ] Scratch-break anti-vacuity check: temporarily breaking each invariant guard in product code causes `sim/board.sim.ts` to fail and print a reproducible `DST_SEED` (reverted before commit)
+- [x] Scratch-break anti-vacuity check: temporarily breaking each invariant guard in product code causes `sim/board.sim.ts` to fail and print a reproducible `DST_SEED` (reverted before commit)
   - Run: temporary scratch break of `INV-001`..`INV-004` + `DST_SEEDS=50 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts`, then revert and rerun `npm run verify`
   - Test: `planned` → `sim/board.sim.ts`
   - Expected: each scratch break fails with the violated `INV-###` and seed; after reverting, `npm run verify` exits 0.

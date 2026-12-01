@@ -1,0 +1,11 @@
+$ git worktree list --porcelain
+worktree C:/Hackathon/tkitchen
+HEAD f0d0db51077cddbfba4db1371f169abc446e97b1
+branch refs/heads/feature/waiter-board
+
+EXIT_CODE=0
+$ git worktree add C:/Hackathon/tkitchen-wt-antivac HEAD
+Preparing worktree (detached HEAD f0d0db5)
+Updating files:  75% (524/692)Updating files:  76% (526/692)Updating files:  77% (533/692)Updating files:  78% (540/692)Updating files:  79% (547/692)Updating files:  80% (554/692)Updating files:  81% (561/692)Updating files:  82% (568/692)Updating files:  83% (575/692)Updating files:  84% (582/692)Updating files:  85% (589/692)Updating files:  86% (596/692)Updating files:  87% (603/692)Updating files:  88% (609/692)Updating files:  89% (616/692)Updating files:  90% (623/692)Updating files:  91% (630/692)Updating files:  92% (637/692)Updating files:  93% (644/692)Updating files:  94% (651/692)Updating files:  95% (658/692)Updating files:  96% (665/692)Updating files:  97% (672/692)Updating files:  98% (679/692)Updating files:  99% (686/692)Updating files: 100% (692/692)Updating files: 100% (692/692), done.
+HEAD is now at f0d0db5 fix(prototype): make the work-dag prototype pass verify
+EXIT_CODE=0

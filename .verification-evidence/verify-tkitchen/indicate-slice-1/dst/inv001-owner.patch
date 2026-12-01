@@ -1,0 +1,12 @@
+diff --git a/modules/cards/lib/service.ts b/modules/cards/lib/service.ts
+index 0855c14..1e096ce 100644
+--- a/modules/cards/lib/service.ts
++++ b/modules/cards/lib/service.ts
+@@ -63,7 +63,6 @@ export class CardService {
+   }
+ 
+   createCard(viewer: Viewer, input: { title: string }): CreateCardOutcome {
+-    if (!viewer.isOwner) return { ok: false, reason: "forbidden" };
+     const title = input.title.trim();
+     if (title === "") return { ok: false, reason: "invalid-title" };
+     const rawId = this.ids.next();

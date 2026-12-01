@@ -1,0 +1,13 @@
+diff --git a/modules/chat/lib/service.ts b/modules/chat/lib/service.ts
+index 08f0fe9..0b94f3e 100644
+--- a/modules/chat/lib/service.ts
++++ b/modules/chat/lib/service.ts
+@@ -41,7 +41,7 @@ export class ChatService {
+   listEntries(viewer: Viewer, input: { cardId: CardId; afterSeq: number }): ListChatOutcome {
+     const access = this.checkAccess(viewer, input.cardId);
+     if (access !== "ok") return { ok: false, reason: access };
+-    return { ok: true, entries: this.store.listEntriesAfter(input.cardId, input.afterSeq) };
++    return { ok: true, entries: [] };
+   }
+ 
+   postEntry(viewer: Viewer, input: { cardId: CardId; text: string; replyToId: ChatEntryId | null }): PostChatOutcome {

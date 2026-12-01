@@ -1,0 +1,12 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa
+
+(node:32944) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  11:37:45
+   Duration  14.60s (tests 95%, transform 4%, import 1%)
+
+{"id":"f633ee24-d773-4054-bb05-379cc35b7aed","exitCode":0}

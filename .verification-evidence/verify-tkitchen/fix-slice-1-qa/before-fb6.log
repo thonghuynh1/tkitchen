@@ -1,0 +1,6 @@
+HEAD:modules/export/lib/export.ts:61:    parsed = JSON.parse(Buffer.from(input, "base64url").toString("utf8")) as unknown;
+HEAD:modules/export/lib/export.ts:77:  return Buffer.from(JSON.stringify(cursor), "utf8").toString("base64url");
+HEAD:modules/identities/lib/service.ts:1:import { timingSafeEqual } from "node:crypto";
+HEAD:modules/identities/lib/service.ts:38:  const left = Buffer.from(a);
+HEAD:modules/identities/lib/service.ts:39:  const right = Buffer.from(b);
+HEAD:modules/identities/lib/service.ts:40:  return left.length === right.length && timingSafeEqual(left, right);

@@ -3,7 +3,7 @@ repo: C:/Hackathon/tkitchen
 slice: 1
 parent_tickets: [01-board-and-card-chat]
 covers_decisions: [D5, D7, D9, D10, D13, D14, D16, D17, D18]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -54,19 +54,19 @@ Build the React 19 + shadcn/ui waiter board web app in `src/` (importing module 
 
 ## Acceptance criteria
 
-- [ ] `src/` builds cleanly into `dist/web` and passes all browser-seam and type rules (`modules/*/web.ts` only, zero Node imports)
+- [x] `src/` builds cleanly into `dist/web` and passes all browser-seam and type rules (`modules/*/web.ts` only, zero Node imports)
   - Run: `npm run typecheck && npm run seams && npm run build:web`
   - Test: repo checks
   - Expected: exit 0; `dist/web/index.html` and JS/CSS assets are emitted with zero dependency-cruiser violations.
   - Fails when: `src/` imports a module `index.ts`/`adapters.ts` or any `node:*` built-in, or TypeScript web check fails.
 
-- [ ] Two-user end-to-end headless browser/UI flow against a real local `startBoardServer` (with injected test `GitHubOAuthPort`) proves sign-in, invite redeem, live chat, `@waiter` mention insertion, column move, and instant removal
+- [x] Two-user end-to-end headless browser/UI flow against a real local `startBoardServer` (with injected test `GitHubOAuthPort`) proves sign-in, invite redeem, live chat, `@waiter` mention insertion, column move, and instant removal
   - Run: `npx vitest run modules/board-http/tests/web-e2e.test.ts` (or headless Playwright script wired as a vitest test)
   - Test: `planned` → `modules/board-http/tests/web-e2e.test.ts` → `two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat`
   - Expected: Owner creates Card 1 and copies invite link; Alice opens invite link, joins, sees Card 1, inserts `@waiter ` via `@` picker and sends message; Owner sees message live; Owner removes Alice (or clicks Close sharing) → Card 1 disappears from Alice's board and her open chat closes immediately without refresh.
   - Fails when: invite link fails, live SSE does not update both clients, `@` picker doesn't insert `@waiter`, or removed user still sees the card/chat.
 
-- [ ] Existing `board.sh` journey and full `npm run verify` pass
+- [x] Existing `board.sh` journey and full `npm run verify` pass
   - Run: `npm run verify && bash .verification-skills/verify-tkitchen/scripts/journeys/board.sh`
   - Test: repo gate + `board.sh`
   - Expected: exit 0 and all `PASS` lines in `board.sh`.

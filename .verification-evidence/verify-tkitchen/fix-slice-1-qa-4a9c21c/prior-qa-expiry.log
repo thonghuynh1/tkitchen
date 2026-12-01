@@ -1,0 +1,16 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c
+
+(node:61028) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | previous-expiry.probe.test.ts > session expiry closes the board SSE stream without waiting for the next keepalive
+{"meStatus":401,"transport":"closed","openHandles":0}
+
+ Γ£ô previous-expiry.probe.test.ts > session expiry closes the board SSE stream without waiting for the next keepalive 80ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  12:11:34
+   Duration  689ms (transform 62%, import 19%, tests 17%, worker 2%)
+
+{"id":"65524a86-ff44-42c7-b4fc-d19dae2c96f0","exitCode":0}

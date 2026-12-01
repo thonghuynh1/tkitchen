@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-01T07:36:38.424Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "When the owner soft-deletes a card, archived_at is set in board.db (row kept), all invites are revoked, non-owner members and their open SSE streams are removed at once, and the card disappears from every board.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.56,
+      "distribution": {
+        "supports": 0.67,
+        "contradicts": 0.2,
+        "insufficient": 0.09,
+        "confounded": 0.04
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.57
+    },
+    "proof_clarity": {
+      "score": 3.1,
+      "confidence": 0.27
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "evidence_relation confidence 0.56 < 0.8."
+    ],
+    "final_verdict": "INCONCLUSIVE",
+    "rule": "3_low_confidence"
+  },
+  "usage": {
+    "input_tokens": 8128,
+    "output_tokens": 88
+  },
+  "offline": false
+}

@@ -1,0 +1,16 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c
+
+(node:52468) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | idle-expiry.probe.test.ts > an idle SSE stream closes when its one-second session expires
+{"ttlMs":1000,"idleMs":999,"idleResult":"closed","handlesBeforeRequest":0,"meStatus":401,"afterRequest":"closed"}
+
+ Γ£ô idle-expiry.probe.test.ts > an idle SSE stream closes when its one-second session expires 1079ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  12:11:38
+   Duration  1.57s (tests 81%, transform 12%, import 7%, worker 1%)
+
+{"id":"b27f1344-8b6e-4982-b392-dac64d3a997b","exitCode":0}

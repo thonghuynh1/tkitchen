@@ -1,0 +1,6 @@
+Γ£ô passed (replayed) ΓÇö recorded at 1509b8403ae11fd93b4109f364ae4d8babc1688c 2026-12-01T10:58:34.728Z, 1422 ms, exit 0
+
+> tkitchen@0.1.0 typecheck
+> tsgo --noEmit && tsgo --noEmit -p tsconfig.web.json
+
+{"id":"2b41e15a-f2ea-490c-8960-4a8b3e97f29f","exitCode":0}

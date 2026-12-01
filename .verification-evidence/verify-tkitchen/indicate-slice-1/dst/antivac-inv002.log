@@ -1,0 +1,1086 @@
+$ python C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/indicate-slice-1/dst/mutate-worktree.py inv002
+Applied inv002
+MUTATE_EXIT_CODE=0
+$ git diff --binary > mutation.patch
+DIFF_EXIT_CODE=0
+$ DST_SEEDS=50 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen-wt-antivac
+
+board DST: seeds=50 steps=685 violations=103 coverage={"sseDropCatchUp":1,"duplicateAndConcurrentRedeem":22,"removeVsPost":9,"closeSharingVsStaleRedeem":115,"archiveWithMultipleStreams":10,"serverRestartCatchUp":0,"serverRestartRevokedInvite":16}
+ ❯ sim/board.sim.ts (2 tests | 1 failed) 35ms
+   ❯ board DST (2)
+     × board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules 32ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sim/board.sim.ts > board DST > board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules
+AssertionError: DST_SEED=3 failed (16 violations)
+  step=12 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=13 [INV-002] aliceCatchUp: aliceLinkVersion=1 aliceKickedAt=1
+  step=14 [INV-002] ownerRemoveAlice: aliceLinkVersion=1 aliceKickedAt=1
+  step=15 [INV-002] charlieOpenStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=16 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=17 [INV-002] aliceOpenStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=17 [INV-002] nonOwnerCreateCardProbe: aliceLinkVersion=1 aliceKickedAt=1
+  step=18 [INV-002] ownerCloseSharing: aliceLinkVersion=1 aliceKickedAt=1
+  step=19 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=20 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=21 [INV-002] ownerCreateInvite: aliceLinkVersion=1 aliceKickedAt=1
+  step=22 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=23 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=24 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=25 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=26 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+DST_SEED=7 failed (7 violations)
+  step=19 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=20 [INV-002] aliceOpenStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=20 [INV-002] duplicateRedeemProbe: aliceLinkVersion=1 aliceKickedAt=1
+  step=21 [INV-002] aliceDropStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=22 [INV-002] aliceOpenStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=23 [INV-002] ownerArchiveCard: aliceLinkVersion=1 aliceKickedAt=1
+  step=23 [INV-002] archivedMutationProbe: aliceLinkVersion=1 aliceKickedAt=1
+DST_SEED=9 failed (5 violations)
+  step=17 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=18 [INV-002] ownerRemoveAlice: aliceLinkVersion=1 aliceKickedAt=1
+  step=19 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=20 [INV-002] ownerArchiveCard: aliceLinkVersion=1 aliceKickedAt=1
+  step=20 [INV-002] archivedMutationProbe: aliceLinkVersion=1 aliceKickedAt=1
+DST_SEED=27 failed (12 violations)
+  step=16 [INV-002] aliceRedeemLink: aliceLinkVersion=2 aliceKickedAt=2
+  step=17 [INV-002] aliceOpenStream: aliceLinkVersion=2 aliceKickedAt=2
+  step=18 [INV-002] ownerRemoveAlice: aliceLinkVersion=2 aliceKickedAt=2
+  step=19 [INV-002] aliceRedeemLink: aliceLinkVersion=2 aliceKickedAt=2
+  step=20 [INV-002] ownerRemoveAlice: aliceLinkVersion=2 aliceKickedAt=2
+  step=21 [INV-002] serverRestartFault: aliceLinkVersion=2 aliceKickedAt=2
+  step=21 [INV-002] aliceRedeemLink: aliceLinkVersion=2 aliceKickedAt=2
+  step=22 [INV-002] ownerRemoveAlice: aliceLinkVersion=2 aliceKickedAt=2
+  step=23 [INV-002] aliceRedeemLink: aliceLinkVersion=2 aliceKickedAt=2
+  step=24 [INV-002] aliceOpenStream: aliceLinkVersion=2 aliceKickedAt=2
+  step=25 [INV-002] charlieJoinViaActiveLink: aliceLinkVersion=2 aliceKickedAt=2
+  step=26 [INV-002] serverRestartFault: aliceLinkVersion=2 aliceKickedAt=2
+DST_SEED=31 failed (16 violations)
+  step=12 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=13 [INV-002] aliceOpenStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=14 [INV-002] serverRestartFault: aliceLinkVersion=1 aliceKickedAt=1
+  step=15 [INV-002] serverRestartFault: aliceLinkVersion=1 aliceKickedAt=1
+  step=15 [INV-002] charlieOpenStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=16 [INV-002] aliceOpenStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=17 [INV-002] aliceDropStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=18 [INV-002] ownerRemoveAlice: aliceLinkVersion=1 aliceKickedAt=1
+  step=19 [INV-002] ownerCloseSharing: aliceLinkVersion=1 aliceKickedAt=1
+  step=20 [INV-002] ownerCreateInvite: aliceLinkVersion=1 aliceKickedAt=1
+  step=21 [INV-002] ownerShareLinkWithAlice: aliceLinkVersion=2 aliceKickedAt=1
+  step=22 [INV-002] aliceRedeemLink: aliceLinkVersion=2 aliceKickedAt=1
+  step=23 [INV-002] charlieJoinViaActiveLink: aliceLinkVersion=2 aliceKickedAt=1
+  step=24 [INV-002] ownerCloseSharing: aliceLinkVersion=2 aliceKickedAt=2
+  step=25 [INV-002] aliceRedeemLink: aliceLinkVersion=2 aliceKickedAt=2
+  step=26 [INV-002] aliceRedeemLink: aliceLinkVersion=2 aliceKickedAt=2
+DST_SEED=32 failed (5 violations)
+  step=10 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=11 [INV-002] aliceOpenStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=12 [INV-002] ownerArchiveCard: aliceLinkVersion=1 aliceKickedAt=1
+  step=12 [INV-002] archivedMutationProbe: aliceLinkVersion=1 aliceKickedAt=1
+  step=13 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+DST_SEED=39 failed (7 violations)
+  step=21 [INV-002] aliceRedeemLink: aliceLinkVersion=2 aliceKickedAt=2
+  step=21 [INV-002] duplicateRedeemProbe: aliceLinkVersion=2 aliceKickedAt=2
+  step=22 [INV-002] aliceCatchUp: aliceLinkVersion=2 aliceKickedAt=2
+  step=23 [INV-002] ownerRemoveAlice: aliceLinkVersion=2 aliceKickedAt=2
+  step=24 [INV-002] aliceRedeemLink: aliceLinkVersion=2 aliceKickedAt=2
+  step=25 [INV-002] ownerRemoveAlice: aliceLinkVersion=2 aliceKickedAt=2
+  step=26 [INV-002] charlieJoinViaActiveLink: aliceLinkVersion=2 aliceKickedAt=2
+DST_SEED=43 failed (12 violations)
+  step=6 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=7 [INV-002] aliceOpenStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=8 [INV-002] aliceDropStream: aliceLinkVersion=1 aliceKickedAt=1
+  step=9 [INV-002] ownerCloseSharing: aliceLinkVersion=1 aliceKickedAt=1
+  step=10 [INV-002] serverRestartFault: aliceLinkVersion=1 aliceKickedAt=1
+  step=10 [INV-002] ownerCreateInvite: aliceLinkVersion=1 aliceKickedAt=1
+  step=11 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=12 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=13 [INV-002] ownerPostMessage: aliceLinkVersion=1 aliceKickedAt=1
+  step=14 [INV-002] ownerArchiveCard: aliceLinkVersion=1 aliceKickedAt=1
+  step=14 [INV-002] archivedMutationProbe: aliceLinkVersion=1 aliceKickedAt=1
+  step=15 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+DST_SEED=45 failed (20 violations)
+  step=12 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=13 [INV-002] ownerCloseSharing: aliceLinkVersion=1 aliceKickedAt=1
+  step=13 [INV-002] nonOwnerCreateCardProbe: aliceLinkVersion=1 aliceKickedAt=1
+  step=14 [INV-002] ownerCreateInvite: aliceLinkVersion=1 aliceKickedAt=1
+  step=15 [INV-002] ownerCloseSharing: aliceLinkVersion=1 aliceKickedAt=1
+  step=16 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=16 [INV-002] nonOwnerCreateCardProbe: aliceLinkVersion=1 aliceKickedAt=1
+  step=17 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=18 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=19 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=20 [INV-002] serverRestartFault: aliceLinkVersion=1 aliceKickedAt=1
+  step=20 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=21 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=22 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=22 [INV-002] nonOwnerCreateCardProbe: aliceLinkVersion=1 aliceKickedAt=1
+  step=23 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=23 [INV-002] nonOwnerCreateCardProbe: aliceLinkVersion=1 aliceKickedAt=1
+  step=24 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=25 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=26 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+DST_SEED=50 failed (3 violations)
+  step=10 [INV-002] aliceRedeemLink: aliceLinkVersion=1 aliceKickedAt=1
+  step=11 [INV-002] ownerArchiveCard: aliceLinkVersion=1 aliceKickedAt=1
+  step=11 [INV-002] archivedMutationProbe: aliceLinkVersion=1 aliceKickedAt=1: expected [ …(103) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "charlieOpenStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "duplicateRedeemProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "aliceDropStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "charlieOpenStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceDropStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 32,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 32,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 32,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 32,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 32,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "duplicateRedeemProbe",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "aliceLinkVersion=2 aliceKickedAt=2",
++       "invariantId": "INV-002",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "aliceDropStream",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceLinkVersion=1 aliceKickedAt=1",
++       "invariantId": "INV-002",
++       "stepIndex": 11,
++     },
++   },
++ ]
+
+ ❯ sim/board.sim.ts:35:81
+     33|
+     34|     const failedRuns = batch.runs.filter((run) => run.violations.lengt…
+     35|     expect(batch.violations, failedRuns.map(formatBoardSeedFailure).jo…
+       |                                                                                 ^
+     36|
+     37|     if (seeds.length >= 20) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  08:23:37
+   Duration  389ms (transform 54%, import 24%, tests 17%, worker 4%)
+
+TEST_EXIT_CODE=1
+$ git checkout -- .
+RESET_EXIT_CODE=0
+$ git status --short
+STATUS_EXIT_CODE=0

@@ -1,0 +1,26 @@
+diff --git a/modules/cards/lib/adapters/sqlite-store.ts b/modules/cards/lib/adapters/sqlite-store.ts
+index 73c0a42..822d312 100644
+--- a/modules/cards/lib/adapters/sqlite-store.ts
++++ b/modules/cards/lib/adapters/sqlite-store.ts
+@@ -214,9 +214,6 @@ export class SqliteCardStore implements CardStore {
+   removeMemberAndRevokeInvite(cardId: CardId, userId: UserId, revokedAt: string): { removed: boolean } {
+     return this.runInTx(() => {
+       const deleted = this.db.prepare("DELETE FROM card_members WHERE card_id = ? AND user_id = ?").run(cardId, userId);
+-      this.db
+-        .prepare("UPDATE card_invites SET revoked_at = ? WHERE card_id = ? AND revoked_at IS NULL")
+-        .run(revokedAt, cardId);
+       return { removed: Number(deleted.changes) > 0 };
+     });
+   }
+diff --git a/sim/doubles/sim-board-stores.ts b/sim/doubles/sim-board-stores.ts
+index a028a7b..fa7a65a 100644
+--- a/sim/doubles/sim-board-stores.ts
++++ b/sim/doubles/sim-board-stores.ts
+@@ -170,7 +170,6 @@ export class SimCardStore implements CardStore {
+   removeMemberAndRevokeInvite(cardId: CardId, userId: UserId, revokedAt: string): { removed: boolean } {
+     const members = this.membersByCard.get(cardId);
+     const removed = members !== undefined && members.delete(userId);
+-    this.revokeActiveInvites(cardId, revokedAt);
+     return { removed };
+   }
+ 

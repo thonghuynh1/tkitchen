@@ -1,0 +1,54 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa
+
+(node:54548) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ¥» before-race.probe.test.ts (3 tests | 1 failed | 2 skipped) 12002ms
+   Γ¥» board web UI E2E (3)
+     ├ù switching cards clears unsent drafts and idle invitee appears immediately for owner removal 8733ms
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  before-race.probe.test.ts > board web UI E2E > switching cards clears unsent drafts and idle invitee appears immediately for owner removal
+Error: Timed out waiting for: (document.body?.innerText ?? '').includes("Card B") (last=false, body=Waiter Board
+Owner
+New card
+owner
+Sign out
+Todo (1)
+Card A
+Chat
+Todo
+Doing
+Done
+Copy invite link
+Close sharing
+Delete card
+Members (1)
+Only you
+Doing (0)
+
+No cards yet.
+
+Done (0)
+
+No cards yet.)
+ Γ¥» BrowserPage.waitFor before-race.probe.test.ts:192:11
+    190|     }
+
+    191|     const bodyText = await this.evaluate("document.body ? document.bodΓÇª
+    192|     throw new Error(
+       |           ^
+    193|       "Timed out waiting for: " + expression + " (last=" + String(lastΓÇª
+    194|     );
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 skipped (3)
+   Start at  11:49:27
+   Duration  12.42s (tests 98%, transform 1%, import 1%)
+
+ Γ¥» BrowserPage.waitForText before-race.probe.test.ts:198:5
+ Γ¥» before-race.probe.test.ts:571:5
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+{"id":"4696e72a-8187-42f4-9977-e4e4e214ac54","exitCode":1}

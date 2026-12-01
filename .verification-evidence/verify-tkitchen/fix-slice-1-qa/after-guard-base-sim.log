@@ -1,0 +1,27 @@
+
+> tkitchen@0.1.0 test:sim
+> vitest run --config vitest.sim.config.ts
+
+
+ RUN  v5.1.0 C:/Users/920287/AppData/Local/Temp/tkitchen-qa-3f301e4-after
+
+(node:41412) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:44960) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:54792) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:69844) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:56948) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:45716) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board DST: seeds=200 steps=2338 violations=0 coverage={"sseDropCatchUp":12,"duplicateAndConcurrentRedeem":66,"removeVsPost":51,"closeSharingVsStaleRedeem":313,"archiveWithMultipleStreams":22,"serverRestartCatchUp":5,"serverRestartRevokedInvite":41}
+round seeds=200 violations=0 realGitCalls=0 exportResets=208
+
+ Test Files  7 passed (7)
+      Tests  23 passed (23)
+   Start at  11:42:21
+   Duration  49.13s (tests 92%, transform 6%, import 2%)
+

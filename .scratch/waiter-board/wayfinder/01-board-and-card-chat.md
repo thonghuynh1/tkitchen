@@ -37,7 +37,7 @@ Two people sign in with GitHub, one invites the other by link, both see the card
 
 - Cut: 2026-11-26
 - Base: `C:/Hackathon/tkitchen` @ `3bc6f97e7b43348967bc89b9525cceb8f9d935d4` (uncommitted `.scratch/waiter-board/*` and `.verification-skills/verify-tkitchen/features/waiter-board.md`)
-- Delivery status: Planned — implementation and `/indicate` pending
+- Delivery status: Delivered and accepted (issues 01–05 closed at `4a9c21c`; issue 06 HITL open, not run)
 - Intent: Let a host owner run `tkitchen board` on their own machine, invite friends by link over GitHub sign-in, and collaborate in live card threads while keeping full instant revocation control and leaving `kitchen.db` untouched.
 - Expected end result: Two GitHub users can sign in on the host's board, join a card via a multi-use invite link, move cards across `Todo / Doing / Done`, chat live in 1-level threads with a `@waiter` mention picker, catch up missed messages on reconnect, and immediately lose access (card removed + SSE stream closed) when removed, when sharing is closed, or when the owner soft-deletes the card.
 - In this slice: `modules/identities`, `modules/cards`, `modules/chat`, `modules/live`, extended `modules/board-http` and `modules/cli` (`--public-url`), `~/.tkitchen/board.db`, React + shadcn web UI in `src/` (via `modules/*/web.ts`), deterministic simulation + model trace conformance (`sim/board.sim.ts`), and home-PC HITL smoke.
@@ -85,4 +85,8 @@ Feature: Waiter board and live card chat
   - *Multi-use invite, individual removal, and Close sharing* → `02-cards-invites-and-archive.md` (AC1–AC3), `04-board-dst-and-model-conformance.md` (AC1–AC3), `05-board-web-ui.md` (AC2)
   - *Live SSE chat, 1-level threads, reconnect catch-up, and instant revocation* → `03-card-chat-and-live-sse.md` (AC1–AC4), `04-board-dst-and-model-conformance.md` (AC1–AC3), `05-board-web-ui.md` (AC2), `06-hitl-live-github-and-tunnel-smoke.md` (AC1)
   - *Owner soft-deletes a card* → `02-cards-invites-and-archive.md` (AC3), `03-card-chat-and-live-sse.md` (AC3), `04-board-dst-and-model-conformance.md` (AC1–AC3), `05-board-web-ui.md` (AC2)
-- Indicate outcome: Pending — no delivery claim yet
+- Indicate outcome (accepted by the user 2026-12-01, `4a9c21c`) — [journal](../journal.md#slice-1--board-and-card-chat), [verification report](../verification-slice-1.md):
+  - *Owner signs in and strangers cannot create cards*: **Delivered with known gap** — harness proof only (Jev inconclusive); real GitHub OAuth + tunnel unverified (issue 06).
+  - *Multi-use invite, individual removal, and Close sharing*: **Delivered**.
+  - *Live SSE chat, 1-level threads, reconnect catch-up, and instant revocation*: **Delivered** (FB-1, FB-2 verified); client catches up from `after=0` rather than `?after=<lastSeq>` (D16 adjustment, recorded in the journal).
+  - *Owner soft-deletes a card*: **Delivered with known gap** — harness proof only (Jev inconclusive).

@@ -1,0 +1,8 @@
+Γ£ô passed (replayed) ΓÇö recorded at 3f301e4c30457c605f6183afaacb75e70d50002b 2026-12-01T10:20:14.130Z, 2335 ms, exit 0
+
+> tkitchen@0.1.0 lint
+> node scripts/lint-ratchet.ts
+
+modules/export/lib/export.ts design/no-unsafe-as: 0 < 1; tighten the baseline with npm run lint:baseline
+Lint ratchet holds: 158 diagnostics, none above lint-baseline.json (merge base afb1c9c).
+{"id":"31bc83e8-1552-48a7-a2af-088d132005c8","exitCode":0}

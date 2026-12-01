@@ -1,0 +1,78 @@
+
+ RUN  v5.1.0 C:/Users/920287/AppData/Local/Temp/tkitchen-qa-3f301e4-before-focused
+
+(node:63768) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:53172) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37244) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ¥» modules/cards/tests/cards.test.ts (6 tests | 1 failed) 112ms
+   Γ¥» CardService (5)
+     ├ù revokes active invite on member removal, refuses removing owner, and mints fresh token 22ms
+ Γ¥» modules/board-http/tests/cards.test.ts (5 tests | 1 failed) 287ms
+   Γ¥» board cards HTTP (5)
+     ├ù removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin 50ms
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 2 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  modules/board-http/tests/cards.test.ts > board cards HTTP > removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin
+AssertionError: expected 200 to be 410 // Object.is equality
+
+- Expected
++ Received
+
+- 410
++ 200
+
+ Γ¥» modules/board-http/tests/cards.test.ts:273:32
+    271|       session: aliceSession,
+    272|     });
+    273|     expect(aliceReplay.status).toBe(410);
+       |                                ^
+    274|
+    275|     const charlieList = await readJson(await requestJson("/v1/cards", ΓÇª
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/2]ΓÄ»
+
+ FAIL  modules/cards/tests/cards.test.ts > CardService > revokes active invite on member removal, refuses removing owner, and mints fresh token
+AssertionError: expected { ok: true, card: { ΓÇª(7) } } to deeply equal { ok: false, reason: 'gone' }
+
+- Expected
++ Received
+
+  {
+-   "ok": false,
+-   "reason": "gone",
++   "card": {
++     "column": "todo",
++     "createdAt": "2023-11-14T22:13:20.000Z",
++     "id": "00000000-0000-4000-8000-000000000001",
++     "memberIds": [
++       "github:1",
++       "github:2",
++       "github:3",
++     ],
++     "ownerId": "github:1",
++     "title": "Shared",
++     "updatedAt": "2023-11-14T22:13:20.000Z",
++   },
++   "ok": true,
+  }
+
+ Γ¥» modules/cards/tests/cards.test.ts:154:71
+    152|     expect(removed.card.memberIds).toEqual([OWNER.user.id, CHARLIE.useΓÇª
+    153|
+    154|     expect(service.redeemInvite(ALICE, { token: inv1.invite.token })).ΓÇª
+       |                                                                       ^
+    155|     expect(service.moveCard(ALICE, { cardId, column: "doing" })).toEquΓÇª
+    156|     expect(service.listCards(CHARLIE)).toHaveLength(1);
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[2/2]ΓÄ»
+
+
+ Test Files  2 failed | 1 passed (3)
+      Tests  2 failed | 14 passed (16)
+   Start at  11:49:51
+   Duration  775ms (tests 60%, transform 23%, import 15%, worker 2%)
+

@@ -1,0 +1,3 @@
+$ node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js --help
+Usage: node dist/formal/cli.js <model.mjs> [--json] [--html <out.html>] [--trace <trace.jsonl>] [--ledger <ledger.md>] [--mutants <mutants.mjs>] [--compare <before.json>] [--require-citations] [--max-states N] [--max-depth N]
+EXIT_CODE=2

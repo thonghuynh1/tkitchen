@@ -1,0 +1,11 @@
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/tstack-3e70c8f0
+
+board DST: seeds=2000 steps=23875 violations=0 coverage={"sseDropCatchUp":118,"duplicateAndConcurrentRedeem":548,"removeVsPost":842,"closeSharingVsStaleRedeem":3085,"archiveWithMultipleStreams":184,"serverRestartCatchUp":34,"serverRestartRevokedInvite":372}
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  12:03:47
+   Duration  485ms (tests 66%, transform 18%, import 14%, worker 2%)
+
+{"id":"0d01a3f2-bfa6-4072-9b93-7a09e6186984","exitCode":0}

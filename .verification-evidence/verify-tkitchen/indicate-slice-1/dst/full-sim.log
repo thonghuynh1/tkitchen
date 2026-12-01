@@ -1,0 +1,29 @@
+$ npm run test:sim
+
+> tkitchen@0.1.0 test:sim
+> vitest run --config vitest.sim.config.ts
+
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:50216) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:61752) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:62972) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:62772) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:59724) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10476) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board DST: seeds=200 steps=2349 violations=0 coverage={"sseDropCatchUp":8,"duplicateAndConcurrentRedeem":62,"removeVsPost":59,"closeSharingVsStaleRedeem":319,"archiveWithMultipleStreams":22,"serverRestartCatchUp":1,"serverRestartRevokedInvite":50}
+round seeds=200 violations=0 realGitCalls=0 exportResets=208
+
+ Test Files  7 passed (7)
+      Tests  23 passed (23)
+   Start at  08:16:40
+   Duration  108.85s (tests 86%, transform 13%, import 1%)
+
+EXIT_CODE=0

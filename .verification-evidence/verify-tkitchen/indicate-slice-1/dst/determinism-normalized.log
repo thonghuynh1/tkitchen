@@ -1,0 +1,26 @@
+$ compare determinism output excluding volatile timing
+EXIT_CODE=0
+$ compare repeated seed-42 traces
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+board DST: seeds=1 steps=6 violations=0 coverage={"sseDropCatchUp":0,"duplicateAndConcurrentRedeem":0,"removeVsPost":0,"closeSharingVsStaleRedeem":0,"archiveWithMultipleStreams":0,"serverRestartCatchUp":0,"serverRestartRevokedInvite":0}
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  08:19:46
+   Duration  731ms (transform 58%, import 30%, tests 8%, worker 4%)
+
+RUN1_EXIT_CODE=0
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+board DST: seeds=1 steps=6 violations=0 coverage={"sseDropCatchUp":0,"duplicateAndConcurrentRedeem":0,"removeVsPost":0,"closeSharingVsStaleRedeem":0,"archiveWithMultipleStreams":0,"serverRestartCatchUp":0,"serverRestartRevokedInvite":0}
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  08:19:53
+   Duration  757ms (transform 56%, import 33%, tests 7%, worker 4%)
+
+RUN2_EXIT_CODE=0
+CMP_EXIT_CODE=0

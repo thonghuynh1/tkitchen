@@ -1,0 +1,32 @@
+
+ RUN  v5.1.0 C:/Users/920287/AppData/Local/Temp/tkitchen-qa-3f301e4-after-focused
+
+(node:69068) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10872) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:71992) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ£ô modules/cards/tests/cards.test.ts > guards > validates card ids, invite tokens, and columns 15ms
+ Γ£ô modules/cards/tests/cards.test.ts > CardService > enforces owner-only creation, trims titles, and hides cards from strangers 15ms
+ Γ£ô modules/cards/tests/cards.test.ts > CardService > supports multi-use idempotent invites and column moves by any member 16ms
+ Γ£ô modules/cards/tests/cards.test.ts > CardService > revokes active invite on member removal, refuses removing owner, and mints fresh token 16ms
+ Γ£ô modules/cards/tests/cards.test.ts > CardService > closes sharing, soft-deletes while keeping the SQLite row, and persists across restarts 26ms
+ Γ£ô modules/cards/tests/cards.test.ts > CardService > denies column moves by a configured host owner who is not a card member 13ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > session expiry closes the board SSE stream without waiting for the next keepalive 95ms
+ Γ£ô modules/board-http/tests/cards.test.ts > board cards HTTP > owner creates card, multi-use invite admits Alice and Charlie, stranger Bob is denied 111ms
+ Γ£ô modules/board-http/tests/cards.test.ts > board cards HTTP > removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin 44ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > streams live messages over SSE and catches up missed messages after disconnect 73ms
+ Γ£ô modules/board-http/tests/cards.test.ts > board cards HTTP > close sharing kicks all non-owners and soft-delete archives card while keeping SQLite row 53ms
+ Γ£ô modules/board-http/tests/cards.test.ts > board cards HTTP > enforces auth, validation, methods, 503 when unconfigured, and never creates kitchen.db 34ms
+ Γ£ô modules/board-http/tests/cards.test.ts > board cards HTTP > denies column move by a replacement host owner who is not a member of an existing card 34ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks 64ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > persists messages across restart and writes nothing to kitchen.db 45ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > pushes card_created and card_moved over SSE and enforces auth and validation 34ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > allows a replacement host owner without membership to read and post chat while keeping SSE member-only and archived 404 64ms
+
+ Test Files  3 passed (3)
+      Tests  17 passed (17)
+   Start at  12:04:26
+   Duration  814ms (tests 56%, transform 27%, import 16%, worker 1%)
+

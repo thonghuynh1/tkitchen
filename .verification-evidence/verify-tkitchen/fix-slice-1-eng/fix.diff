@@ -1,0 +1,795 @@
+diff --git a/modules/board-http/lib/adapters/auth-routes.ts b/modules/board-http/lib/adapters/auth-routes.ts
+index 3e17a9a..1c41941 100644
+--- a/modules/board-http/lib/adapters/auth-routes.ts
++++ b/modules/board-http/lib/adapters/auth-routes.ts
+@@ -1,6 +1,7 @@
+ import type { IncomingMessage, ServerResponse } from "node:http";
+-import { safeReturnTo } from "../../../identities/index.ts";
+-import type { IdentityService, Viewer } from "../../../identities/index.ts";
++import { isSessionId, safeReturnTo } from "../../../identities/index.ts";
++import type { IdentityService, SessionId, Viewer } from "../../../identities/index.ts";
++import type { LiveHub } from "../../../live/index.ts";
+ import type { MeResponse } from "../../../identities/web.ts";
+ import { clearedCookie, parseCookies, serializeCookie } from "../cookies.ts";
+ 
+@@ -59,6 +60,11 @@ export function viewerFromRequest(context: AuthContext, req: IncomingMessage): V
+   return context.identities.viewer(sessionToken(req));
+ }
+ 
++export function sessionIdFromRequest(req: IncomingMessage): SessionId | null {
++  const token = sessionToken(req);
++  return token !== undefined && isSessionId(token) ? token : null;
++}
++
+ function startSignIn(context: AuthContext, url: URL, res: ServerResponse): void {
+   const start = context.identities.beginSignIn({
+     returnTo: url.searchParams.get("returnTo"),
+@@ -105,7 +111,9 @@ async function finishSignIn(context: AuthContext, req: IncomingMessage, url: URL
+   ]);
+ }
+ 
+-function logout(context: AuthContext, req: IncomingMessage, res: ServerResponse): void {
++function logout(context: AuthContext, live: LiveHub | null, req: IncomingMessage, res: ServerResponse): void {
++  const sessionId = sessionIdFromRequest(req);
++  if (sessionId !== null) live?.closeSession(sessionId);
+   context.identities.signOut(sessionToken(req));
+   sendJson(res, STATUS_OK, { ok: true }, [clearedCookie(SESSION_COOKIE, isSecure(context))]);
+ }
+@@ -130,6 +138,7 @@ export async function routeAuth(
+   req: IncomingMessage,
+   res: ServerResponse,
+   url: URL,
++  live: LiveHub | null = null,
+ ): Promise<void> {
+   if (context === null) {
+     sendJson(res, STATUS_UNAVAILABLE, { ok: false, error: "sign-in is not configured" });
+@@ -148,5 +157,5 @@ export async function routeAuth(
+   if (url.pathname === ME_PATH) me(context, req, res);
+   else if (url.pathname === START_PATH) startSignIn(context, url, res);
+   else if (url.pathname === CALLBACK_PATH) await finishSignIn(context, req, url, res);
+-  else logout(context, req, res);
++  else logout(context, live, req, res);
+ }
+diff --git a/modules/board-http/lib/adapters/live-routes.ts b/modules/board-http/lib/adapters/live-routes.ts
+index 21b0f13..7749885 100644
+--- a/modules/board-http/lib/adapters/live-routes.ts
++++ b/modules/board-http/lib/adapters/live-routes.ts
+@@ -1,6 +1,6 @@
+ import type { IncomingMessage, ServerResponse } from "node:http";
+ import type { LiveHandle, LiveHub } from "../../../live/index.ts";
+-import { viewerFromRequest } from "./auth-routes.ts";
++import { sessionIdFromRequest, viewerFromRequest } from "./auth-routes.ts";
+ import type { AuthContext } from "./auth-routes.ts";
+ 
+ const STREAM_PATH = "/v1/stream";
+@@ -49,7 +49,12 @@ export function routeStream(
+   let closed = false;
+   let unregister: () => void = () => undefined;
+   const keepalive = setInterval(() => {
+-    if (!closed && !res.writableEnded) res.write(": keepalive\n\n");
++    if (closed || res.writableEnded) return;
++    if (viewerFromRequest(auth, req) === null) {
++      cleanup();
++      return;
++    }
++    res.write(": keepalive\n\n");
+   }, KEEPALIVE_MS);
+   keepalive.unref();
+ 
+@@ -68,7 +73,9 @@ export function routeStream(
+     end: cleanup,
+   };
+ 
+-  unregister = live.register(viewer.user.id, handle);
++  const sessionId = sessionIdFromRequest(req);
++  unregister =
++    sessionId === null ? live.register(viewer.user.id, handle) : live.register(viewer.user.id, handle, sessionId);
+   req.on("close", cleanup);
+   res.on("close", cleanup);
+ }
+diff --git a/modules/board-http/lib/adapters/server.ts b/modules/board-http/lib/adapters/server.ts
+index dbbbb61..e934a37 100644
+--- a/modules/board-http/lib/adapters/server.ts
++++ b/modules/board-http/lib/adapters/server.ts
+@@ -51,7 +51,7 @@ async function respond(
+ ): Promise<void> {
+   const url = new URL(req.url ?? "/", "http://board");
+   if (isAuthPath(url.pathname)) {
+-    await routeAuth(auth, req, res, url);
++    await routeAuth(auth, req, res, url, live);
+     return;
+   }
+   if (isStreamPath(url.pathname)) {
+diff --git a/modules/board-http/tests/cards.test.ts b/modules/board-http/tests/cards.test.ts
+index de6e228..dfba5ad 100644
+--- a/modules/board-http/tests/cards.test.ts
++++ b/modules/board-http/tests/cards.test.ts
+@@ -211,6 +211,14 @@ describe("board cards HTTP", () => {
+     const bobList = await readJson(await requestJson("/v1/cards", { session: bobSession }));
+     expect(aliceList["cards"]).toHaveLength(1);
+     expect(charlieList["cards"]).toHaveLength(1);
++    const ownerList = await readJson(await requestJson("/v1/cards", { session: ownerSession }));
++    const ownerCards = ownerList["cards"];
++    if (!Array.isArray(ownerCards) || !isRecord(ownerCards[0])) throw new Error("expected owner card");
++    expect(ownerCards[0]["members"]).toEqual([
++      { id: "github:1", login: "owner" },
++      { id: "github:2", login: "alice" },
++      { id: "github:3", login: "charlie" },
++    ]);
+     expect(bobList["cards"]).toEqual([]);
+ 
+     const bobMove = await requestJson("/v1/cards/" + cardId + "/column", {
+diff --git a/modules/board-http/tests/web-e2e.test.ts b/modules/board-http/tests/web-e2e.test.ts
+index 8e910e4..e0a1e41 100644
+--- a/modules/board-http/tests/web-e2e.test.ts
++++ b/modules/board-http/tests/web-e2e.test.ts
+@@ -554,6 +554,7 @@ describe("board web UI E2E", () => {
+     await ownerPage.focusAndType("#new-card-title", "Card A");
+     await ownerPage.clickButtonByText("Create card");
+     await ownerPage.waitForText("Card A");
++    await ownerPage.waitFor("document.querySelector('#new-card-title') === null");
+ 
+     await ownerPage.clickButtonByText("New card");
+     await ownerPage.focusAndType("#new-card-title", "Card B");
+diff --git a/modules/cards/index.ts b/modules/cards/index.ts
+index 863d901..eae6d97 100644
+--- a/modules/cards/index.ts
++++ b/modules/cards/index.ts
+@@ -1,5 +1,14 @@
+ export { CARD_COLUMNS, isCardColumn, isCardId, isInviteToken } from "./lib/contract.ts";
+-export type { Card, CardColumn, CardId, CardInvite, CardStore, CardSummary, InviteToken } from "./lib/contract.ts";
++export type {
++  Card,
++  CardColumn,
++  CardId,
++  CardInvite,
++  CardMember,
++  CardStore,
++  CardSummary,
++  InviteToken,
++} from "./lib/contract.ts";
+ export { CardService } from "./lib/service.ts";
+ export type {
+   ArchiveCardOutcome,
+diff --git a/modules/cards/lib/adapters/sqlite-store.ts b/modules/cards/lib/adapters/sqlite-store.ts
+index 73c0a42..a4d7916 100644
+--- a/modules/cards/lib/adapters/sqlite-store.ts
++++ b/modules/cards/lib/adapters/sqlite-store.ts
+@@ -4,7 +4,16 @@ import { DatabaseSync } from "node:sqlite";
+ import { isUserId } from "../../../identities/index.ts";
+ import type { UserId } from "../../../identities/index.ts";
+ import { isCardColumn, isCardId, isInviteToken } from "../contract.ts";
+-import type { Card, CardColumn, CardId, CardInvite, CardStore, CardSummary, InviteToken } from "../contract.ts";
++import type {
++  Card,
++  CardColumn,
++  CardId,
++  CardInvite,
++  CardMember,
++  CardStore,
++  CardSummary,
++  InviteToken,
++} from "../contract.ts";
+ 
+ const BUSY_TIMEOUT_MS = 5000;
+ 
+@@ -98,6 +107,7 @@ export class SqliteCardStore implements CardStore {
+       column: card.column,
+       ownerId: card.ownerId,
+       memberIds: this.listMemberIds(card.id),
++      members: this.listMembers(card.id),
+       createdAt: card.createdAt,
+       updatedAt: card.updatedAt,
+     };
+@@ -139,6 +149,7 @@ export class SqliteCardStore implements CardStore {
+         column: card.column,
+         ownerId: card.ownerId,
+         memberIds: this.listMemberIds(card.id),
++        members: this.listMembers(card.id),
+         createdAt: card.createdAt,
+         updatedAt: card.updatedAt,
+       });
+@@ -168,6 +179,26 @@ export class SqliteCardStore implements CardStore {
+     return userIdsFromRows(rows);
+   }
+ 
++  listMembers(cardId: CardId): CardMember[] {
++    const usersTable = this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'").get();
++    if (usersTable === undefined) {
++      return this.listMemberIds(cardId).map((id) => ({ id, login: id }));
++    }
++    const rows = this.db
++      .prepare(
++        "SELECT m.user_id AS user_id, u.login AS login FROM card_members m LEFT JOIN users u ON u.id = m.user_id WHERE m.card_id = ? ORDER BY m.joined_at ASC, m.user_id ASC",
++      )
++      .all(cardId);
++    const members: CardMember[] = [];
++    for (const row of rows) {
++      const rawUser = textCol(row, "user_id");
++      if (!isUserId(rawUser)) throw new Error("stored member user_id is malformed");
++      const login = row["login"];
++      members.push({ id: rawUser, login: typeof login === "string" && login !== "" ? login : rawUser });
++    }
++    return members;
++  }
++
+   getActiveInvite(cardId: CardId): CardInvite | null {
+     const row = this.db
+       .prepare(
+diff --git a/modules/cards/lib/contract.ts b/modules/cards/lib/contract.ts
+index ccc3734..24d1243 100644
+--- a/modules/cards/lib/contract.ts
++++ b/modules/cards/lib/contract.ts
+@@ -31,12 +31,18 @@ export interface Card {
+   archivedAt: string | null;
+ }
+ 
++export interface CardMember {
++  id: UserId;
++  login: string;
++}
++
+ export interface CardSummary {
+   id: CardId;
+   title: string;
+   column: CardColumn;
+   ownerId: UserId;
+   memberIds: UserId[];
++  members: CardMember[];
+   createdAt: string;
+   updatedAt: string;
+ }
+@@ -55,6 +61,7 @@ export interface CardStore {
+   updateCardColumn(cardId: CardId, column: CardColumn, updatedAt: string): CardSummary | null;
+   isMember(cardId: CardId, userId: UserId): boolean;
+   listMemberIds(cardId: CardId): UserId[];
++  listMembers(cardId: CardId): CardMember[];
+   getActiveInvite(cardId: CardId): CardInvite | null;
+   createInvite(invite: CardInvite): void;
+   redeemInvite(token: InviteToken, userId: UserId, joinedAt: string): CardSummary | null;
+diff --git a/modules/cards/lib/service.ts b/modules/cards/lib/service.ts
+index 0855c14..2ae0454 100644
+--- a/modules/cards/lib/service.ts
++++ b/modules/cards/lib/service.ts
+@@ -47,6 +47,7 @@ export class CardService {
+       column: card.column,
+       ownerId: card.ownerId,
+       memberIds: this.store.listMemberIds(card.id),
++      members: this.store.listMembers(card.id),
+       createdAt: card.createdAt,
+       updatedAt: card.updatedAt,
+     };
+@@ -87,6 +88,7 @@ export class CardService {
+         column: card.column,
+         ownerId: card.ownerId,
+         memberIds: [viewer.user.id],
++        members: [{ id: viewer.user.id, login: viewer.user.login }],
+         createdAt: card.createdAt,
+         updatedAt: card.updatedAt,
+       },
+@@ -178,4 +180,8 @@ export class CardService {
+   listMemberIds(cardId: CardId): UserId[] {
+     return this.store.listMemberIds(cardId);
+   }
++
++  listMembers(cardId: CardId): { id: UserId; login: string }[] {
++    return this.store.listMembers(cardId);
++  }
+ }
+diff --git a/modules/cards/tests/cards.test.ts b/modules/cards/tests/cards.test.ts
+index e844e65..b4e0d6d 100644
+--- a/modules/cards/tests/cards.test.ts
++++ b/modules/cards/tests/cards.test.ts
+@@ -194,6 +194,8 @@ describe("CardService", () => {
+     if (!archived.ok) throw new Error("expected archive");
+     expect(archived.archivedAt).toBe(clock.now().toISOString());
+     expect(archived.removedUserIds).toEqual([ALICE.user.id]);
++    expect(service.listMemberIds(cardId)).toEqual([OWNER.user.id]);
++    expect(store.getActiveInvite(cardId)).toBeNull();
+ 
+     expect(service.listCards(OWNER)).toEqual([]);
+     expect(service.listCards(ALICE)).toEqual([]);
+diff --git a/modules/cards/web.ts b/modules/cards/web.ts
+index 084318b..0ca790f 100644
+--- a/modules/cards/web.ts
++++ b/modules/cards/web.ts
+@@ -25,12 +25,18 @@ export function isCardColumn(value: unknown): value is CardColumn {
+   return value === "todo" || value === "doing" || value === "done";
+ }
+ 
++export interface WebCardMember {
++  id: CardMemberId;
++  login: string;
++}
++
+ export interface WebCard {
+   id: WebCardId;
+   title: string;
+   column: CardColumn;
+   ownerId: CardMemberId;
+   memberIds: CardMemberId[];
++  members: WebCardMember[];
+   createdAt: string;
+   updatedAt: string;
+ }
+@@ -54,6 +60,18 @@ function parseMemberIds(raw: unknown): CardMemberId[] | null {
+   return parsed;
+ }
+ 
++function parseMembers(raw: unknown): WebCardMember[] | null {
++  if (!Array.isArray(raw)) return null;
++  const parsed: WebCardMember[] = [];
++  for (const item of raw) {
++    if (!isRecord(item) || !isCardMemberId(item["id"]) || typeof item["login"] !== "string" || item["login"] === "") {
++      return null;
++    }
++    parsed.push({ id: item["id"], login: item["login"] });
++  }
++  return parsed;
++}
++
+ export function parseWebCard(raw: unknown): WebCard | null {
+   if (!isRecord(raw)) return null;
+   const id = raw["id"];
+@@ -61,6 +79,7 @@ export function parseWebCard(raw: unknown): WebCard | null {
+   const column = raw["column"];
+   const ownerId = raw["ownerId"];
+   const memberIds = parseMemberIds(raw["memberIds"]);
++  const members = parseMembers(raw["members"]);
+   const createdAt = raw["createdAt"];
+   const updatedAt = raw["updatedAt"];
+   if (
+@@ -69,12 +88,13 @@ export function parseWebCard(raw: unknown): WebCard | null {
+     !isCardColumn(column) ||
+     !isCardMemberId(ownerId) ||
+     memberIds === null ||
++    members === null ||
+     typeof createdAt !== "string" ||
+     typeof updatedAt !== "string"
+   ) {
+     return null;
+   }
+-  return { id, title, column, ownerId, memberIds, createdAt, updatedAt };
++  return { id, title, column, ownerId, memberIds, members, createdAt, updatedAt };
+ }
+ 
+ export function parseCardsListResponse(raw: unknown): WebCard[] | null {
+diff --git a/modules/identities/lib/service.ts b/modules/identities/lib/service.ts
+index f303e9d..2f74b72 100644
+--- a/modules/identities/lib/service.ts
++++ b/modules/identities/lib/service.ts
+@@ -1,4 +1,3 @@
+-import { timingSafeEqual } from "node:crypto";
+ import type { Clock, Ids } from "../../platform/index.ts";
+ import { isSessionId, userIdFromGithub } from "./contract.ts";
+ import type { GitHubOAuthPort, IdentityStore, IdentityUser, SessionId, UserId } from "./contract.ts";
+@@ -35,9 +34,14 @@ export interface Viewer {
+ }
+ 
+ function sameText(a: string, b: string): boolean {
+-  const left = Buffer.from(a);
+-  const right = Buffer.from(b);
+-  return left.length === right.length && timingSafeEqual(left, right);
++  let diff = a.length ^ b.length;
++  const longest = Math.max(a.length, b.length);
++  for (let i = 0; i < longest; i += 1) {
++    const left = i < a.length ? a.charCodeAt(i) : 0;
++    const right = i < b.length ? b.charCodeAt(i) : 0;
++    diff |= left ^ right;
++  }
++  return diff === 0;
+ }
+ 
+ export class IdentityService {
+diff --git a/modules/live/lib/contract.ts b/modules/live/lib/contract.ts
+index 55ae20e..6580221 100644
+--- a/modules/live/lib/contract.ts
++++ b/modules/live/lib/contract.ts
+@@ -1,5 +1,5 @@
+ import type { CardId } from "../../cards/index.ts";
+-import type { UserId } from "../../identities/index.ts";
++import type { SessionId, UserId } from "../../identities/index.ts";
+ 
+ export type LiveFrameKind = "card_created" | "card_moved" | "message_created" | "card_removed";
+ 
+@@ -9,7 +9,8 @@ export interface LiveHandle {
+ }
+ 
+ export interface LiveHub {
+-  register(userId: UserId, handle: LiveHandle): () => void;
++  register(userId: UserId, handle: LiveHandle, sessionId?: SessionId): () => void;
++  closeSession(sessionId: SessionId): void;
+   broadcast(userIds: readonly UserId[], kind: LiveFrameKind, payload: unknown): void;
+   revokeCardAccess(cardId: CardId, removedUserIds: readonly UserId[]): void;
+   closeAll(): void;
+diff --git a/modules/live/lib/hub.ts b/modules/live/lib/hub.ts
+index f348c99..0b226d3 100644
+--- a/modules/live/lib/hub.ts
++++ b/modules/live/lib/hub.ts
+@@ -1,5 +1,5 @@
+ import type { CardId } from "../../cards/index.ts";
+-import type { UserId } from "../../identities/index.ts";
++import type { SessionId, UserId } from "../../identities/index.ts";
+ import type { LiveFrameKind, LiveHandle, LiveHub } from "./contract.ts";
+ 
+ export function formatSseFrame(kind: LiveFrameKind, payload: unknown): string {
+@@ -23,24 +23,63 @@ function safeEnd(handle: LiveHandle): void {
+   }
+ }
+ 
++interface HandleEntry {
++  userId: UserId;
++  sessionId: SessionId | null;
++}
++
+ export class InMemoryLiveHub implements LiveHub {
+   private readonly handlesByUser = new Map<UserId, Set<LiveHandle>>();
++  private readonly handlesBySession = new Map<SessionId, Set<LiveHandle>>();
++  private readonly entryByHandle = new Map<LiveHandle, HandleEntry>();
++
++  private remove(handle: LiveHandle): void {
++    const entry = this.entryByHandle.get(handle);
++    if (entry === undefined) return;
++    this.entryByHandle.delete(handle);
++    const byUser = this.handlesByUser.get(entry.userId);
++    if (byUser !== undefined) {
++      byUser.delete(handle);
++      if (byUser.size === 0) this.handlesByUser.delete(entry.userId);
++    }
++    if (entry.sessionId !== null) {
++      const bySession = this.handlesBySession.get(entry.sessionId);
++      if (bySession !== undefined) {
++        bySession.delete(handle);
++        if (bySession.size === 0) this.handlesBySession.delete(entry.sessionId);
++      }
++    }
++  }
+ 
+-  register(userId: UserId, handle: LiveHandle): () => void {
++  register(userId: UserId, handle: LiveHandle, sessionId?: SessionId): () => void {
++    this.entryByHandle.set(handle, { userId, sessionId: sessionId ?? null });
+     let handles = this.handlesByUser.get(userId);
+     if (handles === undefined) {
+       handles = new Set<LiveHandle>();
+       this.handlesByUser.set(userId, handles);
+     }
+     handles.add(handle);
++    if (sessionId !== undefined) {
++      let bySession = this.handlesBySession.get(sessionId);
++      if (bySession === undefined) {
++        bySession = new Set<LiveHandle>();
++        this.handlesBySession.set(sessionId, bySession);
++      }
++      bySession.add(handle);
++    }
+     return () => {
+-      const current = this.handlesByUser.get(userId);
+-      if (current === undefined) return;
+-      current.delete(handle);
+-      if (current.size === 0) this.handlesByUser.delete(userId);
++      this.remove(handle);
+     };
+   }
+ 
++  closeSession(sessionId: SessionId): void {
++    const handles = this.handlesBySession.get(sessionId);
++    if (handles === undefined) return;
++    const toEnd = [...handles];
++    for (const handle of toEnd) this.remove(handle);
++    for (const handle of toEnd) safeEnd(handle);
++  }
++
+   broadcast(userIds: readonly UserId[], kind: LiveFrameKind, payload: unknown): void {
+     const frame = formatSseFrame(kind, payload);
+     const recipients = new Set<UserId>(userIds);
+@@ -49,11 +88,10 @@ export class InMemoryLiveHub implements LiveHub {
+       if (handles === undefined) continue;
+       for (const handle of [...handles]) {
+         if (!safeWrite(handle, frame)) {
+-          handles.delete(handle);
++          this.remove(handle);
+           safeEnd(handle);
+         }
+       }
+-      if (handles.size === 0) this.handlesByUser.delete(userId);
+     }
+   }
+ 
+@@ -63,8 +101,9 @@ export class InMemoryLiveHub implements LiveHub {
+     for (const userId of recipients) {
+       const handles = this.handlesByUser.get(userId);
+       if (handles === undefined) continue;
+-      this.handlesByUser.delete(userId);
+-      for (const handle of handles) {
++      const toEnd = [...handles];
++      for (const handle of toEnd) this.remove(handle);
++      for (const handle of toEnd) {
+         safeWrite(handle, frame);
+         safeEnd(handle);
+       }
+@@ -72,11 +111,10 @@ export class InMemoryLiveHub implements LiveHub {
+   }
+ 
+   closeAll(): void {
+-    const allHandles: LiveHandle[] = [];
+-    for (const handles of this.handlesByUser.values()) {
+-      for (const handle of handles) allHandles.push(handle);
+-    }
++    const allHandles = [...this.entryByHandle.keys()];
+     this.handlesByUser.clear();
++    this.handlesBySession.clear();
++    this.entryByHandle.clear();
+     for (const handle of allHandles) safeEnd(handle);
+   }
+ 
+diff --git a/modules/live/tests/live.test.ts b/modules/live/tests/live.test.ts
+index f4ae9d9..f5d6dd2 100644
+--- a/modules/live/tests/live.test.ts
++++ b/modules/live/tests/live.test.ts
+@@ -1,7 +1,8 @@
+ import { describe, expect, it } from "vitest";
+ import { isCardId } from "../../cards/index.ts";
+ import type { CardId } from "../../cards/index.ts";
+-import { userIdFromGithub } from "../../identities/index.ts";
++import { isSessionId, userIdFromGithub } from "../../identities/index.ts";
++import type { SessionId } from "../../identities/index.ts";
+ import { formatSseFrame, InMemoryLiveHub } from "../index.ts";
+ import type { LiveHandle } from "../index.ts";
+ 
+@@ -71,4 +72,28 @@ describe("live hub", () => {
+     expect(bobHandle.ended).toBe(true);
+     expect(hub.connectionCount()).toBe(0);
+   });
++
++  function requireSessionId(raw: string): SessionId {
++    if (!isSessionId(raw)) throw new Error("bad session id");
++    return raw;
++  }
++
++  it("closeSession ends only that session's handles", () => {
++    const hub = new InMemoryLiveHub();
++    const aliceId = userIdFromGithub(2);
++    const first = new SpyHandle();
++    const secondSession = new SpyHandle();
++    const noSession = new SpyHandle();
++    hub.register(aliceId, first, requireSessionId("sessiontoken00000001"));
++    hub.register(aliceId, secondSession, requireSessionId("sessiontoken00000002"));
++    hub.register(aliceId, noSession);
++    hub.closeSession(requireSessionId("sessiontoken00000001"));
++    expect(first.ended).toBe(true);
++    expect(secondSession.ended).toBe(false);
++    expect(noSession.ended).toBe(false);
++    expect(hub.connectionCount(aliceId)).toBe(2);
++    hub.broadcast([aliceId], "message_created", { message: { seq: 1 } });
++    expect(first.chunks).toEqual([]);
++    expect(secondSession.chunks).toHaveLength(1);
++  });
+ });
+diff --git a/sim/doubles/sim-board-stores.ts b/sim/doubles/sim-board-stores.ts
+index a028a7b..5857cdf 100644
+--- a/sim/doubles/sim-board-stores.ts
++++ b/sim/doubles/sim-board-stores.ts
+@@ -77,6 +77,8 @@ export class SimOAuthPort implements GitHubOAuthPort {
+ }
+ 
+ export class SimCardStore implements CardStore {
++  constructor(private readonly loginOf?: (userId: UserId) => string | null) {}
++
+   private readonly cards = new Map<CardId, Card>();
+   private readonly membersByCard = new Map<CardId, Set<UserId>>();
+   private readonly invites: CardInvite[] = [];
+@@ -88,6 +90,7 @@ export class SimCardStore implements CardStore {
+       column: card.column,
+       ownerId: card.ownerId,
+       memberIds: this.listMemberIds(card.id),
++      members: this.listMembers(card.id),
+       createdAt: card.createdAt,
+       updatedAt: card.updatedAt,
+     };
+@@ -139,6 +142,10 @@ export class SimCardStore implements CardStore {
+     return members === undefined ? [] : [...members];
+   }
+ 
++  listMembers(cardId: CardId): { id: UserId; login: string }[] {
++    return this.listMemberIds(cardId).map((id) => ({ id, login: this.loginOf?.(id) ?? id }));
++  }
++
+   getActiveInvite(cardId: CardId): CardInvite | null {
+     for (let i = this.invites.length - 1; i >= 0; i -= 1) {
+       const invite = this.invites[i];
+diff --git a/sim/runner/board-runner.ts b/sim/runner/board-runner.ts
+index 658118d..a948b37 100644
+--- a/sim/runner/board-runner.ts
++++ b/sim/runner/board-runner.ts
+@@ -195,6 +195,7 @@ function enabledActions(
+   profile: number,
+   stepIndex: number,
+   aliceDroppedRecently: boolean,
++  restartPendingCatchUp = false,
+ ): BoardModelAction[] {
+   const list: BoardModelAction[] = [];
+   if (state.cardState === "none") list.push("ownerCreateCard");
+@@ -217,7 +218,13 @@ function enabledActions(
+ 
+   const weighted: BoardModelAction[] = [];
+   for (const action of list) {
+-    const copies = actionWeight(action, state, profile, stepIndex, aliceDroppedRecently);
++    let copies = actionWeight(action, state, profile, stepIndex, aliceDroppedRecently);
++    if (restartPendingCatchUp) {
++      if (action === "aliceOpenStream") copies = 0;
++      else if (action === "aliceCatchUp") copies = 20;
++      else if (action === "ownerPostMessage") copies = 20;
++      else copies = Math.min(copies, 1);
++    }
+     for (let i = 0; i < copies; i += 1) weighted.push(action);
+   }
+   return weighted;
+@@ -244,7 +251,7 @@ export async function runBoardSeed(seed: number): Promise<BoardSeedRun> {
+   const charlie = await signInActor(identityService, "code-charlie");
+   const stranger = await signInActor(identityService, "code-stranger");
+ 
+-  const cardStore = new SimCardStore();
++  const cardStore = new SimCardStore((userId) => identityStore.getUser(userId)?.login ?? null);
+   const chatStore = new SimChatStore();
+   const cardService = new CardService({ store: cardStore, clock, ids });
+   const chatService = new ChatService({ store: chatStore, cards: cardStore, clock, ids });
+@@ -648,6 +655,7 @@ export async function runBoardSeed(seed: number): Promise<BoardSeedRun> {
+     const profileWantsRestart =
+       profile === 5 &&
+       current.cardState === "active" &&
++      current.msgSeq < 2 &&
+       !current.charlieStream &&
+       ((current.aliceStream && !restartPendingCatchUp) ||
+         (!current.inviteActive && !current.aliceMember && aliceToken !== null && !restartPendingRevokedCheck));
+@@ -665,7 +673,7 @@ export async function runBoardSeed(seed: number): Promise<BoardSeedRun> {
+       runDuplicateRedeemProbe(stepIndex);
+     }
+ 
+-    const candidates = enabledActions(projectState(), profile, stepIndex, aliceDroppedRecently);
++    const candidates = enabledActions(projectState(), profile, stepIndex, aliceDroppedRecently, restartPendingCatchUp);
+     if (candidates.length === 0) break;
+     const chosen = rng.pick(candidates);
+     stepIndex += 1;
+diff --git a/src/app.tsx b/src/app.tsx
+index b0073df..4457bee 100644
+--- a/src/app.tsx
++++ b/src/app.tsx
+@@ -25,7 +25,6 @@ import {
+   closeCardSharingInList,
+   ensureCardMember,
+   extractInviteTokenFromPath,
+-  lastSeqOf,
+   mergeChatEntries,
+   moveCardInList,
+   removeCardFromList,
+@@ -60,8 +59,6 @@ export function App(): React.JSX.Element {
+ 
+   const openCardIdRef = useRef<WebCardId | null>(null);
+   openCardIdRef.current = openCardId;
+-  const entriesByCardRef = useRef<Record<string, WebChatEntry[]>>({});
+-  entriesByCardRef.current = entriesByCard;
+ 
+   const loadBoardCards = useCallback(async (): Promise<void> => {
+     const outcome = await fetchCards();
+@@ -169,7 +166,7 @@ export function App(): React.JSX.Element {
+         if (isWebCardId(parsedEntry.cardId) && isCardMemberId(parsedEntry.authorId)) {
+           const entryCardId = parsedEntry.cardId;
+           const entryMemberId = parsedEntry.authorId;
+-          setCards((prev) => ensureCardMember(prev, entryCardId, entryMemberId));
++          setCards((prev) => ensureCardMember(prev, entryCardId, entryMemberId, parsedEntry.authorLogin));
+         }
+         return;
+       }
+@@ -195,24 +192,13 @@ export function App(): React.JSX.Element {
+   useEffect(() => {
+     if (session.kind !== "board") return;
+     const source = new EventSource("/v1/stream");
+-    let openedOnce = false;
+-    let needsCatchUp = false;
+ 
+     source.onopen = () => {
+-      if (openedOnce && needsCatchUp) {
+-        needsCatchUp = false;
+-        void loadBoardCards();
+-        const activeId = openCardIdRef.current;
+-        if (activeId !== null) {
+-          const afterSeq = lastSeqOf(entriesByCardRef.current[activeId] ?? []);
+-          void loadCardChat(activeId, afterSeq);
+-        }
++      void loadBoardCards();
++      const activeId = openCardIdRef.current;
++      if (activeId !== null) {
++        void loadCardChat(activeId, 0);
+       }
+-      openedOnce = true;
+-    };
+-
+-    source.onerror = () => {
+-      if (openedOnce) needsCatchUp = true;
+     };
+ 
+     const listeners: Array<{ kind: WebLiveFrameKind; fn: (domEvt: Event) => void }> = LIVE_FRAME_KINDS.map((kind) => {
+@@ -234,8 +220,7 @@ export function App(): React.JSX.Element {
+   function openChatForCard(cardId: WebCardId): void {
+     setBoardNotice(null);
+     setOpenCardId(cardId);
+-    const existing = entriesByCard[cardId] ?? [];
+-    void loadCardChat(cardId, existing.length > 0 ? lastSeqOf(existing) : 0);
++    void loadCardChat(cardId, 0);
+     if (session.kind === "board" && session.user.isOwner) {
+       void loadBoardCards();
+     }
+diff --git a/src/components/card-item.tsx b/src/components/card-item.tsx
+index ed9aaa9..d2a5e6c 100644
+--- a/src/components/card-item.tsx
++++ b/src/components/card-item.tsx
+@@ -156,7 +156,8 @@ export function CardItem({
+                 <li className="text-xs text-muted-foreground">Only you</li>
+               ) : (
+                 nonOwnerMembers.map((memberId) => {
+-                  const display = loginByUserId[memberId] ?? memberId;
++                  const display =
++                    card.members.find((member) => member.id === memberId)?.login ?? loginByUserId[memberId] ?? memberId;
+                   return (
+                     <li
+                       key={memberId}
+diff --git a/src/lib/board-state.ts b/src/lib/board-state.ts
+index 5ea1233..d2fa804 100644
+--- a/src/lib/board-state.ts
++++ b/src/lib/board-state.ts
+@@ -59,10 +59,27 @@ export function removeCardFromList(cards: readonly WebCard[], cardId: WebCardId)
+   return cards.filter((card) => card.id !== cardId);
+ }
+ 
+-export function ensureCardMember(cards: readonly WebCard[], cardId: WebCardId, memberId: CardMemberId): WebCard[] {
++export function ensureCardMember(
++  cards: readonly WebCard[],
++  cardId: WebCardId,
++  memberId: CardMemberId,
++  login?: string,
++): WebCard[] {
+   return cards.map((card) => {
+-    if (card.id !== cardId || card.memberIds.includes(memberId)) return card;
+-    return { ...card, memberIds: [...card.memberIds, memberId] };
++    if (card.id !== cardId) return card;
++    const known = card.members.find((member) => member.id === memberId);
++    if (known !== undefined) {
++      if (login === undefined || known.login === login) return card;
++      return {
++        ...card,
++        members: card.members.map((member) => (member.id === memberId ? { ...member, login } : member)),
++      };
++    }
++    return {
++      ...card,
++      memberIds: card.memberIds.includes(memberId) ? card.memberIds : [...card.memberIds, memberId],
++      members: [...card.members, { id: memberId, login: login ?? memberId }],
++    };
+   });
+ }
+ 
+@@ -73,14 +90,22 @@ export function removeCardMemberFromList(
+ ): WebCard[] {
+   return cards.map((card) => {
+     if (card.id !== cardId) return card;
+-    return { ...card, memberIds: card.memberIds.filter((id) => id !== memberId) };
++    return {
++      ...card,
++      memberIds: card.memberIds.filter((id) => id !== memberId),
++      members: card.members.filter((member) => member.id !== memberId),
++    };
+   });
+ }
+ 
+ export function closeCardSharingInList(cards: readonly WebCard[], cardId: WebCardId): WebCard[] {
+   return cards.map((card) => {
+     if (card.id !== cardId) return card;
+-    return { ...card, memberIds: card.memberIds.filter((id) => id === card.ownerId) };
++    return {
++      ...card,
++      memberIds: card.memberIds.filter((id) => id === card.ownerId),
++      members: card.members.filter((member) => member.id === card.ownerId),
++    };
+   });
+ }
+ 

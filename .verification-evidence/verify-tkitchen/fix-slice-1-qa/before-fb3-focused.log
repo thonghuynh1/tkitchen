@@ -1,0 +1,13 @@
+Preparing worktree (detached HEAD f0d0db5)
+HEAD is now at f0d0db5 fix(prototype): make the work-dag prototype pass verify
+BASELINE focused guard tests pass
+CAUGHT inv001-route.patch
+ FAIL  modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks
+CAUGHT inv002-sqlite.patch
+ FAIL  modules/board-http/tests/cards.test.ts > board cards HTTP > removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin
+AssertionError: expected 200 to be 410 // Object.is equality
+ FAIL  modules/cards/tests/cards.test.ts > CardService > revokes active invite on member removal, refuses removing owner, and mints fresh token
+AssertionError: expected { ok: true, card: { ΓÇª(7) } } to deeply equal { ok: false, reason: 'gone' }
+MISSED inv004-sqlite.patch
+BASELINE DST_SEEDS=50 fails on unbroken code
+{"id":"b36812a8-f4d0-4bf9-aa24-60237bc6145c","exitCode":1}

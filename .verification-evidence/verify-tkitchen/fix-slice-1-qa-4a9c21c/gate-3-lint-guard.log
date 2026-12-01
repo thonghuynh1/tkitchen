@@ -1,0 +1,7 @@
+Γ£ô passed (replayed) ΓÇö recorded at 4a9c21cba82bdc7242ce085fcfea9f050c4fa5bc 2026-12-01T11:06:51.738Z, 1359 ms, exit 0
+
+> tkitchen@0.1.0 lint:guard
+> node scripts/lint-config-guard.ts
+
+Lint config guard holds since afb1c9c: no unapproved loosening.
+{"id":"2572be63-7838-48c1-8151-0486ba2b788a","exitCode":0}

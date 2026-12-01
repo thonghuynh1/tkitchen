@@ -1,0 +1,32 @@
+it("expiry closes both streams on an old session but leaves the same user's newer session open", async () => {
+  const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+  const oldSession = await signIn("alice");
+  const older1 = await openSse(oldSession);
+  const older2 = await openSse(oldSession);
+  try {
+    await delay(700);
+    const newSession = await signIn("alice");
+    expect(newSession).not.toBe(oldSession);
+    const newer = await openSse(newSession);
+    try {
+      expect(liveHub.connectionCount()).toBe(3);
+      const next = await Promise.race([
+        Promise.all([older1.nextFrame(), older2.nextFrame()]),
+        delay(1200).then(() => "old streams did not close"),
+      ]);
+      const handlesAfterExpiry = liveHub.connectionCount();
+      const newStatus = (await requestJson("/v1/me", { session: newSession })).status;
+      const oldStatus = (await requestJson("/v1/me", { session: oldSession })).status;
+      console.log(JSON.stringify({ oldStreams: next, handlesAfterExpiry, oldStatus, newStatus }));
+      expect(next).toEqual([null, null]);
+      expect(handlesAfterExpiry).toBe(1);
+      expect(oldStatus).toBe(401);
+      expect(newStatus).toBe(200);
+    } finally {
+      await newer.close();
+    }
+  } finally {
+    await older1.close();
+    await older2.close();
+  }
+});

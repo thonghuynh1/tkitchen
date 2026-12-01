@@ -1,0 +1,36 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa
+
+(node:72152) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | after-expiry.probe.test.ts > session expiry closes the board SSE stream without waiting for the next keepalive
+{"meStatus":401,"transport":"still open","openHandles":1}
+
+ Γ¥» after-expiry.probe.test.ts (1 test | 1 failed) 421ms
+   ├ù session expiry closes the board SSE stream without waiting for the next keepalive 419ms
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  after-expiry.probe.test.ts > session expiry closes the board SSE stream without waiting for the next keepalive
+AssertionError: expected 'still open' to be 'closed' // Object.is equality
+
+Expected: "closed"
+Received: "still open"
+
+ Γ¥» after-expiry.probe.test.ts:280:17
+    278|     console.log(JSON.stringify({ meStatus: me.status, transport: end, ΓÇª
+    279|     expect(me.status).toBe(401);
+    280|     expect(end).toBe("closed");
+       |                 ^
+    281|   } finally {
+    282|     await stream.close();
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  11:46:01
+   Duration  888ms (tests 62%, transform 23%, import 14%, worker 1%)
+
+{"id":"7feae318-110c-454f-b2f9-67776c1b5707","exitCode":1}

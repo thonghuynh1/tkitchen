@@ -1,0 +1,15 @@
+Preparing worktree (detached HEAD 1509b84)
+HEAD is now at 1509b84 fix(board): close live streams when the session expires
+BASELINE focused guard tests pass
+CAUGHT inv001-route.patch
+ FAIL  modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks
+CAUGHT inv002-sqlite.patch
+ FAIL  modules/board-http/tests/cards.test.ts > board cards HTTP > removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin
+AssertionError: expected 200 to be 410 // Object.is equality
+ FAIL  modules/cards/tests/cards.test.ts > CardService > revokes active invite on member removal, refuses removing owner, and mints fresh token
+AssertionError: expected { ok: true, card: { ΓÇª(8) } } to deeply equal { ok: false, reason: 'gone' }
+CAUGHT inv004-sqlite.patch
+ FAIL  modules/cards/tests/cards.test.ts > CardService > closes sharing, soft-deletes while keeping the SQLite row, and persists across restarts
+AssertionError: expected [ 'github:1', 'github:2' ] to deeply equal [ 'github:1' ]
+BASELINE DST_SEEDS=50 passes
+{"id":"975e2560-4024-4f49-b933-84b276901260","exitCode":0}

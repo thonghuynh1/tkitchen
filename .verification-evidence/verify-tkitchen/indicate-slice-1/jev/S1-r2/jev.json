@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-01T07:37:00.421Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "With `tkitchen board --public-url https://board.example.test` and owner id 42: the owner (github:42) signs in and is recognised as owner and can create cards and list them; a signed-in stranger bob (github:99) is not owner, gets 403 on POST /v1/cards with no card row written, and sees an empty board.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.75,
+      "distribution": {
+        "supports": 0.81,
+        "contradicts": 0.03,
+        "insufficient": 0.13,
+        "confounded": 0.03
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.76
+    },
+    "proof_clarity": {
+      "score": 3.36,
+      "confidence": 0.46
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "evidence_relation confidence 0.75 < 0.8."
+    ],
+    "final_verdict": "INCONCLUSIVE",
+    "rule": "3_low_confidence"
+  },
+  "usage": {
+    "input_tokens": 8148,
+    "output_tokens": 88
+  },
+  "offline": false
+}

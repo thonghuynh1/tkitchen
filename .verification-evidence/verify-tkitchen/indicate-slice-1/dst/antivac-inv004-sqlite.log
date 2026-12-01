@@ -1,0 +1,39 @@
+$ python C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/indicate-slice-1/dst/mutate-extra.py inv004-sqlite
+Applied inv004-sqlite
+MUTATE_EXIT_CODE=0
+$ git diff --binary > mutation.patch
+DIFF_EXIT_CODE=0
+$ DST_SEEDS=50 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen-wt-antivac
+
+board DST: seeds=50 steps=662 violations=0 coverage={"sseDropCatchUp":1,"duplicateAndConcurrentRedeem":18,"removeVsPost":18,"closeSharingVsStaleRedeem":106,"archiveWithMultipleStreams":9,"serverRestartCatchUp":0,"serverRestartRevokedInvite":17}
+ ❯ sim/board.sim.ts (2 tests | 1 failed) 51ms
+   ❯ board DST (2)
+     × board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules 46ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sim/board.sim.ts > board DST > board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules
+AssertionError: expected 0 to be greater than 0
+ ❯ sim/board.sim.ts:43:51
+     41|       expect(batch.coverage.closeSharingVsStaleRedeem).toBeGreaterThan…
+     42|       expect(batch.coverage.archiveWithMultipleStreams).toBeGreaterTha…
+     43|       expect(batch.coverage.serverRestartCatchUp).toBeGreaterThan(0);
+       |                                                   ^
+     44|       expect(batch.coverage.serverRestartRevokedInvite).toBeGreaterTha…
+     45|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  08:25:30
+   Duration  775ms (transform 50%, import 29%, tests 15%, worker 6%)
+
+TEST_EXIT_CODE=1
+$ git checkout -- .
+RESET_EXIT_CODE=0
+$ git status --short
+STATUS_EXIT_CODE=0

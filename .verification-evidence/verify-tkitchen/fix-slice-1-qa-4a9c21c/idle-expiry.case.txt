@@ -1,0 +1,19 @@
+it("an idle SSE stream closes when its one-second session expires", async () => {
+  const session = await signIn("alice");
+  const stream = await openSse(session);
+  const openedAt = Date.now();
+  const deadline = (ms: number) => new Promise<string>((resolve) => setTimeout(() => resolve("still open"), ms));
+  const end = stream.nextFrame().then((frame) => frame === null ? "closed" : "frame");
+  try {
+    const idleResult = await Promise.race([end, deadline(1500)]);
+    const idleMs = Date.now() - openedAt;
+    const handlesBeforeRequest = liveHub.connectionCount();
+    const me = await requestJson("/v1/me", { session });
+    const afterRequest = await Promise.race([end, deadline(300)]);
+    console.log(JSON.stringify({ ttlMs: 1000, idleMs, idleResult, handlesBeforeRequest, meStatus: me.status, afterRequest }));
+    expect(me.status).toBe(401);
+    expect(idleResult).toBe("closed");
+  } finally {
+    await stream.close();
+  }
+});

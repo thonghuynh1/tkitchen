@@ -13,41 +13,48 @@ Spec: `.scratch/waiter-board/map.md`, `.scratch/waiter-board/wayfinder/01-board-
 
 The host owner runs `tkitchen board` (with `--public-url https://board.<domain>` behind a Cloudflare Named Tunnel on a personal machine, or localhost-only on a work laptop). Friends sign in with GitHub via an invite link, see only the cards they belong to, chat live, and lose access immediately when removed or when the owner closes sharing.
 
+## The GitHub stand-in
+
+Automated drives run the real CLI with `node --import scripts/fake-github-fetch.mjs`. It answers only GitHub's token and user URLs at the `fetch` boundary: the OAuth `code` is the person's key in `FAKE_GITHUB_USERS` (`{"owner":[42,"owner"],"alice":[2,"alice"]}`), and every call is logged to `FAKE_GITHUB_LOG`. Everything else (HTTP, SSE, SQLite, the built page) is the real product.
+
 ## Drive scenarios
 
-### 1. GitHub sign-in, host owner, and `--public-url` (`planned`)
+### 1–3 and restart: the CLI journey (`executable`)
 
-- Start `tkitchen board --port 0 --public-url https://board.example.test` with an injected test OAuth provider and `ownerGithubId`.
-- Confirm OAuth callback URL and invite links use `https://board.example.test`, `Secure` cookie is set, owner sees `GET /v1/me` as owner, and signed-in stranger receives `403` on `POST /v1/cards`.
+```bash
+node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs [runDir]
+```
 
-### 2. Cards, multi-use invites, individual kick, Close sharing, and soft-delete (`planned`)
+Starts `tkitchen board --port 0 --public-url https://board.example.test/` in an isolated `TKITCHEN_HOME`, then drives four people (owner 42, alice 2, charlie 3, stranger bob 99) over HTTP and SSE and reads `board.db` read-only. Prints `PASS`/`FAIL` per check and a `SUMMARY`; exit 1 on any FAIL. Evidence: `transcript.log` (every request, response, cookie and SSE frame), `checks.log`, `board.log`, `fake-github.log`.
 
-- Owner creates Card 1 and generates invite token `T1`; Alice and Charlie redeem `T1` and see Card 1 on `GET /v1/cards`.
-- Owner removes Alice: Alice receives `403` on Card 1, `T1` returns `410` on replay, Charlie remains a member.
-- Owner clicks Close sharing: Charlie is removed and receives `403`; owner generates fresh `T2` and Alice/Charlie can join again.
-- Owner soft-deletes Card 1 (`DELETE /v1/cards/:id`): `archived_at` is set in `board.db`, card disappears from all board/chat queries (`404`), and `T2` returns `410`.
+- **S1 sign-in and host owner**: page and script asset served; `/v1/me` 401 unauthenticated; authorize redirect, code exchange and cookies derive from `--public-url` (`Secure`, `HttpOnly`, `SameSite=Lax`); CSRF state mismatch 400 with no session row; `returnTo=//evil.test` → `/`; owner `isOwner: true`, bob `false`, bob 403 on create with no row, bob sees `[]`; logout → 401.
+- **S2 cards and invites**: multi-use link (same token until revoked, idempotent re-redeem); member move; stranger 403; member cannot invite/remove/close/delete; owner cannot be removed (400); removal revokes the link (410 on replay) and keeps Charlie; fresh token differs; Close sharing removes all non-owners and revokes; soft-delete keeps the row with `archived_at`, removes every non-owner member row, revokes every invite, and 404/410 on all routes.
+- **S3 live chat**: `card_created`/`card_moved`/`message_created` live to members only; 1-level threads (reply-to-reply flattens); unknown `parentId` 400 with nothing written; `@waiter` rule (`@Waiter,` and `@waiter:` true; email, inline code, `@waiters`, fenced code false); `?after=<seq>` returns exactly the missed messages; removal, Close sharing and archive each send `card_removed` and end the stream before the HTTP response; post-removal messages never reach the removed person (SSE or catch-up); owner's stream survives archive.
+- **Restart**: messages, flags, sessions and revoked invites survive a board restart; `kitchen.db` never created.
 
-### 3. Live SSE chat, 1-level threads, instant stream revocation, and `@waiter` placeholder (`planned`)
+### 4. Deterministic simulation and model conformance (`executable`)
 
-- Owner and Alice open `GET /v1/stream` and chat on Card 1; replying to a reply attaches to the parent message.
-- Posting `"hey @Waiter, check this"` sets `mentionsWaiter: true`; `"alice@waiter.io \`@waiter\`"`sets`mentionsWaiter: false`; `kitchen.db` receives zero Triggers.
-- Disconnect Alice's SSE stream while Owner posts a message; reconnect and call `GET /v1/cards/:id/messages?after=<lastSeq>` to verify zero missed messages.
-- Remove Alice while her SSE stream is open: server writes `card_removed` and closes her SSE stream immediately; subsequent messages never reach Alice.
+- `DST_SEEDS=2000 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts` holds `INV-001`..`INV-004` and `PRG-001`.
+- `DST_SEED=<n> DST_TRACE_OUT=<file> npx vitest run --config vitest.sim.config.ts sim/board.sim.ts`, then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace <file>` exits 0.
+- Limit: the DST drives in-memory doubles and calls hub revocation itself, so it does not exercise SQLite or HTTP route wiring. Product guard breaks are checked by `.scratch/waiter-board/evidence/slice-1-probes/gate-catches-guard-breaks.sh`.
 
-### 4. Deterministic simulation and model conformance (`planned`)
+### 5. Board web UI, two browsers (`executable`, Playwright MCP)
 
-- Run `DST_SEEDS=200 npm run test:sim` (board DST suite) and verify `INV-001`..`INV-004` and `PRG-001` hold at every step across fault schedules.
-- Export `DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace.jsonl` and confirm `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace .scratch/waiter-board/model/dst-trace.jsonl` exits 0.
+Start the board for a browser: `TKITCHEN_HOME=<world>/home TKITCHEN_GITHUB_CLIENT_ID=verify-client TKITCHEN_GITHUB_CLIENT_SECRET=verify-secret TKITCHEN_BOARD_OWNER_GITHUB_ID=42 FAKE_GITHUB_USERS='{"owner":[42,"owner"],"alice":[2,"alice"]}' node --import file:///<repo>/.verification-skills/verify-tkitchen/scripts/fake-github-fetch.mjs modules/cli/lib/adapters/main.ts board --port 47831`.
 
-### 5. Board web UI end-to-end (`planned`)
+Use persona `browser_*` for the owner and `persona2_browser_*` for Alice. Sign-in: click the `Sign in with GitHub` link (an invite link redirects by itself), read `state` from the GitHub URL the browser lands on (decode it twice), then navigate to `/v1/auth/github/callback?code=<owner|alice>&state=<state>`. Targets: `role=button[name='New card']`, `#new-card-title`, `role=button[name='Copy invite link']`, `[data-testid^="invite-url-"]`, `textarea[aria-label='Chat composer']` (type `@` with `slowly: true`, then Tab or Enter picks `@waiter`; a non-slow `type` replaces the draft), `button[aria-label='Open chat for <title>']`, `[data-testid='member-github:2'] button`, `role=button[name='Close sharing']`, `role=button[name='Delete card']` then `Confirm delete`.
 
-- Build `dist/web` (`npm run build:web`) and drive two browser sessions (owner + invitee) against a local board with injected test OAuth: sign in, invite by link, move card across columns, chat live with `@` mention picker, remove invitee and observe card vanish + chat close immediately.
+Check, without reloading: Alice's board after joining (no owner controls, chat open); the picker; live messages both ways and the indented reply; a live column move; removal, Close sharing and delete each drop the card from Alice's board with "This card was removed from your board and its chat has closed."; the old link shows "This invite link is no longer valid"; a fresh link lets her rejoin.
 
-### 6. Live GitHub OAuth + Cloudflare Named Tunnel smoke (`planned`, HITL)
+Also checked by `npx vitest run modules/board-http/tests/web-e2e.test.ts` (headless Chromium, injected OAuth port).
+
+### 6. Live GitHub OAuth + Cloudflare Named Tunnel smoke (`HITL`, issue 06)
 
 - On the home PC behind `https://board.<domain>`, two real GitHub users sign in, join via invite link, chat live, and verify instant removal / Close sharing.
 
 ## Gotchas
 
 - `board.db` lives beside `kitchen.db` under `TKITCHEN_HOME`; verify `kitchen.db` is never modified by board operations.
-- Automated drives inject a fake `GitHubOAuthPort` so tests never hit live GitHub; real GitHub OAuth + Cloudflare Tunnel is covered by the HITL smoke.
+- The board refuses to start without `dist/web`: run `npm run build:web` first.
+- On this Windows checkout `core.autocrlf=true` writes CRLF into the working tree and `npm run format:check` flags every file changed since Base. Run the gate in an LF worktree (`git -c core.autocrlf=false worktree add --detach <dir> HEAD` plus a junction to `node_modules`).
+- `board.sh` needs `curl`; on a machine where group policy blocks `curl.exe`, the journey's S1 page/asset check covers the same ground.

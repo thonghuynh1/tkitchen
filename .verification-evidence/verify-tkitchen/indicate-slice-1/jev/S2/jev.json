@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-01T07:36:38.015Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "With one multi-use invite link T1, Alice and Charlie join; when the owner removes Alice she loses access at once and T1 returns 410 on replay while Charlie stays; Close sharing kicks Charlie (and everyone non-owner) and revokes the invite; a fresh link T2/T3 lets people join again.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.85,
+      "distribution": {
+        "supports": 0.89,
+        "contradicts": 0.03,
+        "insufficient": 0.04,
+        "confounded": 0.04
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.77
+    },
+    "proof_clarity": {
+      "score": 3.03,
+      "confidence": 0.21
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "Deterministic draft allowed and Jev supports with gates cleared."
+    ],
+    "final_verdict": "VERIFIED",
+    "rule": "6_supports_with_threshold_and_clarity"
+  },
+  "usage": {
+    "input_tokens": 11536,
+    "output_tokens": 88
+  },
+  "offline": false
+}

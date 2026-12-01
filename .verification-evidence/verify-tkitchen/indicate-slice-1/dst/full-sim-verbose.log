@@ -1,0 +1,48 @@
+$ npx vitest run --config vitest.sim.config.ts --reporter=verbose
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:37396) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:10228) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:62600) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48168) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:61004) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:49088) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ sim/scenarios/force-push-repeat.sim.ts > pinned scenario: force-push repeat (fixed seed 6101) > C X->Y->X->Y dedupes the second Y and branch_state stays correct 75ms
+ ✓ sim/scenarios/reflog-failure.sim.ts > pinned scenario: fatal reflog failure makes the Round incomplete (fixed seed 6105) > creationReflog exit 128 changes nothing and records last_error 47ms
+ ✓ sim/serve.sim.ts > serve loop > two intervals run every repo twice 84ms
+ ✓ sim/scenarios/fetch-fails-after-ls-remote.sim.ts > pinned scenario: fetch fails after ls-remote changed (fixed seed 6102) > failing Round changes nothing and the next Round records the move 59ms
+ ✓ sim/scenarios/reflog-failure.sim.ts > pinned scenario: fatal reflog failure makes the Round incomplete (fixed seed 6105) > tipAt exit 128 changes nothing and records last_error 77ms
+board DST: seeds=200 steps=2349 violations=0 coverage={"sseDropCatchUp":8,"duplicateAndConcurrentRedeem":62,"removeVsPost":59,"closeSharingVsStaleRedeem":319,"archiveWithMultipleStreams":22,"serverRestartCatchUp":1,"serverRestartRevokedInvite":50}
+ ✓ sim/scenarios/fetch-fails-after-ls-remote.sim.ts > pinned scenario: fetch fails after ls-remote changed (fixed seed 6102) > deleted branch closes its notice on the next complete Round 91ms
+ ✓ sim/scenarios/fetch-fails-after-ls-remote.sim.ts > pinned scenario: fetch fails after ls-remote changed (fixed seed 6102) > git timeout on any method makes the Round incomplete 42ms
+ ✓ sim/board.sim.ts > board DST > board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules 118ms
+ ✓ sim/board.sim.ts > board DST > single-seed replay is deterministic 2ms
+ ✓ sim/serve.sim.ts > serve loop > second serve is refused while one runs 47ms
+ ✓ sim/world.sim.ts > sim world determinism > same seed, same trace 507ms
+ ✓ sim/serve.sim.ts > serve loop > crash at every port boundary and restart keep the store consistent 509ms
+ ✓ sim/world.sim.ts > sim world determinism > sim world installs the real git blocking guard 19ms
+ ✓ sim/world.sim.ts > sim world determinism > leak is detected 35ms
+ ✓ sim/serve.sim.ts > serve loop > crash at the scheduler boundary after a committed Round restarts without duplicates 82ms
+round seeds=200 violations=0 realGitCalls=0 exportResets=208
+ ✓ sim/round.sim.ts > round sweep > sweep passes on the real Round 30439ms
+ ✓ sim/round.sim.ts > round sweep > mutant: skip child-move recheck is caught 7860ms
+ ✓ sim/round.sim.ts > round sweep > mutant: write inside collect is caught 774ms
+ ✓ sim/round.sim.ts > round sweep > interleaving: actor runs between port calls in a Round 662ms
+ ✓ sim/round.sim.ts > round sweep > real git guard blocks a leak from the sim port path and counts it 132ms
+ ✓ sim/round.sim.ts > round sweep > mutant: missing fetch is caught 17ms
+ ✓ sim/round.sim.ts > round sweep > mutant: advance heads on forge failure is caught 8573ms
+ ✓ sim/round.sim.ts > round sweep > replays one seed from SIM_SEED 138ms
+
+ Test Files  7 passed (7)
+      Tests  23 passed (23)
+   Start at  08:19:44
+   Duration  49.58s (tests 96%, transform 2%, import 2%)
+
+EXIT_CODE=0

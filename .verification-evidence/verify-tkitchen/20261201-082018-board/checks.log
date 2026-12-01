@@ -1,0 +1,6 @@
+PASS board page is built :: yes
+PASS board prints its URL :: yes
+FAIL GET /v1/health answers ok true :: expected [{"ok":true}] got []
+FAIL GET / serves the board page :: expected [1] got [0]
+FAIL the page's script asset loads :: expected [200] got []
+PASS after cleanup the port is closed :: closed

@@ -1,0 +1,47 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa
+
+(node:31688) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ¥» before-history.probe.test.ts (1 test | 1 failed) 11051ms
+   Γ¥» FB-1 probe: opening a card chat shows its whole history (1)
+     ├ù a live message that arrives before the first open does not hide earlier history 5956ms
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  before-history.probe.test.ts > FB-1 probe: opening a card chat shows its whole history > a live message that arrives before the first open does not hide earlier history
+AssertionError: expected 'Card H\n\nLive thread (1)\n\nowner\n#ΓÇª' to contain 'history one'
+
+- Expected
++ Received
+
+- history one
++ Card H
++
++ Live thread (1)
++
++ owner
++ #3
++ Reply
++
++ live three
++
++ Send
+
+ Γ¥» before-history.probe.test.ts:466:19
+    464|     await new Promise((r) => setTimeout(r, 1500));
+    465|     const panel = String(await alicePage.evaluate("document.querySelecΓÇª
+    466|     expect(panel).toContain("history one");
+       |                   ^
+    467|     expect(panel).toContain("history two");
+    468|     expect(panel).toContain("live three");
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  11:30:38
+   Duration  12.03s (tests 96%, transform 3%, import 1%)
+
+{"id":"3943d12f-85cc-4329-8524-20bad3d6b610","exitCode":1}

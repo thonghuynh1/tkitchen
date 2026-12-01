@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-01T11:39:33.963Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "In the web client at 4a9c21c, opening a card's chat shows the card's complete history in seq order with no gaps or duplicates even after live frames arrived first, and ending a session (logout) closes every live stream opened with it before the logout response so no later message reaches it; the server-side chat, threads, ?after catch-up and removal revocation still pass.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.92,
+      "distribution": {
+        "supports": 0.94,
+        "contradicts": 0,
+        "insufficient": 0.02,
+        "confounded": 0.04
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.9
+    },
+    "proof_clarity": {
+      "score": 3.37,
+      "confidence": 0.48
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "Deterministic draft allowed and Jev supports with gates cleared."
+    ],
+    "final_verdict": "VERIFIED",
+    "rule": "6_supports_with_threshold_and_clarity"
+  },
+  "usage": {
+    "input_tokens": 6620,
+    "output_tokens": 88
+  },
+  "offline": false
+}

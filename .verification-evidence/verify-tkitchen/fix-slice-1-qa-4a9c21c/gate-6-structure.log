@@ -1,0 +1,7 @@
+Γ£ô passed (replayed) ΓÇö recorded at 4a9c21cba82bdc7242ce085fcfea9f050c4fa5bc 2026-12-01T11:07:00.547Z, 979 ms, exit 0
+
+> tkitchen@0.1.0 verify:structure
+> node scripts/check-module-structure.mjs
+
+Environment and size rules hold: 87 production files (.).
+{"id":"fa59ec70-636f-462c-bfce-af60d4975d3f","exitCode":0}

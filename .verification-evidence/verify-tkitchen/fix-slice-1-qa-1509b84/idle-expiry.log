@@ -1,0 +1,36 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-1509b84
+
+(node:36180) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | idle-expiry.probe.test.ts > an idle SSE stream closes when its one-second session expires
+{"ttlMs":1000,"idleMs":1510,"idleResult":"still open","handlesBeforeRequest":1,"meStatus":401,"afterRequest":"closed"}
+
+ ├ù idle-expiry.probe.test.ts > an idle SSE stream closes when its one-second session expires 1600ms
+   ΓåÆ expected 'still open' to be 'closed' // Object.is equality
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  idle-expiry.probe.test.ts > an idle SSE stream closes when its one-second session expires
+AssertionError: expected 'still open' to be 'closed' // Object.is equality
+
+Expected: "closed"
+Received: "still open"
+
+ Γ¥» idle-expiry.probe.test.ts:282:24
+    280|     console.log(JSON.stringify({ ttlMs: 1000, idleMs, idleResult, handΓÇª
+    281|     expect(me.status).toBe(401);
+    282|     expect(idleResult).toBe("closed");
+       |                        ^
+    283|   } finally {
+    284|     await stream.close();
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  12:03:28
+   Duration  2.11s (tests 87%, transform 8%, import 5%)
+
+{"id":"5d1b4046-a250-4ea0-9dae-78eed0e1b19f","exitCode":1}

@@ -3,7 +3,7 @@ repo: C:/Hackathon/tkitchen
 slice: 1
 parent_tickets: [01-board-and-card-chat]
 covers_decisions: [D7, D12, D13, D15]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 

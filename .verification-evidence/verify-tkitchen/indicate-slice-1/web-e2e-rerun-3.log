@@ -1,0 +1,112 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen-wt-gate
+
+(node:55860) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat 2418ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > close sharing and delete card update clients live and sign out returns to GitHub login 1397ms
+ × modules/board-http/tests/web-e2e.test.ts > board web UI E2E > switching cards clears unsent drafts and idle invitee appears immediately for owner removal 9129ms
+   → Timed out waiting for: document.querySelector("button[aria-label=\"Open chat for Card B\"]") !== null (last=false, body=Waiter Board
+Owner
+New card
+owner
+Sign out
+Todo (2)
+Card A
+Chat
+Todo
+Doing
+Done
+Copy invite link
+Close sharing
+Delete card
+Members (1)
+Only you
+Card ACard B
+Chat
+Todo
+Doing
+Done
+Copy invite link
+Close sharing
+Delete card
+Members (1)
+Only you
+Doing (0)
+
+No cards yet.
+
+Done (0)
+
+No cards yet.
+
+Card A
+
+Live thread (0)
+
+No entries yet. Start the thread or mention @waiter.
+
+Send)
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  modules/board-http/tests/web-e2e.test.ts > board web UI E2E > switching cards clears unsent drafts and idle invitee appears immediately for owner removal
+Error: Timed out waiting for: document.querySelector("button[aria-label=\"Open chat for Card B\"]") !== null (last=false, body=Waiter Board
+Owner
+New card
+owner
+Sign out
+Todo (2)
+Card A
+Chat
+Todo
+Doing
+Done
+Copy invite link
+Close sharing
+Delete card
+Members (1)
+Only you
+Card ACard B
+Chat
+Todo
+Doing
+Done
+Copy invite link
+Close sharing
+Delete card
+Members (1)
+Only you
+Doing (0)
+
+No cards yet.
+
+Done (0)
+
+No cards yet.
+
+Card A
+
+Live thread (0)
+
+No entries yet. Start the thread or mention @waiter.
+
+Send)
+ ❯ BrowserPage.waitFor modules/board-http/tests/web-e2e.test.ts:192:11
+    190|     }
+    191|     const bodyText = await this.evaluate("document.body ? document.bod…
+    192|     throw new Error(
+       |           ^
+    193|       "Timed out waiting for: " + expression + " (last=" + String(last…
+    194|     );
+ ❯ BrowserPage.clickSelector modules/board-http/tests/web-e2e.test.ts:209:5
+ ❯ modules/board-http/tests/web-e2e.test.ts:570:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 2 passed (3)
+   Start at  08:25:18
+   Duration  20.18s (tests 98%, transform 1%, import 1%)
+

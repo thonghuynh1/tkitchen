@@ -1,0 +1,3 @@
+{"logout":200,"post":201,"streamEndedAfterLogout":false,"leakedPostLogoutMessage":true}
+FAIL stream outlived its session
+{"id":"bc545008-f857-4599-adab-6c344f6a59c5","exitCode":1}

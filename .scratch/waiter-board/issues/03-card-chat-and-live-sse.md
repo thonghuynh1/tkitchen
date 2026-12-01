@@ -3,7 +3,7 @@ repo: C:/Hackathon/tkitchen
 slice: 1
 parent_tickets: [01-board-and-card-chat]
 covers_decisions: [D9, D14, D15, D16, D17, D18]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -63,31 +63,31 @@ Build `modules/chat/` (1-level threads, monotonic `seq`, `@waiter` placeholder p
 
 ## Acceptance criteria
 
-- [ ] `parseMentionsWaiter` and 1-level thread flattening satisfy all edge cases in pure unit tests
+- [x] `parseMentionsWaiter` and 1-level thread flattening satisfy all edge cases in pure unit tests
   - Run: `npx vitest run modules/chat/tests/`
   - Test: `planned` → `modules/chat/tests/chat.test.ts` → `flattens reply-to-reply onto parent and parses @waiter outside code spans`
   - Expected: replying to a reply stores the root `parentId`; invalid `parentId` rejects without writing; `"hey @Waiter"` → `true`, `"alice@waiter.io"` / ``"`@waiter`"`` / `"@waiters"` → `false`.
   - Fails when: 2-level nesting is saved or email/code spans return `mentionsWaiter: true`.
 
-- [ ] Live SSE delivers messages to members in real time, and a disconnected member catches up missed messages via `GET /v1/cards/:id/messages?after=<seq>` (`PRG-001`)
+- [x] Live SSE delivers messages to members in real time, and a disconnected member catches up missed messages via `GET /v1/cards/:id/messages?after=<seq>` (`PRG-001`)
   - Run: `npx vitest run modules/board-http/tests/live-chat.test.ts`
   - Test: `planned` → `modules/board-http/tests/live-chat.test.ts` → `streams live messages over SSE and catches up missed messages after disconnect`
   - Expected: Alice receives `message_created` for seq 1 over `/v1/stream`; after disconnecting while Owner posts seq 2, Alice fetches `?after=1` and receives `[seq 2]`.
   - Fails when: SSE omits `message_created` or `?after=1` drops or duplicates seq 2.
 
-- [ ] Removing Alice, Close sharing, or archiving a card immediately sends `card_removed`, closes Alice's SSE stream, and blocks post-removal messages and catch-up (`INV-001`, `INV-003`, `INV-004`)
+- [x] Removing Alice, Close sharing, or archiving a card immediately sends `card_removed`, closes Alice's SSE stream, and blocks post-removal messages and catch-up (`INV-001`, `INV-003`, `INV-004`)
   - Run: `npx vitest run modules/board-http/tests/live-chat.test.ts`
   - Test: `planned` → `modules/board-http/tests/live-chat.test.ts` → `removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks`
   - Expected: Alice's SSE stream closes immediately upon removal/Close sharing/archive; subsequent `POST /v1/cards/:id/messages` by Owner never arrives on Alice's handle, and Alice's `GET /v1/cards/:id/messages?after=0` returns `403` (removed) or `404` (archived).
   - Fails when: SSE stream stays open after removal or Alice reads messages posted after removal.
 
-- [ ] Messages persist across a `SqliteChatStore` / server restart, and `kitchen.db` stays untouched even when `mentionsWaiter: true`
+- [x] Messages persist across a `SqliteChatStore` / server restart, and `kitchen.db` stays untouched even when `mentionsWaiter: true`
   - Run: `npx vitest run modules/board-http/tests/live-chat.test.ts`
   - Test: `planned` → `modules/board-http/tests/live-chat.test.ts` → `persists messages across restart and writes nothing to kitchen.db`
   - Expected: after closing and restarting `startBoardServer` against the same `board.db`, `GET /v1/cards/:id/messages` returns prior messages with `mentionsWaiter: true`, and `kitchen.db` does not exist.
   - Fails when: messages are memory-only or `kitchen.db` is written.
 
-- [ ] Full repo verification passes
+- [x] Full repo verification passes
   - Run: `npm run verify`
   - Test: repo gate
   - Expected: exit 0.

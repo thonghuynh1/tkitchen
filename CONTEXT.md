@@ -75,6 +75,26 @@ A person signed in to the waiter board with GitHub, identified by `github:<numer
 **Host owner**:
 The one Board user pinned by `TKITCHEN_BOARD_OWNER_GITHUB_ID`; the only person who runs the board's owner actions.
 
+**Board card**:
+One item on the waiter board, in exactly one column (`todo`, `doing`, `done`), with the Host owner and its invited members; each card has its own chat.
+_Avoid_: kanban item
+
+**Invite link**:
+The one active, multi-use link `<public url>/invite/<token>` that lets any signed-in Board user join a Board card; removing a member, Close sharing, or archiving revokes it for good.
+_Avoid_: invitation code, share token
+
+**Close sharing**:
+The Host owner's action that revokes a Board card's Invite link and removes every member but the Host owner, closing their live streams at once.
+_Avoid_: unshare
+
+**Archived card**:
+A Board card the Host owner soft-deleted: its row and chat stay in `board.db` with `archived_at` set, and nobody can reach it.
+_Avoid_: hard delete, purge
+
+**Chat entry**:
+One line of a Board card's chat, numbered by a per-card `seq`; a reply points at a top-level Chat entry, never at another reply.
+_Avoid_: chat line (the wire and the UI still say "message")
+
 ## Proposed
 
 Not settled until waiter-board ticket 02 decides them (`.scratch/waiter-board/wayfinder/02-waiter-reaches-the-owner.md`):

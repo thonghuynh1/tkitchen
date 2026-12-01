@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-01T07:37:00.797Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "When the owner soft-deletes (DELETE /v1/cards/:id) a card: the cards row stays with archived_at set, no invite stays active, no non-owner member row remains, every non-owner member's open SSE stream receives card_removed and is closed, and the card is gone from every board (404 on its routes, 410 on its invite).",
+  "answers": {
+    "evidence_relation": {
+      "value": "contradicts",
+      "confidence": 0.31,
+      "distribution": {
+        "supports": 0.43,
+        "contradicts": 0.48,
+        "insufficient": 0.02,
+        "confounded": 0.07
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.31
+    },
+    "proof_clarity": {
+      "score": 2.37,
+      "confidence": 0
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "evidence_relation confidence 0.31 < 0.8."
+    ],
+    "final_verdict": "INCONCLUSIVE",
+    "rule": "3_low_confidence"
+  },
+  "usage": {
+    "input_tokens": 5489,
+    "output_tokens": 90
+  },
+  "offline": false
+}
