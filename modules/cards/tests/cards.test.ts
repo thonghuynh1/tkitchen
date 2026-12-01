@@ -194,6 +194,8 @@ describe("CardService", () => {
     if (!archived.ok) throw new Error("expected archive");
     expect(archived.archivedAt).toBe(clock.now().toISOString());
     expect(archived.removedUserIds).toEqual([ALICE.user.id]);
+    expect(service.listMemberIds(cardId)).toEqual([OWNER.user.id]);
+    expect(store.getActiveInvite(cardId)).toBeNull();
 
     expect(service.listCards(OWNER)).toEqual([]);
     expect(service.listCards(ALICE)).toEqual([]);

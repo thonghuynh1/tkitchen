@@ -195,6 +195,7 @@ function enabledActions(
   profile: number,
   stepIndex: number,
   aliceDroppedRecently: boolean,
+  restartPendingCatchUp = false,
 ): BoardModelAction[] {
   const list: BoardModelAction[] = [];
   if (state.cardState === "none") list.push("ownerCreateCard");
@@ -217,7 +218,13 @@ function enabledActions(
 
   const weighted: BoardModelAction[] = [];
   for (const action of list) {
-    const copies = actionWeight(action, state, profile, stepIndex, aliceDroppedRecently);
+    let copies = actionWeight(action, state, profile, stepIndex, aliceDroppedRecently);
+    if (restartPendingCatchUp) {
+      if (action === "aliceOpenStream") copies = 0;
+      else if (action === "aliceCatchUp") copies = 20;
+      else if (action === "ownerPostMessage") copies = 20;
+      else copies = Math.min(copies, 1);
+    }
     for (let i = 0; i < copies; i += 1) weighted.push(action);
   }
   return weighted;
@@ -244,7 +251,7 @@ export async function runBoardSeed(seed: number): Promise<BoardSeedRun> {
   const charlie = await signInActor(identityService, "code-charlie");
   const stranger = await signInActor(identityService, "code-stranger");
 
-  const cardStore = new SimCardStore();
+  const cardStore = new SimCardStore((userId) => identityStore.getUser(userId)?.login ?? null);
   const chatStore = new SimChatStore();
   const cardService = new CardService({ store: cardStore, clock, ids });
   const chatService = new ChatService({ store: chatStore, cards: cardStore, clock, ids });
@@ -648,6 +655,7 @@ export async function runBoardSeed(seed: number): Promise<BoardSeedRun> {
     const profileWantsRestart =
       profile === 5 &&
       current.cardState === "active" &&
+      current.msgSeq < 2 &&
       !current.charlieStream &&
       ((current.aliceStream && !restartPendingCatchUp) ||
         (!current.inviteActive && !current.aliceMember && aliceToken !== null && !restartPendingRevokedCheck));
@@ -665,7 +673,7 @@ export async function runBoardSeed(seed: number): Promise<BoardSeedRun> {
       runDuplicateRedeemProbe(stepIndex);
     }
 
-    const candidates = enabledActions(projectState(), profile, stepIndex, aliceDroppedRecently);
+    const candidates = enabledActions(projectState(), profile, stepIndex, aliceDroppedRecently, restartPendingCatchUp);
     if (candidates.length === 0) break;
     const chosen = rng.pick(candidates);
     stepIndex += 1;

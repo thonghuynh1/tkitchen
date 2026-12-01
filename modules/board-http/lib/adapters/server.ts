@@ -51,7 +51,7 @@ async function respond(
 ): Promise<void> {
   const url = new URL(req.url ?? "/", "http://board");
   if (isAuthPath(url.pathname)) {
-    await routeAuth(auth, req, res, url);
+    await routeAuth(auth, req, res, url, live);
     return;
   }
   if (isStreamPath(url.pathname)) {

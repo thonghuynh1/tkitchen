@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { safeReturnTo } from "../../../identities/index.ts";
-import type { IdentityService, Viewer } from "../../../identities/index.ts";
+import { isSessionId, safeReturnTo } from "../../../identities/index.ts";
+import type { IdentityService, SessionId, Viewer } from "../../../identities/index.ts";
+import type { LiveHub } from "../../../live/index.ts";
 import type { MeResponse } from "../../../identities/web.ts";
 import { clearedCookie, parseCookies, serializeCookie } from "../cookies.ts";
 
@@ -59,6 +60,11 @@ export function viewerFromRequest(context: AuthContext, req: IncomingMessage): V
   return context.identities.viewer(sessionToken(req));
 }
 
+export function sessionIdFromRequest(req: IncomingMessage): SessionId | null {
+  const token = sessionToken(req);
+  return token !== undefined && isSessionId(token) ? token : null;
+}
+
 function startSignIn(context: AuthContext, url: URL, res: ServerResponse): void {
   const start = context.identities.beginSignIn({
     returnTo: url.searchParams.get("returnTo"),
@@ -105,7 +111,9 @@ async function finishSignIn(context: AuthContext, req: IncomingMessage, url: URL
   ]);
 }
 
-function logout(context: AuthContext, req: IncomingMessage, res: ServerResponse): void {
+function logout(context: AuthContext, live: LiveHub | null, req: IncomingMessage, res: ServerResponse): void {
+  const sessionId = sessionIdFromRequest(req);
+  if (sessionId !== null) live?.closeSession(sessionId);
   context.identities.signOut(sessionToken(req));
   sendJson(res, STATUS_OK, { ok: true }, [clearedCookie(SESSION_COOKIE, isSecure(context))]);
 }
@@ -130,6 +138,7 @@ export async function routeAuth(
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
+  live: LiveHub | null = null,
 ): Promise<void> {
   if (context === null) {
     sendJson(res, STATUS_UNAVAILABLE, { ok: false, error: "sign-in is not configured" });
@@ -148,5 +157,5 @@ export async function routeAuth(
   if (url.pathname === ME_PATH) me(context, req, res);
   else if (url.pathname === START_PATH) startSignIn(context, url, res);
   else if (url.pathname === CALLBACK_PATH) await finishSignIn(context, req, url, res);
-  else logout(context, req, res);
+  else logout(context, live, req, res);
 }

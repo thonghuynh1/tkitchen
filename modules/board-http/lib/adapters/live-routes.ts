@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { LiveHandle, LiveHub } from "../../../live/index.ts";
-import { viewerFromRequest } from "./auth-routes.ts";
+import { sessionIdFromRequest, viewerFromRequest } from "./auth-routes.ts";
 import type { AuthContext } from "./auth-routes.ts";
 
 const STREAM_PATH = "/v1/stream";
@@ -49,7 +49,12 @@ export function routeStream(
   let closed = false;
   let unregister: () => void = () => undefined;
   const keepalive = setInterval(() => {
-    if (!closed && !res.writableEnded) res.write(": keepalive\n\n");
+    if (closed || res.writableEnded) return;
+    if (viewerFromRequest(auth, req) === null) {
+      cleanup();
+      return;
+    }
+    res.write(": keepalive\n\n");
   }, KEEPALIVE_MS);
   keepalive.unref();
 
@@ -68,7 +73,9 @@ export function routeStream(
     end: cleanup,
   };
 
-  unregister = live.register(viewer.user.id, handle);
+  const sessionId = sessionIdFromRequest(req);
+  unregister =
+    sessionId === null ? live.register(viewer.user.id, handle) : live.register(viewer.user.id, handle, sessionId);
   req.on("close", cleanup);
   res.on("close", cleanup);
 }

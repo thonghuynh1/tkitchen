@@ -156,7 +156,8 @@ export function CardItem({
                 <li className="text-xs text-muted-foreground">Only you</li>
               ) : (
                 nonOwnerMembers.map((memberId) => {
-                  const display = loginByUserId[memberId] ?? memberId;
+                  const display =
+                    card.members.find((member) => member.id === memberId)?.login ?? loginByUserId[memberId] ?? memberId;
                   return (
                     <li
                       key={memberId}

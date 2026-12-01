@@ -1,4 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
 import type { Clock, Ids } from "../../platform/index.ts";
 import { isSessionId, userIdFromGithub } from "./contract.ts";
 import type { GitHubOAuthPort, IdentityStore, IdentityUser, SessionId, UserId } from "./contract.ts";
@@ -35,9 +34,14 @@ export interface Viewer {
 }
 
 function sameText(a: string, b: string): boolean {
-  const left = Buffer.from(a);
-  const right = Buffer.from(b);
-  return left.length === right.length && timingSafeEqual(left, right);
+  let diff = a.length ^ b.length;
+  const longest = Math.max(a.length, b.length);
+  for (let i = 0; i < longest; i += 1) {
+    const left = i < a.length ? a.charCodeAt(i) : 0;
+    const right = i < b.length ? b.charCodeAt(i) : 0;
+    diff |= left ^ right;
+  }
+  return diff === 0;
 }
 
 export class IdentityService {

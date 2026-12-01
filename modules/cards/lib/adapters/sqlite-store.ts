@@ -4,7 +4,16 @@ import { DatabaseSync } from "node:sqlite";
 import { isUserId } from "../../../identities/index.ts";
 import type { UserId } from "../../../identities/index.ts";
 import { isCardColumn, isCardId, isInviteToken } from "../contract.ts";
-import type { Card, CardColumn, CardId, CardInvite, CardStore, CardSummary, InviteToken } from "../contract.ts";
+import type {
+  Card,
+  CardColumn,
+  CardId,
+  CardInvite,
+  CardMember,
+  CardStore,
+  CardSummary,
+  InviteToken,
+} from "../contract.ts";
 
 const BUSY_TIMEOUT_MS = 5000;
 
@@ -98,6 +107,7 @@ export class SqliteCardStore implements CardStore {
       column: card.column,
       ownerId: card.ownerId,
       memberIds: this.listMemberIds(card.id),
+      members: this.listMembers(card.id),
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
     };
@@ -139,6 +149,7 @@ export class SqliteCardStore implements CardStore {
         column: card.column,
         ownerId: card.ownerId,
         memberIds: this.listMemberIds(card.id),
+        members: this.listMembers(card.id),
         createdAt: card.createdAt,
         updatedAt: card.updatedAt,
       });
@@ -166,6 +177,26 @@ export class SqliteCardStore implements CardStore {
       .prepare("SELECT user_id FROM card_members WHERE card_id = ? ORDER BY joined_at ASC, user_id ASC")
       .all(cardId);
     return userIdsFromRows(rows);
+  }
+
+  listMembers(cardId: CardId): CardMember[] {
+    const usersTable = this.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'users'").get();
+    if (usersTable === undefined) {
+      return this.listMemberIds(cardId).map((id) => ({ id, login: id }));
+    }
+    const rows = this.db
+      .prepare(
+        "SELECT m.user_id AS user_id, u.login AS login FROM card_members m LEFT JOIN users u ON u.id = m.user_id WHERE m.card_id = ? ORDER BY m.joined_at ASC, m.user_id ASC",
+      )
+      .all(cardId);
+    const members: CardMember[] = [];
+    for (const row of rows) {
+      const rawUser = textCol(row, "user_id");
+      if (!isUserId(rawUser)) throw new Error("stored member user_id is malformed");
+      const login = row["login"];
+      members.push({ id: rawUser, login: typeof login === "string" && login !== "" ? login : rawUser });
+    }
+    return members;
   }
 
   getActiveInvite(cardId: CardId): CardInvite | null {

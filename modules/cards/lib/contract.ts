@@ -31,12 +31,18 @@ export interface Card {
   archivedAt: string | null;
 }
 
+export interface CardMember {
+  id: UserId;
+  login: string;
+}
+
 export interface CardSummary {
   id: CardId;
   title: string;
   column: CardColumn;
   ownerId: UserId;
   memberIds: UserId[];
+  members: CardMember[];
   createdAt: string;
   updatedAt: string;
 }
@@ -55,6 +61,7 @@ export interface CardStore {
   updateCardColumn(cardId: CardId, column: CardColumn, updatedAt: string): CardSummary | null;
   isMember(cardId: CardId, userId: UserId): boolean;
   listMemberIds(cardId: CardId): UserId[];
+  listMembers(cardId: CardId): CardMember[];
   getActiveInvite(cardId: CardId): CardInvite | null;
   createInvite(invite: CardInvite): void;
   redeemInvite(token: InviteToken, userId: UserId, joinedAt: string): CardSummary | null;

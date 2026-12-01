@@ -554,6 +554,7 @@ describe("board web UI E2E", () => {
     await ownerPage.focusAndType("#new-card-title", "Card A");
     await ownerPage.clickButtonByText("Create card");
     await ownerPage.waitForText("Card A");
+    await ownerPage.waitFor("document.querySelector('#new-card-title') === null");
 
     await ownerPage.clickButtonByText("New card");
     await ownerPage.focusAndType("#new-card-title", "Card B");

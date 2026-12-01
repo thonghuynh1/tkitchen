@@ -211,6 +211,14 @@ describe("board cards HTTP", () => {
     const bobList = await readJson(await requestJson("/v1/cards", { session: bobSession }));
     expect(aliceList["cards"]).toHaveLength(1);
     expect(charlieList["cards"]).toHaveLength(1);
+    const ownerList = await readJson(await requestJson("/v1/cards", { session: ownerSession }));
+    const ownerCards = ownerList["cards"];
+    if (!Array.isArray(ownerCards) || !isRecord(ownerCards[0])) throw new Error("expected owner card");
+    expect(ownerCards[0]["members"]).toEqual([
+      { id: "github:1", login: "owner" },
+      { id: "github:2", login: "alice" },
+      { id: "github:3", login: "charlie" },
+    ]);
     expect(bobList["cards"]).toEqual([]);
 
     const bobMove = await requestJson("/v1/cards/" + cardId + "/column", {

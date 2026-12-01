@@ -77,6 +77,8 @@ export class SimOAuthPort implements GitHubOAuthPort {
 }
 
 export class SimCardStore implements CardStore {
+  constructor(private readonly loginOf?: (userId: UserId) => string | null) {}
+
   private readonly cards = new Map<CardId, Card>();
   private readonly membersByCard = new Map<CardId, Set<UserId>>();
   private readonly invites: CardInvite[] = [];
@@ -88,6 +90,7 @@ export class SimCardStore implements CardStore {
       column: card.column,
       ownerId: card.ownerId,
       memberIds: this.listMemberIds(card.id),
+      members: this.listMembers(card.id),
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
     };
@@ -137,6 +140,10 @@ export class SimCardStore implements CardStore {
   listMemberIds(cardId: CardId): UserId[] {
     const members = this.membersByCard.get(cardId);
     return members === undefined ? [] : [...members];
+  }
+
+  listMembers(cardId: CardId): { id: UserId; login: string }[] {
+    return this.listMemberIds(cardId).map((id) => ({ id, login: this.loginOf?.(id) ?? id }));
   }
 
   getActiveInvite(cardId: CardId): CardInvite | null {

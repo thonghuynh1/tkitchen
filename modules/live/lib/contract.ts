@@ -1,5 +1,5 @@
 import type { CardId } from "../../cards/index.ts";
-import type { UserId } from "../../identities/index.ts";
+import type { SessionId, UserId } from "../../identities/index.ts";
 
 export type LiveFrameKind = "card_created" | "card_moved" | "message_created" | "card_removed";
 
@@ -9,7 +9,8 @@ export interface LiveHandle {
 }
 
 export interface LiveHub {
-  register(userId: UserId, handle: LiveHandle): () => void;
+  register(userId: UserId, handle: LiveHandle, sessionId?: SessionId): () => void;
+  closeSession(sessionId: SessionId): void;
   broadcast(userIds: readonly UserId[], kind: LiveFrameKind, payload: unknown): void;
   revokeCardAccess(cardId: CardId, removedUserIds: readonly UserId[]): void;
   closeAll(): void;

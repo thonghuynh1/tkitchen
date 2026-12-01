@@ -47,6 +47,7 @@ export class CardService {
       column: card.column,
       ownerId: card.ownerId,
       memberIds: this.store.listMemberIds(card.id),
+      members: this.store.listMembers(card.id),
       createdAt: card.createdAt,
       updatedAt: card.updatedAt,
     };
@@ -87,6 +88,7 @@ export class CardService {
         column: card.column,
         ownerId: card.ownerId,
         memberIds: [viewer.user.id],
+        members: [{ id: viewer.user.id, login: viewer.user.login }],
         createdAt: card.createdAt,
         updatedAt: card.updatedAt,
       },
@@ -177,5 +179,9 @@ export class CardService {
 
   listMemberIds(cardId: CardId): UserId[] {
     return this.store.listMemberIds(cardId);
+  }
+
+  listMembers(cardId: CardId): { id: UserId; login: string }[] {
+    return this.store.listMembers(cardId);
   }
 }

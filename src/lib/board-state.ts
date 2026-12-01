@@ -59,10 +59,27 @@ export function removeCardFromList(cards: readonly WebCard[], cardId: WebCardId)
   return cards.filter((card) => card.id !== cardId);
 }
 
-export function ensureCardMember(cards: readonly WebCard[], cardId: WebCardId, memberId: CardMemberId): WebCard[] {
+export function ensureCardMember(
+  cards: readonly WebCard[],
+  cardId: WebCardId,
+  memberId: CardMemberId,
+  login?: string,
+): WebCard[] {
   return cards.map((card) => {
-    if (card.id !== cardId || card.memberIds.includes(memberId)) return card;
-    return { ...card, memberIds: [...card.memberIds, memberId] };
+    if (card.id !== cardId) return card;
+    const known = card.members.find((member) => member.id === memberId);
+    if (known !== undefined) {
+      if (login === undefined || known.login === login) return card;
+      return {
+        ...card,
+        members: card.members.map((member) => (member.id === memberId ? { ...member, login } : member)),
+      };
+    }
+    return {
+      ...card,
+      memberIds: card.memberIds.includes(memberId) ? card.memberIds : [...card.memberIds, memberId],
+      members: [...card.members, { id: memberId, login: login ?? memberId }],
+    };
   });
 }
 
@@ -73,14 +90,22 @@ export function removeCardMemberFromList(
 ): WebCard[] {
   return cards.map((card) => {
     if (card.id !== cardId) return card;
-    return { ...card, memberIds: card.memberIds.filter((id) => id !== memberId) };
+    return {
+      ...card,
+      memberIds: card.memberIds.filter((id) => id !== memberId),
+      members: card.members.filter((member) => member.id !== memberId),
+    };
   });
 }
 
 export function closeCardSharingInList(cards: readonly WebCard[], cardId: WebCardId): WebCard[] {
   return cards.map((card) => {
     if (card.id !== cardId) return card;
-    return { ...card, memberIds: card.memberIds.filter((id) => id === card.ownerId) };
+    return {
+      ...card,
+      memberIds: card.memberIds.filter((id) => id === card.ownerId),
+      members: card.members.filter((member) => member.id === card.ownerId),
+    };
   });
 }
 

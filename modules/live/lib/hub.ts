@@ -1,5 +1,5 @@
 import type { CardId } from "../../cards/index.ts";
-import type { UserId } from "../../identities/index.ts";
+import type { SessionId, UserId } from "../../identities/index.ts";
 import type { LiveFrameKind, LiveHandle, LiveHub } from "./contract.ts";
 
 export function formatSseFrame(kind: LiveFrameKind, payload: unknown): string {
@@ -23,22 +23,61 @@ function safeEnd(handle: LiveHandle): void {
   }
 }
 
+interface HandleEntry {
+  userId: UserId;
+  sessionId: SessionId | null;
+}
+
 export class InMemoryLiveHub implements LiveHub {
   private readonly handlesByUser = new Map<UserId, Set<LiveHandle>>();
+  private readonly handlesBySession = new Map<SessionId, Set<LiveHandle>>();
+  private readonly entryByHandle = new Map<LiveHandle, HandleEntry>();
 
-  register(userId: UserId, handle: LiveHandle): () => void {
+  private remove(handle: LiveHandle): void {
+    const entry = this.entryByHandle.get(handle);
+    if (entry === undefined) return;
+    this.entryByHandle.delete(handle);
+    const byUser = this.handlesByUser.get(entry.userId);
+    if (byUser !== undefined) {
+      byUser.delete(handle);
+      if (byUser.size === 0) this.handlesByUser.delete(entry.userId);
+    }
+    if (entry.sessionId !== null) {
+      const bySession = this.handlesBySession.get(entry.sessionId);
+      if (bySession !== undefined) {
+        bySession.delete(handle);
+        if (bySession.size === 0) this.handlesBySession.delete(entry.sessionId);
+      }
+    }
+  }
+
+  register(userId: UserId, handle: LiveHandle, sessionId?: SessionId): () => void {
+    this.entryByHandle.set(handle, { userId, sessionId: sessionId ?? null });
     let handles = this.handlesByUser.get(userId);
     if (handles === undefined) {
       handles = new Set<LiveHandle>();
       this.handlesByUser.set(userId, handles);
     }
     handles.add(handle);
+    if (sessionId !== undefined) {
+      let bySession = this.handlesBySession.get(sessionId);
+      if (bySession === undefined) {
+        bySession = new Set<LiveHandle>();
+        this.handlesBySession.set(sessionId, bySession);
+      }
+      bySession.add(handle);
+    }
     return () => {
-      const current = this.handlesByUser.get(userId);
-      if (current === undefined) return;
-      current.delete(handle);
-      if (current.size === 0) this.handlesByUser.delete(userId);
+      this.remove(handle);
     };
+  }
+
+  closeSession(sessionId: SessionId): void {
+    const handles = this.handlesBySession.get(sessionId);
+    if (handles === undefined) return;
+    const toEnd = [...handles];
+    for (const handle of toEnd) this.remove(handle);
+    for (const handle of toEnd) safeEnd(handle);
   }
 
   broadcast(userIds: readonly UserId[], kind: LiveFrameKind, payload: unknown): void {
@@ -49,11 +88,10 @@ export class InMemoryLiveHub implements LiveHub {
       if (handles === undefined) continue;
       for (const handle of [...handles]) {
         if (!safeWrite(handle, frame)) {
-          handles.delete(handle);
+          this.remove(handle);
           safeEnd(handle);
         }
       }
-      if (handles.size === 0) this.handlesByUser.delete(userId);
     }
   }
 
@@ -63,8 +101,9 @@ export class InMemoryLiveHub implements LiveHub {
     for (const userId of recipients) {
       const handles = this.handlesByUser.get(userId);
       if (handles === undefined) continue;
-      this.handlesByUser.delete(userId);
-      for (const handle of handles) {
+      const toEnd = [...handles];
+      for (const handle of toEnd) this.remove(handle);
+      for (const handle of toEnd) {
         safeWrite(handle, frame);
         safeEnd(handle);
       }
@@ -72,11 +111,10 @@ export class InMemoryLiveHub implements LiveHub {
   }
 
   closeAll(): void {
-    const allHandles: LiveHandle[] = [];
-    for (const handles of this.handlesByUser.values()) {
-      for (const handle of handles) allHandles.push(handle);
-    }
+    const allHandles = [...this.entryByHandle.keys()];
     this.handlesByUser.clear();
+    this.handlesBySession.clear();
+    this.entryByHandle.clear();
     for (const handle of allHandles) safeEnd(handle);
   }
 

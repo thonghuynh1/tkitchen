@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { isCardId } from "../../cards/index.ts";
 import type { CardId } from "../../cards/index.ts";
-import { userIdFromGithub } from "../../identities/index.ts";
+import { isSessionId, userIdFromGithub } from "../../identities/index.ts";
+import type { SessionId } from "../../identities/index.ts";
 import { formatSseFrame, InMemoryLiveHub } from "../index.ts";
 import type { LiveHandle } from "../index.ts";
 
@@ -70,5 +71,29 @@ describe("live hub", () => {
     hub.closeAll();
     expect(bobHandle.ended).toBe(true);
     expect(hub.connectionCount()).toBe(0);
+  });
+
+  function requireSessionId(raw: string): SessionId {
+    if (!isSessionId(raw)) throw new Error("bad session id");
+    return raw;
+  }
+
+  it("closeSession ends only that session's handles", () => {
+    const hub = new InMemoryLiveHub();
+    const aliceId = userIdFromGithub(2);
+    const first = new SpyHandle();
+    const secondSession = new SpyHandle();
+    const noSession = new SpyHandle();
+    hub.register(aliceId, first, requireSessionId("sessiontoken00000001"));
+    hub.register(aliceId, secondSession, requireSessionId("sessiontoken00000002"));
+    hub.register(aliceId, noSession);
+    hub.closeSession(requireSessionId("sessiontoken00000001"));
+    expect(first.ended).toBe(true);
+    expect(secondSession.ended).toBe(false);
+    expect(noSession.ended).toBe(false);
+    expect(hub.connectionCount(aliceId)).toBe(2);
+    hub.broadcast([aliceId], "message_created", { message: { seq: 1 } });
+    expect(first.chunks).toEqual([]);
+    expect(secondSession.chunks).toHaveLength(1);
   });
 });

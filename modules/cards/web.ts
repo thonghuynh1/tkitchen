@@ -25,12 +25,18 @@ export function isCardColumn(value: unknown): value is CardColumn {
   return value === "todo" || value === "doing" || value === "done";
 }
 
+export interface WebCardMember {
+  id: CardMemberId;
+  login: string;
+}
+
 export interface WebCard {
   id: WebCardId;
   title: string;
   column: CardColumn;
   ownerId: CardMemberId;
   memberIds: CardMemberId[];
+  members: WebCardMember[];
   createdAt: string;
   updatedAt: string;
 }
@@ -54,6 +60,18 @@ function parseMemberIds(raw: unknown): CardMemberId[] | null {
   return parsed;
 }
 
+function parseMembers(raw: unknown): WebCardMember[] | null {
+  if (!Array.isArray(raw)) return null;
+  const parsed: WebCardMember[] = [];
+  for (const item of raw) {
+    if (!isRecord(item) || !isCardMemberId(item["id"]) || typeof item["login"] !== "string" || item["login"] === "") {
+      return null;
+    }
+    parsed.push({ id: item["id"], login: item["login"] });
+  }
+  return parsed;
+}
+
 export function parseWebCard(raw: unknown): WebCard | null {
   if (!isRecord(raw)) return null;
   const id = raw["id"];
@@ -61,6 +79,7 @@ export function parseWebCard(raw: unknown): WebCard | null {
   const column = raw["column"];
   const ownerId = raw["ownerId"];
   const memberIds = parseMemberIds(raw["memberIds"]);
+  const members = parseMembers(raw["members"]);
   const createdAt = raw["createdAt"];
   const updatedAt = raw["updatedAt"];
   if (
@@ -69,12 +88,13 @@ export function parseWebCard(raw: unknown): WebCard | null {
     !isCardColumn(column) ||
     !isCardMemberId(ownerId) ||
     memberIds === null ||
+    members === null ||
     typeof createdAt !== "string" ||
     typeof updatedAt !== "string"
   ) {
     return null;
   }
-  return { id, title, column, ownerId, memberIds, createdAt, updatedAt };
+  return { id, title, column, ownerId, memberIds, members, createdAt, updatedAt };
 }
 
 export function parseCardsListResponse(raw: unknown): WebCard[] | null {

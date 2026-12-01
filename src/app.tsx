@@ -25,7 +25,6 @@ import {
   closeCardSharingInList,
   ensureCardMember,
   extractInviteTokenFromPath,
-  lastSeqOf,
   mergeChatEntries,
   moveCardInList,
   removeCardFromList,
@@ -60,8 +59,6 @@ export function App(): React.JSX.Element {
 
   const openCardIdRef = useRef<WebCardId | null>(null);
   openCardIdRef.current = openCardId;
-  const entriesByCardRef = useRef<Record<string, WebChatEntry[]>>({});
-  entriesByCardRef.current = entriesByCard;
 
   const loadBoardCards = useCallback(async (): Promise<void> => {
     const outcome = await fetchCards();
@@ -169,7 +166,7 @@ export function App(): React.JSX.Element {
         if (isWebCardId(parsedEntry.cardId) && isCardMemberId(parsedEntry.authorId)) {
           const entryCardId = parsedEntry.cardId;
           const entryMemberId = parsedEntry.authorId;
-          setCards((prev) => ensureCardMember(prev, entryCardId, entryMemberId));
+          setCards((prev) => ensureCardMember(prev, entryCardId, entryMemberId, parsedEntry.authorLogin));
         }
         return;
       }
@@ -195,24 +192,13 @@ export function App(): React.JSX.Element {
   useEffect(() => {
     if (session.kind !== "board") return;
     const source = new EventSource("/v1/stream");
-    let openedOnce = false;
-    let needsCatchUp = false;
 
     source.onopen = () => {
-      if (openedOnce && needsCatchUp) {
-        needsCatchUp = false;
-        void loadBoardCards();
-        const activeId = openCardIdRef.current;
-        if (activeId !== null) {
-          const afterSeq = lastSeqOf(entriesByCardRef.current[activeId] ?? []);
-          void loadCardChat(activeId, afterSeq);
-        }
+      void loadBoardCards();
+      const activeId = openCardIdRef.current;
+      if (activeId !== null) {
+        void loadCardChat(activeId, 0);
       }
-      openedOnce = true;
-    };
-
-    source.onerror = () => {
-      if (openedOnce) needsCatchUp = true;
     };
 
     const listeners: Array<{ kind: WebLiveFrameKind; fn: (domEvt: Event) => void }> = LIVE_FRAME_KINDS.map((kind) => {
@@ -234,8 +220,7 @@ export function App(): React.JSX.Element {
   function openChatForCard(cardId: WebCardId): void {
     setBoardNotice(null);
     setOpenCardId(cardId);
-    const existing = entriesByCard[cardId] ?? [];
-    void loadCardChat(cardId, existing.length > 0 ? lastSeqOf(existing) : 0);
+    void loadCardChat(cardId, 0);
     if (session.kind === "board" && session.user.isOwner) {
       void loadBoardCards();
     }
