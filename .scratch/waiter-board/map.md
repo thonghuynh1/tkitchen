@@ -6,7 +6,7 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 
 ## Notes
 
-- Grill ledger: [ledger.md](ledger.md) (decisions D1–D7); evidence: [grounding.md](grounding.md). Verification profile: model+dst.
+- Grill ledger: [ledger.md](ledger.md) (decisions D1–D30); evidence: [grounding.md](grounding.md). Verification profile: model+dst.
 - Built inside tkitchen (D11). The restructure that comes first: [kitchen-modules plan](../kitchen-modules/overview.md). Its skeleton is live (phases 1 to 10, 2026-11-26): the web app in `src/`, `tkitchen board` serving it with `/v1/health` through `modules/board-http/`. Tickets 01 to 03 now grow modules (`identities`, `cards`, `chat`, `live`, `waiter`) beside `board-http`, and web screens reach each module only through its `web.ts`.
 - Answers tkitchen K1 (the workspace). Words follow tkitchen `CONTEXT.md`: a ping is a **Trigger**, a card is a **Thread** of the new kind `board:<card>`.
 - Skills: `/trek` walks this map one ticket, one slice; `grill-with-docs` + `domain-modeling` for grilling tickets.
@@ -31,11 +31,14 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 - [D16 Live SSE chat](ledger.md): single per-user SSE stream (`GET /v1/stream`) + HTTP `POST` writes + `?after=<seq>` catch-up on reconnect; 1-level threads (D9); column moves (D5).
 - [D17 Soft-delete](ledger.md): messages kept forever in `board.db`; owner soft-deletes cards (`archived_at = now`), revoking invites and closing non-owner streams (no archive viewer in Slice 1).
 - [D18 `@waiter` placeholder](ledger.md): messages record `MessageId` + `mentionsWaiter` (word-boundary case-insensitive `@waiter` outside code spans; no Trigger yet) + `@` mention picker in composer.
+- [@waiter reaches the owner's machine](wayfinder/02-waiter-reaches-the-owner.md) (D19–D30): one Waiter ping per `@waiter` Chat entry through a Waiter mailbox in `board.db` (crash-safe, Order slip dedupe, 5 tries then "not delivered" + Retry); status label on the message; notices and export stay git-only; DST on real SQLite.
 - [How aiLau's cloud extension dials out](wayfinder/04-ailau-cloud-pattern.md): Current branch uses HTTPS snapshot backups, not a WebSocket mailbox; Worker internals are unverified.
 
 ## Slice outcomes
 
 - [Slice 1 — Board and card chat](wayfinder/01-board-and-card-chat.md#slice-1--board-and-card-chat): Delivered and accepted 2026-12-01 at `4a9c21c` ([journal](journal.md#slice-1--board-and-card-chat), [report](verification-slice-1.md)). D12–D18 confirmed in delivered behavior, except D12's tunnel path: issue 06 (real GitHub + Cloudflare tunnel) is still open and unverified.
+
+- [Slice 2 — Waiter ping reaches the kitchen](wayfinder/02-waiter-reaches-the-owner.md#slice-2--waiter-ping-reaches-the-kitchen): Planned 2026-12-02 at `de43ae2`; issues 07–11; implementation and /indicate pending.
 
 ## Not yet specified
 

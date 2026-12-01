@@ -1,33 +1,33 @@
 # tkitchen
 
-The kitchen takes orders from many producers, routes each to the stations that handle it, and records what each station did. One kitchen runs per machine; v1 watches git only.
+The kitchen takes orders from many sources, routes each to the stations that handle it, and records what each station did. One kitchen runs per machine; v1 watches git only.
 
 ## Language
 
 ### Orders and records
 
 **Trigger**:
-One immutable record of something that happened, written once by a producer and identified by its source identity plus version.
+One immutable record of something that happened, written once by a Source and identified by its source identity plus version.
 _Avoid_: event (in prose; `event` is the table name), message, order (except in plain words for a person's request)
 
 **Thread**:
-A named conversation a Trigger belongs to, either `git:<repo>:<branch>` or `<forge>:<repo>:<pr>`.
+A named conversation a Trigger belongs to: `git:<repo>:<branch>`, `<forge>:<repo>:<pr>`, or `board:<card>` (one Board card's chat).
 _Avoid_: topic, channel
 
 **Disposition**:
 One station's recorded decision about one Trigger on one Thread, kept only on the machine that made it.
 _Avoid_: result, handling, ack
 
-**Producer**:
-A source that writes Triggers (v1: the git producer).
-_Avoid_: source plugin, feed
+**Source**:
+A place that writes Triggers, named by the Trigger's `source` field: `git` (writes during a Round) and `board` (writes a Waiter ping).
+_Avoid_: producer, source plugin, feed
 
 **Station**:
 A consumer that reads Triggers and writes Dispositions (v1: the notice station).
 _Avoid_: dish, handler, worker (a worker is a tstack or Pi agent)
 
 **Round**:
-One producer pass over one repo: read the remote, read open PRs, record what moved.
+One git Source pass over one repo: read the remote, read open PRs, record what moved.
 _Avoid_: poll, tick, sync
 
 ### Branches
@@ -54,7 +54,7 @@ _Avoid_: alert, notification, warning
 
 ## Relationships
 
-- A **Producer** writes **Triggers** during a **Round**.
+- The git **Source** writes **Triggers** during a **Round**; the board **Source** writes a **Waiter ping** through the **Waiter mailbox** when a **Chat entry** says `@waiter`.
 - A **Trigger** belongs to one or more **Threads**; a **Base moved** Trigger has one Thread per child branch.
 - A **Station** writes at most one **Disposition** per **Trigger** and **Thread**.
 - Each **Watched branch** has exactly one **Base**, or a **Notice** of `needs_base` or `ambiguous`.
@@ -95,12 +95,17 @@ _Avoid_: hard delete, purge
 One line of a Board card's chat, numbered by a per-card `seq`; a reply points at a top-level Chat entry, never at another reply.
 _Avoid_: chat line (the wire and the UI still say "message")
 
-## Proposed
+**Order slip**:
+The id the browser writes when a Board user places an order (sends a Chat entry), so sending the same slip again saves one Chat entry.
+_Avoid_: send key, idempotency key
 
-Not settled until waiter-board ticket 02 decides them (`.scratch/waiter-board/wayfinder/02-waiter-reaches-the-owner.md`):
+**Waiter ping**:
+The Trigger the board writes when a Chat entry says `@waiter`: source `board`, Thread `board:<card>`, actor `github:<id>`, human, addressed `direct`, its text untrusted.
+_Avoid_: mention trigger, bot event
 
-- A third **Thread** kind, `board:<card>`: one card's chat on the waiter board.
-- A second **Producer**, the board, writing a **Trigger** with source `board` when a message says `@waiter`.
+**Waiter mailbox**:
+The board's saved list of Waiter pings not yet in the kitchen; each one ends received or not delivered.
+_Avoid_: outbox
 
 ## Flagged ambiguities
 

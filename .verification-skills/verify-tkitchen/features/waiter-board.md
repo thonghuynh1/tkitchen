@@ -1,13 +1,14 @@
 # Waiter board (board and card chat)
 
-Spec: `.scratch/waiter-board/map.md`, `.scratch/waiter-board/wayfinder/01-board-and-card-chat.md`, `.scratch/waiter-board/ledger.md` (D1–D5, D7–D18).
+Spec: `.scratch/waiter-board/map.md`, `.scratch/waiter-board/wayfinder/01-board-and-card-chat.md`, `.scratch/waiter-board/wayfinder/02-waiter-reaches-the-owner.md`, `.scratch/waiter-board/ledger.md` (D1–D5, D7–D30).
 
 ## Sub-features
 
 - Local-hosted board (`tkitchen board [--port <n>] [--host <addr>] [--public-url <url>]`) backed by `~/.tkitchen/board.db` (leaving `kitchen.db` untouched)
 - GitHub OAuth sign-in (`UserId = github:<numeric id>`) with single host owner (`ownerGithubId`) and invite-only access for non-owners
 - Kanban cards across `Todo`, `Doing`, and `Done` columns, owner soft-delete (`archived_at`), and per-card multi-use invite links with "Close sharing" and individual member removal
-- One-level card threads, `@waiter` mention detection (`mentionsWaiter` placeholder, no Trigger yet) with `@` composer picker, and live board + chat updates over a single per-user SSE stream (`GET /v1/stream`) with `?after=<seq>` catch-up on reconnect
+- One-level card threads, `@waiter` mention detection with `@` composer picker, and live board + chat updates over a single per-user SSE stream (`GET /v1/stream`) with `?after=<seq>` catch-up on reconnect
+- Waiter ping: a Chat entry that says `@waiter` becomes one Waiter ping (`source: board`, Thread `board:<card>`) in the host's `kitchen.db` through the Waiter mailbox in `board.db`; the message shows `sending to waiter…` → `received`, or `not delivered` with Retry; an Order slip makes a repeated POST save one Chat entry; `tkitchen notices` and `tkitchen export` stay git-only
 
 ## How to get to it (user POV)
 
@@ -47,6 +48,16 @@ Use persona `browser_*` for the owner and `persona2_browser_*` for Alice. Sign-i
 Check, without reloading: Alice's board after joining (no owner controls, chat open); the picker; live messages both ways and the indented reply; a live column move; removal, Close sharing and delete each drop the card from Alice's board with "This card was removed from your board and its chat has closed."; the old link shows "This invite link is no longer valid"; a fresh link lets her rejoin.
 
 Also checked by `npx vitest run modules/board-http/tests/web-e2e.test.ts` (headless Chromium, injected OAuth port).
+
+### 7. Waiter ping reaches the kitchen (`planned`)
+
+- **W1 one ping**: owner posts `@waiter can you look at this?` with an Order slip; `kitchen.db` gets exactly one `event` row with `source='board'`, `threads=["board:<card>"]`, `actor=github:42`, `human=1`, `addressed='direct'`, id `sha256("board-waiter\0<card>\0<entry>")`; the message shows `received` live to both members and after catch-up. Works with `tkitchen serve` not running.
+- **W2 repeated POST**: the same Order slip posted again returns `200` with the first entry; still one Chat entry and one Waiter ping; a missing or malformed `orderSlip` is `400` with nothing written.
+- **W3 kitchen locked**: hold a write lock on `kitchen.db` for under 15 s → the ping lands when it frees; hold it for longer → `not delivered`; Retry (any member) → `sending` → `received`, still one Waiter ping. Retry on a delivered ping → `409`.
+- **W4 crash**: kill the board right after posting; restart → the pending letter is delivered; one Waiter ping.
+- **W5 git-only readers**: with board rows in `kitchen.db`, `tkitchen notices` history and `tkitchen export` print exactly what they print without them.
+- **W6 upgrade**: start the board on a slice-1 `board.db`; old chat stays, new pings work.
+- **W7 DST**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` holds INV-005..INV-009 and PRG-002 on real SQLite; the sim temp root is empty afterwards; `DST_SEED=<n> DST_TRACE_OUT=<file>` then `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace <file>` exits 0.
 
 ### 6. Live GitHub OAuth + Cloudflare Named Tunnel smoke (`HITL`, issue 06)
 

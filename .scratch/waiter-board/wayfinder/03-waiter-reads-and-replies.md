@@ -17,3 +17,7 @@ Plugs into the reply-channel placeholder from [@waiter reaches the owner's machi
 ## Slice when resolved
 
 A ping gets a real answer from the bot in the thread, built from the thread's context, with the Trigger's Disposition recording what the bot did.
+
+## Comments
+
+- 2026-12-02 (from ticket 02 grill, user): the waiter should answer in the card: a ping can be just a question, and the answer appears as the waiter's reply under the ping. Ticket 02 ships the placeholder `ChatEntry.waiter.status` (`sending | received | not_delivered`) + `waiter_status` live frame (D25); this ticket adds `replied`, the waiter as a chat author, and the answer itself.

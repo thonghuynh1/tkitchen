@@ -1,6 +1,6 @@
 # tkitchen
 
-The kitchen takes orders from many producers, routes each to the stations that handle it, and records what each station did. One kitchen runs per machine. v1 watches git only. See `CONTEXT.md` for the language and `.scratch/tkitchen-v1/plan.md` for what the kitchen owns.
+The kitchen takes orders from many sources, routes each to the stations that handle it, and records what each station did. One kitchen runs per machine. v1 watches git only. See `CONTEXT.md` for the language and `.scratch/tkitchen-v1/plan.md` for what the kitchen owns.
 
 ## Install on a machine
 
