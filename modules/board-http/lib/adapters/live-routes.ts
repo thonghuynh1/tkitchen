@@ -68,7 +68,12 @@ export function routeStream(
 
   const handle: LiveHandle = {
     write: (chunk: string): void => {
-      if (!closed && !res.writableEnded) res.write(chunk);
+      if (closed || res.writableEnded) return;
+      if (viewerFromRequest(auth, req) === null) {
+        cleanup();
+        return;
+      }
+      res.write(chunk);
     },
     end: cleanup,
   };

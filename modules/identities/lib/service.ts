@@ -45,6 +45,16 @@ function sameText(a: string, b: string): boolean {
 }
 
 export class IdentityService {
+  private sessionEndedListener: ((sessionId: SessionId) => void) | null = null;
+
+  setSessionEndedListener(listener: ((sessionId: SessionId) => void) | null): void {
+    this.sessionEndedListener = listener;
+  }
+
+  private notifySessionEnded(sessionId: SessionId): void {
+    this.sessionEndedListener?.(sessionId);
+  }
+
   private readonly store: IdentityStore;
   private readonly oauth: GitHubOAuthPort;
   private readonly clock: Clock;
@@ -113,6 +123,7 @@ export class IdentityService {
     if (session === null) return null;
     if (session.expiresAtMs <= this.clock.now().getTime()) {
       this.store.deleteSession(session.id);
+      this.notifySessionEnded(session.id);
       return null;
     }
     const user = this.store.getUser(session.userId);
@@ -123,5 +134,6 @@ export class IdentityService {
   signOut(sessionToken: string | undefined): void {
     if (sessionToken === undefined || !isSessionId(sessionToken)) return;
     this.store.deleteSession(sessionToken);
+    this.notifySessionEnded(sessionToken);
   }
 }

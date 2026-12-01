@@ -50,7 +50,23 @@ interface SseClient {
   close(): Promise<void>;
 }
 
-const fixedClock = { now: (): Date => new Date(1_700_000_000_000) };
+class MutableClock {
+  private currentMs = 1_700_000_000_000;
+
+  now(): Date {
+    return new Date(this.currentMs);
+  }
+
+  advance(ms: number): void {
+    this.currentMs += ms;
+  }
+
+  reset(): void {
+    this.currentMs = 1_700_000_000_000;
+  }
+}
+
+const fixedClock = new MutableClock();
 
 let home: string;
 let identityStore: SqliteIdentityStore;
@@ -196,7 +212,8 @@ async function openSse(session: string): Promise<SseClient> {
   return { nextFrame, drainUntilEnd, close };
 }
 
-async function startStack(dbPath: string, idStart = 0, ownerGithubNum = 1): Promise<void> {
+async function startStack(dbPath: string, idStart = 0, ownerGithubNum = 1, sessionTtlMs?: number): Promise<void> {
+  fixedClock.reset();
   identityStore = new SqliteIdentityStore(dbPath);
   cardStore = new SqliteCardStore(dbPath);
   chatStore = new SqliteChatStore(dbPath);
@@ -212,6 +229,7 @@ async function startStack(dbPath: string, idStart = 0, ownerGithubNum = 1): Prom
     clock: fixedClock,
     ids: new CountingIds(idStart),
     ownerId: userIdFromGithub(ownerGithubNum),
+    ...(sessionTtlMs === undefined ? {} : { sessionTtlMs }),
   });
   const cards = new CardService({ store: cardStore, clock: fixedClock, ids: new CountingIds(idStart) });
   const chat = new ChatService({
@@ -266,6 +284,33 @@ afterEach(async () => {
 });
 
 describe("board live chat and SSE", () => {
+  it("session expiry closes the board SSE stream without waiting for the next keepalive", async () => {
+    await board.close();
+    chatStore.close();
+    cardStore.close();
+    identityStore.close();
+    await startStack(join(home, "board.db"), 0, 1, 1000);
+    const session = await signIn("alice");
+    const stream = await openSse(session);
+    try {
+      fixedClock.advance(1001);
+      const me = await requestJson("/v1/me", { session });
+      expect(me.status).toBe(401);
+      const end = await Promise.race([
+        stream.nextFrame().then((frame) => (frame === null ? "closed" : "frame")),
+        new Promise<string>((resolveRace) => {
+          setTimeout(() => {
+            resolveRace("still open");
+          }, 300);
+        }),
+      ]);
+      expect(end).toBe("closed");
+      expect(liveHub.connectionCount()).toBe(0);
+    } finally {
+      await stream.close();
+    }
+  });
+
   it("streams live messages over SSE and catches up missed messages after disconnect", async () => {
     const ownerSession = await signIn("owner");
     const aliceSession = await signIn("alice");

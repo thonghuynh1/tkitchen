@@ -90,6 +90,11 @@ export function startBoardServer(options: BoardServerOptions): Promise<BoardServ
   const cards: CardService | null = options.cards ?? null;
   const chat: ChatService | null = options.chat ?? null;
   const live: LiveHub | null = options.live ?? null;
+  if (auth !== null && live !== null) {
+    auth.identities.setSessionEndedListener((sessionId) => {
+      live.closeSession(sessionId);
+    });
+  }
   const server = createServer((req, res) => {
     respond(webRoot, auth, cards, chat, live, req, res).catch((error: unknown) => {
       if (!res.headersSent) res.writeHead(STATUS_INTERNAL, { "content-type": "application/json" });
@@ -112,6 +117,7 @@ export function startBoardServer(options: BoardServerOptions): Promise<BoardServ
         publicUrl,
         close: () =>
           new Promise<void>((resolveClose) => {
+            if (auth !== null && live !== null) auth.identities.setSessionEndedListener(null);
             live?.closeAll();
             server.close(() => {
               resolveClose();
