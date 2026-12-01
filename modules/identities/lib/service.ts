@@ -117,6 +117,13 @@ export class IdentityService {
     return { ok: true, sessionId, maxAgeSeconds: Math.floor(this.sessionTtlMs / MS_PER_SECOND), user };
   }
 
+  sessionRemainingMs(sessionToken: string | undefined): number | null {
+    if (sessionToken === undefined || !isSessionId(sessionToken)) return null;
+    const session = this.store.getSession(sessionToken);
+    if (session === null) return null;
+    return session.expiresAtMs - this.clock.now().getTime();
+  }
+
   viewer(sessionToken: string | undefined): Viewer | null {
     if (sessionToken === undefined || !isSessionId(sessionToken)) return null;
     const session = this.store.getSession(sessionToken);

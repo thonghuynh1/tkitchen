@@ -5,6 +5,7 @@ import type { AuthContext } from "./auth-routes.ts";
 
 const STREAM_PATH = "/v1/stream";
 const KEEPALIVE_MS = 25_000;
+const EXPIRY_CHECK_CHUNK_MS = 3_600_000;
 const STATUS_OK = 200;
 const STATUS_UNAUTHORIZED = 401;
 const STATUS_METHOD_NOT_ALLOWED = 405;
@@ -48,6 +49,19 @@ export function routeStream(
 
   let closed = false;
   let unregister: () => void = () => undefined;
+  let expiryTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const scheduleExpiryCheck = (): void => {
+    if (closed) return;
+    const remaining = auth.identities.sessionRemainingMs(sessionIdFromRequest(req) ?? undefined);
+    if (remaining === null || remaining <= 0) {
+      cleanup();
+      return;
+    }
+    expiryTimer = setTimeout(scheduleExpiryCheck, Math.min(remaining, EXPIRY_CHECK_CHUNK_MS));
+    expiryTimer.unref();
+  };
+
   const keepalive = setInterval(() => {
     if (closed || res.writableEnded) return;
     if (viewerFromRequest(auth, req) === null) {
@@ -62,6 +76,7 @@ export function routeStream(
     if (closed) return;
     closed = true;
     clearInterval(keepalive);
+    if (expiryTimer !== null) clearTimeout(expiryTimer);
     unregister();
     if (!res.writableEnded) res.end();
   };
@@ -81,6 +96,7 @@ export function routeStream(
   const sessionId = sessionIdFromRequest(req);
   unregister =
     sessionId === null ? live.register(viewer.user.id, handle) : live.register(viewer.user.id, handle, sessionId);
+  scheduleExpiryCheck();
   req.on("close", cleanup);
   res.on("close", cleanup);
 }

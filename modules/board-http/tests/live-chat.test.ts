@@ -212,7 +212,13 @@ async function openSse(session: string): Promise<SseClient> {
   return { nextFrame, drainUntilEnd, close };
 }
 
-async function startStack(dbPath: string, idStart = 0, ownerGithubNum = 1, sessionTtlMs?: number): Promise<void> {
+async function startStack(
+  dbPath: string,
+  idStart = 0,
+  ownerGithubNum = 1,
+  sessionTtlMs?: number,
+  identityClock?: { now(): Date },
+): Promise<void> {
   fixedClock.reset();
   identityStore = new SqliteIdentityStore(dbPath);
   cardStore = new SqliteCardStore(dbPath);
@@ -226,7 +232,7 @@ async function startStack(dbPath: string, idStart = 0, ownerGithubNum = 1, sessi
       charlie: { githubId: 3, login: "charlie" },
       bob: { githubId: 4, login: "bob" },
     }),
-    clock: fixedClock,
+    clock: identityClock ?? fixedClock,
     ids: new CountingIds(idStart),
     ownerId: userIdFromGithub(ownerGithubNum),
     ...(sessionTtlMs === undefined ? {} : { sessionTtlMs }),
@@ -367,6 +373,30 @@ describe("board live chat and SSE", () => {
     expect(bobPost.status).toBe(403);
 
     await bobStream.close();
+  });
+
+  it("an idle SSE stream closes at the session expiry deadline without any request", async () => {
+    await board.close();
+    chatStore.close();
+    cardStore.close();
+    identityStore.close();
+    await startStack(join(home, "board.db"), 0, 1, 1000, { now: (): Date => new Date() });
+    const session = await signIn("alice");
+    const stream = await openSse(session);
+    try {
+      const end = await Promise.race([
+        stream.nextFrame().then((frame) => (frame === null ? "closed" : "frame")),
+        new Promise<string>((resolveRace) => {
+          setTimeout(() => {
+            resolveRace("still open");
+          }, 1500);
+        }),
+      ]);
+      expect(end).toBe("closed");
+      expect(liveHub.connectionCount()).toBe(0);
+    } finally {
+      await stream.close();
+    }
   });
 
   it("removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks", async () => {
