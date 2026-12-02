@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
+import { newId } from "@/lib/adapters/browser-env";
 import { applyWaiterMention, findWaiterMentionMatch, groupChatThreads } from "@/lib/board-state";
 import type { WaiterMentionMatch } from "@/lib/board-state";
 import type { WebCard, WebCardId } from "../../modules/cards/web";
@@ -100,7 +101,7 @@ export function CardChatPanel({
   const threads = groupChatThreads(entries);
 
   function updateDraft(nextText: string, cursor: number): void {
-    if (nextText !== "") orderSlip.current ??= crypto.randomUUID();
+    if (nextText !== "") orderSlip.current ??= newId();
     setDraft(nextText);
     setMentionMatch(findWaiterMentionMatch(nextText, cursor));
   }

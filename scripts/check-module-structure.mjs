@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 
 export const MAX_MODULE_LINES = 800;
 
-const SOURCE_FILE = /\.ts$/;
-const MODULE_TESTS = /^modules\/[^/]+\/tests\//;
-const ADAPTERS = /^modules\/[^/]+\/lib\/adapters\//;
+const SOURCE_FILE = /\.tsx?$/;
+const MODULE_TESTS = /^modules\/[^/]+\/tests\/|^src\/.*\.test\.tsx?$/;
+const ADAPTERS = /^modules\/[^/]+\/lib\/adapters\/|^src\/lib\/adapters\//;
+const SIZED = /^modules\/|^index\.ts$/;
 const ENV_PATTERNS = [
   { pattern: /Date\.now\(/g, label: "Date.now()" },
   { pattern: /new Date\(\s*\)/g, label: "new Date()" },
@@ -38,7 +39,7 @@ export function inspect(files) {
     const path = rawPath.replaceAll("\\", "/");
     if (MODULE_TESTS.test(path)) continue;
     const lines = lineCount(text);
-    if (lines > MAX_MODULE_LINES) {
+    if (SIZED.test(path) && lines > MAX_MODULE_LINES) {
       errors.push(path + ": " + lines + " lines exceeds the " + MAX_MODULE_LINES + "-line module budget");
     }
     inspectEnv(path, text, errors);
@@ -60,6 +61,7 @@ function collect(root, base, files) {
 export function checkModuleStructure(root) {
   const files = {};
   collect(root, "modules", files);
+  collect(root, "src", files);
   if (existsSync(join(root, "index.ts"))) files["index.ts"] = readFileSync(join(root, "index.ts"), "utf8");
   return { errors: inspect(files), count: Object.keys(files).filter((path) => !MODULE_TESTS.test(path)).length };
 }

@@ -37,6 +37,20 @@ describe("env rule", () => {
   it("a module's own tests are not production code", () => {
     expect(inspect({ "modules/lock/tests/x.test.ts": "export const t = Date.now();\n" })).toHaveLength(0);
   });
+  it("browser code is checked too", () => {
+    const errors = inspect({ "src/components/x.tsx": "export const id = crypto.randomUUID();\n" });
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain("Ids port");
+  });
+  it("a browser adapter and a browser test pass", () => {
+    expect(
+      inspect({ "src/lib/adapters/browser-env.ts": "export const t = setTimeout(() => undefined, 1);\n" }),
+    ).toHaveLength(0);
+    expect(inspect({ "src/lib/x.test.ts": "export const t = Date.now();\n" })).toHaveLength(0);
+  });
+  it("the module line budget does not apply to browser code", () => {
+    expect(inspect({ "src/app.tsx": "export {};\n".repeat(900) })).toHaveLength(0);
+  });
   it("new Date with arguments passes", () => {
     expect(inspect({ [LIB]: "export const t = new Date(0);\n" })).toHaveLength(0);
   });

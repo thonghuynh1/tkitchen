@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { after, every } from "@/lib/adapters/browser-env";
 import {
   Bot,
   CheckCircle2,
@@ -371,9 +372,9 @@ export function WorkDagPrototype(): React.JSX.Element {
     const mentionsWaiter = /(^|\s)@waiter\b/i.test(text);
     setPosts((prev) => [...prev, { seq: prev.length + 1, author: "thong", isBot: false, text, mentionsWaiter }]);
     if (mentionsWaiter) {
-      setTimeout(() => {
+      after(250, () => {
         advanceOnce();
-      }, 250);
+      });
     }
   }
 
@@ -382,12 +383,9 @@ export function WorkDagPrototype(): React.JSX.Element {
       if (allDone && autoPlay) setAutoPlay(false);
       return;
     }
-    const timer = window.setInterval(() => {
+    return every(1500, () => {
       advanceOnce();
-    }, 1500);
-    return () => {
-      window.clearInterval(timer);
-    };
+    });
   }, [autoPlay, allDone]);
 
   useEffect(() => {
