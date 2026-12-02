@@ -8,7 +8,7 @@
   "categories": {
     "correctness": "off"
   },
-  "ignorePatterns": [".scratch"],
+  "ignorePatterns": [".scratch", ".verification-evidence", ".verification-skills"],
   "rules": {
     "eslint/max-lines": [
       "error",
