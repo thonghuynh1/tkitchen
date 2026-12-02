@@ -8,7 +8,7 @@ The kitchen takes orders from many sources, routes each to the stations that han
 
 **Trigger**:
 One immutable record of something that happened, written once by a Source and identified by its source identity plus version.
-_Avoid_: event (in prose; `event` is the table name), message, order (except in plain words for a person's request)
+_Avoid_: event (in prose; `event` is the table name), message, order as a name for a Trigger
 
 **Thread**:
 A named conversation a Trigger belongs to: `git:<repo>:<branch>`, `<forge>:<repo>:<pr>`, or `board:<card>` (one Board card's chat).
