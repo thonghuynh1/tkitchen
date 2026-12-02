@@ -3,6 +3,7 @@ import type { Viewer } from "../../identities/index.ts";
 import type { Clock, Ids } from "../../platform/index.ts";
 import { isChatEntryId, OrderSlipConflict } from "./contract.ts";
 import type { ChatCardAccess, ChatEntry, ChatEntryId, ChatStore } from "./contract.ts";
+import type { WaiterMailbox } from "../../waiter/index.ts";
 import { parseMentionsWaiter } from "./waiter-mention.ts";
 
 export interface ChatServiceDeps {
@@ -11,9 +12,12 @@ export interface ChatServiceDeps {
   clock: Clock;
   ids: Ids;
   onWaiterLetter?: () => void;
+  mailbox?: WaiterMailbox;
 }
 
 export type ListChatOutcome = { ok: true; entries: ChatEntry[] } | { ok: false; reason: "not-found" | "forbidden" };
+
+export type RetryWaiterOutcome = { ok: true } | { ok: false; reason: "not-found" | "forbidden" | "not-retryable" };
 
 export type PostChatOutcome =
   | { ok: true; entry: ChatEntry; repeated: boolean }
@@ -25,6 +29,7 @@ export class ChatService {
   private readonly clock: Clock;
   private readonly ids: Ids;
   private readonly onWaiterLetter: (() => void) | undefined;
+  private readonly mailbox: WaiterMailbox | undefined;
 
   constructor(deps: ChatServiceDeps) {
     this.store = deps.store;
@@ -32,6 +37,19 @@ export class ChatService {
     this.clock = deps.clock;
     this.ids = deps.ids;
     this.onWaiterLetter = deps.onWaiterLetter;
+    this.mailbox = deps.mailbox;
+  }
+
+  retryWaiter(viewer: Viewer, input: { cardId: CardId; entryId: string }): RetryWaiterOutcome {
+    const access = this.checkAccess(viewer, input.cardId);
+    if (access !== "ok") return { ok: false, reason: access };
+    if (this.mailbox === undefined || !isChatEntryId(input.entryId)) return { ok: false, reason: "not-retryable" };
+    if (this.store.getEntry(input.cardId, input.entryId) === null) return { ok: false, reason: "not-retryable" };
+    if (this.mailbox.requeue(input.entryId, this.clock.now()) !== "requeued") {
+      return { ok: false, reason: "not-retryable" };
+    }
+    this.onWaiterLetter?.();
+    return { ok: true };
   }
 
   checkAccess(viewer: Viewer, cardId: CardId): "ok" | "not-found" | "forbidden" {

@@ -16,7 +16,13 @@ import { FaultyKitchenInbox, ignoreOrderSlip, SecondTxChatStore } from "../fault
 import { VirtualClock } from "../world/clock.ts";
 import { SeededIds, SeededRandom } from "../world/rng.ts";
 
-export type WaiterBrokenGuard = "random-id" | "second-tx" | "mark-first" | "no-wake" | "ignore-slip";
+export type WaiterBrokenGuard =
+  | "random-id"
+  | "second-tx"
+  | "mark-first"
+  | "no-wake"
+  | "ignore-slip"
+  | "skip-giveup-check";
 
 export interface WaiterViolation {
   seed: number;
@@ -115,6 +121,7 @@ class WaiterWorld {
       hasTrigger: (key) => kitchenRef.hasEvent(key),
     });
     if (this.broken === "mark-first" && this.chatStore !== null) this.faulty.markFirstMailbox = this.chatStore;
+    if (this.broken === "skip-giveup-check") this.faulty.lieHasTrigger = true;
     this.deliverer = new Deliverer({
       mailbox: this.chatStore,
       inbox: this.faulty,
@@ -140,6 +147,7 @@ class WaiterWorld {
       onWaiterLetter: () => {
         this.deliverer?.wake();
       },
+      mailbox: this.chatStore,
     });
   }
 
@@ -237,6 +245,11 @@ class WaiterWorld {
     this.deliverer?.wake();
   }
 
+  memberRetry(): void {
+    if (this.chat === null || this.entryId === null) return;
+    this.chat.retryWaiter(OWNER, { cardId: requireCardId(CARD_RAW), entryId: this.entryId });
+  }
+
   discoverEntryId(): void {
     if (this.oracle === null || this.entryId !== null) return;
     const row = this.oracle.prepare("SELECT id FROM messages ORDER BY seq ASC LIMIT 1").get();
@@ -307,6 +320,7 @@ class WaiterWorld {
   async drain(): Promise<void> {
     this.setLocked(false);
     for (let i = 0; i < 40; i += 1) {
+      if (this.letterRow()?.status === "failed") this.memberRetry();
       await this.pump(10);
       if (this.letterRow()?.status === "delivered") return;
       this.advance(10_000);
@@ -337,6 +351,7 @@ function checkOracles(
   if (world.entryExists() && world.letterRow() === null) push("INV-006", "saved entry has no waiter letter");
   if (world.letterRow()?.status === "delivered" && !world.hasPing())
     push("INV-007", "delivered letter has no kitchen Trigger");
+  if (world.letterRow()?.status === "failed" && world.hasPing()) push("INV-009", "failed letter has a kitchen Trigger");
 }
 
 export async function runWaiterSeed(seed: number): Promise<WaiterSeedRun> {
@@ -381,9 +396,12 @@ export async function runWaiterSeed(seed: number): Promise<WaiterSeedRun> {
           world.crashRestart(true);
           check("boardCrashes/boardStarts");
         }
-      } else if (pick < 0.95) {
+      } else if (pick < 0.92) {
         world.browserResendsPost();
         check("browserResendsPost");
+      } else if (pick < 0.97) {
+        world.memberRetry();
+        check("memberRetries");
       } else {
         await world.pump(3);
         check("schedulerPump");
@@ -433,6 +451,22 @@ export async function runBrokenWaiterSeed(seed: number, broken: WaiterBrokenGuar
       check("memberPostsWaiter");
       world.crashRestart(false);
       check("boardCrashes/boardStarts");
+    } else if (broken === "skip-giveup-check") {
+      world.armCrashAfterInsert();
+      world.postWaiter();
+      check("memberPostsWaiter");
+      if (world.crashPending) {
+        world.clearCrashPending();
+        world.crashRestart(true);
+        check("boardCrashes/boardStarts");
+      }
+      world.setLocked(true);
+      for (let i = 0; i < 8 && world.letterRow()?.status !== "failed"; i += 1) {
+        world.wake();
+        await world.pump(3);
+        world.advance(10_000);
+      }
+      check("deliverFails-giveup-without-read");
     } else if (broken === "mark-first") {
       world.postWaiter();
       check("memberPostsWaiter");
@@ -500,18 +534,20 @@ export async function runWaiterTraceScenario(): Promise<WaiterTraceStep[]> {
     trace.push({ action: "browserResendsPost", state: state({ awake: true }) });
     world.wake();
     trace.push({ action: "deliverFails", state: state({ awake: true }) });
-    world.setLocked(false);
-    trace.push({ action: "kitchenUnlocks", state: state({ awake: true }) });
-    world.crashRestart(false);
-    trace.push({ action: "boardCrashes", state: { ...state({}), boardUp: false, awake: false } });
-    trace.push({ action: "boardStarts", state: state({ awake: true }) });
-    world.advance(2000);
     world.wake();
+    trace.push({ action: "deliverFails", state: state({}) });
+    world.setLocked(false);
+    trace.push({ action: "kitchenUnlocks", state: state({}) });
+    world.memberRetry();
+    trace.push({
+      action: "memberRetries",
+      state: { ...state({ awake: true }), letter: "pending", attempts: 0, retries: 1, triggerRows: 0 },
+    });
     trace.push({
       action: "deliverInsert",
-      state: { ...state({ awake: true }), letter: "pending", inserted: true, triggerRows: 1 },
+      state: { ...state({ awake: true }), letter: "pending", inserted: true, triggerRows: 1, retries: 1 },
     });
-    trace.push({ action: "deliverMark", state: state({ awake: false }) });
+    trace.push({ action: "deliverMark", state: state({ awake: false, retries: 1 }) });
     return trace;
   } finally {
     world.cleanup();

@@ -22,6 +22,7 @@ export interface WaiterMailbox {
   markDelivered(entryKey: string, at: Date): void;
   recordFailure(entryKey: string, attempts: number, dueAt: Date): void;
   markFailed(entryKey: string): void;
+  requeue(entryKey: string, now: Date): "requeued" | "not-retryable";
 }
 
 export interface KitchenInbox {

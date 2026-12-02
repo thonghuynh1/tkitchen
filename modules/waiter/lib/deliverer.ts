@@ -1,6 +1,6 @@
 import type { Clock, Scheduler } from "../../platform/index.ts";
 import type { KitchenInbox, LetterStatus, WaiterLetter, WaiterMailbox } from "./contract.ts";
-import { waiterPing } from "./ping.ts";
+import { waiterPing, waiterPingId } from "./ping.ts";
 
 export interface DelivererDeps {
   mailbox: WaiterMailbox;
@@ -13,6 +13,7 @@ export interface DelivererDeps {
   onChange?: (letter: WaiterLetter, status: LetterStatus) => void;
 }
 
+const DEFAULT_MAX_TRIES = 5;
 const BACKOFF_FIRST_MS = 1000;
 const BACKOFF_SECOND_MS = 2000;
 const BACKOFF_THIRD_MS = 4000;
@@ -32,6 +33,7 @@ export class Deliverer {
   private readonly machine: string;
   private readonly backoffMs: readonly number[];
   private readonly onChange: ((letter: WaiterLetter, status: LetterStatus) => void) | undefined;
+  private readonly maxTries: number;
   private running = false;
   private again = false;
   private armedForMs: number | null = null;
@@ -43,6 +45,7 @@ export class Deliverer {
     this.scheduler = deps.scheduler;
     this.machine = deps.machine;
     this.backoffMs = deps.backoffMs ?? DEFAULT_BACKOFF_MS;
+    this.maxTries = deps.maxTries ?? DEFAULT_MAX_TRIES;
     this.onChange = deps.onChange;
   }
 
@@ -97,6 +100,33 @@ export class Deliverer {
         const index = Math.min(attempts - 1, this.backoffMs.length - 1);
         const delay = this.backoffMs[index] ?? 0;
         const dueAt = new Date(this.clock.now().getTime() + delay);
+        if (attempts >= this.maxTries) {
+          let kitchenHas: boolean;
+          try {
+            kitchenHas = this.inbox.hasTrigger(waiterPingId(letter.cardId, letter.entryId));
+          } catch {
+            try {
+              this.mailbox.recordFailure(letter.entryId, attempts, dueAt);
+            } catch {
+              return;
+            }
+            this.onChange?.({ ...letter, attempts, dueAt: dueAt.toISOString() }, "pending");
+            continue;
+          }
+          try {
+            this.mailbox.recordFailure(letter.entryId, attempts, this.clock.now());
+            if (kitchenHas) {
+              this.mailbox.markDelivered(letter.entryId, this.clock.now());
+            } else {
+              this.mailbox.markFailed(letter.entryId);
+            }
+          } catch {
+            return;
+          }
+          if (kitchenHas) this.onChange?.({ ...letter, attempts, status: "delivered" }, "delivered");
+          else this.onChange?.({ ...letter, attempts, status: "failed" }, "failed");
+          continue;
+        }
         try {
           this.mailbox.recordFailure(letter.entryId, attempts, dueAt);
         } catch {

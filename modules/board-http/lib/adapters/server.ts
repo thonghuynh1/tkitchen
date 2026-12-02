@@ -10,7 +10,7 @@ import { contentTypeFor } from "../content-types.ts";
 import { isAuthPath, routeAuth } from "./auth-routes.ts";
 import type { AuthContext } from "./auth-routes.ts";
 import { isCardsPath, routeCards } from "./card-routes.ts";
-import { isCardChatPath, routeChat } from "./chat-routes.ts";
+import { isCardChatPath, isWaiterRetryPath, routeChat } from "./chat-routes.ts";
 import { isStreamPath, routeStream } from "./live-routes.ts";
 import type { BoardServer, BoardServerOptions } from "../contract.ts";
 
@@ -58,7 +58,7 @@ async function respond(
     routeStream(auth, live, req, res);
     return;
   }
-  if (isCardChatPath(url.pathname)) {
+  if (isCardChatPath(url.pathname) || isWaiterRetryPath(url.pathname)) {
     await routeChat(auth, cards, chat, live, req, res, url);
     return;
   }

@@ -9,16 +9,19 @@ import type { AuthContext } from "./auth-routes.ts";
 
 const MAX_BODY_BYTES = 65_536;
 const SEGMENTS_CARD_CHAT = 4;
+const SEGMENTS_WAITER_RETRY = 6;
 const RADIX = 10;
 const DIGITS_ONLY = /^\d+$/;
 const ORDER_SLIP_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const STATUS_OK = 200;
 const STATUS_CREATED = 201;
+const STATUS_ACCEPTED = 202;
 const STATUS_BAD_REQUEST = 400;
 const STATUS_UNAUTHORIZED = 401;
 const STATUS_FORBIDDEN = 403;
 const STATUS_NOT_FOUND = 404;
 const STATUS_METHOD_NOT_ALLOWED = 405;
+const STATUS_CONFLICT = 409;
 const STATUS_PAYLOAD_TOO_LARGE = 413;
 const STATUS_UNAVAILABLE = 503;
 
@@ -31,6 +34,17 @@ export function isCardChatPath(pathname: string): boolean {
     segments[0] === "v1" &&
     segments[1] === "cards" &&
     segments[3] === "messages"
+  );
+}
+
+export function isWaiterRetryPath(pathname: string): boolean {
+  const segments = pathname.split("/").filter((part) => part !== "");
+  return (
+    segments.length === SEGMENTS_WAITER_RETRY &&
+    segments[0] === "v1" &&
+    segments[1] === "cards" &&
+    segments[3] === "messages" &&
+    segments[5] === "waiter-retry"
   );
 }
 
@@ -181,6 +195,10 @@ export async function routeChat(
     sendJson(res, STATUS_UNAVAILABLE, { ok: false, error: "chat is not configured" });
     return;
   }
+  if (isWaiterRetryPath(url.pathname) && req.method !== "POST") {
+    sendJson(res, STATUS_METHOD_NOT_ALLOWED, { ok: false, error: "method not allowed" });
+    return;
+  }
   if (req.method !== "GET" && req.method !== "POST") {
     sendJson(res, STATUS_METHOD_NOT_ALLOWED, { ok: false, error: "method not allowed" });
     return;
@@ -194,6 +212,18 @@ export async function routeChat(
   const cardSegment = segments[2];
   if (cardSegment === undefined || !isCardId(cardSegment)) {
     sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
+    return;
+  }
+  if (isWaiterRetryPath(url.pathname)) {
+    const entrySegment = segments[4] ?? "";
+    const outcome = chat.retryWaiter(viewer, { cardId: cardSegment, entryId: entrySegment });
+    if (!outcome.ok) {
+      if (outcome.reason === "forbidden") sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
+      else if (outcome.reason === "not-found") sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
+      else sendJson(res, STATUS_CONFLICT, { ok: false, error: "not retryable" });
+      return;
+    }
+    sendJson(res, STATUS_ACCEPTED, { ok: true, status: "sending" });
     return;
   }
   if (req.method === "GET") {

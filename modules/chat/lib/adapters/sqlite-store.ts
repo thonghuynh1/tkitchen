@@ -221,6 +221,15 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
       .run(attempts, dueAt.toISOString(), entryKey);
   }
 
+  requeue(entryKey: string, now: Date): "requeued" | "not-retryable" {
+    const update = this.db
+      .prepare(
+        "UPDATE waiter_delivery SET status = 'pending', attempts = 0, due_at = ? WHERE entry_id = ? AND status = 'failed'",
+      )
+      .run(now.toISOString(), entryKey);
+    return update.changes === 1 ? "requeued" : "not-retryable";
+  }
+
   markFailed(entryKey: string): void {
     this.db.prepare("UPDATE waiter_delivery SET status = 'failed' WHERE entry_id = ?").run(entryKey);
   }

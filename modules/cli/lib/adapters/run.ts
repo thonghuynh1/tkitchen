@@ -151,6 +151,7 @@ function boardChat(boardDb: string, cardStore: SqliteCardStore): BoardChat {
     onWaiterLetter: () => {
       deliverer?.wake();
     },
+    mailbox: chatStore,
   });
   deliverer = new Deliverer({
     mailbox: chatStore,

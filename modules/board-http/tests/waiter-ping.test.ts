@@ -1,4 +1,5 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -11,7 +12,7 @@ import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
 import { InMemoryLiveHub } from "../../live/index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
-import { Deliverer } from "../../waiter/index.ts";
+import { Deliverer, waiterPingId } from "../../waiter/index.ts";
 import { startBoardServer } from "../adapters.ts";
 import type { BoardServer } from "../index.ts";
 
@@ -102,7 +103,11 @@ beforeEach(async () => {
   kitchenStore = new KitchenStore(join(home, "kitchen.db"));
   const identities = new IdentityService({
     store: identityStore,
-    oauth: new FakeGitHub({ owner: { githubId: 1, login: "owner" } }),
+    oauth: new FakeGitHub({
+      owner: { githubId: 1, login: "owner" },
+      alice: { githubId: 2, login: "alice" },
+      bob: { githubId: 4, login: "bob" },
+    }),
     clock: fixedClock,
     ids: new CountingIds(),
     ownerId: userIdFromGithub(1),
@@ -126,6 +131,7 @@ beforeEach(async () => {
     onWaiterLetter: () => {
       deliverer.wake();
     },
+    mailbox: chatStore,
   });
   board = await startBoardServer({
     port: 0,
@@ -306,5 +312,151 @@ describe("waiter ping through the board", () => {
     } finally {
       reopenedChat.close();
     }
+  });
+
+  function letterRow(entryKey: string): Record<string, unknown> | undefined {
+    const db = new DatabaseSync(join(home, "board.db"), { readOnly: true });
+    try {
+      return db
+        .prepare("SELECT entry_id, status, attempts, due_at FROM waiter_delivery WHERE entry_id = ?")
+        .get(entryKey);
+    } finally {
+      db.close();
+    }
+  }
+
+  function snapshot(): string {
+    const db = new DatabaseSync(join(home, "board.db"), { readOnly: true });
+    try {
+      const letters = db
+        .prepare("SELECT entry_id, status, attempts, due_at FROM waiter_delivery ORDER BY entry_id")
+        .all();
+      return JSON.stringify({ letters, triggers: kitchenStore.listTriggers({ source: "board" }).map((t) => t.id) });
+    } finally {
+      db.close();
+    }
+  }
+
+  async function retry(
+    session: string,
+    cardKey: string,
+    entryKey: string,
+  ): Promise<{ status: number; body: Record<string, unknown> }> {
+    const res = await fetch(board.url + "/v1/cards/" + cardKey + "/messages/" + entryKey + "/waiter-retry", {
+      method: "POST",
+      headers: { cookie: session },
+    });
+    return { status: res.status, body: await readJson(res) };
+  }
+
+  async function sharedCard(ownerSession: string, aliceSession: string): Promise<string> {
+    const createRes = await fetch(board.url + "/v1/cards", {
+      method: "POST",
+      headers: { cookie: ownerSession, "content-type": "application/json" },
+      body: JSON.stringify({ title: "Retry card" }),
+    });
+    expect(createRes.status).toBe(201);
+    const cardId = stringProp(recordProp(await readJson(createRes), "card"), "id");
+    const inviteRes = await fetch(board.url + "/v1/cards/" + cardId + "/invite", {
+      method: "POST",
+      headers: { cookie: ownerSession },
+    });
+    const token = stringProp(await readJson(inviteRes), "token");
+    const redeemRes = await fetch(board.url + "/v1/invites/" + token + "/redeem", {
+      method: "POST",
+      headers: { cookie: aliceSession },
+    });
+    expect(redeemRes.status).toBe(200);
+    return cardId;
+  }
+
+  async function appendDirect(cardIdRaw: string, entryRaw: string, waiter: boolean, slip: string): Promise<string> {
+    const { isCardId } = await import("../../cards/index.ts");
+    const { isChatEntryId } = await import("../../chat/index.ts");
+    if (!isCardId(cardIdRaw) || !isChatEntryId(entryRaw)) throw new Error("bad direct ids");
+    const saved = chatStore.appendEntry({
+      orderSlip: slip,
+      id: entryRaw,
+      cardId: cardIdRaw,
+      replyToId: null,
+      authorId: userIdFromGithub(1),
+      authorLogin: "owner",
+      text: waiter ? "@waiter direct" : "hello",
+      mentionsWaiter: waiter,
+      createdAt: "2026-01-01T00:01:00.000Z",
+    });
+    return saved.id;
+  }
+
+  it("retry re-queues the same letter", async () => {
+    const ownerSession = await signIn("owner");
+    const aliceSession = await signIn("alice");
+    const cardId = await sharedCard(ownerSession, aliceSession);
+    const entryId = await appendDirect(cardId, "entry-retry-0001", true, "retry-slip-1");
+    chatStore.markFailed(entryId);
+    expect(letterRow(entryId)?.["status"]).toBe("failed");
+    const res = await retry(aliceSession, cardId, entryId);
+    expect(res.status).toBe(202);
+    expect(res.body).toEqual({ ok: true, status: "sending" });
+    const triggers = kitchenStore.listTriggers({ source: "board" });
+    expect(triggers).toHaveLength(1);
+    const { isCardId } = await import("../../cards/index.ts");
+    if (!isCardId(cardId)) throw new Error("bad card id");
+    expect(triggers[0]?.id).toBe(waiterPingId(cardId, entryId));
+    expect(letterRow(entryId)?.["status"]).toBe("delivered");
+    const again = await retry(aliceSession, cardId, entryId);
+    expect(again.status).toBe(409);
+    expect(kitchenStore.listTriggers({ source: "board" })).toHaveLength(1);
+  });
+
+  it("retry rejections leave the letter unchanged", async () => {
+    const ownerSession = await signIn("owner");
+    const aliceSession = await signIn("alice");
+    const bobSession = await signIn("bob");
+    const cardId = await sharedCard(ownerSession, aliceSession);
+    const postRes = await fetch(board.url + "/v1/cards/" + cardId + "/messages", {
+      method: "POST",
+      headers: { cookie: ownerSession, "content-type": "application/json" },
+      body: JSON.stringify({ text: "@waiter delivered one", orderSlip: "retry-slip-2" }),
+    });
+    expect(postRes.status).toBe(201);
+    const deliveredId = stringProp(recordProp(await readJson(postRes), "message"), "id");
+    const pendingId = await appendDirect(cardId, "entry-retry-0002", true, "retry-slip-3");
+    const plainId = await appendDirect(cardId, "entry-retry-0003", false, "retry-slip-4");
+    const failedId = await appendDirect(cardId, "entry-retry-0004", true, "retry-slip-5");
+    chatStore.markFailed(failedId);
+    const archivedCardId = "card-retry-arch1";
+    const { isCardId } = await import("../../cards/index.ts");
+    if (!isCardId(archivedCardId)) throw new Error("bad archived card id");
+    cardStore.createCard({
+      id: archivedCardId,
+      title: "Archived",
+      column: "todo",
+      ownerId: userIdFromGithub(1),
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      archivedAt: null,
+    });
+    const archivedEntryId = await appendDirect(archivedCardId, "entry-retry-0005", true, "retry-slip-6");
+    chatStore.markFailed(archivedEntryId);
+    cardStore.archiveCard(archivedCardId, "2026-01-02T00:00:00.000Z");
+    const cases: Array<{ session: string; card: string; entry: string; status: number }> = [
+      { session: ownerSession, card: cardId, entry: deliveredId, status: 409 },
+      { session: ownerSession, card: cardId, entry: pendingId, status: 409 },
+      { session: ownerSession, card: cardId, entry: plainId, status: 409 },
+      { session: ownerSession, card: cardId, entry: "entry-unknown-1", status: 409 },
+      { session: bobSession, card: cardId, entry: failedId, status: 403 },
+      { session: ownerSession, card: archivedCardId, entry: archivedEntryId, status: 404 },
+    ];
+    for (const c of cases) {
+      const before = snapshot();
+      const res = await retry(c.session, c.card, c.entry);
+      expect(res.status).toBe(c.status);
+      expect(snapshot()).toBe(before);
+    }
+    const getRes = await fetch(board.url + "/v1/cards/" + cardId + "/messages/" + failedId + "/waiter-retry", {
+      headers: { cookie: ownerSession },
+    });
+    expect(getRes.status).toBe(405);
   });
 });

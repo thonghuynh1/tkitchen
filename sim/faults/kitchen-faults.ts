@@ -12,6 +12,7 @@ export class FaultyKitchenInbox implements KitchenInbox {
   randomId = false;
   markFirstMailbox: WaiterMailbox | null = null;
   crashed = false;
+  lieHasTrigger = false;
   private insertCount = 0;
 
   constructor(private readonly inner: KitchenInbox) {}
@@ -39,6 +40,7 @@ export class FaultyKitchenInbox implements KitchenInbox {
   }
 
   hasTrigger(key: string): boolean {
+    if (this.lieHasTrigger) return false;
     return this.inner.hasTrigger(key);
   }
 }
