@@ -223,10 +223,11 @@ describe("FileLock", () => {
       JSON.stringify({ pid: await deadPid(), startedAt: new Date().toISOString() }),
     );
     const delayed = startScheduleWorker(home, "delayed-stale-read");
-    const normal = startScheduleWorker(home, "normal");
+    let normal: ReturnType<typeof startScheduleWorker> | undefined;
     try {
       const checkpoint = await delayed.next();
       expect(checkpoint.tag).toBe("delayed-stale-read");
+      normal = startScheduleWorker(home, "normal");
       const normalResult = await normal.next();
       expect(normalResult.result).toBe("acquired");
       delayed.child.send("resume");
@@ -239,7 +240,7 @@ describe("FileLock", () => {
       await Promise.all([delayed.exited, normal.exited]);
     } finally {
       delayed.child.kill();
-      normal.child.kill();
+      normal?.child.kill();
     }
   }, 60000);
 
@@ -251,10 +252,11 @@ describe("FileLock", () => {
     );
     writeFileSync(join(home, "kitchen.lock.takeover"), JSON.stringify({ pid: await deadPid(), key: "stale" }));
     const delayed = startScheduleWorker(home, "delayed-takeover-read");
-    const normal = startScheduleWorker(home, "normal");
+    let normal: ReturnType<typeof startScheduleWorker> | undefined;
     try {
       const checkpoint = await delayed.next();
       expect(checkpoint.tag).toBe("delayed-takeover-read");
+      normal = startScheduleWorker(home, "normal");
       const normalResult = await normal.next();
       expect(normalResult.result).toBe("acquired");
       delayed.child.send("resume");
@@ -267,7 +269,7 @@ describe("FileLock", () => {
       await Promise.all([delayed.exited, normal.exited]);
     } finally {
       delayed.child.kill();
-      normal.child.kill();
+      normal?.child.kill();
     }
   }, 60000);
 
