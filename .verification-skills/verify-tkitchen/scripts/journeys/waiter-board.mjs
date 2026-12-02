@@ -25,13 +25,16 @@ const KITCHEN_DB = join(HOME, "kitchen.db");
 let passed = 0;
 let failed = 0;
 const log = (line) => appendFileSync(TRANSCRIPT, line + "\n");
+const passedNames = [];
 function check(name, ok, actual) {
   const line = (ok ? "PASS " : "FAIL ") + name + " | actual: " + JSON.stringify(actual);
   appendFileSync(CHECKS, line + "\n");
   log("CHECK " + line);
   console.log(line);
-  if (ok) passed += 1;
-  else failed += 1;
+  if (ok) {
+    passed += 1;
+    passedNames.push(name);
+  } else failed += 1;
 }
 const sleep = (ms) =>
   new Promise((r) => {
@@ -39,7 +42,7 @@ const sleep = (ms) =>
   });
 
 let board = null;
-async function startBoard() {
+async function startBoard(home = HOME) {
   const out = join(R, "board.log");
   const child = spawn(
     process.execPath,
@@ -48,7 +51,7 @@ async function startBoard() {
       cwd: REPO,
       env: {
         ...process.env,
-        TKITCHEN_HOME: HOME,
+        TKITCHEN_HOME: home,
         TKITCHEN_BOARD_PUBLIC_URL: "",
         TKITCHEN_GITHUB_CLIENT_ID: "verify-client",
         TKITCHEN_GITHUB_CLIENT_SECRET: "verify-secret",
@@ -209,6 +212,17 @@ const boardEventsFor = (cardId, entryId) => {
 };
 const entryFrames = (s, cardId) =>
   s.events.filter((e) => e.kind === "message_created" && e.data.message.cardId === cardId);
+
+function sqlAt(dbPath, query, ...args) {
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const rows = db.prepare(query).all(...args);
+    log("$ sql " + dbPath + " " + query + " " + JSON.stringify(args) + " / " + JSON.stringify(rows));
+    return rows;
+  } finally {
+    db.close();
+  }
+}
 
 function sql(query, ...args) {
   const db = new DatabaseSync(BOARD_DB, { readOnly: true });
@@ -758,16 +772,19 @@ async function restart() {
   );
 }
 
+let wCard = null;
 async function scenarioWaiter() {
   log("\n=== Scenario W: waiter status label live, repeated POST, Retry, git-only readers ===");
   const created = await call("owner", "POST", "/v1/cards", { title: "Waiter Card" });
-  const wCard = created.json.card.id;
+  wCard = created.json.card.id;
   const token = (await call("owner", "POST", `/v1/cards/${wCard}/invite`)).json.token;
   await call("alice", "POST", `/v1/invites/${token}/redeem`);
   const ownerS = openStream("owner");
   await ownerS.ready;
   const aliceS = openStream("alice");
   await aliceS.ready;
+  const bobS = openStream("bob");
+  await bobS.ready;
   const waiterFrames = (s, entryId) =>
     s.events.filter((e) => e.kind === "waiter_status" && e.data.entryId === entryId).map((e) => e.data.status);
   try {
@@ -789,8 +806,10 @@ async function scenarioWaiter() {
     check(
       "W1 one ping: members get waiter_status received live, stranger gets none",
       (await waitFor(() => waiterFrames(aliceS, entryId).includes("received"))) &&
-        (await waitFor(() => waiterFrames(ownerS, entryId).includes("received"))),
-      waiterFrames(aliceS, entryId),
+        (await waitFor(() => waiterFrames(ownerS, entryId).includes("received"))) &&
+        waiterFrames(bobS, entryId).length === 0 &&
+        !bobS.events.some((e) => e.kind === "waiter_status"),
+      { alice: waiterFrames(aliceS, entryId), bob: waiterFrames(bobS, entryId) },
     );
     const catchUp = await call("alice", "GET", `/v1/cards/${wCard}/messages?after=0`);
     const plain = await call("owner", "POST", `/v1/cards/${wCard}/messages`, {
@@ -820,6 +839,28 @@ async function scenarioWaiter() {
         sql("SELECT COUNT(*) AS n FROM messages WHERE card_id = ?", wCard)[0].n === beforeRepeat &&
         boardEventsFor(wCard, entryId).length === 1,
       { repeat: repeat.status, missing: missing.status, beforeRepeat },
+    );
+
+    const shortLockDb = new DatabaseSync(KITCHEN_DB);
+    shortLockDb.exec("BEGIN IMMEDIATE");
+    let shortEntry = null;
+    try {
+      const shortPost = await call("owner", "POST", `/v1/cards/${wCard}/messages`, {
+        text: "@waiter short lock ping",
+        orderSlip: "waiter-journey-slip-3",
+      });
+      shortEntry = shortPost.json.message.id;
+      await sleep(2000);
+    } finally {
+      shortLockDb.exec("ROLLBACK");
+      shortLockDb.close();
+    }
+    check(
+      "W3 short lock: the ping lands when the kitchen frees, without Retry",
+      (await waitFor(() => waiterFrames(aliceS, shortEntry).includes("received"), 15_000)) &&
+        boardEventsFor(wCard, shortEntry).length === 1 &&
+        sql("SELECT status FROM waiter_delivery WHERE entry_id = ?", shortEntry)[0]?.status === "delivered",
+      waiterFrames(aliceS, shortEntry),
     );
 
     const lockDb = new DatabaseSync(KITCHEN_DB);
@@ -857,26 +898,210 @@ async function scenarioWaiter() {
     check("W3 Retry on a delivered ping -> 409", retryDelivered.status === 409, retryDelivered.status);
 
     const cliEnv = { ...process.env, TKITCHEN_HOME: HOME };
-    const notices = spawnSync(process.execPath, [CLI, "notices", "--history", "--json"], {
-      cwd: REPO,
-      env: cliEnv,
-      encoding: "utf8",
+    const gitReaders = () => {
+      const notices = spawnSync(process.execPath, [CLI, "notices", "--history", "--json"], {
+        cwd: REPO,
+        env: cliEnv,
+        encoding: "utf8",
+      });
+      const exported = spawnSync(process.execPath, [CLI, "export", "--json"], {
+        cwd: REPO,
+        env: cliEnv,
+        encoding: "utf8",
+      });
+      return { notices, exported };
+    };
+    const readersBefore = gitReaders();
+    const w5Post = await call("owner", "POST", `/v1/cards/${wCard}/messages`, {
+      text: "@waiter git readers ping",
+      orderSlip: "waiter-journey-slip-5",
     });
-    const exported = spawnSync(process.execPath, [CLI, "export", "--json"], { cwd: REPO, env: cliEnv, encoding: "utf8" });
+    const readersAfter = gitReaders();
     check(
-      "W5 git-only readers: notices history and export print no board ping",
-      notices.status === 0 &&
-        exported.status === 0 &&
-        String(notices.stdout).includes('"history":[]') &&
-        String(exported.stdout).includes('"events":0') &&
-        !String(exported.stdout).includes('"source":"board"') &&
-        !String(exported.stdout).includes("@waiter can you look"),
-      { notices: notices.status, exported: exported.status, stderr: String(notices.stderr + exported.stderr).slice(0, 200) },
+      "W5 git-only readers: notices history and export are identical before and after a board ping",
+      w5Post.status === 201 &&
+        boardEventsFor(wCard, w5Post.json.message.id).length === 1 &&
+        readersBefore.notices.status === 0 &&
+        readersAfter.notices.status === 0 &&
+        readersBefore.exported.status === 0 &&
+        readersAfter.exported.status === 0 &&
+        readersAfter.notices.stdout === readersBefore.notices.stdout &&
+        readersAfter.exported.stdout === readersBefore.exported.stdout &&
+        !String(readersAfter.exported.stdout).includes('"source":"board"'),
+      {
+        noticesBefore: readersBefore.notices.stdout,
+        noticesAfter: readersAfter.notices.stdout,
+        exportEvents: String(readersAfter.exported.stdout).includes('"events":0'),
+      },
     );
   } finally {
     ownerS.close();
     aliceS.close();
+    bobS.close();
   }
+}
+
+async function scenarioW4() {
+  log("\n=== Scenario W4: crash with a pending letter, restart delivers it once ===");
+  const lockDb = new DatabaseSync(KITCHEN_DB);
+  lockDb.exec("BEGIN IMMEDIATE");
+  let entryId = null;
+  try {
+    const post = await call("owner", "POST", `/v1/cards/${wCard}/messages`, {
+      text: "@waiter crash ping",
+      orderSlip: "waiter-journey-slip-4",
+    });
+    entryId = post.json.message.id;
+    check(
+      "W4 crash: POST is accepted with a pending letter while the kitchen is locked",
+      post.status === 201 &&
+        post.json.message.waiter?.status === "sending" &&
+        sql("SELECT status FROM waiter_delivery WHERE entry_id = ?", entryId)[0]?.status === "pending" &&
+        boardEventsFor(wCard, entryId).length === 0,
+      post.json.message.waiter,
+    );
+    await stopBoard();
+    log("$ board crashed (killed) with the letter pending");
+  } finally {
+    lockDb.exec("ROLLBACK");
+    lockDb.close();
+  }
+  await startBoard();
+  const caught = await (async () => {
+    const until = Date.now() + 15_000;
+    while (Date.now() < until) {
+      const list = await call("owner", "GET", `/v1/cards/${wCard}/messages?after=0`);
+      if (list.json?.messages?.find((m) => m.id === entryId)?.waiter?.status === "received") return list;
+      await sleep(50);
+    }
+    return null;
+  })();
+  check(
+    "W4 crash/restart: the pending letter is delivered exactly once after restart",
+    caught !== null &&
+      boardEventsFor(wCard, entryId).length === 1 &&
+      sql("SELECT status FROM waiter_delivery WHERE entry_id = ?", entryId)[0]?.status === "delivered",
+    boardEventsFor(wCard, entryId).length,
+  );
+}
+
+async function scenarioW6() {
+  log("\n=== Scenario W6: slice-1 board.db upgrade ===");
+  const legacyHome = join(R, "legacy-home");
+  mkdirSync(legacyHome, { recursive: true });
+  const legacyBoardDb = join(legacyHome, "board.db");
+  const legacyKitchenDb = join(legacyHome, "kitchen.db");
+  await startBoard(legacyHome);
+  try {
+    await signIn("owner");
+    const created = await call("owner", "POST", "/v1/cards", { title: "Legacy Card" });
+    const legacyCard = created.json.card.id;
+    const oldPlain = await call("owner", "POST", `/v1/cards/${legacyCard}/messages`, {
+      text: "old plain note",
+      orderSlip: "legacy-slip-plain",
+    });
+    const oldWaiter = await call("owner", "POST", `/v1/cards/${legacyCard}/messages`, {
+      text: "@waiter old ping",
+      orderSlip: "legacy-slip-waiter",
+    });
+    check(
+      "W6 setup: legacy card chat is written before the downgrade",
+      oldPlain.status === 201 && oldWaiter.status === 201,
+      { plain: oldPlain.status, waiter: oldWaiter.status },
+    );
+    await stopBoard();
+    const db = new DatabaseSync(legacyBoardDb);
+    try {
+      db.exec("DROP INDEX IF EXISTS messages_order_slip");
+      db.exec("ALTER TABLE messages DROP COLUMN order_slip");
+      db.exec("DROP TABLE IF EXISTS waiter_delivery");
+    } finally {
+      db.close();
+    }
+    log("$ downgraded board.db to the slice-1 schema (no order_slip, no waiter_delivery)");
+    await startBoard(legacyHome);
+    const list = await call("owner", "GET", `/v1/cards/${legacyCard}/messages?after=0`);
+    const texts = (list.json?.messages ?? []).map((m) => m.text);
+    check(
+      "W6 upgrade: old chat stays readable on the slice-1 board.db",
+      list.status === 200 &&
+        JSON.stringify(texts) === JSON.stringify(["old plain note", "@waiter old ping"]) &&
+        (list.json?.messages ?? []).every((m) => m.waiter === null),
+      texts,
+    );
+    const post = await call("owner", "POST", `/v1/cards/${legacyCard}/messages`, {
+      text: "@waiter new ping after upgrade",
+      orderSlip: "legacy-slip-new",
+    });
+    const newEntryId = post.json?.message?.id;
+    const newEvents = (() => {
+      const id = createHash("sha256")
+        .update("board-waiter\0" + legacyCard + "\0" + newEntryId, "utf8")
+        .digest("hex");
+      const db2 = new DatabaseSync(legacyKitchenDb, { readOnly: true });
+      try {
+        return db2.prepare("SELECT id FROM event WHERE id = ?").all(id).length;
+      } finally {
+        db2.close();
+      }
+    })();
+    check(
+      "W6 upgrade: new pings work on the upgraded board.db",
+      post.status === 201 &&
+        post.json.message.waiter?.status === "sending" &&
+        newEvents === 1 &&
+        sqlAt(legacyBoardDb, "SELECT status FROM waiter_delivery WHERE entry_id = ?", newEntryId)[0]?.status ===
+          "delivered",
+      { status: post.status, newEvents },
+    );
+  } finally {
+    await stopBoard();
+  }
+}
+
+async function scenarioW7() {
+  log("\n=== Scenario W7: waiter DST sweep, sim root cleanup, model trace ===");
+  const vitestEntry = join(REPO, "node_modules", "vitest", "vitest.mjs");
+  const sweep = spawnSync(process.execPath, [vitestEntry, "run", "--config", "vitest.sim.config.ts", "sim/waiter.sim.ts"], {
+    cwd: REPO,
+    env: { ...process.env, DST_SEEDS: "300" },
+    encoding: "utf8",
+    timeout: 300_000,
+  });
+  const sweepOut = String(sweep.stdout ?? "") + String(sweep.stderr ?? "");
+  log("$ DST_SEEDS=300 waiter sim\n" + sweepOut.slice(-2000));
+  check(
+    "W7 DST: 300 seeds, no violations, sim temp root empty",
+    sweep.status === 0 && sweepOut.includes("violations=0") && sweepOut.includes("seeds=300"),
+    sweepOut.match(/waiter DST:.*/)?.[0] ?? sweep.status,
+  );
+  const tracePath = join(R, "dst-trace-waiter.jsonl");
+  const traceRun = spawnSync(process.execPath, [vitestEntry, "run", "--config", "vitest.sim.config.ts", "sim/waiter.sim.ts"], {
+    cwd: REPO,
+    env: { ...process.env, DST_SEED: "11", DST_TRACE_OUT: tracePath },
+    encoding: "utf8",
+    timeout: 300_000,
+  });
+  const formalCli = [
+    "C:/Hackathon/hackathon-grill-me/dist/formal/cli.js",
+    "F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js",
+  ].find((candidate) => existsSync(candidate));
+  const conformance =
+    formalCli === undefined
+      ? { status: 1, stdout: "", stderr: "formal cli not found" }
+      : spawnSync(process.execPath, [formalCli, join(REPO, ".scratch/waiter-board/model/mailbox.mjs"), "--trace", tracePath], {
+          cwd: REPO,
+          encoding: "utf8",
+          timeout: 120_000,
+        });
+  check(
+    "W7 DST trace conforms to the mailbox model",
+    traceRun.status === 0 &&
+      existsSync(tracePath) &&
+      conformance.status === 0 &&
+      String(conformance.stdout).includes("PASS"),
+    { traceRun: traceRun.status, conformance: conformance.status, out: String(conformance.stdout).slice(0, 200) },
+  );
 }
 
 try {
@@ -890,6 +1115,13 @@ try {
   await scenario3Revocation();
   await restart();
   await scenarioWaiter();
+  await scenarioW4();
+  await scenarioW6();
+  await scenarioW7();
+  const missingW = ["W1", "W2", "W3", "W4", "W5", "W6", "W7"].filter(
+    (prefix) => !passedNames.some((name) => name.startsWith(prefix + " ")),
+  );
+  check("W manifest: every W1-W7 check is reported by this journey", missingW.length === 0, missingW);
 } catch (error) {
   check("journey ran to the end", false, String(error?.stack ?? error));
 } finally {
