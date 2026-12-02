@@ -3,7 +3,7 @@ import type { Clock } from "../../platform/index.ts";
 import type { Config, RepoConfig } from "../../config/index.ts";
 import type { Forge, PullRequest } from "../../forge/index.ts";
 import type { GitRepo } from "../../git/index.ts";
-import type { Store, Trigger, Disposition } from "../../triggers/index.ts";
+import type { Store, GitTrigger, Trigger, Disposition } from "../../triggers/index.ts";
 import { computeWatchedBranches, statusForBehind, resolveBase, markCycles } from "../../branches/index.ts";
 import type { BranchState, BaseEvidence, BaseResult } from "../../branches/index.ts";
 import { baseMovedTrigger, threadFor } from "../../triggers/index.ts";
@@ -164,8 +164,8 @@ function collectEvents(input: {
   repo: RepoConfig;
   at: string;
   machine: string;
-}): { events: Trigger[]; movedChildren: Set<string>; triggerByChild: Map<string, string> } {
-  const events: Trigger[] = [];
+}): { events: GitTrigger[]; movedChildren: Set<string>; triggerByChild: Map<string, string> } {
+  const events: GitTrigger[] = [];
   const movedChildren = new Set<string>();
   const triggerByChild = new Map<string, string>();
   if (input.firstRound) return { events, movedChildren, triggerByChild };
@@ -290,7 +290,7 @@ function collectUnresolvedStates(input: {
   return states;
 }
 function collectDispositions(input: {
-  events: Trigger[];
+  events: GitTrigger[];
   childIndex: Map<string, string[]>;
   behindByChild: Map<string, number>;
   repo: RepoConfig;

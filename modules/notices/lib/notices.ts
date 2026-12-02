@@ -1,4 +1,4 @@
-import type { Store, Trigger, Disposition } from "../../triggers/index.ts";
+import type { Store, GitTrigger, Disposition } from "../../triggers/index.ts";
 import { isOpenStatus, noticeFromState } from "./notice.ts";
 import type { Notice } from "./notice.ts";
 
@@ -36,7 +36,7 @@ export function formatNotices(result: NoticesResult): string {
 }
 
 export interface HistoryEntry {
-  event: Trigger;
+  event: GitTrigger;
   dispositions: Disposition[];
 }
 export interface HistoryResult {
@@ -50,7 +50,7 @@ export function getHistory(store: Store): HistoryResult {
     arr.push(d);
     byEvent.set(d.eventId, arr);
   }
-  const triggers = store.listTriggers();
+  const triggers = store.listTriggers({ source: "git" });
   const history = [...triggers].reverse().map((event) => ({ event, dispositions: byEvent.get(event.id) ?? [] }));
   return { history };
 }

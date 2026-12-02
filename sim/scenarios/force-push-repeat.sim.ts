@@ -30,7 +30,7 @@ describe("pinned scenario: force-push repeat (fixed seed 6101)", () => {
       expect((await pumpRound(world)).ok).toBe(true);
       world.remote.forcePush("C", y);
       expect((await pumpRound(world)).ok).toBe(true);
-      const events = world.store.listTriggers();
+      const events = world.store.listTriggers({ source: "git" });
       expect(events.map((e) => e.meta.newHead)).toEqual([y, x]);
       expect(new Set(events.map((e) => e.id)).size).toBe(events.length);
       expect(world.store.listDispositions().length).toBeGreaterThan(0);

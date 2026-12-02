@@ -3,11 +3,11 @@
  * Stated limit: a store replaced by one identical up to the cursor is not
  * detected as a reset; harmless because aiNho dedupes by (machine, id).
  */
-import type { Trigger } from "../../triggers/index.ts";
+import type { BaseMovedMeta, GitTrigger } from "../../triggers/index.ts";
 
 export interface ExportRow {
   seq: number;
-  trigger: Trigger;
+  trigger: GitTrigger;
 }
 
 export interface ExportReadPort {
@@ -31,7 +31,7 @@ export type ExportLine =
       channel: string | null;
       url: string | null;
       machine: string;
-      meta: Trigger["meta"];
+      meta: BaseMovedMeta;
     }
   | { type: "end"; cursor: string; events: number };
 

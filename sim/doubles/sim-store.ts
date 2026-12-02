@@ -1,4 +1,11 @@
-import type { Store, Disposition, Trigger, RoundStatus } from "../../modules/triggers/index.ts";
+import type {
+  BoardTrigger,
+  GitTrigger,
+  Store,
+  Disposition,
+  Trigger,
+  RoundStatus,
+} from "../../modules/triggers/index.ts";
 import type { BranchState } from "../../modules/branches/index.ts";
 import type { KitchenStore } from "../../modules/triggers/adapters.ts";
 
@@ -25,13 +32,19 @@ export class SimStore implements Store {
   listRoundStatus(): RoundStatus[] {
     return this.inner.listRoundStatus();
   }
-  listTriggers(): Trigger[] {
-    return this.inner.listTriggers();
+  listTriggers(): Trigger[];
+  listTriggers(filter: { source: "git" }): GitTrigger[];
+  listTriggers(filter: { source: "board" }): BoardTrigger[];
+  listTriggers(filter?: { source: "git" | "board" }): Trigger[] {
+    if (filter === undefined) return this.inner.listTriggers();
+    return filter.source === "git"
+      ? this.inner.listTriggers({ source: "git" })
+      : this.inner.listTriggers({ source: "board" });
   }
   eventIdAtSeq(seq: number): string | undefined {
     return this.inner.eventIdAtSeq(seq);
   }
-  rowsAfter(seq: number): { seq: number; trigger: Trigger }[] {
+  rowsAfter(seq: number): { seq: number; trigger: GitTrigger }[] {
     return this.inner.exportRowsAfter(seq);
   }
   listDispositions(): Disposition[] {

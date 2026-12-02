@@ -1,7 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import type { Trigger } from "../trigger.ts";
+import type { BoardTrigger, GitTrigger, Trigger } from "../trigger.ts";
+import { parseTriggerMeta } from "../trigger.ts";
 import type { Disposition } from "../disposition.ts";
 import type { BranchState } from "../../../branches/index.ts";
 import type { RoundStatus } from "../contract.ts";
@@ -46,6 +47,8 @@ export class KitchenStore {
   constructor(dbPath: string) {
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
+    this.db.exec("PRAGMA journal_mode = WAL");
+    this.db.exec("PRAGMA busy_timeout = 5000");
     const verRows = rows(this.db.prepare("PRAGMA user_version").all());
     const version = verRows.length > 0 ? intCol(verRows[0] ?? {}, "user_version") : 0;
     if (version === 0) {
@@ -62,6 +65,14 @@ export class KitchenStore {
   }
   close(): void {
     this.db.close();
+  }
+  journalMode(): string {
+    const r = rows(this.db.prepare("PRAGMA journal_mode").all());
+    return r.length > 0 ? textCol(r[0] ?? {}, "journal_mode") : "";
+  }
+  busyTimeout(): number {
+    const r = rows(this.db.prepare("PRAGMA busy_timeout").all());
+    return r.length > 0 ? intCol(r[0] ?? {}, "timeout") : 0;
   }
   userVersion(): number {
     const r = rows(this.db.prepare("PRAGMA user_version").all());
@@ -112,18 +123,31 @@ export class KitchenStore {
   listEvents(): Row[] {
     return rows(this.db.prepare("SELECT * FROM event ORDER BY seq").all());
   }
-  listTriggers(): Trigger[] {
-    return rows(this.db.prepare("SELECT * FROM event ORDER BY seq").all()).map(readTrigger);
+  listTriggers(): Trigger[];
+  listTriggers(filter: { source: "git" }): GitTrigger[];
+  listTriggers(filter: { source: "board" }): BoardTrigger[];
+  listTriggers(filter?: { source: "git" | "board" }): Trigger[] {
+    const found =
+      filter === undefined
+        ? rows(this.db.prepare("SELECT * FROM event ORDER BY seq").all())
+        : rows(this.db.prepare("SELECT * FROM event WHERE source = ? ORDER BY seq").all(filter.source));
+    return found.map(readTrigger);
+  }
+  hasEvent(key: string): boolean {
+    return rows(this.db.prepare("SELECT id FROM event WHERE id = ?").all(key)).length > 0;
   }
   eventIdAtSeq(seq: number): string | undefined {
     const found = rows(this.db.prepare("SELECT id FROM event WHERE seq = ?").all(seq));
     return found.length > 0 ? textCol(found[0] ?? {}, "id") : undefined;
   }
-  exportRowsAfter(seq: number): { seq: number; trigger: Trigger }[] {
-    return rows(this.db.prepare("SELECT * FROM event WHERE seq > ? ORDER BY seq").all(seq)).map((r) => ({
-      seq: intCol(r, "seq"),
-      trigger: readTrigger(r),
-    }));
+  exportRowsAfter(seq: number): { seq: number; trigger: GitTrigger }[] {
+    return rows(this.db.prepare("SELECT * FROM event WHERE seq > ? AND source = 'git' ORDER BY seq").all(seq)).map(
+      (r) => {
+        const trigger = readTrigger(r);
+        if (trigger.source !== "git") throw new Error("bad event source");
+        return { seq: intCol(r, "seq"), trigger };
+      },
+    );
   }
   listDispositions(): Disposition[] {
     return rows(this.db.prepare("SELECT * FROM disposition ORDER BY event_id, thread, consumer").all()).map((r) => ({
@@ -229,18 +253,18 @@ export class KitchenStore {
       throw e;
     }
   }
-  recordRoundError(repo: string, message: string): void {
+  recordRoundError(repo: string, detail: string): void {
     this.db
       .prepare(
         "INSERT INTO round_status (repo, last_complete_at, last_error) VALUES (?, NULL, ?) ON CONFLICT(repo) DO UPDATE SET last_error = excluded.last_error",
       )
-      .run(repo, message);
+      .run(repo, detail);
   }
 }
 function readTrigger(r: Row): Trigger {
-  return {
+  const source = textCol(r, "source");
+  const fields = {
     id: textCol(r, "id"),
-    source: textCol(r, "source"),
     threads: parseStringArray(textCol(r, "threads")),
     actor: textCol(r, "actor"),
     human: intCol(r, "human") !== 0,
@@ -250,8 +274,12 @@ function readTrigger(r: Row): Trigger {
     channel: textOrNull(r, "channel"),
     url: textOrNull(r, "url"),
     machine: textCol(r, "machine"),
-    meta: parseTriggerMeta(textCol(r, "meta")),
   };
+  const metaText = textCol(r, "meta");
+  if (source === "git") return { ...fields, source, meta: parseTriggerMeta("git", metaText) };
+  if (source === "board") return { ...fields, source, meta: parseTriggerMeta("board", metaText) };
+  parseTriggerMeta(source, metaText);
+  throw new Error("bad event source");
 }
 function parseJson(text: string): unknown {
   return JSON.parse(text) as unknown;
@@ -267,15 +295,6 @@ function parseRecord(text: string): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   Object.assign(out, v);
   return out;
-}
-function parseTriggerMeta(text: string): Trigger["meta"] {
-  const v = parseRecord(text);
-  const base = v["base"];
-  const oldHead = v["oldHead"];
-  const newHead = v["newHead"];
-  if (typeof base !== "string" || typeof oldHead !== "string" || typeof newHead !== "string")
-    throw new Error("bad event meta");
-  return { base, oldHead, newHead };
 }
 function parseDispositionMeta(text: string): Disposition["meta"] {
   const v = parseRecord(text);

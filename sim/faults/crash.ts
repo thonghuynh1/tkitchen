@@ -3,7 +3,7 @@ import type { Forge } from "../../modules/forge/index.ts";
 import type { GitRepo } from "../../modules/git/index.ts";
 import type { Lock } from "../../modules/lock/index.ts";
 import type { Scheduler } from "../../modules/platform/index.ts";
-import type { Store } from "../../modules/triggers/index.ts";
+import type { BoardTrigger, GitTrigger, Store, Trigger } from "../../modules/triggers/index.ts";
 
 export class CrashError extends Error {
   constructor(message: string) {
@@ -83,6 +83,15 @@ export class CrashInjector {
     };
   }
   wrapStore(inner: Store): Store {
+    const crossing = (label: string): void => this.crossing(label);
+    function listTriggers(): Trigger[];
+    function listTriggers(filter: { source: "git" }): GitTrigger[];
+    function listTriggers(filter: { source: "board" }): BoardTrigger[];
+    function listTriggers(filter?: { source: "git" | "board" }): Trigger[] {
+      crossing("store.listTriggers");
+      if (filter === undefined) return inner.listTriggers();
+      return filter.source === "git" ? inner.listTriggers({ source: "git" }) : inner.listTriggers({ source: "board" });
+    }
     return {
       getRepoHeads: (repo: string) => {
         this.crossing("store.getRepoHeads");
@@ -100,10 +109,7 @@ export class CrashInjector {
         this.crossing("store.listRoundStatus");
         return inner.listRoundStatus();
       },
-      listTriggers: () => {
-        this.crossing("store.listTriggers");
-        return inner.listTriggers();
-      },
+      listTriggers,
       listDispositions: () => {
         this.crossing("store.listDispositions");
         return inner.listDispositions();
