@@ -4,6 +4,8 @@ Every rule that `.oxlintrc.json` turns off or loosens, and why. Adding an entry 
 
 - `categories.correctness: off` (all files): rules are picked one by one in `rules`, so a new oxlint release cannot turn on unreviewed rules.
 - `ignorePatterns: .scratch` (all files): planning notes and issues, not code.
+- `ignorePatterns: .verification-evidence` (all files): verification run output and captured evidence, not code.
+- `ignorePatterns: .verification-skills` (all files): verifier skills and their journey scripts, run by hand against the CLI, not shipped.
 - `scripts/**`: `eslint/complexity`, `typescript/no-unnecessary-type-assertion`, `typescript/no-non-null-assertion`, `typescript/no-unsafe-*` off: developer scripts read untyped JSON and git output and are run by hand, not shipped.
 - `**/*.js`, `**/*.mjs`, `**/*.cjs`: `typescript/no-unsafe-*` off: plain JavaScript has no types, so every value would count as `any`.
 - `**/fixtures/**`, `**/*.d.ts`: `eslint/no-magic-numbers` off: fixture data and declarations are literal by nature.
