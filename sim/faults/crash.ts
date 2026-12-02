@@ -2,10 +2,11 @@ import type { Config } from "../../modules/config/index.ts";
 import type { Forge } from "../../modules/forge/index.ts";
 import type { GitRepo } from "../../modules/git/index.ts";
 import type { Lock } from "../../modules/lock/index.ts";
+import { ProcessCrash } from "../../modules/platform/index.ts";
 import type { Scheduler } from "../../modules/platform/index.ts";
 import type { BoardTrigger, GitTrigger, Store, Trigger } from "../../modules/triggers/index.ts";
 
-export class CrashError extends Error {
+export class CrashError extends ProcessCrash {
   constructor(message: string) {
     super(message);
     this.name = "CrashError";

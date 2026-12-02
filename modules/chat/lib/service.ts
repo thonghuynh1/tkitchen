@@ -66,9 +66,15 @@ export class ChatService {
     return { ok: true, entries: this.store.listEntriesAfter(input.cardId, input.afterSeq) };
   }
 
+  repeatedEntry(viewer: Viewer, input: { cardId: CardId; orderSlip: string }): ChatEntry | null {
+    if (this.checkAccess(viewer, input.cardId) !== "ok") return null;
+    return this.store.getEntryByOrderSlip(input.cardId, viewer.user.id, input.orderSlip);
+  }
+
   postEntry(
     viewer: Viewer,
     input: { cardId: CardId; text: string; replyToId: string | null; orderSlip: string },
+    onCreated?: (entry: ChatEntry) => void,
   ): PostChatOutcome {
     const access = this.checkAccess(viewer, input.cardId);
     if (access !== "ok") return { ok: false, reason: access };
@@ -105,6 +111,7 @@ export class ChatService {
       if (winner === null) throw error;
       return { ok: true, entry: winner, repeated: true };
     }
+    onCreated?.(entry);
     if (entry.mentionsWaiter) this.onWaiterLetter?.();
     return { ok: true, entry, repeated: false };
   }

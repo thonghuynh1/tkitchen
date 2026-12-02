@@ -1,4 +1,5 @@
 export {
+  BackgroundScheduler,
   InterruptibleScheduler,
   kitchenHome,
   machineName,

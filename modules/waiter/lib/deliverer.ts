@@ -1,3 +1,4 @@
+import { ProcessCrash } from "../../platform/index.ts";
 import type { Clock, Scheduler } from "../../platform/index.ts";
 import type { KitchenInbox, LetterStatus, WaiterLetter, WaiterMailbox } from "./contract.ts";
 import { waiterPing, waiterPingId } from "./ping.ts";
@@ -37,6 +38,7 @@ export class Deliverer {
   private running = false;
   private again = false;
   private armedForMs: number | null = null;
+  private stopped = false;
 
   constructor(deps: DelivererDeps) {
     this.mailbox = deps.mailbox;
@@ -50,6 +52,7 @@ export class Deliverer {
   }
 
   wake(): void {
+    if (this.stopped) return;
     if (this.running) {
       this.again = true;
       return;
@@ -61,9 +64,17 @@ export class Deliverer {
         this.runDue();
       } while (this.again);
       this.scheduleNext();
+    } catch (error) {
+      if (!(error instanceof ProcessCrash)) throw error;
+      this.stop();
     } finally {
       this.running = false;
     }
+  }
+
+  stop(): void {
+    this.stopped = true;
+    this.armedForMs = null;
   }
 
   private scheduleNext(): void {
@@ -95,7 +106,8 @@ export class Deliverer {
         const deliveredAt = this.clock.now();
         this.mailbox.markDelivered(letter.entryId, deliveredAt);
         this.onChange?.({ ...letter, status: "delivered" }, "delivered");
-      } catch {
+      } catch (error) {
+        if (error instanceof ProcessCrash) throw error;
         const attempts = letter.attempts + 1;
         const index = Math.min(attempts - 1, this.backoffMs.length - 1);
         const delay = this.backoffMs[index] ?? 0;

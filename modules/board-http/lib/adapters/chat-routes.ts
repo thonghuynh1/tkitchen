@@ -160,6 +160,11 @@ async function postChatReply(
     sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid orderSlip" });
     return;
   }
+  const repeated = chat.repeatedEntry(viewer, { cardId, orderSlip });
+  if (repeated !== null) {
+    sendJson(res, STATUS_OK, { ok: true, message: wireChatEntry(repeated) });
+    return;
+  }
   const text = parsed.body["text"];
   if (typeof text !== "string") {
     sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "text is required" });
@@ -170,7 +175,9 @@ async function postChatReply(
     sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid parentId" });
     return;
   }
-  const outcome = chat.postEntry(viewer, { cardId, text, replyToId: rawReplyTo ?? null, orderSlip });
+  const outcome = chat.postEntry(viewer, { cardId, text, replyToId: rawReplyTo ?? null, orderSlip }, (entry) => {
+    live?.broadcast(cards.listMemberIds(cardId), "message_created", { message: wireChatEntry(entry) });
+  });
   if (!outcome.ok) {
     if (outcome.reason === "forbidden") sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
     else if (outcome.reason === "not-found") sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
@@ -179,9 +186,7 @@ async function postChatReply(
     } else sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid parentId" });
     return;
   }
-  const wire = wireChatEntry(outcome.entry);
-  if (!outcome.repeated) live?.broadcast(cards.listMemberIds(cardId), "message_created", { message: wire });
-  sendJson(res, outcome.repeated ? STATUS_OK : STATUS_CREATED, { ok: true, message: wire });
+  sendJson(res, outcome.repeated ? STATUS_OK : STATUS_CREATED, { ok: true, message: wireChatEntry(outcome.entry) });
 }
 
 export async function routeChat(

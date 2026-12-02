@@ -112,7 +112,11 @@ export function closeCardSharingInList(cards: readonly WebCard[], cardId: WebCar
 export function mergeChatEntries(existing: readonly WebChatEntry[], incoming: readonly WebChatEntry[]): WebChatEntry[] {
   const byId = new Map<string, WebChatEntry>();
   for (const entry of existing) byId.set(entry.id, entry);
-  for (const entry of incoming) byId.set(entry.id, entry);
+  for (const entry of incoming) {
+    const known = byId.get(entry.id);
+    const keepReceived = known?.waiter?.status === "received" && entry.waiter?.status !== "received";
+    byId.set(entry.id, keepReceived ? { ...entry, waiter: known.waiter } : entry);
+  }
   return [...byId.values()].sort((left, right) => left.seq - right.seq);
 }
 

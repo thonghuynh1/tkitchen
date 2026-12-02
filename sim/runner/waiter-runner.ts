@@ -295,26 +295,26 @@ class WaiterWorld {
 
   postWaiter(): void {
     if (this.chat === null) throw new Error("chat not open");
-    const outcome = this.chat.postEntry(OWNER, {
-      cardId: requireCardId(CARD_RAW),
-      text: "@waiter sim ping",
-      replyToId: null,
-      orderSlip: ORDER_SLIP,
-    });
-    if (outcome.ok) {
-      this.entryId ??= outcome.entry.id;
-      if (!outcome.repeated) {
-        const fresh = this.chatStore?.getEntry(outcome.entry.cardId, outcome.entry.id) ?? outcome.entry;
-        this.liveHub.broadcast(this.cardStore?.listMemberIds(outcome.entry.cardId) ?? [], "message_created", {
+    const outcome = this.chat.postEntry(
+      OWNER,
+      {
+        cardId: requireCardId(CARD_RAW),
+        text: "@waiter sim ping",
+        replyToId: null,
+        orderSlip: ORDER_SLIP,
+      },
+      (entry) => {
+        this.liveHub.broadcast(this.cardStore?.listMemberIds(entry.cardId) ?? [], "message_created", {
           message: {
-            id: fresh.id,
-            cardId: fresh.cardId,
-            seq: fresh.seq,
-            waiter: fresh.waiter === null ? null : { status: waiterWireStatus(fresh.waiter.status) },
+            id: entry.id,
+            cardId: entry.cardId,
+            seq: entry.seq,
+            waiter: entry.waiter === null ? null : { status: waiterWireStatus(entry.waiter.status) },
           },
         });
-      }
-    }
+      },
+    );
+    if (outcome.ok) this.entryId ??= outcome.entry.id;
   }
 
   browserResendsPost(): void {
@@ -441,6 +441,10 @@ class WaiterWorld {
   async drain(): Promise<void> {
     this.setLocked(false);
     for (let i = 0; i < 40; i += 1) {
+      if (this.crashPending) {
+        this.clearCrashPending();
+        this.crashRestart(true);
+      }
       if (this.letterRow()?.status === "failed") this.memberRetry();
       await this.pump(10);
       if (this.letterRow()?.status === "delivered") return;
@@ -602,7 +606,7 @@ export async function runBrokenWaiterSeed(seed: number, broken: WaiterBrokenGuar
       check("memberPostsWaiter");
       if (world.crashPending) {
         world.clearCrashPending();
-        world.crashRestart(true);
+        world.crashRestart(false);
         check("boardCrashes/boardStarts");
       }
       world.setLocked(true);

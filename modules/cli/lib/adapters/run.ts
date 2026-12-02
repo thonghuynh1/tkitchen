@@ -3,12 +3,12 @@ import { join } from "node:path";
 import { FileConfig, ConfigError } from "../../../config/adapters.ts";
 import { KitchenStore } from "../../../triggers/adapters.ts";
 import {
+  BackgroundScheduler,
   InterruptibleScheduler,
   kitchenHome,
   machineName,
   SystemClock,
   SystemIds,
-  SystemScheduler,
 } from "../../../platform/adapters.ts";
 import { runRounds, serve } from "../../../rounds/index.ts";
 import { FileLock } from "../../../lock/adapters.ts";
@@ -165,7 +165,7 @@ function boardChat(
       hasTrigger: (key) => kitchenStore.hasEvent(key),
     },
     clock: new SystemClock(),
-    scheduler: new SystemScheduler(),
+    scheduler: new BackgroundScheduler(),
     machine: machineName(),
     onChange: (letter, status) => {
       if (status !== "delivered" && status !== "failed") return;
@@ -245,6 +245,7 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
   if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
   deliverer?.wake();
   await waitForStopSignal();
+  deliverer?.stop();
   await board.close();
   chatStore?.close();
   cardStore?.close();

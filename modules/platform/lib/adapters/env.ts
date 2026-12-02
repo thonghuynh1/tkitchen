@@ -15,6 +15,13 @@ export class SystemScheduler implements Scheduler {
     });
   }
 }
+export class BackgroundScheduler implements Scheduler {
+  sleep(ms: number): Promise<void> {
+    return new Promise((resolve) => {
+      setTimeout(resolve, ms).unref();
+    });
+  }
+}
 export class InterruptibleScheduler implements Scheduler {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private wake: (() => void) | null = null;
