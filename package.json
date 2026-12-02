@@ -20,7 +20,8 @@
     "verify": "npm run format:check && npm run lint && npm run lint:guard && npm run typecheck && npm run seams && npm run verify:structure && npm test && npm run test:sim --if-present && npm run build:web",
     "seams": "depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.cjs",
     "lint:baseline": "node scripts/lint-ratchet.ts --write",
-    "lint:guard": "node scripts/lint-config-guard.ts"
+    "lint:guard": "node scripts/lint-config-guard.ts",
+    "prepare": "lefthook install"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -38,6 +39,7 @@
     "@typescript/native-preview": "7.0.0-dev.20260707.2",
     "@vitejs/plugin-react": "^6.3.0",
     "dependency-cruiser": "^18.9.0",
+    "lefthook": "2.2.3",
     "oxfmt": "^0.80.0",
     "oxlint": "^1.94.0",
     "tailwindcss": "^4.3.5",
