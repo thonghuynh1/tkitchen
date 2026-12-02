@@ -1,0 +1,3 @@
+$ create isolated-worktree mutation driver
+.verification-evidence\verify-tkitchen\indicate-slice-1\dst\mutate-worktree.py
+EXIT_CODE=0

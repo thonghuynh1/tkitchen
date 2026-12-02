@@ -1,0 +1,4 @@
+(node:50432) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Trace conformance PASS: waiter-board-ticket-02-mailbox (10 steps matched model + invariants).
+{"id":"225e776c-d721-42c4-8cdc-444f451cc6b2","exitCode":0}

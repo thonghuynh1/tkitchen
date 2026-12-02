@@ -1,0 +1,10 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+board DST: seeds=1 steps=2 violations=0 coverage={"sseDropCatchUp":0,"duplicateAndConcurrentRedeem":0,"removeVsPost":0,"closeSharingVsStaleRedeem":0,"archiveWithMultipleStreams":0,"serverRestartCatchUp":0,"serverRestartRevokedInvite":0}
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  12:33:40
+   Duration  358ms (transform 58%, import 30%, tests 7%, worker 4%)
+

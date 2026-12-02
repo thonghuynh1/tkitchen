@@ -1,0 +1,11 @@
+(node:3564) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 1efeb53794dba1135ac3a64370d50b5cf5dcadca 2026-12-02T07:12:40.813Z, 3885 ms, exit 0
+
+> tkitchen@0.1.0 seams
+> depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.cjs
+
+
+Γ£ö no dependency violations found (227 modules, 931 dependencies cruised)
+
+{"id":"9439049a-b2a6-4704-abac-df94cf007721","exitCode":0}

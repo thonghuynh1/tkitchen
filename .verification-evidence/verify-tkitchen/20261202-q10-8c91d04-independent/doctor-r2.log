@@ -1,0 +1,11 @@
+(node:45420) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 8c91d0496a52142db232e938454834fddd85e9f9 2026-12-02T07:04:34.549Z, 553 ms, exit 0
+ok   node>=22.19: 22.22.1
+ok   git: git version 2.56.1.windows.2
+ok   deps installed: C:\GitRepos\worktrees\tkitchen\feature--waiter-slice-2\node_modules
+ok   world exists: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q10-8c91d04-independent\live-r2
+ok   home isolated: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q10-8c91d04-independent\live-r2\home
+ok   fake gh first on PATH: []
+ok   lock: absent
+{"id":"a79e51fe-2280-452f-b317-722d5153d8cf","exitCode":0}

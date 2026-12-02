@@ -1,0 +1,33 @@
+(node:24628) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:23568) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"attempt":0,"writers":[{"id":"git","pid":30360,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":5,"message":"database is locked"},{"id":"board","pid":15332,"ok":true,"schema":1}],"rows":["board"]}
+{"attempt":1,"writers":[{"id":"git","pid":37528,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":5,"message":"database is locked"},{"id":"board","pid":4848,"ok":true,"schema":1}],"rows":["board"]}
+{"attempt":2,"writers":[{"id":"git","pid":42976,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":5,"message":"database is locked"},{"id":"board","pid":46824,"ok":true,"schema":1}],"rows":["board"]}
+{"attempt":3,"writers":[{"id":"git","pid":10272,"ok":true,"schema":1},{"id":"board","pid":50312,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":4,"writers":[{"id":"git","pid":34064,"ok":true,"schema":1},{"id":"board","pid":46276,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":5,"message":"database is locked"}],"rows":["git"]}
+{"attempt":5,"writers":[{"id":"git","pid":47952,"ok":true,"schema":1},{"id":"board","pid":30220,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":5,"message":"database is locked"}],"rows":["git"]}
+{"attempt":6,"writers":[{"id":"git","pid":35512,"ok":true,"schema":1},{"id":"board","pid":46508,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":7,"writers":[{"id":"git","pid":25896,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":1,"message":"table event already exists"},{"id":"board","pid":11800,"ok":true,"schema":1}],"rows":["board"]}
+cold-start failures: 6/8
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: both processes must be able to open and write the shared database on first startup
+
+6 !== 0
+
+    at file:///C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q07-rereview-f73c197/cold-open.mjs:61:10
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 6,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.22.1
+{"id":"4def268a-f020-4bc7-a7d2-3ab099e46647","exitCode":1}

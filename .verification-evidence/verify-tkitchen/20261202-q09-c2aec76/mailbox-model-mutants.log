@@ -1,0 +1,22 @@
+(node:48880) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Model: waiter-board-ticket-02-mailbox — PASS (753 states, 1648 transitions, max depth 16, 17.72ms)
+
+Invariants:
+  PASS INV-005: One @waiter chat entry makes at most one Trigger in kitchen.db, across retries and board crashes
+  PASS INV-006: A saved @waiter chat entry always has its mailbox letter (both commit in one board.db transaction)
+  PASS INV-008: One Send (one Order slip) saves at most one chat entry, however many times the browser POSTs it
+  PASS INV-009: A letter shown as not delivered has no Trigger in kitchen.db
+  PASS INV-007: A letter is marked delivered only after kitchen.db holds its Trigger
+
+Progress (a pending item can always still finish):
+  PASS PRG-002: A pending letter always ends delivered or failed (never stuck pending) once the board runs
+
+Mutants (each relaxes one guard; the named property must catch it):
+  KILLED retry makes a fresh Trigger id (plain INSERT, no fixed id) → expects INV-005
+  KILLED chat entry and mailbox letter saved in two transactions → expects INV-006
+  KILLED letter marked delivered before the kitchen write → expects INV-007
+  KILLED server ignores the Order slip: a resent POST saves a second entry → expects INV-008
+  KILLED board start does not wake the deliverer → expects PRG-002
+  KILLED deliverer gives up without reading kitchen.db first → expects INV-009
+{"id":"a6f9f936-571d-404f-9667-67e19c774331","exitCode":0}

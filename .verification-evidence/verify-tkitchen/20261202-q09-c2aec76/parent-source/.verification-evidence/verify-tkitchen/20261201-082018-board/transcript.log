@@ -1,0 +1,11 @@
+# world created 2026-12-01T07:20:20.409Z repo=C:\Hackathon\tkitchen head=f0d0db51077cddbfba4db1371f169abc446e97b1
+$ doctor
+ok node>=22.19: 22.22.1
+ok git: git version 2.56.1.windows.2
+ok deps installed: C:\Hackathon\tkitchen\node_modules
+ok world exists: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261201-082018-board
+ok home isolated: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261201-082018-board\home
+ok fake gh first on PATH: []
+ok lock: absent
+$ board-start pid=68216 (output in board.log)
+$ cleanup killed board pid 68216

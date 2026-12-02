@@ -1,0 +1,11 @@
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/tstack-3e70c8f0
+
+(node:39332) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  11:40:11
+   Duration  13.46s (tests 96%, transform 2%, import 1%)
+

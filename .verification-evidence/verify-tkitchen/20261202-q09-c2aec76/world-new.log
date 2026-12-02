@@ -1,0 +1,7 @@
+(node:13800) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+warning: You appear to have cloned an empty repository.
+warning: You appear to have cloned an empty repository.
+warning: in the working copy of 'main.txt', LF will be replaced by CRLF the next time Git touches it
+C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q09-c2aec76\probe-current
+{"id":"2c1e538c-0489-4d92-a42f-71b2041b7798","exitCode":0}

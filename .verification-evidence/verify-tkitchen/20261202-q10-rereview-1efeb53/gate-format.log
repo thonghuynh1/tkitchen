@@ -1,0 +1,12 @@
+(node:44760) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 1efeb53794dba1135ac3a64370d50b5cf5dcadca 2026-12-02T07:12:21.020Z, 1091 ms, exit 0
+
+> tkitchen@0.1.0 format:check
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 47ms on 234 files using 22 threads.
+{"id":"34b6247e-6337-4ef3-a033-0921651d2be2","exitCode":0}

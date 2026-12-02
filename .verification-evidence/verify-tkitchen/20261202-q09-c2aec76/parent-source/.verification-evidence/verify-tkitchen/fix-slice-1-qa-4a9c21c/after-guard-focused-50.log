@@ -1,0 +1,10 @@
+
+ RUN  v5.1.0 C:/Users/920287/AppData/Local/Temp/tkitchen-qa-3f301e4-after-focused
+
+board DST: seeds=50 steps=654 violations=0 coverage={"sseDropCatchUp":2,"duplicateAndConcurrentRedeem":19,"removeVsPost":11,"closeSharingVsStaleRedeem":106,"archiveWithMultipleStreams":9,"serverRestartCatchUp":1,"serverRestartRevokedInvite":14}
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  12:13:16
+   Duration  410ms (transform 60%, import 25%, tests 11%, worker 4%)
+

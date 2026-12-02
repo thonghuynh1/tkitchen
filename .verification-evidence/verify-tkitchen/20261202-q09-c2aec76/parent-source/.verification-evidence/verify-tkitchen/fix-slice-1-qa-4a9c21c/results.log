@@ -1,0 +1,31 @@
+gate-1-format exit=0 npm run format:check
+gate-2-lint exit=0 npm run lint
+gate-3-lint-guard exit=0 npm run lint:guard
+gate-4-typecheck exit=0 npm run typecheck
+gate-5-seams exit=0 npm run seams
+gate-6-structure exit=0 npm run verify:structure
+gate-7-test exit=0 npm test --
+gate-8-test-sim exit=0 npm run test:sim
+gate-9-build-web exit=0 npm run build:web
+prior-qa-expiry exit=0 node node_modules/vitest/vitest.mjs run --config C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/vitest.qa.config.mts previous-expiry --reporter=verbose --silent=false
+idle-expiry exit=0 node node_modules/vitest/vitest.mjs run --config C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/vitest.qa.config.mts idle-expiry --reporter=verbose --silent=false
+session-isolation exit=0 node node_modules/vitest/vitest.mjs run --config C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/vitest.qa.config.mts session-isolation --reporter=verbose --silent=false
+focused-http exit=0 node node_modules/vitest/vitest.mjs run modules/board-http/tests/live-chat.test.ts modules/board-http/tests/auth.test.ts modules/live modules/identities --reporter=verbose
+logout exit=0 pwsh -NoProfile -File C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa/run-logout.ps1 C:/GitRepos/worktrees/tkitchen/tstack-3e70c8f0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c repaired
+real-board-journey exit=0 node C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/waiter-board.mjs C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/board-journey
+formal-model exit=0 node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --mutants .scratch/waiter-board/model/mutants.mjs
+formal-sweep exit=0 set DST_SEEDS=2000&& node node_modules/vitest/vitest.mjs run --config vitest.sim.config.ts sim/board.sim.ts
+formal-dst-1 exit=0 set DST_SEED=1&& set DST_TRACE_OUT=C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-1.jsonl&& node node_modules/vitest/vitest.mjs run --config vitest.sim.config.ts sim/board.sim.ts
+formal-trace-1 exit=0 node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-1.jsonl
+formal-dst-7 exit=0 set DST_SEED=7&& set DST_TRACE_OUT=C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-7.jsonl&& node node_modules/vitest/vitest.mjs run --config vitest.sim.config.ts sim/board.sim.ts
+formal-trace-7 exit=0 node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-7.jsonl
+formal-dst-42 exit=0 set DST_SEED=42&& set DST_TRACE_OUT=C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-42.jsonl&& node node_modules/vitest/vitest.mjs run --config vitest.sim.config.ts sim/board.sim.ts
+formal-trace-42 exit=0 node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-42.jsonl
+formal-dst-1234 exit=0 set DST_SEED=1234&& set DST_TRACE_OUT=C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-1234.jsonl&& node node_modules/vitest/vitest.mjs run --config vitest.sim.config.ts sim/board.sim.ts
+formal-trace-1234 exit=0 node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-1234.jsonl
+formal-dst-99999 exit=0 set DST_SEED=99999&& set DST_TRACE_OUT=C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-99999.jsonl&& node node_modules/vitest/vitest.mjs run --config vitest.sim.config.ts sim/board.sim.ts
+formal-trace-99999 exit=0 node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-99999.jsonl
+formal-dst-42-repeat exit=0 set DST_SEED=42&& set DST_TRACE_OUT=C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-42-repeat.jsonl&& node node_modules/vitest/vitest.mjs run --config vitest.sim.config.ts sim/board.sim.ts
+formal-trace-42-repeat exit=0 node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c/trace-42-repeat.jsonl
+guard-focused exit=0 pwsh -NoProfile -File C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa/guard-focused.ps1 C:/GitRepos/worktrees/tkitchen/tstack-3e70c8f0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c after
+Batch complete.

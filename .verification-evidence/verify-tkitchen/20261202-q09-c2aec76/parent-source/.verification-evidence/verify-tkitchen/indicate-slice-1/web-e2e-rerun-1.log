@@ -1,0 +1,14 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen-wt-gate
+
+(node:18540) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat 2311ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > close sharing and delete card update clients live and sign out returns to GitHub login 1449ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > switching cards clears unsent drafts and idle invitee appears immediately for owner removal 1535ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  08:24:37
+   Duration  12.24s (tests 97%, transform 1%, import 1%)
+

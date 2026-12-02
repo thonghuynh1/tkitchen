@@ -1,0 +1,28 @@
+
+ RUN  v5.1.0 C:/Users/920287/AppData/Local/Temp/tkitchen-qa-3f301e4-before-focused
+
+board DST: seeds=50 steps=662 violations=0 coverage={"sseDropCatchUp":1,"duplicateAndConcurrentRedeem":18,"removeVsPost":18,"closeSharingVsStaleRedeem":106,"archiveWithMultipleStreams":9,"serverRestartCatchUp":0,"serverRestartRevokedInvite":17}
+ Γ¥» sim/board.sim.ts (2 tests | 1 failed) 22ms
+   Γ¥» board DST (2)
+     ├ù board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules 20ms
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  sim/board.sim.ts > board DST > board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules
+AssertionError: expected 0 to be greater than 0
+ Γ¥» sim/board.sim.ts:43:51
+     41|       expect(batch.coverage.closeSharingVsStaleRedeem).toBeGreaterThanΓÇª
+     42|       expect(batch.coverage.archiveWithMultipleStreams).toBeGreaterThaΓÇª
+     43|       expect(batch.coverage.serverRestartCatchUp).toBeGreaterThan(0);
+       |                                                   ^
+     44|       expect(batch.coverage.serverRestartRevokedInvite).toBeGreaterThaΓÇª
+     45|     }
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  11:50:58
+   Duration  375ms (transform 51%, import 31%, tests 14%, worker 4%)
+

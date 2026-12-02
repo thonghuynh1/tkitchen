@@ -1,0 +1,38 @@
+Γ£ô passed (replayed) ΓÇö recorded at 3f301e4c30457c605f6183afaacb75e70d50002b 2026-12-01T10:21:50.854Z, 81015 ms, exit 0
+
+> tkitchen@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/tstack-3e70c8f0
+
+(node:67924) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:24216) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:49796) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37700) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48364) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:63512) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+modules/rounds/lib/x.ts: uses Date.now(); use the Clock/Scheduler/Random/Ids port
+(node:54756) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:51136) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36656) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:11208) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:44144) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  35 passed (35)
+      Tests  237 passed (237)
+   Start at  11:20:31
+   Duration  79.30s (tests 98%, transform 1%, import 1%)
+
+{"id":"540e139d-9472-49c7-a12f-760531d37ac8","exitCode":0}

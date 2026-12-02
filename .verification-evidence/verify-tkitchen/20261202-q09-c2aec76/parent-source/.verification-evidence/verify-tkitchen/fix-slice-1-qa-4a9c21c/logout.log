@@ -1,0 +1,3 @@
+{"logout":200,"post":201,"streamEndedAfterLogout":true,"leakedPostLogoutMessage":false}
+PASS ending a session closes its streams
+{"id":"565d8b80-1aac-4fb6-89d2-33672998c269","exitCode":0}

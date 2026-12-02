@@ -1,0 +1,16 @@
+(node:42224) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+setup: {"journalMode":"wal","busyTimeout":5000,"userVersion":1}
+(node:46248) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+round: git row inserted inside applyRound, not yet committed
+board: MAX(seq) already read; holding at INSERT prepare until round commits
+(node:46528) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+round: applyRound committed
+(node:48712) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board: insertEvent returned normally
+final rows: [{"id":"2f3d27c0038759995ef1706aa34f701cd65e990a4f80d74f2cfaedad823dc573","seq":1,"source":"git"},{"id":"qa-board-1","seq":2,"source":"board"}]
+final hasEvent(board): true
+{"id":"5f738e49-8094-49d6-9fbd-80a7fb79a5cb","exitCode":0}

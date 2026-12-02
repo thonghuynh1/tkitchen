@@ -1,0 +1,12 @@
+$ DST_SEED=1 DST_TRACE_OUT=.verification-evidence/verify-tkitchen/indicate-slice-1/dst/trace-1.jsonl npx vitest run --config vitest.sim.config.ts sim/board.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+board DST: seeds=1 steps=2 violations=0 coverage={"sseDropCatchUp":0,"duplicateAndConcurrentRedeem":0,"removeVsPost":0,"closeSharingVsStaleRedeem":0,"archiveWithMultipleStreams":0,"serverRestartCatchUp":0,"serverRestartRevokedInvite":0}
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  08:18:51
+   Duration  900ms (transform 63%, import 27%, tests 6%, worker 3%)
+
+EXIT_CODE=0

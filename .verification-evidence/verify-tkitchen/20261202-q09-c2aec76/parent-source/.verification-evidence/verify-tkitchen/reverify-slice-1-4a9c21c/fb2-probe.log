@@ -1,0 +1,2 @@
+{"logout":200,"post":201,"streamEndedAfterLogout":true,"leakedPostLogoutMessage":false}
+PASS ending a session closes its streams

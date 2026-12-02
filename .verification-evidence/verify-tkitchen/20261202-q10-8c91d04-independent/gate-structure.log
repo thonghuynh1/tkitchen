@@ -1,0 +1,9 @@
+(node:19392) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 8c91d0496a52142db232e938454834fddd85e9f9 2026-12-02T06:55:32.111Z, 899 ms, exit 0
+
+> tkitchen@0.1.0 verify:structure
+> node scripts/check-module-structure.mjs
+
+Environment and size rules hold: 91 production files (.).
+{"id":"510af1e4-d0cf-4ecf-9e54-e78c982eeaeb","exitCode":0}

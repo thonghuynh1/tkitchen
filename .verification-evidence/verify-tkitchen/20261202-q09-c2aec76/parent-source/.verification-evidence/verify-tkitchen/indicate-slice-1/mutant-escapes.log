@@ -1,0 +1,24 @@
+== inv001-route applied
+unit exit=1       Tests  3 failed | 30 passed (33)
+     × removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks 5114ms
+     × two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat 10418ms
+     × switching cards clears unsent drafts and idle invitee appears immediately for owner removal 9028ms
+ FAIL  modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks
+journey exit=1 SUMMARY waiter-board: 85 passed, 2 failed (run dir C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-slice-1\mutant-inv001-route)
+FAIL S3 removal -> alice gets card_removed | actual: []
+FAIL S3 removal closes alice's stream at once | actual: {"ended":false,"msAfterResponse":null,"responseMs":4}
+== inv002-sqlite applied
+unit exit=1       Tests  3 failed | 30 passed (33)
+     × revokes active invite on member removal, refuses removing owner, and mints fresh token 45ms
+     × removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin 113ms
+     × two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat 10508ms
+ FAIL  modules/board-http/tests/cards.test.ts > board cards HTTP > removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin
+journey exit=1 SUMMARY waiter-board: 84 passed, 3 failed (run dir C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-slice-1\mutant-inv002-sqlite)
+FAIL S2 removed alice replays T1 -> 410 (INV-002) | actual: 200
+FAIL S2 fresh invite T2 differs from T1 | actual: {"T1":"0531cd84e8b84e53ab99dcf1a7dc3822b5cbb804bf3943c8b6edda103954db1e","T2":"0531cd84e8b
+FAIL S3 removed alice replays invite -> 410 | actual: "410"
+== inv004-sqlite applied
+unit exit=1       Tests  1 failed | 32 passed (33)
+     × switching cards clears unsent drafts and idle invitee appears immediately for owner removal 8984ms
+ FAIL  modules/board-http/tests/web-e2e.test.ts > board web UI E2E > switching cards clears unsent drafts and idle invitee appears immediately for owner removal
+journey exit=0 SUMMARY waiter-board: 87 passed, 0 failed (run dir C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-slice-1\mutant-inv004-sqlite)

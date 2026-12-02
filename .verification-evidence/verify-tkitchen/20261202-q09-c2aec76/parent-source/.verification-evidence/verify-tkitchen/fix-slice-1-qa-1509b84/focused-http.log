@@ -1,0 +1,39 @@
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/tstack-3e70c8f0
+
+(node:57036) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:55156) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:63188) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ£ô modules/live/tests/live.test.ts > live hub > formats SSE frames, filters broadcasts by user, and immediately ends handles on revokeCardAccess 5ms
+ Γ£ô modules/live/tests/live.test.ts > live hub > closeSession ends only that session's handles 1ms
+ Γ£ô modules/identities/tests/identities.test.ts > safeReturnTo > keeps a relative path and refuses anything that could leave the board 14ms
+ Γ£ô modules/identities/tests/identities.test.ts > owner > normalizes a numeric id or a github: id and matches strictly 14ms
+ Γ£ô modules/identities/tests/identities.test.ts > sign-in > rejects a mismatched or missing state without creating a session 16ms
+ Γ£ô modules/identities/tests/identities.test.ts > sign-in > keys the user by numeric id, keeps the login fresh and expires sessions 20ms
+ Γ£ô modules/identities/tests/identities.test.ts > sign-in > answers a failed code exchange without a session 15ms
+ Γ£ô modules/identities/tests/identities.test.ts > SqliteIdentityStore > upserts a user by id and updates a changed login 13ms
+ Γ£ô modules/board-http/tests/auth.test.ts > board auth > completes OAuth callback, sets Secure cookie for https publicUrl, and distinguishes owner from non-owner 74ms
+ Γ£ô modules/board-http/tests/auth.test.ts > board auth > leaves Secure off when publicUrl is http, and defaults publicUrl to the bind url 17ms
+ Γ£ô modules/identities/tests/identities.test.ts > SqliteIdentityStore > refuses a session for an unknown user and deletes a session 14ms
+ Γ£ô modules/identities/tests/identities.test.ts > SqliteIdentityStore > runs in WAL mode with foreign keys on 14ms
+ Γ£ô modules/identities/tests/identities.test.ts > LiveGitHubOAuth > builds the authorize url and reads the numeric id from the user api 36ms
+ Γ£ô modules/identities/tests/identities.test.ts > LiveGitHubOAuth > fails when GitHub issues no token 16ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > session expiry closes the board SSE stream without waiting for the next keepalive 94ms
+ Γ£ô modules/board-http/tests/auth.test.ts > board auth > rejects bad OAuth state without creating a session and sanitizes returnTo 47ms
+ Γ£ô modules/board-http/tests/auth.test.ts > board auth > logout invalidates session and never touches kitchen.db 22ms
+ Γ£ô modules/board-http/tests/auth.test.ts > board auth > answers 401 with no cookie, 405 on the wrong method, and 503 when sign-in is not configured 23ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > streams live messages over SSE and catches up missed messages after disconnect 88ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks 64ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > persists messages across restart and writes nothing to kitchen.db 40ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > pushes card_created and card_moved over SSE and enforces auth and validation 34ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > allows a replacement host owner without membership to read and post chat while keeping SSE member-only and archived 404 57ms
+
+ Test Files  4 passed (4)
+      Tests  23 passed (23)
+   Start at  12:03:33
+   Duration  733ms (tests 66%, import 19%, transform 13%, worker 2%)
+
+{"id":"182598a1-ccb3-40c8-862a-32509ae2275c","exitCode":0}

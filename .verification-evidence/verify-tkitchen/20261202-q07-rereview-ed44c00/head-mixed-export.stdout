@@ -1,0 +1,3 @@
+{"type":"header","schema":"tkitchen.export/1","machine":"PRDPF5DFZH6","reset":false}
+{"type":"event","seq":1,"id":"4402fe3fed7ccbe35312fad2b0ea43ac18abe0da1fb35b6ab0cc31132e5d4743","source":"git","threads":["git:x:B"],"actor":"git","human":false,"addressed":null,"at":"2026-12-02T05:22:51.972Z","text":null,"channel":null,"url":null,"machine":"PRDPF5DFZH6","meta":{"base":"C","oldHead":"7c4fb18aace88af4fe222af606dcc02e0e7eed18","newHead":"e2d7b9938f24c60f550d5b21a083fbeda39cdc14"}}
+{"type":"end","cursor":"eyJzIjoxLCJpZCI6IjQ0MDJmZTNmZWQ3Y2NiZTM1MzEyZmFkMmIwZWE0M2FjMThhYmUwZGExZmIzNWI2YWIwY2MzMTEzMmU1ZDQ3NDMifQ","events":1}

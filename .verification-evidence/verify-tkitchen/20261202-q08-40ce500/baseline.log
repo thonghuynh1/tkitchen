@@ -1,0 +1,12 @@
+(node:49480) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"label":"scenario","value":{"scenario":"plain-and-mention","repo":"C:\\Users\\920287\\AppData\\Local\\Temp\\q08-baseline-f8a27f4ff9e54045a4bb75bda3c5aee1","home":"C:\\Hackathon\\tkitchen\\.verification-evidence\\verify-tkitchen\\20261202-q08-40ce500\\parent\\plain-and-mention-KB1N5O"}}
+(node:36820) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"label":"board ready","value":{"base":"http://127.0.0.1:52329","pid":49648,"at":"2026-12-02T05:49:06.859Z"}}
+{"label":"POST /v1/cards","value":{"status":201,"body":{"ok":true,"card":{"id":"137b737c-13b0-495e-9816-707e88988ab0","title":"QA issue 08","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T05:49:06.877Z","updatedAt":"2026-12-02T05:49:06.877Z"}}}}
+{"label":"POST /v1/cards/137b737c-13b0-495e-9816-707e88988ab0/messages","value":{"status":201,"body":{"ok":true,"message":{"id":"128dbee8-71e6-41ba-b82a-067b0e3b31d7","cardId":"137b737c-13b0-495e-9816-707e88988ab0","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hello","mentionsWaiter":false,"createdAt":"2026-12-02T05:49:06.883Z"}}}}
+{"label":"POST /v1/cards/137b737c-13b0-495e-9816-707e88988ab0/messages","value":{"status":201,"body":{"ok":true,"message":{"id":"a7bd641a-e7f0-4c9b-829a-b53a0cea26fb","cardId":"137b737c-13b0-495e-9816-707e88988ab0","seq":2,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T05:49:06.891Z"}}}}
+{"label":"baseline","value":{"waiterDeliveryTables":0,"kitchenFileExists":false}}
+{"label":"board killed","value":{"pid":49648,"at":"2026-12-02T05:49:06.906Z"}}
+{"id":"3fce61dc-5e75-4083-b22d-78323d3d80bf","exitCode":0}

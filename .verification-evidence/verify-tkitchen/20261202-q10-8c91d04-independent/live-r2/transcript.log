@@ -1,0 +1,9 @@
+# world created 2026-12-02T07:04:30.591Z repo=C:\GitRepos\worktrees\tkitchen\feature--waiter-slice-2 head=8c91d0496a52142db232e938454834fddd85e9f9
+$ doctor
+ok node>=22.19: 22.22.1
+ok git: git version 2.56.1.windows.2
+ok deps installed: C:\GitRepos\worktrees\tkitchen\feature--waiter-slice-2\node_modules
+ok world exists: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q10-8c91d04-independent\live-r2
+ok home isolated: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q10-8c91d04-independent\live-r2\home
+ok fake gh first on PATH: []
+ok lock: absent

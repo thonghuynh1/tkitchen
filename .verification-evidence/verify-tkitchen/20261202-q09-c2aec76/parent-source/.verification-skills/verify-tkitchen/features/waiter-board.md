@@ -1,0 +1,71 @@
+# Waiter board (board and card chat)
+
+Spec: `.scratch/waiter-board/map.md`, `.scratch/waiter-board/wayfinder/01-board-and-card-chat.md`, `.scratch/waiter-board/wayfinder/02-waiter-reaches-the-owner.md`, `.scratch/waiter-board/ledger.md` (D1–D5, D7–D30).
+
+## Sub-features
+
+- Local-hosted board (`tkitchen board [--port <n>] [--host <addr>] [--public-url <url>]`) backed by `~/.tkitchen/board.db` (leaving `kitchen.db` untouched)
+- GitHub OAuth sign-in (`UserId = github:<numeric id>`) with single host owner (`ownerGithubId`) and invite-only access for non-owners
+- Kanban cards across `Todo`, `Doing`, and `Done` columns, owner soft-delete (`archived_at`), and per-card multi-use invite links with "Close sharing" and individual member removal
+- One-level card threads, `@waiter` mention detection with `@` composer picker, and live board + chat updates over a single per-user SSE stream (`GET /v1/stream`) with `?after=<seq>` catch-up on reconnect
+- Waiter ping: a Chat entry that says `@waiter` becomes one Waiter ping (`source: board`, Thread `board:<card>`) in the host's `kitchen.db` through the Waiter mailbox in `board.db`; the message shows `sending to waiter…` → `received`, or `not delivered` with Retry; an Order slip makes a repeated POST save one Chat entry; `tkitchen notices` and `tkitchen export` stay git-only
+
+## How to get to it (user POV)
+
+The host owner runs `tkitchen board` (with `--public-url https://board.<domain>` behind a Cloudflare Named Tunnel on a personal machine, or localhost-only on a work laptop). Friends sign in with GitHub via an invite link, see only the cards they belong to, chat live, and lose access immediately when removed or when the owner closes sharing.
+
+## The GitHub stand-in
+
+Automated drives run the real CLI with `node --import scripts/fake-github-fetch.mjs`. It answers only GitHub's token and user URLs at the `fetch` boundary: the OAuth `code` is the person's key in `FAKE_GITHUB_USERS` (`{"owner":[42,"owner"],"alice":[2,"alice"]}`), and every call is logged to `FAKE_GITHUB_LOG`. Everything else (HTTP, SSE, SQLite, the built page) is the real product.
+
+## Drive scenarios
+
+### 1–3 and restart: the CLI journey (`executable`)
+
+```bash
+node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs [runDir]
+```
+
+Starts `tkitchen board --port 0 --public-url https://board.example.test/` in an isolated `TKITCHEN_HOME`, then drives four people (owner 42, alice 2, charlie 3, stranger bob 99) over HTTP and SSE and reads `board.db` read-only. Prints `PASS`/`FAIL` per check and a `SUMMARY`; exit 1 on any FAIL. Evidence: `transcript.log` (every request, response, cookie and SSE frame), `checks.log`, `board.log`, `fake-github.log`.
+
+- **S1 sign-in and host owner**: page and script asset served; `/v1/me` 401 unauthenticated; authorize redirect, code exchange and cookies derive from `--public-url` (`Secure`, `HttpOnly`, `SameSite=Lax`); CSRF state mismatch 400 with no session row; `returnTo=//evil.test` → `/`; owner `isOwner: true`, bob `false`, bob 403 on create with no row, bob sees `[]`; logout → 401.
+- **S2 cards and invites**: multi-use link (same token until revoked, idempotent re-redeem); member move; stranger 403; member cannot invite/remove/close/delete; owner cannot be removed (400); removal revokes the link (410 on replay) and keeps Charlie; fresh token differs; Close sharing removes all non-owners and revokes; soft-delete keeps the row with `archived_at`, removes every non-owner member row, revokes every invite, and 404/410 on all routes.
+- **S3 live chat**: `card_created`/`card_moved`/`message_created` live to members only; 1-level threads (reply-to-reply flattens); unknown `parentId` 400 with nothing written; `@waiter` rule (`@Waiter,` and `@waiter:` true; email, inline code, `@waiters`, fenced code false); `?after=<seq>` returns exactly the missed messages; removal, Close sharing and archive each send `card_removed` and end the stream before the HTTP response; post-removal messages never reach the removed person (SSE or catch-up); owner's stream survives archive.
+- **Restart**: messages, flags, sessions and revoked invites survive a board restart; `kitchen.db` never created.
+
+### 4. Deterministic simulation and model conformance (`executable`)
+
+- `DST_SEEDS=2000 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts` holds `INV-001`..`INV-004` and `PRG-001`.
+- `DST_SEED=<n> DST_TRACE_OUT=<file> npx vitest run --config vitest.sim.config.ts sim/board.sim.ts`, then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace <file>` exits 0.
+- Limit: the DST drives in-memory doubles and calls hub revocation itself, so it does not exercise SQLite or HTTP route wiring. Product guard breaks are checked by `.scratch/waiter-board/evidence/slice-1-probes/gate-catches-guard-breaks.sh`.
+
+### 5. Board web UI, two browsers (`executable`, Playwright MCP)
+
+Start the board for a browser: `TKITCHEN_HOME=<world>/home TKITCHEN_GITHUB_CLIENT_ID=verify-client TKITCHEN_GITHUB_CLIENT_SECRET=verify-secret TKITCHEN_BOARD_OWNER_GITHUB_ID=42 FAKE_GITHUB_USERS='{"owner":[42,"owner"],"alice":[2,"alice"]}' node --import file:///<repo>/.verification-skills/verify-tkitchen/scripts/fake-github-fetch.mjs modules/cli/lib/adapters/main.ts board --port 47831`.
+
+Use persona `browser_*` for the owner and `persona2_browser_*` for Alice. Sign-in: click the `Sign in with GitHub` link (an invite link redirects by itself), read `state` from the GitHub URL the browser lands on (decode it twice), then navigate to `/v1/auth/github/callback?code=<owner|alice>&state=<state>`. Targets: `role=button[name='New card']`, `#new-card-title`, `role=button[name='Copy invite link']`, `[data-testid^="invite-url-"]`, `textarea[aria-label='Chat composer']` (type `@` with `slowly: true`, then Tab or Enter picks `@waiter`; a non-slow `type` replaces the draft), `button[aria-label='Open chat for <title>']`, `[data-testid='member-github:2'] button`, `role=button[name='Close sharing']`, `role=button[name='Delete card']` then `Confirm delete`.
+
+Check, without reloading: Alice's board after joining (no owner controls, chat open); the picker; live messages both ways and the indented reply; a live column move; removal, Close sharing and delete each drop the card from Alice's board with "This card was removed from your board and its chat has closed."; the old link shows "This invite link is no longer valid"; a fresh link lets her rejoin.
+
+Also checked by `npx vitest run modules/board-http/tests/web-e2e.test.ts` (headless Chromium, injected OAuth port).
+
+### 7. Waiter ping reaches the kitchen (`planned`)
+
+- **W1 one ping**: owner posts `@waiter can you look at this?` with an Order slip; `kitchen.db` gets exactly one `event` row with `source='board'`, `threads=["board:<card>"]`, `actor=github:42`, `human=1`, `addressed='direct'`, id `sha256("board-waiter\0<card>\0<entry>")`; the message shows `received` live to both members and after catch-up. Works with `tkitchen serve` not running.
+- **W2 repeated POST**: the same Order slip posted again returns `200` with the first entry; still one Chat entry and one Waiter ping; a missing or malformed `orderSlip` is `400` with nothing written.
+- **W3 kitchen locked**: hold a write lock on `kitchen.db` for under 15 s → the ping lands when it frees; hold it for longer → `not delivered`; Retry (any member) → `sending` → `received`, still one Waiter ping. Retry on a delivered ping → `409`.
+- **W4 crash**: kill the board right after posting; restart → the pending letter is delivered; one Waiter ping.
+- **W5 git-only readers**: with board rows in `kitchen.db`, `tkitchen notices` history and `tkitchen export` print exactly what they print without them.
+- **W6 upgrade**: start the board on a slice-1 `board.db`; old chat stays, new pings work.
+- **W7 DST**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` holds INV-005..INV-009 and PRG-002 on real SQLite; the sim temp root is empty afterwards; `DST_SEED=<n> DST_TRACE_OUT=<file>` then `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace <file>` exits 0.
+
+### 6. Live GitHub OAuth + Cloudflare Named Tunnel smoke (`HITL`, issue 06)
+
+- On the home PC behind `https://board.<domain>`, two real GitHub users sign in, join via invite link, chat live, and verify instant removal / Close sharing.
+
+## Gotchas
+
+- `board.db` lives beside `kitchen.db` under `TKITCHEN_HOME`; verify `kitchen.db` is never modified by board operations.
+- The board refuses to start without `dist/web`: run `npm run build:web` first.
+- On this Windows checkout `core.autocrlf=true` writes CRLF into the working tree and `npm run format:check` flags every file changed since Base. Run the gate in an LF worktree (`git -c core.autocrlf=false worktree add --detach <dir> HEAD` plus a junction to `node_modules`).
+- `board.sh` needs `curl`; on a machine where group policy blocks `curl.exe`, the journey's S1 page/asset check covers the same ground.

@@ -1,0 +1,32 @@
+(node:43476) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2
+
+(node:32364) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:46756) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:35816) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ£ô modules/triggers/tests/board-trigger.test.ts > board triggers in kitchen.db > lists git and board Triggers with meta per source 39ms
+ Γ£ô modules/waiter/tests/deliverer.test.ts > waiter deliverer > delivers one Waiter ping with the settled fields 32ms
+ Γ£ô modules/waiter/tests/deliverer.test.ts > waiter deliverer > schedules a not-yet-due letter on wake and delivers it when the timer fires 24ms
+ Γ£ô modules/waiter/tests/deliverer.test.ts > waiter deliverer > retries after a kitchen failure with backoff and then delivers 28ms
+ Γ£ô modules/waiter/tests/deliverer.test.ts > waiter deliverer > gives up after 5 tries only when the kitchen lacks the ping 65ms
+ Γ£ô modules/waiter/tests/deliverer.test.ts > waiter deliverer > crash after kitchen write then long lock is delivered (INV-009 counterexample) 57ms
+ Γ£ô modules/triggers/tests/board-trigger.test.ts > board triggers in kitchen.db > two writer processes keep every distinct Trigger with its own seq 253ms
+ Γ£ô modules/triggers/tests/board-trigger.test.ts > board triggers in kitchen.db > a prompt kitchen store fails a locked write at once while the default waits 18ms
+ Γ£ô modules/triggers/tests/board-trigger.test.ts > board triggers in kitchen.db > kitchen store is WAL with busy timeout and hasEvent 12ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > board writes the Waiter ping through real routes 102ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > pending letter with a future retry deadline is delivered on board start without another wake 313ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > pending letter is delivered on board start 37ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > retry re-queues the same letter 52ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > retry rejections leave the letter unchanged 91ms
+
+ Test Files  3 passed (3)
+      Tests  14 passed (14)
+   Start at  08:16:37
+   Duration  1.00s (tests 73%, transform 15%, import 11%, worker 1%)
+
+{"id":"366cb8fa-c131-4e8f-ac32-d60b26d03d8f","exitCode":0}

@@ -1,0 +1,35 @@
+Command: npm run test:sim fresh=False
+(node:47320) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 1ab1402eff29974b71fe035085f3a32bfe4ef1c7 2026-12-02T07:58:42.448Z, 39284 ms, exit 0
+
+> tkitchen@0.1.0 test:sim
+> vitest run --config vitest.sim.config.ts
+
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2
+
+(node:7884) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:47784) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:39536) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:16792) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:45944) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37112) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:15684) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board DST: seeds=200 steps=2338 violations=0 coverage={"sseDropCatchUp":12,"duplicateAndConcurrentRedeem":66,"removeVsPost":51,"closeSharingVsStaleRedeem":313,"archiveWithMultipleStreams":22,"serverRestartCatchUp":5,"serverRestartRevokedInvite":41}
+round seeds=200 violations=0 realGitCalls=0 exportResets=208
+waiter DST: seeds=300 delivered=300 violations=0 gaveUp=15 retryDelivered=15 crashInserted=75
+
+ Test Files  8 passed (8)
+      Tests  25 passed (25)
+   Start at  08:58:04
+   Duration  38.16s (tests 97%, transform 2%, import 1%)
+
+{"id":"590bb52c-c1e8-43a5-b899-12942adbc6db","exitCode":0}

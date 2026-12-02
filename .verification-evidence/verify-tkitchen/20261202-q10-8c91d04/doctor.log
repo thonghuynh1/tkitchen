@@ -1,0 +1,7 @@
+ok   node>=22.19: 22.22.1
+ok   git: git version 2.56.1.windows.2
+ok   deps installed: C:\GitRepos\worktrees\tkitchen\feature--waiter-slice-2\node_modules
+ok   world exists: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q10-8c91d04\doctor
+ok   home isolated: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q10-8c91d04\doctor\home
+ok   fake gh first on PATH: []
+ok   lock: absent

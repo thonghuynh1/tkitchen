@@ -1,0 +1,33 @@
+(node:38204) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:27584) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"attempt":0,"writers":[{"id":"git","pid":11084,"ok":true,"schema":1},{"id":"board","pid":43360,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":1,"writers":[{"id":"git","pid":33408,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":5,"message":"database is locked","location":"at new KitchenStore (file:///C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2/modules/triggers/lib/adapters/store.ts:50:13)"},{"id":"board","pid":45232,"ok":true,"schema":1}],"rows":["board"]}
+{"attempt":2,"writers":[{"id":"git","pid":46500,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":5,"message":"database is locked","location":"at new KitchenStore (file:///C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2/modules/triggers/lib/adapters/store.ts:50:13)"},{"id":"board","pid":18552,"ok":true,"schema":1}],"rows":["board"]}
+{"attempt":3,"writers":[{"id":"git","pid":46484,"ok":true,"schema":1},{"id":"board","pid":35596,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":4,"writers":[{"id":"git","pid":48388,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":1,"message":"table event already exists","location":"at new KitchenStore (file:///C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2/modules/triggers/lib/adapters/store.ts:57:41)"},{"id":"board","pid":6208,"ok":true,"schema":1}],"rows":["board"]}
+{"attempt":5,"writers":[{"id":"git","pid":11124,"ok":true,"schema":1},{"id":"board","pid":42912,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":5,"message":"database is locked","location":"at new KitchenStore (file:///C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2/modules/triggers/lib/adapters/store.ts:50:13)"}],"rows":["git"]}
+{"attempt":6,"writers":[{"id":"git","pid":6224,"ok":true,"schema":1},{"id":"board","pid":48308,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":7,"writers":[{"id":"git","pid":3264,"ok":false,"step":"open","code":"ERR_SQLITE_ERROR","errcode":5,"message":"database is locked","location":"at new KitchenStore (file:///C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2/modules/triggers/lib/adapters/store.ts:50:13)"},{"id":"board","pid":17868,"ok":true,"schema":1}],"rows":["board"]}
+cold-start failures: 5/8
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: both processes must be able to open and write the shared database on first startup
+
+5 !== 0
+
+    at file:///C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q07-rereview-f73c197/cold-open.mjs:62:10
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 5,
+  expected: 0,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.22.1
+{"id":"39d657d8-2e7f-4a51-aa1c-4e11d9c3824b","exitCode":1}

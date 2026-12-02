@@ -1,0 +1,12 @@
+diff --git a/modules/board-http/lib/adapters/card-routes.ts b/modules/board-http/lib/adapters/card-routes.ts
+index b858908..3c35419 100644
+--- a/modules/board-http/lib/adapters/card-routes.ts
++++ b/modules/board-http/lib/adapters/card-routes.ts
+@@ -278,7 +278,6 @@ function removeMemberReply(
+     } else sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
+     return;
+   }
+-  live?.revokeCardAccess(outcome.card.id, outcome.removedUserIds);
+   sendJson(res, STATUS_OK, { ok: true, removedUserId: outcome.removedUserId });
+ }
+ 

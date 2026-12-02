@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-01T07:36:35.776Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "The owner signs in with GitHub and can create cards and see their active cards, while a signed-in stranger (bob) sees an empty board and gets 403 when trying to create a card; callback URL and Secure cookies derive from --public-url.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.41,
+      "distribution": {
+        "supports": 0.56,
+        "contradicts": 0.06,
+        "insufficient": 0.32,
+        "confounded": 0.06
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.56
+    },
+    "proof_clarity": {
+      "score": 2.75,
+      "confidence": 0.17
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "evidence_relation confidence 0.41 < 0.8."
+    ],
+    "final_verdict": "INCONCLUSIVE",
+    "rule": "3_low_confidence"
+  },
+  "usage": {
+    "input_tokens": 8862,
+    "output_tokens": 88
+  },
+  "offline": false
+}

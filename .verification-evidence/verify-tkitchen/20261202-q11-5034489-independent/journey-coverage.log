@@ -1,0 +1,3 @@
+Required: W1 W2 W3 W4 W5 W6 W7
+Observed: W1 W2 W3 W5
+Missing: W4 W6 W7

@@ -1,0 +1,20 @@
+(node:51936) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board at http://127.0.0.1:56804
+sign-in via https://board.example.test
+(node:47276) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board at http://127.0.0.1:56815
+sign-in via https://board.example.test
+(node:14152) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board at http://127.0.0.1:56834
+sign-in via https://board.example.test
+(node:49836) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board at http://127.0.0.1:56836
+sign-in via https://board.example.test
+(node:50948) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board at http://127.0.0.1:56839
+sign-in via https://board.example.test

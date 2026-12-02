@@ -1,0 +1,111 @@
+
+> tkitchen@0.1.0 verify
+> npm run format:check && npm run lint && npm run lint:guard && npm run typecheck && npm run seams && npm run verify:structure && npm test && npm run test:sim --if-present && npm run build:web
+
+
+> tkitchen@0.1.0 format:check
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 20ms on 236 files using 22 threads.
+
+> tkitchen@0.1.0 lint
+> node scripts/lint-ratchet.ts
+
+modules/export/lib/adapters/export-store.ts design/no-unsafe-as: 1 < 2; tighten the baseline with npm run lint:baseline
+modules/export/lib/export.ts design/no-unsafe-as: 0 < 1; tighten the baseline with npm run lint:baseline
+Lint ratchet holds: 157 diagnostics, none above lint-baseline.json (merge base afb1c9c).
+
+> tkitchen@0.1.0 lint:guard
+> node scripts/lint-config-guard.ts
+
+Lint config guard holds since afb1c9c: no unapproved loosening.
+
+> tkitchen@0.1.0 typecheck
+> tsgo --noEmit && tsgo --noEmit -p tsconfig.web.json
+
+
+> tkitchen@0.1.0 seams
+> depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.cjs
+
+
+✔ no dependency violations found (229 modules, 947 dependencies cruised)
+
+
+> tkitchen@0.1.0 verify:structure
+> node scripts/check-module-structure.mjs
+
+Environment and size rules hold: 111 production files (.).
+
+> tkitchen@0.1.0 test
+> vitest run
+
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:41936) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:1088) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:51008) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:53048) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:50568) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:28056) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:53396) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:41060) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:45060) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48328) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:35816) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+modules/rounds/lib/x.ts: uses Date.now(); use the Clock/Scheduler/Random/Ids port
+(node:52560) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:17032) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:49248) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:37416) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:53284) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:51344) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:47412) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:40544) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ scripts/tests/seams.test.ts (17 tests | 1 failed) 11212ms
+   ❯ module seams (17)
+     × a clean module tree passes 5771ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  scripts/tests/seams.test.ts > module seams > a clean module tree passes
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+ ❯ scripts/tests/seams.test.ts:70:3
+     68|
+     69| describe("module seams", () => {
+     70|   it("a clean module tree passes", async () => {
+       |   ^
+     71|     expect(await rulesHit({})).toEqual([]);
+     72|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 42 passed (43)
+      Tests  1 failed | 270 passed (271)
+   Start at  12:05:14
+   Duration  58.46s (tests 98%, import 1%)
+

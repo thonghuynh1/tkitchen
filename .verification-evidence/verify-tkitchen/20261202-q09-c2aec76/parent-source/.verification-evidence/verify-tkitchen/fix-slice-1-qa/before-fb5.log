@@ -1,0 +1,37 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa
+
+(node:59436) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | before-member.probe.test.ts > FB-5: owner can name an idle member > owner sees the login before Alice sends any chat
+Idle member removal label: Remove github:2
+
+ Γ¥» before-member.probe.test.ts (1 test | 1 failed) 7189ms
+   Γ¥» FB-5: owner can name an idle member (1)
+     ├ù owner sees the login before Alice sends any chat 1620ms
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ» Failed Tests 1 ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»
+
+ FAIL  before-member.probe.test.ts > FB-5: owner can name an idle member > owner sees the login before Alice sends any chat
+AssertionError: expected 'Remove github:2' to be 'Remove alice' // Object.is equality
+
+Expected: "Remove alice"
+Received: "Remove github:2"
+
+ Γ¥» before-member.probe.test.ts:459:18
+    457|     const name = await ownerPage.evaluate(`document.querySelector('[daΓÇª
+    458|     console.log('Idle member removal label:', name);
+    459|     expect(name).toBe('Remove alice');
+       |                  ^
+    460|   }, 60_000);
+    461| });
+
+ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»ΓÄ»[1/1]ΓÄ»
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  11:32:28
+   Duration  7.96s (tests 94%, transform 3%, import 2%)
+
+{"id":"72f5de6b-b7d6-4ab2-b407-1c21186195e6","exitCode":1}

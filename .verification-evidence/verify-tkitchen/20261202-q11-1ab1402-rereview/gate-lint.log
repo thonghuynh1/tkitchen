@@ -1,0 +1,12 @@
+Command: npm run lint fresh=False
+(node:48508) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 1ab1402eff29974b71fe035085f3a32bfe4ef1c7 2026-12-02T07:56:45.576Z, 1779 ms, exit 0
+
+> tkitchen@0.1.0 lint
+> node scripts/lint-ratchet.ts
+
+modules/export/lib/adapters/export-store.ts design/no-unsafe-as: 1 < 2; tighten the baseline with npm run lint:baseline
+modules/export/lib/export.ts design/no-unsafe-as: 0 < 1; tighten the baseline with npm run lint:baseline
+Lint ratchet holds: 157 diagnostics, none above lint-baseline.json (merge base afb1c9c).
+{"id":"edd5f012-a405-4b63-8bbc-186b25a9f14d","exitCode":0}

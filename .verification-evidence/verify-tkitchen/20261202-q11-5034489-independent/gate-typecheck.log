@@ -1,0 +1,9 @@
+Command: npm run typecheck fresh=False
+(node:49708) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 50344896e622b09f7e40f851898625587a3bbc62 2026-12-02T07:39:11.812Z, 1688 ms, exit 0
+
+> tkitchen@0.1.0 typecheck
+> tsgo --noEmit && tsgo --noEmit -p tsconfig.web.json
+
+{"id":"ab49725b-d7a1-4101-bdc9-7bcf283eed1f","exitCode":0}

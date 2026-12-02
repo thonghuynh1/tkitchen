@@ -1,0 +1,7 @@
+$ cmd //c mklink /J C:\Hackathon\tkitchen-wt-antivac\node_modules C:\Hackathon\tkitchen\node_modules
+Microsoft Windows [Version 10.0.26300.9974]
+(c) Microsoft Corporation. All rights reserved.
+
+C:\Hackathon\tkitchen>EXIT_CODE=0
+$ git -C C:/Hackathon/tkitchen-wt-antivac status --short
+EXIT_CODE=0

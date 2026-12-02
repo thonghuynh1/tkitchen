@@ -1,0 +1,10 @@
+Γ£ô passed (replayed) ΓÇö recorded at 1509b8403ae11fd93b4109f364ae4d8babc1688c 2026-12-01T10:58:24.502Z, 875 ms, exit 0
+
+> tkitchen@0.1.0 format:check
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 28ms on 230 files using 22 threads.
+{"id":"e3eb9083-697c-4669-93c6-8562c7579be2","exitCode":0}

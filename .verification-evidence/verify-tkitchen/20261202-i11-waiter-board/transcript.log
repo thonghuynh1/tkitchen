@@ -1,0 +1,489 @@
+# waiter-board journey 2026-12-02T07:33:32.617Z
+run dir: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-i11-waiter-board
+$ tkitchen board --port 0 --public-url https://board.example.test/  (pid 4260) -> http://127.0.0.1:65442
+
+=== Scenario 1: GitHub sign-in, host owner, --public-url ===
+> [anon] GET /v1/health
+< 200 {"ok":true}
+CHECK PASS S1 health 200 | actual: "200"
+CHECK PASS S1 GET / serves the board page and its script asset loads | actual: {"page":200,"script":"/assets/index-C4tpBwKX.js","asset":200}
+> [anon] GET /v1/me
+< 401 {"ok":false,"error":"unauthorized"}
+CHECK PASS S1 /v1/me unauthenticated -> 401 | actual: 401
+> [owner] GET /v1/auth/github?returnTo=%2Fafter-login
+< 302 Location: https://github.com/login/oauth/authorize?client_id=verify-client&redirect_uri=https%3A%2F%2Fboard.example.test%2Fv1%2Fauth%2Fgithub%2Fcallback&state=c313def317284429bce87c76f49893824bfb257b923749548dd8a911cc9931bb Set-Cookie: ["tkitchen_oauth_state=c313def317284429bce87c76f49893824bfb257b923749548dd8a911cc9931bb; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=%2Fafter-login; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"] 
+> [owner] GET /v1/auth/github/callback?code=owner&state=c313def317284429bce87c76f49893824bfb257b923749548dd8a911cc9931bb
+< 302 Location: /after-login Set-Cookie: ["tkitchen_oauth_state=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_session=4ef9cc7c4bfc4f308444601d0a8bfabc5fb2f232a94a421e8b6d4655148429b0; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure"] 
+CHECK PASS S1 /v1/auth/github -> 302 to github authorize | actual: "https://github.com/login/oauth/authorize?client_id=verify-client&redirect_uri=https%3A%2F%2Fboard.example.test%2Fv1%2Fauth%2Fgithub%2Fcallback&state=c313def317284429bce87c76f49893824bfb257b923749548dd8a911cc9931bb"
+CHECK PASS S1 redirect_uri derives from --public-url | actual: "https://board.example.test/v1/auth/github/callback"
+CHECK PASS S1 state cookie HttpOnly; SameSite=Lax; Secure | actual: "tkitchen_oauth_state=c313def317284429bce87c76f49893824bfb257b923749548dd8a911cc9931bb; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"
+CHECK PASS S1 callback -> 302 to saved returnTo | actual: "/after-login"
+CHECK PASS S1 session cookie HttpOnly; SameSite=Lax; Secure (https public URL) | actual: "tkitchen_session=4ef9cc7c4bfc4f308444601d0a8bfabc5fb2f232a94a421e8b6d4655148429b0; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure"
+CHECK PASS S1 code exchange sends the public callback URL | actual: {"url":"https://github.com/login/oauth/access_token","code":"owner","redirect_uri":"https://board.example.test/v1/auth/github/callback","client_id":"verify-client"}
+> [owner] GET /v1/me
+< 200 {"ok":true,"authenticated":true,"user":{"id":"github:42","login":"owner","isOwner":true}}
+CHECK PASS S1 owner /v1/me -> github:42, isOwner true | actual: {"ok":true,"authenticated":true,"user":{"id":"github:42","login":"owner","isOwner":true}}
+$ sql SELECT COUNT(*) AS n FROM sessions []
+[{"n":6}]
+> [mallory] GET /v1/auth/github?returnTo=/
+< 302 Location: https://github.com/login/oauth/authorize?client_id=verify-client&redirect_uri=https%3A%2F%2Fboard.example.test%2Fv1%2Fauth%2Fgithub%2Fcallback&state=a510fa44ab3e474e83b264d87e9239b513819989e76f450b92543a85f04f4de2 Set-Cookie: ["tkitchen_oauth_state=a510fa44ab3e474e83b264d87e9239b513819989e76f450b92543a85f04f4de2; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=%2F; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"] 
+> [mallory] GET /v1/auth/github/callback?code=bob&state=not-the-state
+< 400 Set-Cookie: ["tkitchen_oauth_state=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"] {"ok":false,"error":"state mismatch"}
+$ sql SELECT COUNT(*) AS n FROM sessions []
+[{"n":6}]
+CHECK PASS S1 mismatched state -> 400 and no session row | actual: {"status":400,"sessionsBefore":6,"sessionsAfter":6}
+> [bob] GET /v1/auth/github?returnTo=%2F%2Fevil.test
+< 302 Location: https://github.com/login/oauth/authorize?client_id=verify-client&redirect_uri=https%3A%2F%2Fboard.example.test%2Fv1%2Fauth%2Fgithub%2Fcallback&state=77423b6553b8474db58c8e52be6a5ce40323ca0ce97742758a00e53c3f93897c Set-Cookie: ["tkitchen_oauth_state=77423b6553b8474db58c8e52be6a5ce40323ca0ce97742758a00e53c3f93897c; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=%2F; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"] 
+> [bob] GET /v1/auth/github/callback?code=bob&state=77423b6553b8474db58c8e52be6a5ce40323ca0ce97742758a00e53c3f93897c
+< 302 Location: / Set-Cookie: ["tkitchen_oauth_state=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_session=9f51ec28ad804fdd9d0eee4cef176723d16c655d291f485a933efeaa6eeb1623; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure"] 
+CHECK PASS S1 returnTo=//evil.test is normalized to / | actual: "/"
+> [bob] GET /v1/me
+< 200 {"ok":true,"authenticated":true,"user":{"id":"github:99","login":"bob","isOwner":false}}
+CHECK PASS S1 stranger bob /v1/me isOwner false | actual: {"ok":true,"authenticated":true,"user":{"id":"github:99","login":"bob","isOwner":false}}
+> [bob] POST /v1/cards {"title":"bob card"}
+< 403 {"ok":false,"error":"forbidden"}
+CHECK PASS S1 stranger create card -> 403 | actual: 403
+$ sql SELECT COUNT(*) AS n FROM cards []
+[{"n":4}]
+$ sql SELECT COUNT(*) AS n FROM cards []
+[{"n":4}]
+CHECK FAIL S1 no card written by stranger | actual: 4
+> [bob] GET /v1/cards
+< 200 {"ok":true,"cards":[]}
+CHECK PASS S1 stranger sees empty board | actual: {"ok":true,"cards":[]}
+$ sql SELECT id FROM users ORDER BY id []
+[{"id":"github:2"},{"id":"github:3"},{"id":"github:42"},{"id":"github:99"}]
+$ sql SELECT id, login FROM users []
+[{"id":"github:42","login":"owner"},{"id":"github:99","login":"bob"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}]
+CHECK FAIL S1 users keyed by numeric id | actual: [{"id":"github:42","login":"owner"},{"id":"github:99","login":"bob"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}]
+> [alice] GET /v1/auth/github?returnTo=%2F
+< 302 Location: https://github.com/login/oauth/authorize?client_id=verify-client&redirect_uri=https%3A%2F%2Fboard.example.test%2Fv1%2Fauth%2Fgithub%2Fcallback&state=92bb2e670c2948d8ae5fdab037884ec0fe7c1c6c51544a1cb042c850e5dddeae Set-Cookie: ["tkitchen_oauth_state=92bb2e670c2948d8ae5fdab037884ec0fe7c1c6c51544a1cb042c850e5dddeae; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=%2F; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"] 
+> [alice] GET /v1/auth/github/callback?code=alice&state=92bb2e670c2948d8ae5fdab037884ec0fe7c1c6c51544a1cb042c850e5dddeae
+< 302 Location: / Set-Cookie: ["tkitchen_oauth_state=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_session=26d7ee6103074086b1259428047bab05283409a338ac4963848e33384e70f7f4; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure"] 
+> [charlie] GET /v1/auth/github?returnTo=%2F
+< 302 Location: https://github.com/login/oauth/authorize?client_id=verify-client&redirect_uri=https%3A%2F%2Fboard.example.test%2Fv1%2Fauth%2Fgithub%2Fcallback&state=657b7f1cc36a41a5bc282e728eaf91de168eacb4d39e41868c6a86989eb4edcf Set-Cookie: ["tkitchen_oauth_state=657b7f1cc36a41a5bc282e728eaf91de168eacb4d39e41868c6a86989eb4edcf; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=%2F; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"] 
+> [charlie] GET /v1/auth/github/callback?code=charlie&state=657b7f1cc36a41a5bc282e728eaf91de168eacb4d39e41868c6a86989eb4edcf
+< 302 Location: / Set-Cookie: ["tkitchen_oauth_state=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_session=cae8f26cbac94b9b8735ec1227adc2c1fe78bb8bbea9443592d010c52c53a4ab; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure"] 
+> [bob] GET /v1/auth/github?returnTo=%2F
+< 302 Location: https://github.com/login/oauth/authorize?client_id=verify-client&redirect_uri=https%3A%2F%2Fboard.example.test%2Fv1%2Fauth%2Fgithub%2Fcallback&state=e4f00ac915034d96907684ca1011bc384e5f806751e74d1cbb64fbe131cb6470 Set-Cookie: ["tkitchen_oauth_state=e4f00ac915034d96907684ca1011bc384e5f806751e74d1cbb64fbe131cb6470; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=%2F; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"] 
+> [bob] GET /v1/auth/github/callback?code=bob&state=e4f00ac915034d96907684ca1011bc384e5f806751e74d1cbb64fbe131cb6470
+< 302 Location: / Set-Cookie: ["tkitchen_oauth_state=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_session=6ae47d09adb841898fe3d78b57ce1fd121d3b32d861a4a7a9f4c53dcacdf8bf8; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure"] 
+> [bob] POST /v1/auth/logout
+< 200 Set-Cookie: ["tkitchen_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure"] {"ok":true}
+> [bob] GET /v1/me
+< 401 {"ok":false,"error":"unauthorized"}
+CHECK PASS S1 logout -> 200 and /v1/me 401 after | actual: [200,401]
+> [bob] GET /v1/auth/github?returnTo=%2F
+< 302 Location: https://github.com/login/oauth/authorize?client_id=verify-client&redirect_uri=https%3A%2F%2Fboard.example.test%2Fv1%2Fauth%2Fgithub%2Fcallback&state=79809ee0725d4f6aac3045ef25e92e933ed9f36460154d33aa8f7a824b908382 Set-Cookie: ["tkitchen_oauth_state=79809ee0725d4f6aac3045ef25e92e933ed9f36460154d33aa8f7a824b908382; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=%2F; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"] 
+> [bob] GET /v1/auth/github/callback?code=bob&state=79809ee0725d4f6aac3045ef25e92e933ed9f36460154d33aa8f7a824b908382
+< 302 Location: / Set-Cookie: ["tkitchen_oauth_state=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_oauth_return=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax; Secure","tkitchen_session=1bf3bef722dd423487969fd3ae4bb3a10bcc5ad0c7554f58802d9c519a764e33; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure"] 
+
+=== Scenario 2: cards, multi-use invites, removal, Close sharing, soft-delete ===
+> [owner] POST /v1/cards {"title":"Card 1"}
+< 201 {"ok":true,"card":{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.957Z"}}
+CHECK PASS S2 owner creates Card 1 -> 201 | actual: 201
+> [owner] POST /v1/cards {"title":"   "}
+< 400 {"ok":false,"error":"title must not be empty"}
+CHECK PASS S2 empty title -> 400 | actual: 400
+> [owner] POST /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/invite
+< 200 {"ok":true,"token":"c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467","url":"https://board.example.test/invite/c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467"}
+CHECK PASS S2 invite url uses public URL | actual: {"ok":true,"token":"c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467","url":"https://board.example.test/invite/c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467"}
+> [owner] POST /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/invite
+< 200 {"ok":true,"token":"c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467","url":"https://board.example.test/invite/c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467"}
+CHECK PASS S2 second invite call returns the same active token | actual: "c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467"
+> [alice] POST /v1/invites/c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467/redeem
+< 200 {"ok":true,"card":{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.957Z"}}
+> [charlie] POST /v1/invites/c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467/redeem
+< 200 {"ok":true,"card":{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.957Z"}}
+> [alice] POST /v1/invites/c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467/redeem
+< 200 {"ok":true,"card":{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.957Z"}}
+CHECK PASS S2 multi-use: alice and charlie redeem T1 (and re-redeem is idempotent) | actual: [200,200,200]
+$ sql SELECT COUNT(*) AS n FROM card_members WHERE card_id = ? AND user_id = 'github:2' ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"n":1}]
+CHECK PASS S2 one membership row per person | actual: "1"
+> [alice] GET /v1/cards
+< 200 {"ok":true,"cards":[{"id":"d848d579-80ef-4e08-a949-620a1b14683f","title":"Waiter Card","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:31:36.191Z","updatedAt":"2026-12-02T07:31:36.191Z"},{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"
+> [charlie] GET /v1/cards
+< 200 {"ok":true,"cards":[{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.957Z"}]}
+CHECK PASS S2 alice and charlie see Card 1 | actual: [2,1]
+> [alice] PATCH /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/column {"column":"doing"}
+< 200 {"ok":true,"card":{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"doing","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.978Z"}}
+CHECK PASS S2 member alice moves Card 1 to doing | actual: {"ok":true,"card":{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"doing","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.978Z"}}
+> [alice] PATCH /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/column {"column":"later"}
+< 400 {"ok":false,"error":"invalid column"}
+CHECK PASS S2 invalid column -> 400 | actual: 400
+> [bob] PATCH /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/column {"column":"done"}
+< 403 {"ok":false,"error":"forbidden"}
+CHECK PASS S2 stranger move -> 403 | actual: 403
+> [bob] GET /v1/cards
+< 200 {"ok":true,"cards":[]}
+CHECK PASS S2 stranger still sees nothing | actual: "0"
+> [alice] POST /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/invite
+< 403 {"ok":false,"error":"forbidden"}
+> [alice] DELETE /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/members/github%3A3
+< 403 {"ok":false,"error":"forbidden"}
+> [alice] POST /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/close-sharing
+< 403 {"ok":false,"error":"forbidden"}
+> [alice] DELETE /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308
+< 403 {"ok":false,"error":"forbidden"}
+CHECK PASS S2 member cannot invite/remove/close/delete (403 x4) | actual: [403,403,403,403]
+$ sql SELECT archived_at FROM cards WHERE id = ? ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"archived_at":null}]
+$ sql SELECT archived_at FROM cards WHERE id = ? ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"archived_at":null}]
+CHECK PASS S2 non-owner delete leaves archived_at NULL | actual: [{"archived_at":null}]
+$ sql SELECT COUNT(*) AS n FROM card_members WHERE card_id = ? AND user_id = 'github:3' ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"n":1}]
+CHECK PASS S2 charlie still a member after alice's failed remove | actual: "1"
+> [owner] DELETE /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/members/github%3A42
+< 400 {"ok":false,"error":"cannot remove owner"}
+CHECK PASS S2 removing the owner -> 400 | actual: 400
+> [owner] DELETE /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/members/github%3A2
+< 200 {"ok":true,"removedUserId":"github:2"}
+CHECK PASS S2 owner removes alice -> 200 | actual: {"ok":true,"removedUserId":"github:2"}
+> [alice] PATCH /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/column {"column":"todo"}
+< 403 {"ok":false,"error":"forbidden"}
+CHECK PASS S2 removed alice: move -> 403 | actual: "403"
+> [alice] GET /v1/cards
+< 200 {"ok":true,"cards":[{"id":"d848d579-80ef-4e08-a949-620a1b14683f","title":"Waiter Card","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:31:36.191Z","updatedAt":"2026-12-02T07:31:36.191Z"}]}
+CHECK FAIL S2 removed alice: board empty | actual: "0"
+> [alice] POST /v1/invites/c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467/redeem
+< 410 {"ok":false,"error":"invite is no longer valid"}
+CHECK PASS S2 removed alice replays T1 -> 410 (INV-002) | actual: 410
+> [charlie] GET /v1/cards
+< 200 {"ok":true,"cards":[{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"doing","ownerId":"github:42","memberIds":["github:42","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.978Z"}]}
+CHECK PASS S2 charlie stays after alice's removal | actual: "member"
+> [owner] POST /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/invite
+< 200 {"ok":true,"token":"9d49bde8f10c418f9de720dc1d0cd7435325ca1815334c5f9ce4d4c0c7188822","url":"https://board.example.test/invite/9d49bde8f10c418f9de720dc1d0cd7435325ca1815334c5f9ce4d4c0c7188822"}
+CHECK PASS S2 fresh invite T2 differs from T1 | actual: {"T1":"c10c002553624b2fbc5249655e6d3343adab8f6b5caa4dbe922a7f702523a467","T2":"9d49bde8f10c418f9de720dc1d0cd7435325ca1815334c5f9ce4d4c0c7188822"}
+> [alice] POST /v1/invites/9d49bde8f10c418f9de720dc1d0cd7435325ca1815334c5f9ce4d4c0c7188822/redeem
+< 200 {"ok":true,"card":{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"doing","ownerId":"github:42","memberIds":["github:42","github:3","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:3","login":"charlie"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.978Z"}}
+CHECK PASS S2 alice rejoins with T2 | actual: "200"
+> [owner] POST /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/close-sharing
+< 200 {"ok":true,"removedUserIds":["github:3","github:2"]}
+CHECK PASS S2 Close sharing removes alice and charlie | actual: {"ok":true,"removedUserIds":["github:3","github:2"]}
+> [charlie] POST /v1/invites/9d49bde8f10c418f9de720dc1d0cd7435325ca1815334c5f9ce4d4c0c7188822/redeem
+< 410 {"ok":false,"error":"invite is no longer valid"}
+CHECK PASS S2 Close sharing revokes T2 -> 410 | actual: "410"
+> [charlie] GET /v1/cards
+< 200 {"ok":true,"cards":[]}
+CHECK PASS S2 charlie's board empty after Close sharing | actual: "0"
+$ sql SELECT user_id FROM card_members WHERE card_id = ? ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"user_id":"github:42"}]
+$ sql SELECT user_id FROM card_members WHERE card_id = ? ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"user_id":"github:42"}]
+CHECK PASS S2 only the owner remains a member | actual: [{"user_id":"github:42"}]
+> [owner] POST /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/invite
+< 200 {"ok":true,"token":"9933fb2d3c1843f5a6f7f376f2bc0822e9158f1d5601471391d9c80fd411c306","url":"https://board.example.test/invite/9933fb2d3c1843f5a6f7f376f2bc0822e9158f1d5601471391d9c80fd411c306"}
+> [alice] POST /v1/invites/9933fb2d3c1843f5a6f7f376f2bc0822e9158f1d5601471391d9c80fd411c306/redeem
+< 200 {"ok":true,"card":{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","title":"Card 1","column":"doing","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:32.957Z","updatedAt":"2026-12-02T07:33:32.978Z"}}
+CHECK PASS S2 alice rejoins after Close sharing with fresh T3 | actual: "200"
+> [owner] DELETE /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308
+< 200 {"ok":true,"archivedAt":"2026-12-02T07:33:33.033Z","removedUserIds":["github:2"]}
+CHECK PASS S2 owner soft-deletes Card 1 -> 200 with archivedAt | actual: {"ok":true,"archivedAt":"2026-12-02T07:33:33.033Z","removedUserIds":["github:2"]}
+$ sql SELECT id, archived_at FROM cards WHERE id = ? ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","archived_at":"2026-12-02T07:33:33.033Z"}]
+CHECK PASS S2 card row kept with archived_at set | actual: [{"id":"e2fe1f25-f32d-4647-a62d-dc37e3afd308","archived_at":"2026-12-02T07:33:33.033Z"}]
+> [owner] GET /v1/cards
+< 200 {"ok":true,"cards":[{"id":"3dc5f299-8353-4dfe-b8b7-528163d703ce","title":"Card 2","column":"doing","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T07:31:35.330Z","updatedAt":"2026-12-02T07:31:35.375Z"},{"id":"d848d579-80ef-4e08-a949-620a1b14683f","title":"Waiter Card","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:31:36.191Z","updatedAt":"2026-12-02T07:31:36.191Z"}]}
+CHECK PASS S2 archived card off the owner's board | actual: "absent"
+> [owner] PATCH /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/column {"column":"done"}
+< 404 {"ok":false,"error":"card not found"}
+> [owner] POST /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/invite
+< 404 {"ok":false,"error":"card not found"}
+> [owner] POST /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/close-sharing
+< 404 {"ok":false,"error":"card not found"}
+> [owner] DELETE /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/members/github%3A2
+< 404 {"ok":false,"error":"card not found"}
+> [owner] DELETE /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308
+< 404 {"ok":false,"error":"card not found"}
+> [owner] GET /v1/cards/e2fe1f25-f32d-4647-a62d-dc37e3afd308/messages
+< 404 {"ok":false,"error":"card not found"}
+CHECK PASS S2 archived card -> 404 on move/invite/close/remove/delete/chat | actual: [404,404,404,404,404,404]
+> [bob] POST /v1/invites/9933fb2d3c1843f5a6f7f376f2bc0822e9158f1d5601471391d9c80fd411c306/redeem
+< 410 {"ok":false,"error":"invite is no longer valid"}
+CHECK PASS S2 archived card's invite T3 -> 410 | actual: "410"
+$ sql SELECT COUNT(*) AS n FROM card_members WHERE card_id = ? AND user_id <> 'github:42' ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"n":0}]
+$ sql SELECT user_id FROM card_members WHERE card_id = ? ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"user_id":"github:42"}]
+CHECK PASS S2 archive leaves no non-owner member rows (INV-004) | actual: [{"user_id":"github:42"}]
+$ sql SELECT COUNT(*) AS n FROM card_invites WHERE card_id = ? AND revoked_at IS NULL ["e2fe1f25-f32d-4647-a62d-dc37e3afd308"]
+[{"n":0}]
+CHECK PASS S2 archive revoked every invite | actual: "0"
+
+=== Scenario 3: live SSE chat, 1-level threads, catch-up, instant revocation, @waiter ===
+> [owner] GET /v1/stream
+< 200 text/event-stream
+CHECK PASS S3 owner opens /v1/stream (text/event-stream 200) | actual: 200
+> [anon] GET /v1/stream
+< 401 application/json
+CHECK PASS S3 unauthenticated /v1/stream -> 401 | actual: 401
+> [alice] GET /v1/stream
+< 200 text/event-stream
+> [bob] GET /v1/stream
+< 200 text/event-stream
+> [owner] POST /v1/cards {"title":"Card 2"}
+< 201 {"ok":true,"card":{"id":"5efe0b37-4348-48d2-8c4a-73252fc54c98","title":"Card 2","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T07:33:33.067Z","updatedAt":"2026-12-02T07:33:33.067Z"}}
+~ [owner] SSE card_created {"card":{"id":"5efe0b37-4348-48d2-8c4a-73252fc54c98","title":"Card 2","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T07:33:33.067Z","updatedAt":"2026-12-02T07:33:33.067Z"}}
+CHECK PASS S3 owner gets card_created live | actual: ["card_created"]
+> [owner] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/invite
+< 200 {"ok":true,"token":"83209fec1b2e43b48c5bfff71b5643bd512318a484e748ec82a2fe1c5bcea8c4","url":"https://board.example.test/invite/83209fec1b2e43b48c5bfff71b5643bd512318a484e748ec82a2fe1c5bcea8c4"}
+> [alice] POST /v1/invites/83209fec1b2e43b48c5bfff71b5643bd512318a484e748ec82a2fe1c5bcea8c4/redeem
+< 200 {"ok":true,"card":{"id":"5efe0b37-4348-48d2-8c4a-73252fc54c98","title":"Card 2","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:33.067Z","updatedAt":"2026-12-02T07:33:33.067Z"}}
+~ [owner] SSE card_created {"card":{"id":"5efe0b37-4348-48d2-8c4a-73252fc54c98","title":"Card 2","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:33.067Z","updatedAt":"2026-12-02T07:33:33.067Z"}}
+~ [alice] SSE card_created {"card":{"id":"5efe0b37-4348-48d2-8c4a-73252fc54c98","title":"Card 2","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:33.067Z","updatedAt":"2026-12-02T07:33:33.067Z"}}
+> [charlie] POST /v1/invites/83209fec1b2e43b48c5bfff71b5643bd512318a484e748ec82a2fe1c5bcea8c4/redeem
+< 200 {"ok":true,"card":{"id":"5efe0b37-4348-48d2-8c4a-73252fc54c98","title":"Card 2","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:33.067Z","updatedAt":"2026-12-02T07:33:33.067Z"}}
+~ [owner] SSE card_created {"card":{"id":"5efe0b37-4348-48d2-8c4a-73252fc54c98","title":"Card 2","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:33.067Z","updatedAt":"2026-12-02T07:33:33.067Z"}}
+~ [alice] SSE card_created {"card":{"id":"5efe0b37-4348-48d2-8c4a-73252fc54c98","title":"Card 2","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:33.067Z","updatedAt":"2026-12-02T07:33:33.067Z"}}
+> [charlie] GET /v1/stream
+< 200 text/event-stream
+> [owner] PATCH /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/column {"column":"doing"}
+< 200 {"ok":true,"card":{"id":"5efe0b37-4348-48d2-8c4a-73252fc54c98","title":"Card 2","column":"doing","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:33.067Z","updatedAt":"2026-12-02T07:33:33.106Z"}}
+~ [owner] SSE card_moved {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","column":"doing"}
+~ [alice] SSE card_moved {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","column":"doing"}
+~ [charlie] SSE card_moved {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","column":"doing"}
+CHECK PASS S3 alice gets card_moved live | actual: ["card_created","card_created","card_moved"]
+> [owner] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"hey @Waiter, check this","orderSlip":"journey-slip-001"}
+< 201 {"ok":true,"message":{"id":"1142d311-8a0c-4a7d-884b-78ab7dac7657","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hey @Waiter, check this","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.145Z","waiter":{"status":"sending"}}}
+CHECK PASS S3 post -> 201, mentionsWaiter true for '@Waiter,' | actual: {"ok":true,"message":{"id":"1142d311-8a0c-4a7d-884b-78ab7dac7657","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hey @Waiter, check this","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.145Z","waiter":{"status":"sending"}}}
+~ [owner] SSE waiter_status {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","entryId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","status":"received"}
+~ [owner] SSE message_created {"message":{"id":"1142d311-8a0c-4a7d-884b-78ab7dac7657","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hey @Waiter, check this","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.145Z","waiter":{"status":"sending"}}}
+~ [alice] SSE waiter_status {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","entryId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","status":"received"}
+~ [alice] SSE message_created {"message":{"id":"1142d311-8a0c-4a7d-884b-78ab7dac7657","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hey @Waiter, check this","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.145Z","waiter":{"status":"sending"}}}
+~ [charlie] SSE waiter_status {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","entryId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","status":"received"}
+~ [charlie] SSE message_created {"message":{"id":"1142d311-8a0c-4a7d-884b-78ab7dac7657","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hey @Waiter, check this","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.145Z","waiter":{"status":"sending"}}}
+CHECK PASS S3 alice receives message_created live | actual: 1
+CHECK PASS S3 stranger bob receives nothing for Card 2 | actual: []
+> [alice] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"reply","parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","orderSlip":"journey-slip-002"}
+< 201 {"ok":true,"message":{"id":"a2fa8557-6408-49c6-898f-dc698adc5e4d","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":2,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:2","authorLogin":"alice","text":"reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.191Z","waiter":null}}
+CHECK PASS S3 reply attaches to parent | actual: {"id":"a2fa8557-6408-49c6-898f-dc698adc5e4d","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":2,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:2","authorLogin":"alice","text":"reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.191Z","waiter":null}
+~ [owner] SSE message_created {"message":{"id":"a2fa8557-6408-49c6-898f-dc698adc5e4d","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":2,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:2","authorLogin":"alice","text":"reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.191Z","waiter":null}}
+~ [alice] SSE message_created {"message":{"id":"a2fa8557-6408-49c6-898f-dc698adc5e4d","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":2,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:2","authorLogin":"alice","text":"reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.191Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"a2fa8557-6408-49c6-898f-dc698adc5e4d","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":2,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:2","authorLogin":"alice","text":"reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.191Z","waiter":null}}
+> [owner] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"reply to reply","parentId":"a2fa8557-6408-49c6-898f-dc698adc5e4d","orderSlip":"journey-slip-003"}
+< 201 {"ok":true,"message":{"id":"9ee91ba6-ca99-405f-85a1-c95a06783554","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":3,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:42","authorLogin":"owner","text":"reply to reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.196Z","waiter":null}}
+CHECK PASS S3 reply-to-reply flattens onto the top-level parent (D9) | actual: {"id":"9ee91ba6-ca99-405f-85a1-c95a06783554","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":3,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:42","authorLogin":"owner","text":"reply to reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.196Z","waiter":null}
+$ sql SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' []
+[{"n":7}]
+$ sql SELECT name FROM sqlite_master WHERE type='table' []
+[{"name":"users"},{"name":"sessions"},{"name":"cards"},{"name":"card_members"},{"name":"card_invites"},{"name":"messages"},{"name":"waiter_delivery"}]
+$ sql SELECT COUNT(*) AS n FROM messages []
+[{"n":18}]
+~ [owner] SSE message_created {"message":{"id":"9ee91ba6-ca99-405f-85a1-c95a06783554","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":3,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:42","authorLogin":"owner","text":"reply to reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.196Z","waiter":null}}
+~ [alice] SSE message_created {"message":{"id":"9ee91ba6-ca99-405f-85a1-c95a06783554","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":3,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:42","authorLogin":"owner","text":"reply to reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.196Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"9ee91ba6-ca99-405f-85a1-c95a06783554","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":3,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:42","authorLogin":"owner","text":"reply to reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.196Z","waiter":null}}
+> [owner] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"x","parentId":"00000000-dead-beef-0000-000000000000","orderSlip":"journey-slip-004"}
+< 400 {"ok":false,"error":"invalid parentId"}
+$ sql SELECT COUNT(*) AS n FROM messages []
+[{"n":18}]
+CHECK PASS S3 unknown parentId -> 400, nothing written | actual: {"status":400,"countBefore":1}
+> [owner] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"   ","orderSlip":"journey-slip-005"}
+< 400 {"ok":false,"error":"text must not be empty"}
+CHECK PASS S3 empty text -> 400 | actual: 400
+> [alice] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"alice@waiter.io","orderSlip":"journey-slip-006"}
+< 201 {"ok":true,"message":{"id":"ae279cd3-b630-4a5b-b87c-abc6ed27f2f6","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":4,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"alice@waiter.io","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.214Z","waiter":null}}
+~ [owner] SSE message_created {"message":{"id":"ae279cd3-b630-4a5b-b87c-abc6ed27f2f6","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":4,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"alice@waiter.io","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.214Z","waiter":null}}
+~ [alice] SSE message_created {"message":{"id":"ae279cd3-b630-4a5b-b87c-abc6ed27f2f6","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":4,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"alice@waiter.io","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.214Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"ae279cd3-b630-4a5b-b87c-abc6ed27f2f6","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":4,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"alice@waiter.io","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.214Z","waiter":null}}
+> [alice] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"see `@waiter` here","orderSlip":"journey-slip-007"}
+< 201 {"ok":true,"message":{"id":"89145ad0-b342-4026-80d9-2cfb562772d8","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":5,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"see `@waiter` here","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.216Z","waiter":null}}
+~ [owner] SSE message_created {"message":{"id":"89145ad0-b342-4026-80d9-2cfb562772d8","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":5,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"see `@waiter` here","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.216Z","waiter":null}}
+~ [alice] SSE message_created {"message":{"id":"89145ad0-b342-4026-80d9-2cfb562772d8","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":5,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"see `@waiter` here","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.216Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"89145ad0-b342-4026-80d9-2cfb562772d8","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":5,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"see `@waiter` here","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.216Z","waiter":null}}
+> [alice] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"@waiters please","orderSlip":"journey-slip-008"}
+< 201 {"ok":true,"message":{"id":"032b9a4f-5f51-4244-975e-2f44b34fba34","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":6,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiters please","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.218Z","waiter":null}}
+~ [owner] SSE message_created {"message":{"id":"032b9a4f-5f51-4244-975e-2f44b34fba34","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":6,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiters please","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.218Z","waiter":null}}
+~ [alice] SSE message_created {"message":{"id":"032b9a4f-5f51-4244-975e-2f44b34fba34","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":6,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiters please","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.218Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"032b9a4f-5f51-4244-975e-2f44b34fba34","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":6,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiters please","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.218Z","waiter":null}}
+> [alice] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"```\n@waiter\n```","orderSlip":"journey-slip-009"}
+< 201 {"ok":true,"message":{"id":"7e422139-f333-4fc6-9ef5-ad20b1f9b47a","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":7,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"```\n@waiter\n```","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.220Z","waiter":null}}
+CHECK PASS S3 email / inline code / @waiters / fenced code -> mentionsWaiter false | actual: [["alice@waiter.io",false],["see `@waiter` here",false],["@waiters please",false],["```\n@waiter\n```",false]]
+~ [owner] SSE message_created {"message":{"id":"7e422139-f333-4fc6-9ef5-ad20b1f9b47a","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":7,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"```\n@waiter\n```","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.220Z","waiter":null}}
+~ [alice] SSE message_created {"message":{"id":"7e422139-f333-4fc6-9ef5-ad20b1f9b47a","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":7,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"```\n@waiter\n```","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.220Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"7e422139-f333-4fc6-9ef5-ad20b1f9b47a","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":7,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"```\n@waiter\n```","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.220Z","waiter":null}}
+> [alice] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"@waiter: help","orderSlip":"journey-slip-010"}
+< 201 {"ok":true,"message":{"id":"3ddc43e4-a84d-45ae-9023-135e3ee6491f","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":8,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiter: help","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.223Z","waiter":{"status":"sending"}}}
+CHECK PASS S3 '@waiter: help' -> mentionsWaiter true | actual: {"id":"3ddc43e4-a84d-45ae-9023-135e3ee6491f","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":8,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiter: help","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.223Z","waiter":{"status":"sending"}}
+$ sql kitchen SELECT id, source, threads, actor, human, addressed FROM event WHERE id = ? ["627c7c28569f7f6f9b4a118d00e51d86426513a47d7ea58e3e205600bc292f24"] / [{"id":"627c7c28569f7f6f9b4a118d00e51d86426513a47d7ea58e3e205600bc292f24","source":"board","threads":"[\"board:5efe0b37-4348-48d2-8c4a-73252fc54c98\"]","actor":"github:42","human":1,"addressed":"direct"}]
+$ sql kitchen SELECT id, source, threads, actor, human, addressed FROM event WHERE id = ? ["746eaee9590fde87764ec59369f18044f926877b528865ff3d6f076243ee7f58"] / [{"id":"746eaee9590fde87764ec59369f18044f926877b528865ff3d6f076243ee7f58","source":"board","threads":"[\"board:5efe0b37-4348-48d2-8c4a-73252fc54c98\"]","actor":"github:2","human":1,"addressed":"direct"}]
+$ sql kitchen SELECT COUNT(*) AS n FROM event WHERE source = 'board' [] / [{"n":6}]
+CHECK PASS S3 @waiter chat posts land as board pings in kitchen.db (slice 2) | actual: 6
+~ [owner] SSE waiter_status {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","entryId":"3ddc43e4-a84d-45ae-9023-135e3ee6491f","status":"received"}
+~ [owner] SSE message_created {"message":{"id":"3ddc43e4-a84d-45ae-9023-135e3ee6491f","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":8,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiter: help","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.223Z","waiter":{"status":"sending"}}}
+~ [alice] SSE waiter_status {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","entryId":"3ddc43e4-a84d-45ae-9023-135e3ee6491f","status":"received"}
+~ [alice] SSE message_created {"message":{"id":"3ddc43e4-a84d-45ae-9023-135e3ee6491f","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":8,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiter: help","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.223Z","waiter":{"status":"sending"}}}
+~ [charlie] SSE waiter_status {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","entryId":"3ddc43e4-a84d-45ae-9023-135e3ee6491f","status":"received"}
+~ [charlie] SSE message_created {"message":{"id":"3ddc43e4-a84d-45ae-9023-135e3ee6491f","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":8,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiter: help","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.223Z","waiter":{"status":"sending"}}}
+~ [alice] SSE stream ended
+> [owner] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"while you were away 1","orderSlip":"journey-slip-011"}
+< 201 {"ok":true,"message":{"id":"813ba948-73e5-4c7c-8002-5115d8eff4d0","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":9,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"while you were away 1","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.299Z","waiter":null}}
+~ [owner] SSE message_created {"message":{"id":"813ba948-73e5-4c7c-8002-5115d8eff4d0","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":9,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"while you were away 1","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.299Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"813ba948-73e5-4c7c-8002-5115d8eff4d0","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":9,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"while you were away 1","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.299Z","waiter":null}}
+> [owner] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"while you were away 2","orderSlip":"journey-slip-012"}
+< 201 {"ok":true,"message":{"id":"6d5851af-7266-47ce-8c12-a643d449bac2","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":10,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"while you were away 2","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.304Z","waiter":null}}
+~ [owner] SSE message_created {"message":{"id":"6d5851af-7266-47ce-8c12-a643d449bac2","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":10,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"while you were away 2","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.304Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"6d5851af-7266-47ce-8c12-a643d449bac2","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":10,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"while you were away 2","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.304Z","waiter":null}}
+> [alice] GET /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages?after=8
+< 200 {"ok":true,"messages":[{"id":"813ba948-73e5-4c7c-8002-5115d8eff4d0","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":9,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"while you were away 1","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.299Z","waiter":null},{"id":"6d5851af-7266-47ce-8c12-a643d449bac2","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":10,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"while you were away 2","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.304Z","waiter":null}]}
+CHECK PASS S3 catch-up ?after=<lastSeq> returns exactly the missed messages in seq order | actual: {"lastSeen":8,"seqs":[9,10]}
+> [alice] GET /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages
+< 200 {"ok":true,"messages":[{"id":"1142d311-8a0c-4a7d-884b-78ab7dac7657","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hey @Waiter, check this","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.145Z","waiter":{"status":"received"}},{"id":"a2fa8557-6408-49c6-898f-dc698adc5e4d","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":2,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:2","authorLogin":"alice","text":"reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.191Z","waiter":null},{"
+CHECK PASS S3 seq strictly increasing from 1 with no gaps | actual: [1,2,3,4,5,6,7,8,9,10]
+> [bob] GET /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages?after=0
+< 403 {"ok":false,"error":"forbidden"}
+CHECK PASS S3 bob (non-member) catch-up -> 403 | actual: "403"
+> [bob] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"hi","orderSlip":"journey-slip-013"}
+< 403 {"ok":false,"error":"forbidden"}
+CHECK PASS S3 bob (non-member) post -> 403 | actual: "403"
+> [alice] GET /v1/stream
+< 200 text/event-stream
+~ [alice] SSE card_removed {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98"}
+~ [alice] SSE stream ended
+> [owner] DELETE /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/members/github%3A2
+< 200 {"ok":true,"removedUserId":"github:2"}
+CHECK PASS S3 removal -> alice gets card_removed | actual: ["card_removed"]
+CHECK PASS S3 removal closes alice's stream at once | actual: {"ended":true,"msAfterResponse":-1,"responseMs":3}
+> [alice] GET /v1/stream
+< 200 text/event-stream
+> [owner] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages {"text":"after alice left","orderSlip":"journey-slip-014"}
+< 201 {"ok":true,"message":{"id":"5e718747-e181-4e7d-a813-296afd3100e9","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":11,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"after alice left","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.332Z","waiter":null}}
+~ [owner] SSE message_created {"message":{"id":"5e718747-e181-4e7d-a813-296afd3100e9","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":11,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"after alice left","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.332Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"5e718747-e181-4e7d-a813-296afd3100e9","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":11,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"after alice left","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.332Z","waiter":null}}
+CHECK PASS S3 post-removal message never reaches alice (INV-003) | actual: []
+CHECK PASS S3 charlie still receives it | actual: 11
+> [alice] GET /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages?after=0
+< 403 {"ok":false,"error":"forbidden"}
+CHECK PASS S3 removed alice catch-up -> 403 | actual: "403"
+> [alice] POST /v1/invites/83209fec1b2e43b48c5bfff71b5643bd512318a484e748ec82a2fe1c5bcea8c4/redeem
+< 410 {"ok":false,"error":"invite is no longer valid"}
+CHECK PASS S3 removed alice replays invite -> 410 | actual: "410"
+CHECK PASS S3 rm response ok | actual: 200
+~ [charlie] SSE card_removed {"cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98"}
+~ [charlie] SSE stream ended
+> [owner] POST /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/close-sharing
+< 200 {"ok":true,"removedUserIds":["github:3"]}
+CHECK PASS S3 Close sharing -> charlie gets card_removed and stream ends | actual: {"ended":true,"kinds":["message_created","message_created","card_removed"]}
+> [owner] POST /v1/cards {"title":"Card 3"}
+< 201 {"ok":true,"card":{"id":"8f402807-7af3-405e-a263-0cf3cf0faf1a","title":"Card 3","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T07:33:33.650Z","updatedAt":"2026-12-02T07:33:33.650Z"}}
+~ [owner] SSE card_created {"card":{"id":"8f402807-7af3-405e-a263-0cf3cf0faf1a","title":"Card 3","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T07:33:33.650Z","updatedAt":"2026-12-02T07:33:33.650Z"}}
+> [owner] POST /v1/cards/8f402807-7af3-405e-a263-0cf3cf0faf1a/invite
+< 200 {"ok":true,"token":"72fd502bc5124e1181b607361419cda48064407039de40e19df16672ac5d7b1b","url":"https://board.example.test/invite/72fd502bc5124e1181b607361419cda48064407039de40e19df16672ac5d7b1b"}
+> [charlie] POST /v1/invites/72fd502bc5124e1181b607361419cda48064407039de40e19df16672ac5d7b1b/redeem
+< 200 {"ok":true,"card":{"id":"8f402807-7af3-405e-a263-0cf3cf0faf1a","title":"Card 3","column":"todo","ownerId":"github:42","memberIds":["github:42","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:33.650Z","updatedAt":"2026-12-02T07:33:33.650Z"}}
+~ [owner] SSE card_created {"card":{"id":"8f402807-7af3-405e-a263-0cf3cf0faf1a","title":"Card 3","column":"todo","ownerId":"github:42","memberIds":["github:42","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T07:33:33.650Z","updatedAt":"2026-12-02T07:33:33.650Z"}}
+> [alice] POST /v1/invites/72fd502bc5124e1181b607361419cda48064407039de40e19df16672ac5d7b1b/redeem
+< 200 {"ok":true,"card":{"id":"8f402807-7af3-405e-a263-0cf3cf0faf1a","title":"Card 3","column":"todo","ownerId":"github:42","memberIds":["github:42","github:3","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:3","login":"charlie"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:33.650Z","updatedAt":"2026-12-02T07:33:33.650Z"}}
+~ [owner] SSE card_created {"card":{"id":"8f402807-7af3-405e-a263-0cf3cf0faf1a","title":"Card 3","column":"todo","ownerId":"github:42","memberIds":["github:42","github:3","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:3","login":"charlie"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:33.650Z","updatedAt":"2026-12-02T07:33:33.650Z"}}
+~ [alice] SSE card_created {"card":{"id":"8f402807-7af3-405e-a263-0cf3cf0faf1a","title":"Card 3","column":"todo","ownerId":"github:42","memberIds":["github:42","github:3","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:3","login":"charlie"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:33.650Z","updatedAt":"2026-12-02T07:33:33.650Z"}}
+> [charlie] GET /v1/stream
+< 200 text/event-stream
+> [owner] POST /v1/cards/8f402807-7af3-405e-a263-0cf3cf0faf1a/messages {"text":"before archive","orderSlip":"journey-slip-015"}
+< 201 {"ok":true,"message":{"id":"fdaa0a47-95a4-4984-a71a-43c3cf2babf0","cardId":"8f402807-7af3-405e-a263-0cf3cf0faf1a","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"before archive","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.662Z","waiter":null}}
+~ [owner] SSE message_created {"message":{"id":"fdaa0a47-95a4-4984-a71a-43c3cf2babf0","cardId":"8f402807-7af3-405e-a263-0cf3cf0faf1a","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"before archive","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.662Z","waiter":null}}
+~ [charlie] SSE message_created {"message":{"id":"fdaa0a47-95a4-4984-a71a-43c3cf2babf0","cardId":"8f402807-7af3-405e-a263-0cf3cf0faf1a","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"before archive","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.662Z","waiter":null}}
+~ [alice] SSE message_created {"message":{"id":"fdaa0a47-95a4-4984-a71a-43c3cf2babf0","cardId":"8f402807-7af3-405e-a263-0cf3cf0faf1a","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"before archive","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.662Z","waiter":null}}
+~ [charlie] SSE card_removed {"cardId":"8f402807-7af3-405e-a263-0cf3cf0faf1a"}
+~ [charlie] SSE stream ended
+~ [alice] SSE card_removed {"cardId":"8f402807-7af3-405e-a263-0cf3cf0faf1a"}
+~ [alice] SSE stream ended
+> [owner] DELETE /v1/cards/8f402807-7af3-405e-a263-0cf3cf0faf1a
+< 200 {"ok":true,"archivedAt":"2026-12-02T07:33:33.664Z","removedUserIds":["github:3","github:2"]}
+CHECK PASS S3 archive -> charlie gets card_removed and stream ends | actual: {"ended":true}
+~ [owner] SSE card_removed {"cardId":"8f402807-7af3-405e-a263-0cf3cf0faf1a"}
+CHECK PASS S3 owner stream gets card_removed for the archived card | actual: ["card_created","message_created","card_removed"]
+CHECK PASS S3 owner stream stays open after archive | actual: false
+> [owner] GET /v1/cards/8f402807-7af3-405e-a263-0cf3cf0faf1a/messages
+< 404 {"ok":false,"error":"card not found"}
+> [charlie] GET /v1/cards/8f402807-7af3-405e-a263-0cf3cf0faf1a/messages?after=0
+< 404 {"ok":false,"error":"card not found"}
+CHECK PASS S3 archived chat -> 404 for owner and former member | actual: "404"
+$ sql kitchen SELECT COUNT(*) AS n FROM event WHERE source = 'board' [] / [{"n":6}]
+$ sql kitchen SELECT COUNT(*) AS n FROM event WHERE source = 'board' [] / [{"n":6}]
+CHECK FAIL S3 kitchen.db board pings unchanged by plain archive chat | actual: 6
+~ [owner] SSE stream ended
+~ [bob] SSE stream ended
+
+=== Restart durability ===
+> [owner] GET /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages
+< 200 {"ok":true,"messages":[{"id":"1142d311-8a0c-4a7d-884b-78ab7dac7657","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hey @Waiter, check this","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.145Z","waiter":{"status":"received"}},{"id":"a2fa8557-6408-49c6-898f-dc698adc5e4d","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":2,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:2","authorLogin":"alice","text":"reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.191Z","waiter":null},{"
+$ stop board pid 4260
+$ tkitchen board --port 0 --public-url https://board.example.test/  (pid 50016) -> http://127.0.0.1:65454
+> [owner] GET /v1/cards/5efe0b37-4348-48d2-8c4a-73252fc54c98/messages
+< 200 {"ok":true,"messages":[{"id":"1142d311-8a0c-4a7d-884b-78ab7dac7657","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hey @Waiter, check this","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.145Z","waiter":{"status":"received"}},{"id":"a2fa8557-6408-49c6-898f-dc698adc5e4d","cardId":"5efe0b37-4348-48d2-8c4a-73252fc54c98","seq":2,"parentId":"1142d311-8a0c-4a7d-884b-78ab7dac7657","authorId":"github:2","authorLogin":"alice","text":"reply","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:33.191Z","waiter":null},{"
+CHECK PASS R messages survive a board restart (same order, same flags) | actual: {"before":11,"after":11}
+CHECK PASS R @waiter flag persisted | actual: "true"
+> [owner] GET /v1/me
+< 200 {"ok":true,"authenticated":true,"user":{"id":"github:42","login":"owner","isOwner":true}}
+CHECK PASS R session survives restart | actual: "200"
+> [alice] POST /v1/invites/83209fec1b2e43b48c5bfff71b5643bd512318a484e748ec82a2fe1c5bcea8c4/redeem
+< 410 {"ok":false,"error":"invite is no longer valid"}
+CHECK PASS R revoked invite stays dead after restart | actual: "410"
+$ sql kitchen SELECT COUNT(*) AS n FROM event WHERE source = 'board' [] / [{"n":6}]
+$ sql kitchen SELECT COUNT(*) AS n FROM event WHERE source = 'board' [] / [{"n":6}]
+CHECK FAIL R kitchen.db board pings survive board restart | actual: 6
+
+=== Scenario W: waiter status label live, repeated POST, Retry, git-only readers ===
+> [owner] POST /v1/cards {"title":"Waiter Card"}
+< 201 {"ok":true,"card":{"id":"3ed21f90-01b3-403f-84f2-a8afce20ee29","title":"Waiter Card","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T07:33:33.957Z","updatedAt":"2026-12-02T07:33:33.957Z"}}
+> [owner] POST /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/invite
+< 200 {"ok":true,"token":"5c1d376c833646ab8458b4f5f7e1b2253bda608aca1f46b0a3f787db7dbf354a","url":"https://board.example.test/invite/5c1d376c833646ab8458b4f5f7e1b2253bda608aca1f46b0a3f787db7dbf354a"}
+> [alice] POST /v1/invites/5c1d376c833646ab8458b4f5f7e1b2253bda608aca1f46b0a3f787db7dbf354a/redeem
+< 200 {"ok":true,"card":{"id":"3ed21f90-01b3-403f-84f2-a8afce20ee29","title":"Waiter Card","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:33:33.957Z","updatedAt":"2026-12-02T07:33:33.957Z"}}
+> [owner] GET /v1/stream
+< 200 text/event-stream
+> [alice] GET /v1/stream
+< 200 text/event-stream
+> [owner] POST /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/messages {"text":"@waiter can you look at this?","orderSlip":"waiter-journey-slip-1"}
+< 201 {"ok":true,"message":{"id":"c9ab254a-252e-4b5f-ab0a-f81a190673dc","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.975Z","waiter":{"status":"sending"}}}
+$ sql kitchen SELECT id, source, threads, actor, human, addressed FROM event WHERE id = ? ["45c12c1645bcb10f50cb722cc0697151a07ac8ec837eb3ed5745040f9054a5a3"] / [{"id":"45c12c1645bcb10f50cb722cc0697151a07ac8ec837eb3ed5745040f9054a5a3","source":"board","threads":"[\"board:3ed21f90-01b3-403f-84f2-a8afce20ee29\"]","actor":"github:42","human":1,"addressed":"direct"}]
+$ sql kitchen SELECT id, source, threads, actor, human, addressed FROM event WHERE id = ? ["45c12c1645bcb10f50cb722cc0697151a07ac8ec837eb3ed5745040f9054a5a3"] / [{"id":"45c12c1645bcb10f50cb722cc0697151a07ac8ec837eb3ed5745040f9054a5a3","source":"board","threads":"[\"board:3ed21f90-01b3-403f-84f2-a8afce20ee29\"]","actor":"github:42","human":1,"addressed":"direct"}]
+$ sql kitchen SELECT id, source, threads, actor, human, addressed FROM event WHERE id = ? ["45c12c1645bcb10f50cb722cc0697151a07ac8ec837eb3ed5745040f9054a5a3"] / [{"id":"45c12c1645bcb10f50cb722cc0697151a07ac8ec837eb3ed5745040f9054a5a3","source":"board","threads":"[\"board:3ed21f90-01b3-403f-84f2-a8afce20ee29\"]","actor":"github:42","human":1,"addressed":"direct"}]
+CHECK PASS W1 one ping: POST carries sending and exactly one board event with the ping id | actual: {"ok":true,"message":{"id":"c9ab254a-252e-4b5f-ab0a-f81a190673dc","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.975Z","waiter":{"status":"sending"}}}
+~ [owner] SSE waiter_status {"cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","entryId":"c9ab254a-252e-4b5f-ab0a-f81a190673dc","status":"received"}
+~ [owner] SSE message_created {"message":{"id":"c9ab254a-252e-4b5f-ab0a-f81a190673dc","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.975Z","waiter":{"status":"sending"}}}
+~ [alice] SSE waiter_status {"cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","entryId":"c9ab254a-252e-4b5f-ab0a-f81a190673dc","status":"received"}
+~ [alice] SSE message_created {"message":{"id":"c9ab254a-252e-4b5f-ab0a-f81a190673dc","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.975Z","waiter":{"status":"sending"}}}
+CHECK PASS W1 one ping: members get waiter_status received live, stranger gets none | actual: ["received"]
+> [alice] GET /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/messages?after=0
+< 200 {"ok":true,"messages":[{"id":"c9ab254a-252e-4b5f-ab0a-f81a190673dc","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.975Z","waiter":{"status":"received"}}]}
+> [owner] POST /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/messages {"text":"plain note","orderSlip":"journey-slip-016"}
+< 201 {"ok":true,"message":{"id":"1144f068-a393-4ef1-91fa-19286030dcce","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":2,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"plain note","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:34.032Z","waiter":null}}
+~ [owner] SSE message_created {"message":{"id":"1144f068-a393-4ef1-91fa-19286030dcce","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":2,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"plain note","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:34.032Z","waiter":null}}
+~ [alice] SSE message_created {"message":{"id":"1144f068-a393-4ef1-91fa-19286030dcce","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":2,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"plain note","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:34.032Z","waiter":null}}
+> [alice] GET /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/messages?after=0
+< 200 {"ok":true,"messages":[{"id":"c9ab254a-252e-4b5f-ab0a-f81a190673dc","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.975Z","waiter":{"status":"received"}},{"id":"1144f068-a393-4ef1-91fa-19286030dcce","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":2,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"plain note","mentionsWaiter":false,"createdAt":"2026-12-02T07:33:34.032Z","waiter":null}]}
+CHECK PASS W1 catch-up carries received and a plain message carries waiter null | actual: [{"status":"received"},null]
+$ sql SELECT COUNT(*) AS n FROM messages WHERE card_id = ? ["3ed21f90-01b3-403f-84f2-a8afce20ee29"]
+[{"n":2}]
+> [owner] POST /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/messages {"text":"@waiter can you look at this?","orderSlip":"waiter-journey-slip-1"}
+< 200 {"ok":true,"message":{"id":"c9ab254a-252e-4b5f-ab0a-f81a190673dc","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:33.975Z","waiter":{"status":"received"}}}
+> [owner] POST /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/messages {"text":"@waiter no slip"}
+< 400 {"ok":false,"error":"invalid orderSlip"}
+$ sql SELECT COUNT(*) AS n FROM messages WHERE card_id = ? ["3ed21f90-01b3-403f-84f2-a8afce20ee29"]
+[{"n":2}]
+$ sql kitchen SELECT id, source, threads, actor, human, addressed FROM event WHERE id = ? ["45c12c1645bcb10f50cb722cc0697151a07ac8ec837eb3ed5745040f9054a5a3"] / [{"id":"45c12c1645bcb10f50cb722cc0697151a07ac8ec837eb3ed5745040f9054a5a3","source":"board","threads":"[\"board:3ed21f90-01b3-403f-84f2-a8afce20ee29\"]","actor":"github:42","human":1,"addressed":"direct"}]
+CHECK PASS W2 repeated POST returns the first entry, one entry and one ping; missing slip writes nothing | actual: {"repeat":200,"missing":400,"beforeRepeat":2}
+> [owner] POST /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/messages {"text":"@waiter locked ping","orderSlip":"waiter-journey-slip-2"}
+< 201 {"ok":true,"message":{"id":"6a3187bc-ef43-495d-81e3-68198526763e","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":3,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter locked ping","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:34.057Z","waiter":{"status":"sending"}}}
+~ [owner] SSE message_created {"message":{"id":"6a3187bc-ef43-495d-81e3-68198526763e","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":3,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter locked ping","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:34.057Z","waiter":{"status":"sending"}}}
+~ [alice] SSE message_created {"message":{"id":"6a3187bc-ef43-495d-81e3-68198526763e","cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","seq":3,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter locked ping","mentionsWaiter":true,"createdAt":"2026-12-02T07:33:34.057Z","waiter":{"status":"sending"}}}
+~ [owner] SSE waiter_status {"cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","entryId":"6a3187bc-ef43-495d-81e3-68198526763e","status":"not_delivered"}
+~ [alice] SSE waiter_status {"cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","entryId":"6a3187bc-ef43-495d-81e3-68198526763e","status":"not_delivered"}
+CHECK PASS W3 locked ping shows not delivered after the give-up | actual: ["not_delivered"]
+> [alice] POST /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/messages/6a3187bc-ef43-495d-81e3-68198526763e/waiter-retry
+< 202 {"ok":true,"status":"sending"}
+~ [owner] SSE waiter_status {"cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","entryId":"6a3187bc-ef43-495d-81e3-68198526763e","status":"sending"}
+~ [owner] SSE waiter_status {"cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","entryId":"6a3187bc-ef43-495d-81e3-68198526763e","status":"received"}
+~ [alice] SSE waiter_status {"cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","entryId":"6a3187bc-ef43-495d-81e3-68198526763e","status":"sending"}
+~ [alice] SSE waiter_status {"cardId":"3ed21f90-01b3-403f-84f2-a8afce20ee29","entryId":"6a3187bc-ef43-495d-81e3-68198526763e","status":"received"}
+$ sql kitchen SELECT id, source, threads, actor, human, addressed FROM event WHERE id = ? ["dc9ddafb327a016e546dcee40d64ffbe30cc6305f576b54c05b1e575ca7516f6"] / [{"id":"dc9ddafb327a016e546dcee40d64ffbe30cc6305f576b54c05b1e575ca7516f6","source":"board","threads":"[\"board:3ed21f90-01b3-403f-84f2-a8afce20ee29\"]","actor":"github:42","human":1,"addressed":"direct"}]
+CHECK PASS W3 Retry by a member: 202 sending, then received, still one ping | actual: {"retry":202,"frames":["not_delivered","sending","received"]}
+> [alice] POST /v1/cards/3ed21f90-01b3-403f-84f2-a8afce20ee29/messages/c9ab254a-252e-4b5f-ab0a-f81a190673dc/waiter-retry
+< 409 {"ok":false,"error":"not retryable"}
+CHECK PASS W3 Retry on a delivered ping -> 409 | actual: 409
+CHECK PASS W5 git-only readers: notices history and export print no board ping | actual: {"notices":0,"exported":0,"stderr":"(node:2368) ExperimentalWarning: SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)\n(node:48980) ExperimentalWarning"}
+~ [owner] SSE stream ended
+~ [alice] SSE stream ended
+$ stop board pid 50016

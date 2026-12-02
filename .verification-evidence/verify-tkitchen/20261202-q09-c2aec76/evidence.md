@@ -1,0 +1,24 @@
+# Issue 09 QA: One Send saves one Chat entry
+
+verdict: pass
+commit:c2aec769cb0e41d766fe4be1fbda62cbac2c7f9a
+
+**Scope.** Issue 09, D20/D26/D29 and INV-008 with INV-005. Reviewed the pinned, clean LF worktree `C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2`. The CLI used Node 22.22.1, an ephemeral loopback port, a fresh `TKITCHEN_HOME` per arm, and the registered verification recipe's fake GitHub fetch boundary. It used real HTTP, board and kitchen SQLite files, and the real mailbox. The browser test used the repo's Chromium harness because the check requires dropping the response only after the real POST has committed. No change to product sources, tests, models, or gates.
+
+## Acceptance results
+
+| Criterion | Result and evidence |
+| --- | --- |
+| Repeat returns the first entry and writes nothing | PASS. The same probe was red on parent `a6841287530ccad8a2a554e0d5552e17cfcd71c3`: the repeat got 201 with a different entry ID and left two rows each in `messages`, `waiter_delivery`, and `event` (`live-cli-baseline-red.log`). On the reviewed commit, the first POST got 201 and both repeats got 200 with the original body, including after stopping and restarting the board. Complete ordered snapshots of the three tables remained identical, and the one Trigger ID was the expected SHA-256 (`live-cli-treatment.log`). The HTTP integration suite also verified one SSE `message_created` for each of two member streams, no `orderSlip` on the wire response, and a repeat return even with a different `parentId` string. |
+| Missing or malformed slip | PASS. Missing, short, invalid characters, and numeric requests got exactly `400 invalid orderSlip` with unchanged SQL snapshots in the CLI probe. The route tests also rejected a 65-character slip and verified 403 for a non-member and 404 for an archived card before reporting the invalid slip. |
+| Uniqueness is per card and author | PASS. The real CLI accepted the same slip across two authors on one card and across two cards for one author, each as a new 201. The SQLite tests verified the lookup and forced the real unique index conflict at append time to test winner recovery without an extra mailbox letter or wake. |
+| Slice-1 database upgrade | PASS. The slice-1 DDL fixture preserved all three old rows and left their slips NULL. A new `@waiter` entry and letter worked after upgrade; a second open left the records unchanged. See `focused-live-chat-upgrade-composer-waiter.log`. |
+| Browser reuses the slip | PASS. Chromium let the original POST reach the server, simulated loss of its response, and verified that the next click submitted the identical slip. The card showed one entry, and the next new Send used a different slip. See `focused-live-chat-upgrade-composer-waiter.log`. |
+| DST holds INV-008 and INV-005 | PASS. 300 real-SQLite seeds delivered 300 times with zero violations and a clean simulation temp root. The `ignore-slip` guard was caught by INV-008 within the first 20 seeds. The mailbox model passed at 753 states; it caught all six model mutants, including the resend mutant. The 10-step product trace conformed, including `browserResendsPost`. See `waiter-dst-300-and-mutants.log`, `mailbox-model-mutants.log`, `mailbox-trace.jsonl`, and `mailbox-conformance.log`. |
+| Repo gate and Slice-1 behavior | PASS. Replayed the exact nine `npm run verify` component commands through `worker.ts run-check` at the pin, as directed; no `--fresh` override. Separately executed 25 focused tests across seven files, including the issue 08 future-deadline startup regression. Slice-1 DST explored 2,000 seeds and 23,875 steps with zero violations and nonzero coverage in all seven counters. Its 370-state model caught all five mutants; seeds 1, 7, 42, 1234, and 99999 conformed; the two seed 42 traces had identical SHA-256. See `gate-*.log`, `focused-live-chat-upgrade-composer-waiter.log`, `board-dst-2000.log`, `board-model-mutants.log`, `board-conformance-*.log`, and `board-trace-replay-hashes.log`. |
+
+## Replay and limits
+
+- `run-qa.ps1` records the run; `exit-codes.log` lists the expected and actual exits. `order-slip-probe.mjs` is the independent W2 proof. Give it a source root with a built web bundle and a fresh evidence world path. The parent arm reused the treatment's dist files only for CLI startup and did not load the browser.
+- The Slice-1 formal skill's product patch probe was not run because it edits checked-out source files. The run instead used its unmodified model mutants and the checked-in DST guard tests. The formal results are bounded and do not claim unbounded coverage. No live GitHub account or shared kitchen was touched.
+- Applied Poteto's **Prove It Works** principle by testing the same real CLI operation against the parent and reviewed commits and comparing full SQL rows, not only response codes or counts.

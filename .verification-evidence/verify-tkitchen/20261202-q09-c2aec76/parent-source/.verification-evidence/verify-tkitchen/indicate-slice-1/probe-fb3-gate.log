@@ -1,0 +1,13 @@
+BASELINE unbroken code FAILS (probe cannot discriminate):
+         × forced delayed takeover-recovery schedule has exactly one winner 323ms
+     FAIL  modules/lock/tests/lock-file.test.ts > FileLock > forced delayed takeover-recovery schedule has exactly one winner
+CAUGHT inv001-route.patch by:
+         × removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks 5092ms
+     FAIL  modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks
+CAUGHT inv002-sqlite.patch by:
+         × revokes active invite on member removal, refuses removing owner, and mints fresh token 53ms
+         × removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin 157ms
+     FAIL  modules/board-http/tests/cards.test.ts > board cards HTTP > removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin
+MISSED inv004-sqlite.patch
+BASELINE DST_SEEDS=50 fails on unbroken code
+fb3 exit=1

@@ -1,0 +1,14 @@
+$ diff -u determinism-1.log determinism-2.log
+--- .verification-evidence/verify-tkitchen/indicate-slice-1/dst/determinism-1.log	2026-12-01 08:18:52.420244200 +0100
++++ .verification-evidence/verify-tkitchen/indicate-slice-1/dst/determinism-2.log	2026-12-01 08:18:57.535077200 +0100
+@@ -6,7 +6,7 @@
+ 
+  Test Files  1 passed (1)
+       Tests  2 passed (2)
+-   Start at  08:18:51
+-   Duration  732ms (transform 56%, import 34%, tests 5%, worker 4%)
++   Start at  08:18:56
++   Duration  811ms (transform 64%, import 27%, tests 5%, worker 4%)
+ 
+ EXIT_CODE=0
+EXIT_CODE=1

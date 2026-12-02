@@ -1,0 +1,12 @@
+Command: npm run seams fresh=False
+(node:47820) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 50344896e622b09f7e40f851898625587a3bbc62 2026-12-02T07:39:16.510Z, 3046 ms, exit 0
+
+> tkitchen@0.1.0 seams
+> depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.cjs
+
+
+Γ£ö no dependency violations found (228 modules, 943 dependencies cruised)
+
+{"id":"095ef611-6289-4949-b4d1-f9f025a3e5bc","exitCode":0}

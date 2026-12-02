@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-01T07:37:20.961Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "Across a 2000-seed DST sweep of sim/board.sim.ts, INV-001..INV-004 and PRG-001 hold after every step with all 6 fault categories exercised, single-seed replay is deterministic, and exported DST traces conform to .scratch/waiter-board/model/model.mjs with 0 illegal transitions.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.53,
+      "distribution": {
+        "supports": 0.65,
+        "contradicts": 0.14,
+        "insufficient": 0.02,
+        "confounded": 0.19
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.79
+    },
+    "proof_clarity": {
+      "score": 2.96,
+      "confidence": 0.15
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "evidence_relation confidence 0.53 < 0.8."
+    ],
+    "final_verdict": "INCONCLUSIVE",
+    "rule": "3_low_confidence"
+  },
+  "usage": {
+    "input_tokens": 3157,
+    "output_tokens": 88
+  },
+  "offline": false
+}

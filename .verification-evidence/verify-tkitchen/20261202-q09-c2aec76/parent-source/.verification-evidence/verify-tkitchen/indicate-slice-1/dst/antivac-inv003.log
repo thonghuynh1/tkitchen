@@ -1,0 +1,2412 @@
+$ python C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/indicate-slice-1/dst/mutate-worktree.py inv003
+Applied inv003
+MUTATE_EXIT_CODE=0
+$ git diff --binary > mutation.patch
+DIFF_EXIT_CODE=0
+$ DST_SEEDS=50 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen-wt-antivac
+
+board DST: seeds=50 steps=640 violations=232 coverage={"sseDropCatchUp":2,"duplicateAndConcurrentRedeem":20,"removeVsPost":0,"closeSharingVsStaleRedeem":127,"archiveWithMultipleStreams":8,"serverRestartCatchUp":0,"serverRestartRevokedInvite":17}
+ ❯ sim/board.sim.ts (2 tests | 1 failed) 47ms
+   ❯ board DST (2)
+     × board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules 44ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sim/board.sim.ts > board DST > board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules
+AssertionError: DST_SEED=1 failed (1 violations)
+  step=2 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=2 failed (2 violations)
+  step=14 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=15 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=3 failed (18 violations)
+  step=10 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1
+  step=11 [INV-003] charlieOpenStream: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1
+  step=12 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1
+  step=13 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1
+  step=14 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=15 [INV-003] ownerRemoveAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=16 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=17 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=17 [INV-003] nonOwnerCreateCardProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=18 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=19 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=20 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=21 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=22 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=23 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=24 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=25 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=26 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+DST_SEED=4 failed (7 violations)
+  step=6 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=7 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=8 [INV-003] charlieJoinViaActiveLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=9 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=5 failed (1 violations)
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=6 failed (2 violations)
+  step=4 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=5 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=7 failed (1 violations)
+  step=23 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=8 failed (1 violations)
+  step=8 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=9 failed (7 violations)
+  step=3 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=4 [INV-003] ownerPostMessage: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=5 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=6 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=7 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=7 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=7 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=10 failed (2 violations)
+  step=21 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=22 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=11 failed (2 violations)
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=10 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=12 failed (1 violations)
+  step=2 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=15 failed (1 violations)
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=16 failed (14 violations)
+  step=14 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=15 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=16 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=17 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=18 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=19 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=20 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=21 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=22 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=23 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=23 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=24 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=25 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=26 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+DST_SEED=17 failed (2 violations)
+  step=8 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=9 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=18 failed (13 violations)
+  step=6 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=7 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=7 [INV-003] charlieOpenStream: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=8 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=9 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=11 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=11 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=11 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=11 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=12 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=12 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=19 failed (1 violations)
+  step=2 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=20 failed (2 violations)
+  step=5 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=6 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=21 failed (21 violations)
+  step=5 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=6 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=6 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=7 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=7 [INV-003] duplicateRedeemProbe: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=8 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1
+  step=9 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1
+  step=9 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1
+  step=10 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1
+  step=11 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1
+  step=12 [INV-003] charlieJoinViaActiveLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1
+  step=13 [INV-003] ownerPostMessage: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1
+  step=14 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1
+  step=15 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=16 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=16 [INV-003] ownerRemoveAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=17 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=18 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=19 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=19 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=19 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=22 failed (5 violations)
+  step=23 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=24 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=24 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=25 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=26 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+DST_SEED=23 failed (1 violations)
+  step=7 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=24 failed (1 violations)
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=25 failed (11 violations)
+  step=12 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=12 [INV-003] nonOwnerCreateCardProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=13 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=14 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=15 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=15 [INV-003] charlieJoinViaActiveLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=16 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=16 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=16 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=17 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=17 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=26 failed (10 violations)
+  step=5 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=6 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=7 [INV-003] ownerPostMessage: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=8 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=9 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] aliceOpenStream: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=11 [INV-003] aliceDropStream: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=12 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=12 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=12 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=28 failed (2 violations)
+  step=10 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=11 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=29 failed (1 violations)
+  step=10 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=30 failed (8 violations)
+  step=8 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=9 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=11 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=11 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=11 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=12 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=12 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=31 failed (1 violations)
+  step=17 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=32 failed (1 violations)
+  step=14 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=33 failed (1 violations)
+  step=5 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=34 failed (2 violations)
+  step=11 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=12 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=35 failed (2 violations)
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=10 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=36 failed (1 violations)
+  step=4 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=37 failed (2 violations)
+  step=8 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=9 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=38 failed (1 violations)
+  step=4 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=39 failed (25 violations)
+  step=3 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=4 [INV-003] ownerPostMessage: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=5 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=6 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=7 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=8 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=8 [INV-003] duplicateRedeemProbe: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=9 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=10 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=11 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=12 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=13 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=14 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=15 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=16 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=17 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=18 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=19 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=20 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=21 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=22 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=23 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=24 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=25 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=26 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+DST_SEED=40 failed (1 violations)
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=41 failed (2 violations)
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=10 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=42 failed (12 violations)
+  step=4 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=5 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=6 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=6 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=7 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=8 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=8 [INV-003] charlieJoinViaActiveLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=9 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=9 [INV-003] nonOwnerCreateCardProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=43 failed (2 violations)
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=10 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=44 failed (2 violations)
+  step=12 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=13 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=45 failed (17 violations)
+  step=5 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=6 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=6 [INV-003] duplicateRedeemProbe: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=7 [INV-003] ownerPostMessage: aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=8 [INV-003] ownerRemoveAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=2
+  step=9 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=2
+  step=10 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=2
+  step=11 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=12 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=13 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=13 [INV-003] nonOwnerCreateCardProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=14 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=15 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=15 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=15 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+  step=16 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2
+  step=16 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=46 failed (7 violations)
+  step=7 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=8 [INV-003] ownerPostMessage: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=8 [INV-003] nonOwnerCreateCardProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=9 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0
+  step=10 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=47 failed (1 violations)
+  step=8 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=48 failed (13 violations)
+  step=5 [INV-003] aliceCatchUp: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=6 [INV-003] ownerCreateInvite: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=7 [INV-003] ownerPostMessage: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=8 [INV-003] ownerShareLinkWithAlice: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=9 [INV-003] ownerCloseSharing: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=10 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=10 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=11 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=11 [INV-003] aliceRedeemLink: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=12 [INV-003] serverRestartFault: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=12 [INV-003] ownerArchiveCard: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=12 [INV-003] archivedMutationProbe: aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0
+  step=12 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false
+DST_SEED=50 failed (1 violations)
+  step=11 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false: expected [ …(232) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "seed": 1,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 2,
++     },
++   },
++   {
++     "seed": 2,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 2,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "charlieOpenStream",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 4,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 4,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 4,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 4,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 4,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 4,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 4,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 5,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 6,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 4,
++     },
++   },
++   {
++     "seed": 6,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 8,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 3,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 4,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 10,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 10,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 11,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 11,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 12,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 2,
++     },
++   },
++   {
++     "seed": 15,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 16,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 17,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 17,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "charlieOpenStream",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 18,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 19,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 2,
++     },
++   },
++   {
++     "seed": 20,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 20,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "duplicateRedeemProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=1",
++       "invariantId": "INV-003",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 22,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 22,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 22,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 22,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 22,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 23,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 24,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 25,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "aliceDropStream",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 28,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 28,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 29,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 30,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 30,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 30,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 30,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 30,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 30,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 30,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 30,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 32,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 33,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 34,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 34,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 35,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 35,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 36,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 4,
++     },
++   },
++   {
++     "seed": 37,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 37,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 38,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 4,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 3,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 4,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "duplicateRedeemProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 40,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 41,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 41,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 4,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 42,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 44,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 44,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "duplicateRedeemProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=true aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerRemoveAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=2",
++       "invariantId": "INV-003",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 46,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 46,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 46,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 46,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 46,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 46,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=2 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 46,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 47,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "ownerCreateInvite",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "ownerShareLinkWithAlice",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "ownerCloseSharing",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "aliceSawPostRemovalMsg=true aliceMember=false aliceSeenSeq=1 aliceRemovedAtSeq=0",
++       "invariantId": "INV-003",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 48,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=true archivedHasActiveInvite=false archivedHasNonOwnerMember=false archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 11,
++     },
++   },
++ ]
+
+ ❯ sim/board.sim.ts:35:81
+     33|
+     34|     const failedRuns = batch.runs.filter((run) => run.violations.lengt…
+     35|     expect(batch.violations, failedRuns.map(formatBoardSeedFailure).jo…
+       |                                                                                 ^
+     36|
+     37|     if (seeds.length >= 20) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  08:23:41
+   Duration  440ms (transform 51%, import 25%, tests 21%, worker 3%)
+
+TEST_EXIT_CODE=1
+$ git checkout -- .
+RESET_EXIT_CODE=0
+$ git status --short
+STATUS_EXIT_CODE=0

@@ -1,0 +1,20 @@
+Command: npx vitest run modules/board-http/tests/web-e2e.test.ts --reporter=verbose -t "waiter status label updates live and Retry recovers" fresh=True
+(node:47160) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2
+
+(node:2476) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γåô modules/board-http/tests/web-e2e.test.ts > board web UI E2E > two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat
+ Γåô modules/board-http/tests/web-e2e.test.ts > board web UI E2E > composer reuses its Order slip after a failed send
+ Γ£ô modules/board-http/tests/web-e2e.test.ts > board web UI E2E > waiter status label updates live and Retry recovers 16451ms
+ Γåô modules/board-http/tests/web-e2e.test.ts > board web UI E2E > close sharing and delete card update clients live and sign out returns to GitHub login
+ Γåô modules/board-http/tests/web-e2e.test.ts > board web UI E2E > switching cards clears unsent drafts and idle invitee appears immediately for owner removal
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
+   Start at  09:00:53
+   Duration  21.13s (tests 99%, transform 1%)
+
+{"id":"a191b9a2-027d-4a83-bdde-f513d4099a6d","exitCode":0}

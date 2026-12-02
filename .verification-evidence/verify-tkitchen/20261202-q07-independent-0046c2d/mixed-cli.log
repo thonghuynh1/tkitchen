@@ -1,0 +1,52 @@
+(node:36516) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ok   node>=22.19: 22.22.1
+ok   git: git version 2.56.1.windows.2
+ok   deps installed: C:\GitRepos\worktrees\tkitchen\feature--waiter-slice-2\node_modules
+ok   world exists: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q07-independent-0046c2d\world
+ok   home isolated: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q07-independent-0046c2d\world\home
+ok   fake gh first on PATH: []
+ok   lock: absent
+parent-git-notices exit 0
+parent-git-export exit 0
+git-only SQL: [
+ {
+  "id": "763d6dff71851dfbf71502cc58b71acb0529f265f0d4586ee4bc96bc8e4810b4",
+  "seq": 1,
+  "source": "git",
+  "meta": "{\"base\":\"C\",\"oldHead\":\"0af55706bbdf60f3ad12b25c3c477b1bd9a4a337\",\"newHead\":\"4eb5fa8205940ad1333f3dfd661d1ff18c1bf21f\"}"
+ }
+]
+git-only dispositions: [
+ {
+  "event_id": "763d6dff71851dfbf71502cc58b71acb0529f265f0d4586ee4bc96bc8e4810b4",
+  "thread": "git:x:B",
+  "outcome": "behind"
+ }
+]
+mixed rows: [{"source":"git","meta":{"base":"C","oldHead":"0af55706bbdf60f3ad12b25c3c477b1bd9a4a337","newHead":"4eb5fa8205940ad1333f3dfd661d1ff18c1bf21f"}},{"source":"board","meta":{"cardId":"qa","entryId":"qa-entry","seq":1}}]
+mixed SQL: [
+ {
+  "id": "763d6dff71851dfbf71502cc58b71acb0529f265f0d4586ee4bc96bc8e4810b4",
+  "seq": 1,
+  "source": "git",
+  "meta": "{\"base\":\"C\",\"oldHead\":\"0af55706bbdf60f3ad12b25c3c477b1bd9a4a337\",\"newHead\":\"4eb5fa8205940ad1333f3dfd661d1ff18c1bf21f\"}"
+ },
+ {
+  "id": "qa-ping",
+  "seq": 2,
+  "source": "board",
+  "meta": "{\"cardId\":\"qa\",\"entryId\":\"qa-entry\",\"seq\":1}"
+ }
+]
+parent-mixed-notices exit 1
+head-mixed-notices exit 0
+notices stdout byte-identical: 132 bytes
+parent-mixed-export exit 1
+head-mixed-export exit 0
+export stdout byte-identical: 628 bytes
+head-resume-export exit 0
+original git cursor accepted without reset; 0 additional events
+(node:644) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"id":"237dbc4e-13e5-4434-8151-ac59f92f7e63","exitCode":0}

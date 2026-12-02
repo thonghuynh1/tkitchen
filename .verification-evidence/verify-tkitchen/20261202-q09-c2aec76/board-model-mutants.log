@@ -1,0 +1,20 @@
+(node:42976) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Model: waiter-board-slice-1 — PASS (370 states, 1610 transitions, max depth 14, 22.43ms)
+
+Invariants:
+  PASS INV-001: Only the host owner may create cards; non-members may never hold an open live stream for a card
+  PASS INV-002: A removed member can never rejoin using an invite link created before or at their removal
+  PASS INV-003: A non-member never receives messages posted after removal (neither via SSE nor via catch-up)
+  PASS INV-004: A soft-deleted (archived) card has no active invite, no non-owner members, and no open live streams
+
+Progress (a pending item can always still finish):
+  PASS PRG-001: An active member who missed messages during a disconnect can always catch up (or be removed/archived)
+
+Mutants (each relaxes one guard; the named property must catch it):
+  KILLED ownerRemoveAlice forgets to close Alice's SSE stream → expects INV-001
+  KILLED ownerRemoveAlice forgets to revoke the active invite link → expects INV-002
+  KILLED aliceCatchUp skips membership check after removal → expects INV-003
+  KILLED ownerArchiveCard forgets to revoke active invite link → expects INV-004
+  KILLED aliceCatchUp disabled while member is offline (no catch-up path) → expects PRG-001
+{"id":"0af9ab75-1b31-4525-af5f-4bdeef54925a","exitCode":0}

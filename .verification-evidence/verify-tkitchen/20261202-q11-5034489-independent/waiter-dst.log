@@ -1,0 +1,18 @@
+Command: npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts --reporter=verbose fresh=True
+(node:25900) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2
+
+(node:43408) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+waiter DST: seeds=300 delivered=300 violations=0 gaveUp=15 retryDelivered=15 crashInserted=75
+ Γ£ô sim/waiter.sim.ts > waiter DST > waiter DST holds INV-005..INV-009 and PRG-002 across crashes, lock bursts and retries 31175ms
+ Γ£ô sim/waiter.sim.ts > waiter DST > harness catches broken guards 684ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  08:45:46
+   Duration  32.26s (tests 99%)
+
+{"id":"f1c77798-7bd4-49f3-b3d9-cb14b1fd6ce6","exitCode":0}

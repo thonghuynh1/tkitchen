@@ -1,0 +1,4 @@
+(node:35420) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board at http://127.0.0.1:65363
+sign-in via https://board.example.test

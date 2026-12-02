@@ -1,0 +1,1 @@
+sim root: C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-rereview-1efeb53/temp/tkitchen-waiter-sim; entries: 0

@@ -1,0 +1,25 @@
+{
+  "summary": "Trek on waiter-board ticket 02 (@waiter reaches the owner's machine): grilled and resolved (D19–D30, INV-005..INV-009, PRG-002; final model check PASS, 43,986 states, mutants 11/11), CONTEXT.md updated (Producer → Source, Waiter ping, Waiter mailbox, Order slip), and slice 2 cut into five issues (07–11) with the cutting gate ALLOW and a green baseline (npm run verify PASS at de43ae2). Nothing implemented.",
+  "recommendations": [
+    "Implement slice 2 in a new session: pick-flow: implement .scratch/waiter-board/issues/ (blocker-first: 07 → 08 → 09 and 10 → 11).",
+    "Each issue writes its DST oracles red first (D28); the real-SQLite harness must clean up its temp folders (D27).",
+    "After the slice is built, run /indicate for slice 2; ticket 03 (the waiter replies) can be grilled ahead meanwhile, plugging into the waiter.status placeholder (D25)."
+  ],
+  "evidenceRefs": [
+    { "path": ".scratch/waiter-board/ledger.md" },
+    { "path": ".scratch/waiter-board/wayfinder/02-waiter-reaches-the-owner.md" },
+    { "path": ".scratch/waiter-board/coverage-ledger-slice-2.md" },
+    { "path": ".scratch/waiter-board/model/mailbox.mjs" },
+    { "path": ".scratch/waiter-board/model/waiter-board.mjs" },
+    { "path": ".verification-skills/verify-tkitchen/features/waiter-board.md" },
+    { "path": "CONTEXT.md" }
+  ],
+  "issues": [
+    { "id": "07", "path": ".scratch/waiter-board/issues/07-kitchen-reads-board-triggers.md", "title": "Kitchen reads board Triggers (Trigger union, git-only notices/export, WAL)", "dependsOn": [] },
+    { "id": "08", "path": ".scratch/waiter-board/issues/08-waiter-mailbox-delivers-one-ping.md", "title": "Waiter mailbox delivers one ping (tracer bullet + real-SQLite DST with cleanup)", "dependsOn": ["07"] },
+    { "id": "09", "path": ".scratch/waiter-board/issues/09-order-slip-one-entry-per-send.md", "title": "Order slip: one Chat entry per Send, board.db upgrade in place", "dependsOn": ["08"] },
+    { "id": "10", "path": ".scratch/waiter-board/issues/10-give-up-check-and-retry.md", "title": "Give up after 5 tries with a kitchen check, and Retry", "dependsOn": ["08"] },
+    { "id": "11", "path": ".scratch/waiter-board/issues/11-waiter-status-label-live.md", "title": "Waiter status label, live frames and Retry button", "dependsOn": ["09", "10"] }
+  ],
+  "implementationAuthorized": false
+}

@@ -1,0 +1,13 @@
+$ MSYS_NO_PATHCONV=1 cmd /c mklink /J ...
+Junction created for C:\Hackathon\tkitchen-wt-antivac\node_modules <<===>> C:\Hackathon\tkitchen\node_modules
+EXIT_CODE=0
+$ dir junction
+ Volume in drive C is Windows
+ Volume Serial Number is 4A99-DAB6
+
+ Directory of C:\Hackathon\tkitchen-wt-antivac
+
+12/01/2026  08:21 AM    <JUNCTION>     node_modules [C:\Hackathon\tkitchen\node_modules]
+               0 File(s)              0 bytes
+               1 Dir(s)  152,966,955,008 bytes free
+EXIT_CODE=0

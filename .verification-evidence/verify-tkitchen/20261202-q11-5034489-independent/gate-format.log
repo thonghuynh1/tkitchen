@@ -1,0 +1,13 @@
+Command: npm run format:check fresh=False
+(node:32576) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 50344896e622b09f7e40f851898625587a3bbc62 2026-12-02T07:39:01.043Z, 1263 ms, exit 0
+
+> tkitchen@0.1.0 format:check
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 35ms on 235 files using 22 threads.
+{"id":"bc6f9d14-3bbc-423b-89c1-89879f9843df","exitCode":0}

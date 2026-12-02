@@ -1,0 +1,31 @@
+npm run format:check
+✓ passed (replayed) — recorded at ed44c00e5c08ff00a85bc67abc9e4620f3574a50 2026-12-02T05:18:32.599Z, 959 ms, exit 0
+{"id":"ca4108c8-03ac-4ed1-8d0f-addf1b3e1e87","exitCode":0}
+npm run lint
+✓ passed (replayed) — recorded at ed44c00e5c08ff00a85bc67abc9e4620f3574a50 2026-12-02T05:18:36.887Z, 2821 ms, exit 0
+Lint ratchet holds: 157 diagnostics, none above lint-baseline.json (merge base afb1c9c).
+{"id":"98842692-999c-474a-ac72-18fbd92b03a0","exitCode":0}
+npm run lint:guard
+✓ passed (replayed) — recorded at ed44c00e5c08ff00a85bc67abc9e4620f3574a50 2026-12-02T05:18:40.574Z, 1983 ms, exit 0
+Lint config guard holds since afb1c9c: no unapproved loosening.
+{"id":"d464915c-b373-42cf-b71e-99503362b731","exitCode":0}
+npm run typecheck
+✓ passed (replayed) — recorded at ed44c00e5c08ff00a85bc67abc9e4620f3574a50 2026-12-02T05:18:43.964Z, 1825 ms, exit 0
+{"id":"f3851d55-e604-4a53-ab40-b154603c5f28","exitCode":0}
+npm run seams
+✓ passed (replayed) — recorded at ed44c00e5c08ff00a85bc67abc9e4620f3574a50 2026-12-02T05:18:47.786Z, 2231 ms, exit 0
+{"id":"1d628091-29b9-4c43-bd8b-40d0edd000ed","exitCode":0}
+npm run verify:structure
+✓ passed (replayed) — recorded at ed44c00e5c08ff00a85bc67abc9e4620f3574a50 2026-12-02T05:18:50.356Z, 748 ms, exit 0
+{"id":"242063d2-be0e-4054-9003-b32736440fdd","exitCode":0}
+npm test --
+✓ passed (replayed) — recorded at ed44c00e5c08ff00a85bc67abc9e4620f3574a50 2026-12-02T05:19:56.676Z, 64541 ms, exit 0
+      Tests  244 passed (244)
+{"id":"0978834f-f637-483f-8567-87604225185b","exitCode":0}
+npm run test:sim
+✓ passed (replayed) — recorded at ed44c00e5c08ff00a85bc67abc9e4620f3574a50 2026-12-02T05:20:18.229Z, 20009 ms, exit 0
+      Tests  23 passed (23)
+{"id":"a227f7cc-c7d4-4660-8424-5df1047b40e9","exitCode":0}
+npm run build:web
+✓ passed (replayed) — recorded at ed44c00e5c08ff00a85bc67abc9e4620f3574a50 2026-12-02T05:20:21.915Z, 2255 ms, exit 0
+{"id":"8416b55f-91fd-4e11-8cdc-8e0dd1c26004","exitCode":0}

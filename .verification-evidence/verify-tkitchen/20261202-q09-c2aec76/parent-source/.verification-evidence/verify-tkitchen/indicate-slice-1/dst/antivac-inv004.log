@@ -1,0 +1,465 @@
+$ python C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/indicate-slice-1/dst/mutate-worktree.py inv004
+Applied inv004
+MUTATE_EXIT_CODE=0
+$ git diff --binary > mutation.patch
+DIFF_EXIT_CODE=0
+$ DST_SEEDS=50 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen-wt-antivac
+
+board DST: seeds=50 steps=656 violations=40 coverage={"sseDropCatchUp":1,"duplicateAndConcurrentRedeem":18,"removeVsPost":18,"closeSharingVsStaleRedeem":104,"archiveWithMultipleStreams":9,"serverRestartCatchUp":0,"serverRestartRevokedInvite":17}
+ ❯ sim/board.sim.ts (2 tests | 1 failed) 60ms
+   ❯ board DST (2)
+     × board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules 56ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sim/board.sim.ts > board DST > board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules
+AssertionError: DST_SEED=2 failed (2 violations)
+  step=14 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=14 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=5 failed (2 violations)
+  step=9 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=7 failed (2 violations)
+  step=23 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=23 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=8 failed (2 violations)
+  step=8 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=8 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=9 failed (2 violations)
+  step=20 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=20 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=11 failed (2 violations)
+  step=9 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=15 failed (2 violations)
+  step=9 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=17 failed (2 violations)
+  step=8 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=8 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=21 failed (2 violations)
+  step=19 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=19 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=26 failed (2 violations)
+  step=12 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=12 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=29 failed (2 violations)
+  step=10 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=10 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=31 failed (2 violations)
+  step=17 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=17 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=35 failed (2 violations)
+  step=9 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=41 failed (2 violations)
+  step=9 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=43 failed (3 violations)
+  step=9 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=9 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=10 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=44 failed (2 violations)
+  step=12 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=12 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=45 failed (3 violations)
+  step=15 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=15 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=16 [INV-004] aliceRedeemLink: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=47 failed (2 violations)
+  step=8 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=8 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+DST_SEED=50 failed (2 violations)
+  step=11 [INV-004] ownerArchiveCard: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false
+  step=11 [INV-004] archivedMutationProbe: inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false: expected [ …(40) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "seed": 2,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 2,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 5,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 5,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 7,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 8,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 8,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 11,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 11,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 15,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 15,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 17,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 17,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 29,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 29,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=false charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 35,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 35,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 41,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 41,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 43,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 44,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 44,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 47,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 47,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=true aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "ownerArchiveCard",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "archivedMutationProbe",
++       "detail": "inviteActive=false aliceMember=false aliceStream=false charlieMember=true charlieStream=false mutatedWhileArchived=false archivedHasActiveInvite=false archivedHasNonOwnerMember=true archivedHasOpenStream=false",
++       "invariantId": "INV-004",
++       "stepIndex": 11,
++     },
++   },
++ ]
+
+ ❯ sim/board.sim.ts:35:81
+     33|
+     34|     const failedRuns = batch.runs.filter((run) => run.violations.lengt…
+     35|     expect(batch.violations, failedRuns.map(formatBoardSeedFailure).jo…
+       |                                                                                 ^
+     36|
+     37|     if (seeds.length >= 20) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  08:23:45
+   Duration  610ms (transform 53%, import 23%, tests 20%, worker 4%)
+
+TEST_EXIT_CODE=1
+$ git checkout -- .
+RESET_EXIT_CODE=0
+$ git status --short
+STATUS_EXIT_CODE=0

@@ -1,0 +1,17 @@
+world-new exit=0 command=node .verification-skills/verify-tkitchen/scripts/vt.mjs new C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-rereview-1efeb53/live
+doctor exit=0 command=node .verification-skills/verify-tkitchen/scripts/vt.mjs doctor C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-rereview-1efeb53/live
+gate-format exit=0 command=npm run format:check
+gate-lint exit=0 command=npm run lint
+gate-lint-guard exit=0 command=npm run lint:guard
+gate-typecheck exit=0 command=npm run typecheck
+gate-seams exit=0 command=npm run seams
+gate-structure exit=0 command=npm run verify:structure
+gate-test exit=0 command=npm test --
+gate-test-sim exit=0 command=npm run test:sim
+gate-build-web exit=0 command=npm run build:web
+focused exit=0 command=npx vitest run modules/waiter/tests/ modules/board-http/tests/waiter-ping.test.ts modules/triggers/tests/board-trigger.test.ts --reporter=verbose
+waiter-sweep exit=0 command=npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts
+waiter-trace exit=0 command=npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts --reporter=verbose
+mailbox-model exit=0 command=node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs
+waiter-conformance exit=0 command=node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-rereview-1efeb53/waiter-trace-11.jsonl
+live-lock-retry exit=0 command=node C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-rereview-1efeb53/probe.mjs C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-rereview-1efeb53/live

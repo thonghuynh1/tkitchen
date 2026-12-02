@@ -1,0 +1,124 @@
+# world created 2026-12-02T09:28:00.893Z repo=C:\Hackathon\tkitchen head=bb13570e763cf98098abfd9399ad1eb3e4e80acb
+$ doctor
+ok node>=22.19: 22.22.1
+ok git: git version 2.56.1.windows.2
+ok deps installed: C:\Hackathon\tkitchen\node_modules
+ok world exists: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-s2-round-notices
+ok home isolated: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-s2-round-notices\home
+ok fake gh first on PATH: []
+ok lock: absent
+$ [dev] branch A from main -> 618c456
+$ [dev] branch F from A -> 131c959
+$ [dev] branch C from main -> 4a0d972
+$ [dev] branch B from C -> 72368cb
+$ [dev] branch D from C -> ae68635
+$ bases {"A":"main","F":"A","C":"main","B":"C","D":"C"}
+$ [mate] commit 1 on C -> bd273a1
+$ tkitchen round
+[stderr]
+(node:47260) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen notices --json
+{"notices":[{"repo":"x","branch":"B","base":"C","evidence":"explicit","status":"behind","behindBy":1,"lastEventId":null},{"repo":"x","branch":"D","base":"C","evidence":"explicit","status":"behind","behindBy":1,"lastEventId":null}],"rounds":[{"repo":"x","lastCompleteAt":"2026-12-02T09:28:07.219Z","lastError":null}]}
+[stderr]
+(node:46616) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ sql select count(*) c from event
+[
+ {
+  "c": 0
+ }
+]
+(node:13160) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ [mate] commit 1 on C -> 87f6a1b
+$ tkitchen round
+[stderr]
+(node:33152) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen notices --json
+{"notices":[{"repo":"x","branch":"B","base":"C","evidence":"explicit","status":"behind","behindBy":2,"lastEventId":"2495e9ab3d0649f27be59959d08b7450e26316fbf62e27120a5644fb63624e63"},{"repo":"x","branch":"D","base":"C","evidence":"explicit","status":"behind","behindBy":2,"lastEventId":"2495e9ab3d0649f27be59959d08b7450e26316fbf62e27120a5644fb63624e63"}],"rounds":[{"repo":"x","lastCompleteAt":"2026-12-02T09:28:09.958Z","lastError":null}]}
+[stderr]
+(node:45840) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ sql select id, threads from event
+[
+ {
+  "id": "2495e9ab3d0649f27be59959d08b7450e26316fbf62e27120a5644fb63624e63",
+  "threads": "[\"git:x:B\",\"git:x:D\"]"
+ }
+]
+(node:43824) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ sql select count(*) c from disposition
+[
+ {
+  "c": 2
+ }
+]
+(node:35456) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ tkitchen round
+[stderr]
+(node:33208) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ sql select (select count(*) from event) e, (select count(*) from disposition) d
+[
+ {
+  "e": 1,
+  "d": 2
+ }
+]
+(node:48048) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ [dev] merge C into B
+$ tkitchen round
+[stderr]
+(node:18904) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen notices --json
+{"notices":[{"repo":"x","branch":"D","base":"C","evidence":"explicit","status":"behind","behindBy":2,"lastEventId":"2495e9ab3d0649f27be59959d08b7450e26316fbf62e27120a5644fb63624e63"}],"rounds":[{"repo":"x","lastCompleteAt":"2026-12-02T09:28:14.816Z","lastError":null}]}
+[stderr]
+(node:40048) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ sql select status from branch_state where branch='B'
+[
+ {
+  "status": "up_to_date"
+ }
+]
+(node:7944) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ tkitchen notices
+x D behind base=C behindBy=2
+[stderr]
+(node:33260) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen --help
+Usage: tkitchen <command> [options]
+
+Commands:
+  serve              run the kitchen loop
+  round [--repo <name>]   run one Round for one or all repos
+  notices [--json] [--history]   show open Notices, or Trigger history with --history
+  export --json [--after <cursor>]   export Triggers for aiNho as NDJSON
+  board [--port <n>] [--host <addr>] [--public-url <url>]   serve the waiter board page
+  --help             show this help
+[stderr]
+(node:50956) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen round
+[stderr]
+(node:560) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+repos[0].path is not a git work tree: F:/no/such/dir
+[exit 2]

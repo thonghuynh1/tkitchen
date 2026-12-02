@@ -1,0 +1,15 @@
+(node:13336) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2
+
+board DST: seeds=2000 steps=23875 violations=0 coverage={"sseDropCatchUp":118,"duplicateAndConcurrentRedeem":548,"removeVsPost":842,"closeSharingVsStaleRedeem":3085,"archiveWithMultipleStreams":184,"serverRestartCatchUp":34,"serverRestartRevokedInvite":372}
+ Γ£ô sim/board.sim.ts > board DST > board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules 188ms
+ Γ£ô sim/board.sim.ts > board DST > single-seed replay is deterministic 1ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  07:31:25
+   Duration  511ms (tests 61%, transform 23%, import 14%, worker 2%)
+
+{"id":"c751fa49-1050-4397-83c7-9ce16ad47f7d","exitCode":0}

@@ -1,0 +1,31 @@
+(node:40768) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:6264) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"cli":"C:\\Hackathon\\tkitchen\\.verification-evidence\\verify-tkitchen\\20261202-q09-c2aec76\\parent-source\\modules\\cli\\lib\\adapters\\main.ts","base":"http://127.0.0.1:63927","home":"C:\\Hackathon\\tkitchen\\.verification-evidence\\verify-tkitchen\\20261202-q09-c2aec76\\probe-parent\\home"}
+{"who":"owner","method":"GET","path":"/v1/me","status":200,"data":{"ok":true,"authenticated":true,"user":{"id":"github:42","login":"owner","isOwner":true}}}
+{"who":"owner","method":"POST","path":"/v1/cards","body":{"title":"Order slip QA"},"status":201,"data":{"ok":true,"card":{"id":"7c763a3c-b17e-44fc-b0e3-d3d8dde566ca","title":"Order slip QA","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T06:32:17.759Z","updatedAt":"2026-12-02T06:32:17.759Z"}}}
+{"who":"owner","method":"POST","path":"/v1/cards/7c763a3c-b17e-44fc-b0e3-d3d8dde566ca/messages","body":{"text":"@waiter original","orderSlip":"probe_93455109-6e7a-4671-bc3a-390eebc811af"},"status":201,"data":{"ok":true,"message":{"id":"5e56c316-5e1c-469b-8816-3ce716a511e6","cardId":"7c763a3c-b17e-44fc-b0e3-d3d8dde566ca","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter original","mentionsWaiter":true,"createdAt":"2026-12-02T06:32:17.764Z"}}}
+{"who":"owner","method":"POST","path":"/v1/cards/7c763a3c-b17e-44fc-b0e3-d3d8dde566ca/messages","body":{"text":"@waiter changed same process","orderSlip":"probe_93455109-6e7a-4671-bc3a-390eebc811af"},"status":201,"data":{"ok":true,"message":{"id":"3150fbd6-18d6-469f-ae88-9af221926807","cardId":"7c763a3c-b17e-44fc-b0e3-d3d8dde566ca","seq":2,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter changed same process","mentionsWaiter":true,"createdAt":"2026-12-02T06:32:17.781Z"}}}
+{"label":"same process","before":{"messages":[{"id":"5e56c316-5e1c-469b-8816-3ce716a511e6","card_id":"7c763a3c-b17e-44fc-b0e3-d3d8dde566ca","seq":1,"parent_id":null,"author_id":"github:42","author_login":"owner","text":"@waiter original","mentions_waiter":1,"created_at":"2026-12-02T06:32:17.764Z"}],"letters":[{"entry_id":"5e56c316-5e1c-469b-8816-3ce716a511e6","status":"delivered","attempts":0,"due_at":"2026-12-02T06:32:17.764Z","delivered_at":"2026-12-02T06:32:17.766Z"}],"events":[{"id":"70d24fb71c82f380177697814f5fdfebe6c46eea26379a68fed6f78c8fb2c3d5","seq":1,"source":"board","threads":"[\"board:7c763a3c-b17e-44fc-b0e3-d3d8dde566ca\"]","actor":"github:42","human":1,"addressed":"direct","at":"2026-12-02T06:32:17.764Z","text":"@waiter original","channel":null,"url":null,"machine":"PRDPF5DFZH6","meta":"{\"cardId\":\"7c763a3c-b17e-44fc-b0e3-d3d8dde566ca\",\"entryId\":\"5e56c316-5e1c-469b-8816-3ce716a511e6\",\"seq\":1}"}]},"after":{"messages":[{"id":"3150fbd6-18d6-469f-ae88-9af221926807","card_id":"7c763a3c-b17e-44fc-b0e3-d3d8dde566ca","seq":2,"parent_id":null,"author_id":"github:42","author_login":"owner","text":"@waiter changed same process","mentions_waiter":1,"created_at":"2026-12-02T06:32:17.781Z"},{"id":"5e56c316-5e1c-469b-8816-3ce716a511e6","card_id":"7c763a3c-b17e-44fc-b0e3-d3d8dde566ca","seq":1,"parent_id":null,"author_id":"github:42","author_login":"owner","text":"@waiter original","mentions_waiter":1,"created_at":"2026-12-02T06:32:17.764Z"}],"letters":[{"entry_id":"3150fbd6-18d6-469f-ae88-9af221926807","status":"delivered","attempts":0,"due_at":"2026-12-02T06:32:17.781Z","delivered_at":"2026-12-02T06:32:17.782Z"},{"entry_id":"5e56c316-5e1c-469b-8816-3ce716a511e6","status":"delivered","attempts":0,"due_at":"2026-12-02T06:32:17.764Z","delivered_at":"2026-12-02T06:32:17.766Z"}],"events":[{"id":"70d24fb71c82f380177697814f5fdfebe6c46eea26379a68fed6f78c8fb2c3d5","seq":1,"source":"board","threads":"[\"board:7c763a3c-b17e-44fc-b0e3-d3d8dde566ca\"]","actor":"github:42","human":1,"addressed":"direct","at":"2026-12-02T06:32:17.764Z","text":"@waiter original","channel":null,"url":null,"machine":"PRDPF5DFZH6","meta":"{\"cardId\":\"7c763a3c-b17e-44fc-b0e3-d3d8dde566ca\",\"entryId\":\"5e56c316-5e1c-469b-8816-3ce716a511e6\",\"seq\":1}"},{"id":"a4c2eb055b34ff271bbab88f9e6cd21b77ba4c4073a82ce3ae9e550fdab110ac","seq":2,"source":"board","threads":"[\"board:7c763a3c-b17e-44fc-b0e3-d3d8dde566ca\"]","actor":"github:42","human":1,"addressed":"direct","at":"2026-12-02T06:32:17.781Z","text":"@waiter changed same process","channel":null,"url":null,"machine":"PRDPF5DFZH6","meta":"{\"cardId\":\"7c763a3c-b17e-44fc-b0e3-d3d8dde566ca\",\"entryId\":\"3150fbd6-18d6-469f-ae88-9af221926807\",\"seq\":2}"}]}}
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: same process must return 200
+
+201 !== 200
+
+    at assertRetry (file:///C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q09-c2aec76/order-slip-probe.mjs:91:10)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async file:///C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q09-c2aec76/order-slip-probe.mjs:119:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 201,
+  expected: 200,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v22.22.1
+{"id":"cbd5e653-9986-444a-a30d-f43d991f7c03","exitCode":1}

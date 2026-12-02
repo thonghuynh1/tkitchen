@@ -1,0 +1,12 @@
+BASELINE unbroken code passes
+CAUGHT inv001-route.patch by:
+         × removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks 5045ms
+     FAIL  modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks
+CAUGHT inv002-sqlite.patch by:
+         × revokes active invite on member removal, refuses removing owner, and mints fresh token 49ms
+         × removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin 86ms
+     FAIL  modules/board-http/tests/cards.test.ts > board cards HTTP > removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin
+CAUGHT inv004-sqlite.patch by:
+         × closes sharing, soft-deletes while keeping the SQLite row, and persists across restarts 86ms
+     FAIL  modules/cards/tests/cards.test.ts > CardService > closes sharing, soft-deletes while keeping the SQLite row, and persists across restarts
+BASELINE DST_SEEDS=50 passes

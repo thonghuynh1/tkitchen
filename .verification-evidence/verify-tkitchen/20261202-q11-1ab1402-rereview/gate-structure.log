@@ -1,0 +1,10 @@
+Command: npm run verify:structure fresh=False
+(node:40452) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 1ab1402eff29974b71fe035085f3a32bfe4ef1c7 2026-12-02T07:56:56.657Z, 748 ms, exit 0
+
+> tkitchen@0.1.0 verify:structure
+> node scripts/check-module-structure.mjs
+
+Environment and size rules hold: 92 production files (.).
+{"id":"f58e53a3-c9ba-4e48-9ff4-b013f2cee564","exitCode":0}

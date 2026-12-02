@@ -1,0 +1,29 @@
+Γ£ô passed (replayed) ΓÇö recorded at 4a9c21cba82bdc7242ce085fcfea9f050c4fa5bc 2026-12-01T11:09:16.493Z, 45528 ms, exit 0
+
+> tkitchen@0.1.0 test:sim
+> vitest run --config vitest.sim.config.ts
+
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/tstack-3e70c8f0
+
+(node:70360) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:70120) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:49312) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:69828) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:61068) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:60568) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board DST: seeds=200 steps=2338 violations=0 coverage={"sseDropCatchUp":12,"duplicateAndConcurrentRedeem":66,"removeVsPost":51,"closeSharingVsStaleRedeem":313,"archiveWithMultipleStreams":22,"serverRestartCatchUp":5,"serverRestartRevokedInvite":41}
+round seeds=200 violations=0 realGitCalls=0 exportResets=208
+
+ Test Files  7 passed (7)
+      Tests  23 passed (23)
+   Start at  12:08:36
+   Duration  39.08s (tests 96%, transform 2%, import 2%)
+
+{"id":"1dd73d48-7753-481d-8c11-ffe49acd4f46","exitCode":0}

@@ -1,0 +1,14 @@
+(node:43208) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:45232) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"attempt":0,"writers":[{"id":"git","pid":2476,"ok":true,"schema":1},{"id":"board","pid":42180,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":1,"writers":[{"id":"git","pid":45848,"ok":true,"schema":1},{"id":"board","pid":34652,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":2,"writers":[{"id":"git","pid":49528,"ok":true,"schema":1},{"id":"board","pid":28216,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":3,"writers":[{"id":"git","pid":30812,"ok":true,"schema":1},{"id":"board","pid":34124,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":4,"writers":[{"id":"git","pid":39740,"ok":true,"schema":1},{"id":"board","pid":49848,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":5,"writers":[{"id":"git","pid":50884,"ok":true,"schema":1},{"id":"board","pid":33604,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":6,"writers":[{"id":"git","pid":19252,"ok":true,"schema":1},{"id":"board","pid":40536,"ok":true,"schema":1}],"rows":["board","git"]}
+{"attempt":7,"writers":[{"id":"git","pid":49024,"ok":true,"schema":1},{"id":"board","pid":23980,"ok":true,"schema":1}],"rows":["board","git"]}
+cold-start failures: 0/8
+{"id":"f510da9e-b6d7-478c-b8b4-c29b8f32fd78","exitCode":0}

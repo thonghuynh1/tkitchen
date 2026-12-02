@@ -1,0 +1,8 @@
+(node:37924) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at c2aec769cb0e41d766fe4be1fbda62cbac2c7f9a 2026-12-02T06:22:56.597Z, 1177 ms, exit 0
+
+> tkitchen@0.1.0 typecheck
+> tsgo --noEmit && tsgo --noEmit -p tsconfig.web.json
+
+{"id":"45b82baf-82cf-4af0-b7ca-2f2cebdff80c","exitCode":0}

@@ -1,0 +1,10 @@
+$ DST_SEED=42 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+board DST: seeds=1 steps=6 violations=0 coverage={"sseDropCatchUp":0,"duplicateAndConcurrentRedeem":0,"removeVsPost":0,"closeSharingVsStaleRedeem":0,"archiveWithMultipleStreams":0,"serverRestartCatchUp":0,"serverRestartRevokedInvite":0}
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+
+EXIT_CODE=0

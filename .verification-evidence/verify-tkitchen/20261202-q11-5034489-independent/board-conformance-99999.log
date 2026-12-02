@@ -1,0 +1,5 @@
+Command: node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q11-5034489-independent\board-trace-99999.jsonl fresh=False
+(node:46356) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Trace conformance PASS: waiter-board-slice-1 (5 steps matched model + invariants).
+{"id":"0ffc3def-a287-4153-bc0c-b39b33f8c73c","exitCode":0}

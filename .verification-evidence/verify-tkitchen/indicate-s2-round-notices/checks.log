@@ -1,0 +1,22 @@
+PASS baseline round exits 0 :: 0
+PASS baseline: B and D behind 1 (explicit), nothing for A/F :: B:behind:1:explicit,D:behind:1:explicit
+PASS baseline writes no Trigger :: [{"c":0}]
+PASS round after push exits 0 :: 0
+PASS round leaves origin refs unchanged :: refs/heads/A 618c456c37cda6da9d60eecfe9866792484e6937
+refs/heads/B 72368cb76b1269991a07b893d2ac448d34867ff5
+refs/heads/C 87f6a1b5665c26ee50f8abc1ec1554fd08f16a64
+refs/heads/D ae686354e40f69da2ec9605210b35eafa3d9c211
+refs/heads/F 131c959e89867d9287993be143773a01396c222d
+refs/heads/main 33c717d0310d05e04ce56d7ef4e169c62db526dd
+PASS push to C: B and D behind 2 :: B:behind:2,D:behind:2
+PASS one Base moved Trigger with threads B,D :: 1 ["git:x:B","git:x:D"]
+PASS notice lastEventId is that Trigger :: 2495e9ab3d0649f27be59959d08b7450e26316fbf62e27120a5644fb63624e63
+PASS two Dispositions :: [{"c":2}]
+PASS quiet rerun adds no rows :: [{"e":1,"d":2}]
+PASS B catches up: notice closed :: D
+PASS B branch_state up_to_date :: [{"status":"up_to_date"}]
+PASS human notices line :: x D behind base=C behindBy=2
+PASS rounds[].lastError null :: null
+PASS --help lists commands :: 4
+PASS bad config path exits 2 :: 2
+PASS bad config names repos[0].path :: 1

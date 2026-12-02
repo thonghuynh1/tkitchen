@@ -1,0 +1,26 @@
+f0d0db5 fix(prototype): make the work-dag prototype pass verify
+2193e16 Merge remote-tracking branch 'origin/main' into feature/waiter-board
+afb1c9c docs: add UI rules (UI SDK alongside shadcn/ui)
+99e3dec Merge branch 'prototype/work-dag' into feature/waiter-board
+5d07e18 up
+59b5664 prototype: per-card @waiter Work DAG UI variants (A/B/C)
+6741acd Add npm run host to start the board with this machine's tunnel
+9ad9638 Merge branch 'main' into feature/waiter-board
+6f400de u
+4c99d53 Reset chat composer on card switch and broadcast invite redeem membership
+50e17ff Build waiter board web UI, module web entries, and headless E2E tests
+ed2882a Check PRG-001 on every step and verify post-restart coverage preconditions
+8693ae7 Add board DST harness and model.mjs trace conformance suite
+1cbfc8e Allow configured host owner to read and post active card chat per D16
+4c1d411 Wire card chat, /v1/stream SSE, and immediate revocation into board-http and CLI
+ac56dfb Add chat and live SSE hub modules with SQLite persistence and unit tests
+7090673 Require card membership for column moves even for a replacement host owner
+6a725b1 Wire /v1/cards and /v1/invites HTTP routes into board-http and tkitchen board CLI
+ca91f3a Add cards module with SQLite persistence, multi-use invites, Close sharing, and soft-delete archive
+fec5acf Give the real-Git contract fixture a 60s setup hook so slow machines do not time out
+e790587 Require the full unit-test suite in the tkitchen check gate
+27b9eb7 Gate workers on the full tkitchen checks
+8a7d3b4 Format the two verification-skill docs that broke format:check on main
+8bfec9f Send authenticated: true on GET /v1/me; format the verify skill docs so format:check passes
+4f1d40d Add GitHub sign-in, host owner and --public-url to the board (identities module, board.db)
+5b08465 update

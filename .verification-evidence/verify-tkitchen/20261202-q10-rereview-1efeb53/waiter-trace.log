@@ -1,0 +1,16 @@
+(node:11916) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2
+
+(node:47612) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ£ô sim/waiter.sim.ts > waiter DST > waiter DST holds INV-005..INV-009 and PRG-002 across crashes, lock bursts and retries 35ms
+ Γ£ô sim/waiter.sim.ts > waiter DST > harness catches broken guards 198ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  08:17:01
+   Duration  562ms (tests 58%, transform 27%, import 13%, worker 1%)
+
+{"id":"6202ef79-c056-4277-adc0-fb2b164c8f1d","exitCode":0}

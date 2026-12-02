@@ -1,0 +1,50 @@
+(node:50456) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:51324) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"node":"v22.22.1","repo":"C:\\GitRepos\\worktrees\\tkitchen\\feature--waiter-slice-2","home":"C:\\Hackathon\\tkitchen\\.verification-evidence\\verify-tkitchen\\20261202-q10-rereview-1efeb53\\live\\home","base":"http://127.0.0.1:55722","boardPid":47816}
+{"kitchenJournal":{"journal_mode":"wal"},"usesServe":false,"fault":"BEGIN IMMEDIATE, then ROLLBACK. No row writes by this probe."}
+{"user":"owner","method":"GET","path":"/v1/auth/github","status":302}
+{"user":"owner","method":"GET","path":"/v1/auth/github/callback","status":302}
+{"user":"owner","method":"GET","path":"/v1/me","status":200,"body":{"ok":true,"authenticated":true,"user":{"id":"github:42","login":"owner","isOwner":true}}}
+{"user":"alice","method":"GET","path":"/v1/auth/github","status":302}
+{"user":"alice","method":"GET","path":"/v1/auth/github/callback","status":302}
+{"user":"alice","method":"GET","path":"/v1/me","status":200,"body":{"ok":true,"authenticated":true,"user":{"id":"github:2","login":"alice","isOwner":false}}}
+{"user":"bob","method":"GET","path":"/v1/auth/github","status":302}
+{"user":"bob","method":"GET","path":"/v1/auth/github/callback","status":302}
+{"user":"bob","method":"GET","path":"/v1/me","status":200,"body":{"ok":true,"authenticated":true,"user":{"id":"github:99","login":"bob","isOwner":false}}}
+{"user":"owner","method":"POST","path":"/v1/cards","status":201,"body":{"ok":true,"card":{"id":"7e58b0ea-9b24-4f4c-b23f-e988f54e9850","title":"Independent retry drive","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T07:17:08.695Z","updatedAt":"2026-12-02T07:17:08.695Z"}}}
+{"user":"owner","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/invite","status":200,"body":{"ok":true,"token":"4fa58be6babb4354bceea0803cc1623b466535626dad4b538f89ccf86827a6b6","url":"http://127.0.0.1:55722/invite/4fa58be6babb4354bceea0803cc1623b466535626dad4b538f89ccf86827a6b6"}}
+{"user":"alice","method":"POST","path":"/v1/invites/4fa58be6babb4354bceea0803cc1623b466535626dad4b538f89ccf86827a6b6/redeem","status":200,"body":{"ok":true,"card":{"id":"7e58b0ea-9b24-4f4c-b23f-e988f54e9850","title":"Independent retry drive","column":"todo","ownerId":"github:42","memberIds":["github:42","github:2"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"}],"createdAt":"2026-12-02T07:17:08.695Z","updatedAt":"2026-12-02T07:17:08.695Z"}}}
+{"user":"owner","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages","status":201,"body":{"ok":true,"message":{"id":"55361d2d-7fa6-42ed-a1b6-be43e2632c31","cardId":"7e58b0ea-9b24-4f4c-b23f-e988f54e9850","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter 21-second lock timing control","mentionsWaiter":true,"createdAt":"2026-12-02T07:17:08.706Z"}}}
+{"probe":"W3 lock held over 15 s","lockedMs":21015,"letter":{"entry_id":"55361d2d-7fa6-42ed-a1b6-be43e2632c31","status":"failed","attempts":5,"due_at":"2026-12-02T07:17:23.749Z","delivered_at":null},"events":[]}
+{"probe":"W3 no Retry after unlock","elapsedMs":21016,"letter":{"entry_id":"55361d2d-7fa6-42ed-a1b6-be43e2632c31","status":"failed","attempts":5,"due_at":"2026-12-02T07:17:23.749Z","delivered_at":null},"originalId":"8d88eb187c61116aca8f6bd7b4eb0ea4dc8103792142f7d94769236f53f586ce","events":[]}
+{"user":"owner","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages","status":201,"body":{"ok":true,"message":{"id":"7fa1766b-efbc-4b7a-a508-d88123f15288","cardId":"7e58b0ea-9b24-4f4c-b23f-e988f54e9850","seq":2,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"plain message","mentionsWaiter":false,"createdAt":"2026-12-02T07:17:29.724Z"}}}
+{"user":"alice","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages/7fa1766b-efbc-4b7a-a508-d88123f15288/waiter-retry","status":409,"body":{"ok":false,"error":"not retryable"}}
+{"unchanged":true,"status":409,"tables":["messages","waiter_delivery","event"]}
+{"user":"alice","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages/entry-qa-missing/waiter-retry","status":409,"body":{"ok":false,"error":"not retryable"}}
+{"unchanged":true,"status":409,"tables":["messages","waiter_delivery","event"]}
+{"user":"owner","method":"POST","path":"/v1/cards/card-qa-missing/messages/55361d2d-7fa6-42ed-a1b6-be43e2632c31/waiter-retry","status":404,"body":{"ok":false,"error":"card not found"}}
+{"unchanged":true,"status":404,"tables":["messages","waiter_delivery","event"]}
+{"user":"owner","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages","status":201,"body":{"ok":true,"message":{"id":"20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa","cardId":"7e58b0ea-9b24-4f4c-b23f-e988f54e9850","seq":3,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter continuous lock then Retry","mentionsWaiter":true,"createdAt":"2026-12-02T07:17:29.756Z"}}}
+{"user":"alice","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages/20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa/waiter-retry","status":409,"body":{"ok":false,"error":"not retryable"}}
+{"unchanged":true,"status":409,"tables":["messages","waiter_delivery","event"]}
+{"probe":"continuous lock","elapsedMs":4,"letter":{"entry_id":"20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa","status":"pending","attempts":1,"due_at":"2026-12-02T07:17:30.757Z","delivered_at":null}}
+{"probe":"continuous lock","elapsedMs":1059,"letter":{"entry_id":"20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa","status":"pending","attempts":2,"due_at":"2026-12-02T07:17:32.765Z","delivered_at":null}}
+{"probe":"continuous lock","elapsedMs":3035,"letter":{"entry_id":"20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa","status":"pending","attempts":3,"due_at":"2026-12-02T07:17:36.776Z","delivered_at":null}}
+{"probe":"continuous lock","elapsedMs":7067,"letter":{"entry_id":"20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa","status":"pending","attempts":4,"due_at":"2026-12-02T07:17:44.777Z","delivered_at":null}}
+{"probe":"continuous lock","elapsedMs":15126,"letter":{"entry_id":"20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa","status":"failed","attempts":5,"due_at":"2026-12-02T07:17:44.792Z","delivered_at":null}}
+{"user":"bob","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages/20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa/waiter-retry","status":403,"body":{"ok":false,"error":"forbidden"}}
+{"unchanged":true,"status":403,"tables":["messages","waiter_delivery","event"]}
+{"user":"owner","method":"GET","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages/20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa/waiter-retry","status":405,"body":{"ok":false,"error":"method not allowed"}}
+{"unchanged":true,"status":405,"tables":["messages","waiter_delivery","event"]}
+{"user":"alice","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages/20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa/waiter-retry","status":202,"body":{"ok":true,"status":"sending"}}
+{"sameLetter":{"entry_id":"20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa","status":"delivered","attempts":0,"due_at":"2026-12-02T07:17:44.887Z","delivered_at":"2026-12-02T07:17:44.888Z"},"events":[{"id":"93fdf99bb6765dc026a61b9b38192e231dfa22b4a281d85469295e14afdfaf25","seq":1,"source":"board","threads":"[\"board:7e58b0ea-9b24-4f4c-b23f-e988f54e9850\"]","actor":"github:42","human":1,"addressed":"direct","at":"2026-12-02T07:17:29.756Z","text":"@waiter continuous lock then Retry","channel":null,"url":null,"machine":"PRDPF5DFZH6","meta":"{\"cardId\":\"7e58b0ea-9b24-4f4c-b23f-e988f54e9850\",\"entryId\":\"20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa\",\"seq\":3}"}]}
+{"user":"alice","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages/20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa/waiter-retry","status":409,"body":{"ok":false,"error":"not retryable"}}
+{"unchanged":true,"status":409,"tables":["messages","waiter_delivery","event"]}
+{"user":"owner","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages","status":200,"body":{"ok":true,"message":{"id":"20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa","cardId":"7e58b0ea-9b24-4f4c-b23f-e988f54e9850","seq":3,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter continuous lock then Retry","mentionsWaiter":true,"createdAt":"2026-12-02T07:17:29.756Z"}}}
+{"user":"owner","method":"DELETE","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850","status":200,"body":{"ok":true,"archivedAt":"2026-12-02T07:17:44.892Z","removedUserIds":["github:2"]}}
+{"user":"owner","method":"POST","path":"/v1/cards/7e58b0ea-9b24-4f4c-b23f-e988f54e9850/messages/20b873ed-b5c2-4fbf-9c77-ab34dc27ebfa/waiter-retry","status":404,"body":{"ok":false,"error":"card not found"}}
+{"unchanged":true,"status":404,"tables":["messages","waiter_delivery","event"]}
+{"stoppedBoardPid":47816}
+{"id":"0f07ac15-91dd-4df5-af7e-85effbeef55b","exitCode":0}

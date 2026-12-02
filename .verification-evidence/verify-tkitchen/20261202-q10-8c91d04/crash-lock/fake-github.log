@@ -1,0 +1,6 @@
+{"url":"https://github.com/login/oauth/access_token","code":"owner","redirect_uri":"http://127.0.0.1/v1/auth/github/callback","client_id":"verify-client"}
+{"url":"https://api.github.com/user","code":"owner"}
+{"url":"https://github.com/login/oauth/access_token","code":"alice","redirect_uri":"http://127.0.0.1/v1/auth/github/callback","client_id":"verify-client"}
+{"url":"https://api.github.com/user","code":"alice"}
+{"url":"https://github.com/login/oauth/access_token","code":"bob","redirect_uri":"http://127.0.0.1/v1/auth/github/callback","client_id":"verify-client"}
+{"url":"https://api.github.com/user","code":"bob"}

@@ -1,0 +1,25 @@
+$ git -C C:/Hackathon/tkitchen-wt-antivac status --short
+STATUS_EXIT_CODE=0
+$ MSYS_NO_PATHCONV=1 cmd /c rmdir C:\Hackathon\tkitchen-wt-antivac\node_modules
+JUNCTION_REMOVE_EXIT_CODE=0
+$ git worktree remove --force C:/Hackathon/tkitchen-wt-antivac
+WORKTREE_REMOVE_EXIT_CODE=0
+$ git worktree list --porcelain
+worktree C:/Hackathon/tkitchen
+HEAD f0d0db51077cddbfba4db1371f169abc446e97b1
+branch refs/heads/feature/waiter-board
+
+worktree C:/Hackathon/tkitchen-wt-gate
+HEAD f0d0db51077cddbfba4db1371f169abc446e97b1
+detached
+
+WORKTREE_LIST_EXIT_CODE=0
+$ node -e check original node_modules remains
+true
+NODE_MODULES_CHECK_EXIT_CODE=0
+$ git status --short
+?? .verification-evidence/verify-tkitchen/20261201-082018-board/
+?? .verification-evidence/verify-tkitchen/indicate-slice-1/
+?? .verification-skills/verify-tkitchen/scripts/fake-github-fetch.mjs
+?? .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs
+ROOT_STATUS_EXIT_CODE=0

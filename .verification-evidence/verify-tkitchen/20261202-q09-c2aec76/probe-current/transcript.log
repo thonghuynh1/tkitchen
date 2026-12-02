@@ -1,0 +1,9 @@
+# world created 2026-12-02T06:32:08.523Z repo=C:\Hackathon\tkitchen head=d0552886bbbfb71c0bfd4d5db8ecbbb007bdb059
+$ doctor
+ok node>=22.19: 22.22.1
+ok git: git version 2.56.1.windows.2
+ok deps installed: C:\Hackathon\tkitchen\node_modules
+ok world exists: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q09-c2aec76\probe-current
+ok home isolated: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q09-c2aec76\probe-current\home
+ok fake gh first on PATH: []
+ok lock: absent

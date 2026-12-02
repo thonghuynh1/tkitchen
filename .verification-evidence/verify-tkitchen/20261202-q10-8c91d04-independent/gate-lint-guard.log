@@ -1,0 +1,9 @@
+(node:50420) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 8c91d0496a52142db232e938454834fddd85e9f9 2026-12-02T06:55:28.828Z, 2673 ms, exit 0
+
+> tkitchen@0.1.0 lint:guard
+> node scripts/lint-config-guard.ts
+
+Lint config guard holds since afb1c9c: no unapproved loosening.
+{"id":"57e1d387-ac7b-4642-a366-f2d8120fe79d","exitCode":0}

@@ -1,0 +1,24 @@
+world-new exit=0 command=node .verification-skills/verify-tkitchen/scripts/vt.mjs new C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/live
+doctor exit=0 command=node .verification-skills/verify-tkitchen/scripts/vt.mjs doctor C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/live
+gate-format exit=0 command=npm run format:check
+gate-lint exit=0 command=npm run lint
+gate-lint-guard exit=0 command=npm run lint:guard
+gate-typecheck exit=0 command=npm run typecheck
+gate-seams exit=0 command=npm run seams
+gate-structure exit=0 command=npm run verify:structure
+gate-test exit=0 command=npm test --
+gate-test-sim exit=0 command=npm run test:sim
+gate-build-web exit=0 command=npm run build:web
+issue10-tests exit=0 command=npx vitest run modules/waiter/tests/ modules/board-http/tests/waiter-ping.test.ts
+waiter-sweep exit=0 command=npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts
+waiter-trace exit=0 command=npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts --reporter=verbose
+mailbox-model exit=0 command=node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs
+waiter-conformance exit=0 command=node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/waiter-trace-11.jsonl
+live-lock-retry exit=1 command=node C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/probe.mjs C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/live
+world-new-r2 exit=0 command=node .verification-skills/verify-tkitchen/scripts/vt.mjs new C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/live-r2
+doctor-r2 exit=0 command=node .verification-skills/verify-tkitchen/scripts/vt.mjs doctor C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/live-r2
+issue10-tests-fresh exit=1 command=npx vitest run modules/waiter/tests/ modules/board-http/tests/waiter-ping.test.ts
+doctor-r2 exit=0 command=node .verification-skills/verify-tkitchen/scripts/vt.mjs doctor C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/live-r2
+issue10-tests-fresh exit=0 command=npx vitest run modules/waiter/tests/ modules/board-http/tests/waiter-ping.test.ts
+waiter-sweep-fresh exit=0 command=npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts
+live-lock-retry-r2 exit=1 command=node C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/probe.mjs C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/live-r2

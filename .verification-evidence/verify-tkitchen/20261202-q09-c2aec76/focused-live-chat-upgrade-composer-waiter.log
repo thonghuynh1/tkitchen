@@ -1,0 +1,51 @@
+(node:35816) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2
+
+(node:41316) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:40732) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:26928) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:22736) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:12300) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:17444) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:30344) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ£ô modules/chat/tests/upgrade.test.ts > slice-1 board.db gains order_slip and waiter_delivery without losing rows 46ms
+ Γ£ô modules/chat/tests/chat.test.ts > chat domain > flattens reply-to-reply onto parent and parses @waiter outside code spans 8ms
+ Γ£ô modules/chat/tests/chat.test.ts > chat domain > persists monotonic per-card seq in SqliteChatStore across reopen and enforces membership 37ms
+ Γ£ô modules/chat/tests/waiter-letter.test.ts > waiter letter in SqliteChatStore > appendEntry writes the letter in the same transaction 43ms
+ Γ£ô modules/chat/tests/waiter-letter.test.ts > waiter letter in SqliteChatStore > rolls back the message when the letter insert fails 32ms
+ Γ£ô modules/chat/tests/order-slip.test.ts > slip is unique per card and author 38ms
+ Γ£ô modules/chat/tests/order-slip.test.ts > returns the original entry before validating changed text or resolving a reply 24ms
+ Γ£ô modules/chat/tests/order-slip.test.ts > returns the winning entry when the unique index rejects a racing append 23ms
+ Γ£ô modules/chat/tests/order-slip.test.ts > propagates a unique conflict on the entry id instead of treating it as a repeat 22ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > board writes the Waiter ping through real routes 106ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > same Order slip returns the saved entry without a second row, letter, or frame 133ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > orderSlip is required and validated 62ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > session expiry closes the board SSE stream without waiting for the next keepalive 37ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > streams live messages over SSE and catches up missed messages after disconnect 50ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > pending letter with a future retry deadline is delivered on board start without another wake 311ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > pending letter is delivered on board start 37ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > an idle SSE stream closes at the session expiry deadline without any request 1043ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks 55ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > persists messages across restart and writes nothing to kitchen.db 45ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > pushes card_created and card_moved over SSE and enforces auth and validation 32ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > allows a replacement host owner without membership to read and post chat while keeping SSE member-only and archived 404 64ms
+ Γ£ô modules/board-http/tests/web-e2e.test.ts > board web UI E2E > two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat 1536ms
+ Γ£ô modules/board-http/tests/web-e2e.test.ts > board web UI E2E > composer reuses its Order slip after a failed send 501ms
+ Γ£ô modules/board-http/tests/web-e2e.test.ts > board web UI E2E > close sharing and delete card update clients live and sign out returns to GitHub login 1214ms
+ Γ£ô modules/board-http/tests/web-e2e.test.ts > board web UI E2E > switching cards clears unsent drafts and idle invitee appears immediately for owner removal 1031ms
+
+ Test Files  7 passed (7)
+      Tests  25 passed (25)
+   Start at  07:30:40
+   Duration  8.13s (tests 87%, import 7%, transform 6%, worker 1%)
+
+{"id":"5d506ef0-a674-47d4-94a2-1de08c0a3c3b","exitCode":0}

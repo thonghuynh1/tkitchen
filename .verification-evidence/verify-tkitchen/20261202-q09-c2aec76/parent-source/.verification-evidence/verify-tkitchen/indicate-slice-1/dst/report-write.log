@@ -1,0 +1,5 @@
+$ report written
+EXIT_CODE=0
+$ wc -l report.md
+35 .verification-evidence/verify-tkitchen/indicate-slice-1/dst/report.md
+EXIT_CODE=0

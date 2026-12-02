@@ -1,0 +1,6 @@
+(node:40760) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+letter status=failed attempts=5 failedAtMs=15041 triggersWhileLocked=0
+requeue=requeued
+afterRetry triggers=1 duePending=0
+PROBE PASS

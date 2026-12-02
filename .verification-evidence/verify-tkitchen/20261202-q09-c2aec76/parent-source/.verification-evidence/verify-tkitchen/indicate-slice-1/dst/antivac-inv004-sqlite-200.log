@@ -1,0 +1,19 @@
+$ python C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/indicate-slice-1/dst/mutate-extra.py inv004-sqlite
+Applied inv004-sqlite
+MUTATE_EXIT_CODE=0
+$ DST_SEEDS=200 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen-wt-antivac
+
+board DST: seeds=200 steps=2349 violations=0 coverage={"sseDropCatchUp":8,"duplicateAndConcurrentRedeem":62,"removeVsPost":59,"closeSharingVsStaleRedeem":319,"archiveWithMultipleStreams":22,"serverRestartCatchUp":1,"serverRestartRevokedInvite":50}
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  08:26:20
+   Duration  664ms (transform 44%, import 30%, tests 23%, worker 3%)
+
+TEST_EXIT_CODE=0
+$ git checkout -- .
+RESET_EXIT_CODE=0
+$ git status --short
+STATUS_EXIT_CODE=0

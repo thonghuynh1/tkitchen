@@ -1,0 +1,7 @@
+Exception: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\fix-slice-1-qa\run-logout.ps1:19
+Line |
+  19 |    if (!$base) { throw 'Disposable board not ready.' }
+     |                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     | Disposable board not ready.
+
+{"id":"1404f40a-a7ab-488b-8858-cc4d86adb334","exitCode":1}

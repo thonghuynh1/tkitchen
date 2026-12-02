@@ -1,0 +1,9 @@
+Γ£ô passed (replayed) ΓÇö recorded at 3f301e4c30457c605f6183afaacb75e70d50002b 2026-12-01T10:20:24.916Z, 2603 ms, exit 0
+
+> tkitchen@0.1.0 seams
+> depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.cjs
+
+
+Γ£ö no dependency violations found (211 modules, 784 dependencies cruised)
+
+{"id":"3cb06654-a733-44df-b24a-b32be9064b33","exitCode":0}

@@ -1,0 +1,110 @@
+# world created 2026-12-02T05:09:52.844Z repo=C:\GitRepos\worktrees\tkitchen\feature--waiter-slice-2 head=f73c1977e9f2ce6d485ef3690886f4a259746b62
+$ doctor
+ok node>=22.19: 22.22.1
+ok git: git version 2.56.1.windows.2
+ok deps installed: C:\GitRepos\worktrees\tkitchen\feature--waiter-slice-2\node_modules
+ok world exists: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q07-rereview-f73c197\world
+ok home isolated: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-q07-rereview-f73c197\world\home
+ok fake gh first on PATH: []
+ok lock: absent
+$ [dev] branch C from main -> b5fbe4e
+$ [dev] branch B from C -> 31ffa87
+$ bases {"C":"main","B":"C"}
+$ tkitchen round
+[stderr]
+(node:32280) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ [mate] commit 1 on C -> ad353d9
+$ tkitchen round
+[stderr]
+(node:47880) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen notices --history
+0afa3183b3987a3217a1e3693d9121a1f4c8d18f3940a342e89370b9c71afe16 git base=C at=2026-12-02T05:10:08.499Z
+  git:x:B behind behindBy=1
+[stderr]
+(node:22396) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen export --json
+{"type":"header","schema":"tkitchen.export/1","machine":"PRDPF5DFZH6","reset":false}
+{"type":"event","seq":1,"id":"0afa3183b3987a3217a1e3693d9121a1f4c8d18f3940a342e89370b9c71afe16","source":"git","threads":["git:x:B"],"actor":"git","human":false,"addressed":null,"at":"2026-12-02T05:10:08.499Z","text":null,"channel":null,"url":null,"machine":"PRDPF5DFZH6","meta":{"base":"C","oldHead":"b5fbe4e80d6395c26e82059db68a84875af5766c","newHead":"ad353d97801403bbf7be1b9df3b273c50ded964a"}}
+{"type":"end","cursor":"eyJzIjoxLCJpZCI6IjBhZmEzMTgzYjM5ODdhMzIxN2ExZTM2OTNkOTEyMWExZjRjOGQxOGYzOTQwYTM0MmU4OTM3MGI5YzcxYWZlMTYifQ","events":1}
+[stderr]
+(node:50608) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ sql SELECT id, seq, source, meta FROM event ORDER BY seq
+[
+ {
+  "id": "0afa3183b3987a3217a1e3693d9121a1f4c8d18f3940a342e89370b9c71afe16",
+  "seq": 1,
+  "source": "git",
+  "meta": "{\"base\":\"C\",\"oldHead\":\"b5fbe4e80d6395c26e82059db68a84875af5766c\",\"newHead\":\"ad353d97801403bbf7be1b9df3b273c50ded964a\"}"
+ }
+]
+(node:50328) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ sql SELECT event_id, thread, outcome FROM disposition
+[
+ {
+  "event_id": "0afa3183b3987a3217a1e3693d9121a1f4c8d18f3940a342e89370b9c71afe16",
+  "thread": "git:x:B",
+  "outcome": "behind"
+ }
+]
+(node:40112) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ sql SELECT id, seq, source, meta FROM event ORDER BY seq
+[
+ {
+  "id": "0afa3183b3987a3217a1e3693d9121a1f4c8d18f3940a342e89370b9c71afe16",
+  "seq": 1,
+  "source": "git",
+  "meta": "{\"base\":\"C\",\"oldHead\":\"b5fbe4e80d6395c26e82059db68a84875af5766c\",\"newHead\":\"ad353d97801403bbf7be1b9df3b273c50ded964a\"}"
+ },
+ {
+  "id": "qa-ping",
+  "seq": 2,
+  "source": "board",
+  "meta": "{\"cardId\":\"qa\",\"entryId\":\"qa-entry\",\"seq\":1}"
+ }
+]
+(node:47780) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ tkitchen notices --history
+[stderr]
+bad event meta
+(node:39092) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 1]
+$ tkitchen notices --history
+0afa3183b3987a3217a1e3693d9121a1f4c8d18f3940a342e89370b9c71afe16 git base=C at=2026-12-02T05:10:08.499Z
+  git:x:B behind behindBy=1
+[stderr]
+(node:8652) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen export --json
+[stderr]
+bad event meta
+(node:26940) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 1]
+$ tkitchen export --json
+{"type":"header","schema":"tkitchen.export/1","machine":"PRDPF5DFZH6","reset":false}
+{"type":"event","seq":1,"id":"0afa3183b3987a3217a1e3693d9121a1f4c8d18f3940a342e89370b9c71afe16","source":"git","threads":["git:x:B"],"actor":"git","human":false,"addressed":null,"at":"2026-12-02T05:10:08.499Z","text":null,"channel":null,"url":null,"machine":"PRDPF5DFZH6","meta":{"base":"C","oldHead":"b5fbe4e80d6395c26e82059db68a84875af5766c","newHead":"ad353d97801403bbf7be1b9df3b273c50ded964a"}}
+{"type":"end","cursor":"eyJzIjoxLCJpZCI6IjBhZmEzMTgzYjM5ODdhMzIxN2ExZTM2OTNkOTEyMWExZjRjOGQxOGYzOTQwYTM0MmU4OTM3MGI5YzcxYWZlMTYifQ","events":1}
+[stderr]
+(node:8416) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen export --json --after eyJzIjoxLCJpZCI6IjBhZmEzMTgzYjM5ODdhMzIxN2ExZTM2OTNkOTEyMWExZjRjOGQxOGYzOTQwYTM0MmU4OTM3MGI5YzcxYWZlMTYifQ
+{"type":"header","schema":"tkitchen.export/1","machine":"PRDPF5DFZH6","reset":false}
+{"type":"end","cursor":"eyJzIjoxLCJpZCI6IjBhZmEzMTgzYjM5ODdhMzIxN2ExZTM2OTNkOTEyMWExZjRjOGQxOGYzOTQwYTM0MmU4OTM3MGI5YzcxYWZlMTYifQ","events":0}
+[stderr]
+(node:49376) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]

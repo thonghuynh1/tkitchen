@@ -2,11 +2,11 @@ $ node node_modules/vitest/vitest.mjs run --config .scratch/waiter-board/evidenc
 
  RUN  v5.1.0 C:/Hackathon/tkitchen
 
-(node:55024) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(node:46216) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 (Use `node --trace-warnings ...` to show where the warning was created)
 
  Test Files  1 passed (1)
       Tests  1 passed (1)
-   Start at  11:35:11
-   Duration  565ms (tests 84%, transform 7%, import 7%, worker 2%)
+   Start at  11:55:21
+   Duration  535ms (tests 82%, transform 8%, import 8%, worker 2%)
 

@@ -1,0 +1,47 @@
+## probe
+78:**Board card**:
+82:**Invite link**:
+86:**Close sharing**:
+94:**Chat entry**:
+matches=4
+## lint
+sim/serve.sim.ts design/context-terms: 5 > 3 in the baseline; the new ones are among these:
+sim/serve.sim.ts:112 design/context-terms "result" uses "result", which CONTEXT.md avoids; the term is Disposition.
+sim/serve.sim.ts:228 design/context-terms "eventsBefore" uses "event", which CONTEXT.md avoids; the term is Trigger.
+sim/serve.sim.ts:230 design/context-terms "crashedLock" uses "lock", which CONTEXT.md avoids; the term is Close sharing.
+sim/serve.sim.ts:248 design/context-terms "eventsAfterCrash" uses "event", which CONTEXT.md avoids; the term is Trigger.
+sim/serve.sim.ts:295 design/context-terms "crashedLock" uses "lock", which CONTEXT.md avoids; the term is Close sharing.
+lint exit=1
+## format (LF copy)
+
+All matched files use the correct format.
+Finished in 6ms on 1 files using 22 threads.
+ CONTEXT.md | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+src/prototype/work-dag-prototype.tsx:148 design/context-terms "highlightedTaskId" uses "task", which CONTEXT.md avoids; the term is Board card.
+src/prototype/work-dag-prototype.tsx:150 design/context-terms "onSelectTask" uses "task", which CONTEXT.md avoids; the term is Board card.
+src/prototype/work-dag-prototype.tsx:242 design/context-terms "tasks" uses "task", which CONTEXT.md avoids; the term is Board card.
+src/prototype/work-dag-prototype.tsx:349 design/context-terms "prevTasks" uses "task", which CONTEXT.md avoids; the term is Board card.
+lint exit=1
+
+Lint config guard holds since afb1c9c: no unapproved loosening.
+guard exit=0
+matches=4
+## rerun after narrowing _Avoid_
+.verification-skills/verify-tkitchen/scripts/fake-github-fetch.mjs tkitchen/no-comments: 3 > 0 in the baseline; the new ones are among these:
+.verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs eslint/no-promise-executor-return: 2 > 0 in the baseline; the new ones are among these:
+.verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs eslint/complexity: 2 > 0 in the baseline; the new ones are among these:
+.verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs tkitchen/no-comments: 16 > 0 in the baseline; the new ones are among these:
+.verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs design/context-terms: 2 > 0 in the baseline; the new ones are among these:
+.verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs:194 design/context-terms "msgEvents" uses "event", which CONTEXT.md avoids; the term is Trigger.
+.verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs:561 design/context-terms "badParent" uses "parent", which CONTEXT.md avoids; the term is Base.
+modules/lock/lib/adapters/lock-file.ts design/context-terms: 9 > 5 in the baseline; the new ones are among these:
+lint exit=1
+matches=4
+## rerun 3
+.verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs:665 tkitchen/no-comments Comments are not allowed.
+.verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs:675 tkitchen/no-comments Comments are not allowed.
+scripts/oxlint/no-comments.js design/context-terms: 1 > 0 in the baseline; the new ones are among these:
+scripts/oxlint/no-comments.js:20 design/context-terms "comment" uses "comment", which CONTEXT.md avoids; the term is Chat entry.
+lint exit=1
+matches=4

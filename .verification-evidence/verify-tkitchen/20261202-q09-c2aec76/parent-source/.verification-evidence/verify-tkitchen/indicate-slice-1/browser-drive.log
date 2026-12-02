@@ -1,0 +1,71 @@
+# Tier 1 browser drive (Playwright MCP: persona default = owner github:42, persona2 = alice github:2)
+# board: real `tkitchen board --port 47831`, fake GitHub at fetch boundary, TKITCHEN_HOME=indicate-slice-1/browser-world/home
+# note: step log for the owner sign-in / card create / first invite was lost to a script error; those steps are re-evidenced by the later states below and screenshots browser-01/02.
+
+[alice] after typing '@': picker = option "@waiter Mention waiter" [selected] [ref=f6e61] [cursor=pointer]:
+
+[alice] composer after Enter on picker: "hi @waiter "
+
+[owner] chat shows alice's message:  (1) |  | alice | #1 | Reply |  | please look at this card |  | Send"
+
+[alice] sees owner's reply live (no reload):  (2) |  | alice | #1 | Reply |  | please look at this card |  | owner | #2 | Reply |  | on it, thanks |  | Send"
+
+[owner] sees Card 1 moved to Doing live: "Waiter Board | Owner | New card | owner | Sign out | Todo (0) |  | No cards yet. |  | Doing (1) | Card 1 | Chat | Todo | Doing | Done | Copy invite link | Close sharing | Delete card | http://127.0.0
+
+[alice] after typing '@': picker = option "@waiter Mention waiter" [selected] [ref=f6e61] [cursor=pointer]:
+
+[alice] composer after Enter on picker: "hi @waiter "
+
+[owner] chat shows alice's message:  (1) |  | alice | #1 | Reply |  | please look at this card |  | Send"
+
+[alice] sees owner's reply live (no reload):  (2) |  | alice | #1 | Reply |  | please look at this card |  | owner | #2 | Reply |  | on it, thanks |  | Send"
+
+[owner] sees Card 1 moved to Doing live: "Waiter Board | Owner | New card | owner | Sign out | Todo (0) |  | No cards yet. |  | Doing (1) | Card 1 | Chat | Todo | Doing | Done | Copy invite link | Close sharing | Delete card | http://127.0.0
+
+[alice] composer before send (picker via Tab): "@waiter can you summarise?"
+
+[alice] stored thread via API: [
+  {
+    "seq": 1,
+    "by": "alice",
+    "parent": null,
+    "text": "please look at this card",
+    "mentionsWaiter": false
+  },
+  {
+    "seq": 2,
+    "by": "owner",
+    "parent": 1,
+    "text": "on it, thanks",
+    "mentionsWaiter": false
+  },
+  {
+    "seq": 3,
+    "by": "alice",
+    "parent": null,
+    "text": "@waiter can you summarise?",
+    "mentionsWaiter": true
+  }
+]
+
+[owner] reply rendered indented under parent (indent markers): [
+  1
+]
+
+[alice] state after owner clicked Remove (no reload; screenshot browser-06): "Waiter Board | alice | Sign out | This card was removed from your board and its chat has closed. | Dismiss |  | No cards yet — ask the owner for an invite." | url "/"
+
+[alice] opens old invite link: "This invite link is no longer valid | Signed in as alice. The owner may have revoked the link, closed sharing, or deleted the card. |  | Ask the board owner for a fresh invite link to join. |  | Go to board"
+
+[owner] fresh invite differs from old: true …0a2e48de2cc1
+
+[alice] rejoined with fresh link: "Waiter Board | alice | Sign out | Todo (0) |  | No cards yet. |  | Doing (1) | Card 1 | Chat | Todo | Doing | Done | Done (0) |  | No cards yet. |  | Card 1 |  | Live thread (3) |  | alice | #1 | Rep
+
+[alice] after Close sharing (no reload): "Waiter Board | alice | Sign out | This card was removed from your board and its chat has closed. | Dismiss |  | No cards yet — ask the owner for an invite."
+
+[alice] rejoined after Close sharing with a fresh link: "Waiter Board | alice | Sign out | Todo (0) |  | No cards yet. |  | Doing (1) | Card 1 | Chat | Todo | Doing | Done | Do
+
+[owner] after Delete card, buttons offered: ["Confirm delete"]
+
+[alice] after owner deleted Card 1 (no reload): "Waiter Board | alice | Sign out | This card was removed from your board and its chat has closed. | Dismiss |  | No cards yet — ask the owner for an invite."
+
+[owner] after delete: "Waiter Board | Owner | New card | owner | Sign out | This card was removed from your board and its chat has closed. | Dismiss | Todo (0) |  | No cards yet. |  | Doing (0) |  | No cards yet. |  | Done

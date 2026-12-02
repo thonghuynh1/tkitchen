@@ -1,0 +1,4 @@
+sign-in is off: set TKITCHEN_GITHUB_CLIENT_ID and TKITCHEN_GITHUB_CLIENT_SECRET to turn it on
+(node:68216) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+board at http://127.0.0.1:56647

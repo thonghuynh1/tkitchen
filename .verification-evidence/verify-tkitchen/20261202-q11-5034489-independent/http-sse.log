@@ -1,0 +1,34 @@
+Command: npx vitest run modules/board-http/tests/live-chat.test.ts modules/board-http/tests/waiter-ping.test.ts --reporter=verbose fresh=False
+(node:42460) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Γ£ô passed (replayed) ΓÇö recorded at 50344896e622b09f7e40f851898625587a3bbc62 2026-12-02T07:43:59.314Z, 7962 ms, exit 0
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2
+
+(node:31304) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:32984) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > same Order slip returns the saved entry without a second row, letter, or frame 189ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > board writes the Waiter ping through real routes 162ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > orderSlip is required and validated 107ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > chat entries carry waiter status 65ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > session expiry closes the board SSE stream without waiting for the next keepalive 70ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > streams live messages over SSE and catches up missed messages after disconnect 98ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > pending letter with a future retry deadline is delivered on board start without another wake 352ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > pending letter is delivered on board start 107ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > retry re-queues the same letter 107ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > retry rejections leave the letter unchanged 152ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > an idle SSE stream closes at the session expiry deadline without any request 1075ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks 99ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > persists messages across restart and writes nothing to kitchen.db 64ms
+ Γ£ô modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > waiter_status frames reach current members only 1030ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > pushes card_created and card_moved over SSE and enforces auth and validation 54ms
+ Γ£ô modules/board-http/tests/live-chat.test.ts > board live chat and SSE > allows a replacement host owner without membership to read and post chat while keeping SSE member-only and archived 404 116ms
+
+ Test Files  2 passed (2)
+      Tests  16 passed (16)
+   Start at  08:43:56
+   Duration  2.97s (tests 85%, transform 9%, import 6%)
+
+{"id":"7cd42fa3-9db3-4386-816f-94707e740a20","exitCode":0}

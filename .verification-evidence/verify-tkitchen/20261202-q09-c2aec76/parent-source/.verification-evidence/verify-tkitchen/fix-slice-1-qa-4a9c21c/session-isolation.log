@@ -1,0 +1,16 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/fix-slice-1-qa-4a9c21c
+
+(node:65948) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | session-isolation.probe.test.ts > expiry closes both streams on an old session but leaves the same user's newer session open
+{"oldStreams":[null,null],"handlesAfterExpiry":1,"oldStatus":401,"newStatus":200}
+
+ Γ£ô session-isolation.probe.test.ts > expiry closes both streams on an old session but leaves the same user's newer session open 1683ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  12:11:42
+   Duration  2.11s (tests 88%, transform 7%, import 4%)
+
+{"id":"b20efe2f-b368-45d2-92e1-cb3b55f2e882","exitCode":0}

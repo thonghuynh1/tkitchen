@@ -1,0 +1,14 @@
+(node:16184) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ RUN  v5.1.0 C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2
+
+(node:50544) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  07:51:12
+   Duration  545ms (tests 53%, transform 32%, import 14%, worker 2%)
+
+{"id":"2d53e87a-7e8b-491f-812c-b2ce0ce027fe","exitCode":0}

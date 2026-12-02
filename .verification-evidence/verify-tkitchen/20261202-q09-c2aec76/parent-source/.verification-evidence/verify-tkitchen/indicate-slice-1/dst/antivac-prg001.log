@@ -1,0 +1,944 @@
+$ python C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/indicate-slice-1/dst/mutate-worktree.py prg001
+Applied prg001
+MUTATE_EXIT_CODE=0
+$ git diff --binary > mutation.patch
+DIFF_EXIT_CODE=0
+$ DST_SEEDS=50 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen-wt-antivac
+
+board DST: seeds=50 steps=695 violations=88 coverage={"sseDropCatchUp":3,"duplicateAndConcurrentRedeem":18,"removeVsPost":40,"closeSharingVsStaleRedeem":102,"archiveWithMultipleStreams":9,"serverRestartCatchUp":1,"serverRestartRevokedInvite":18}
+ ❯ sim/board.sim.ts (2 tests | 1 failed) 69ms
+   ❯ board DST (2)
+     × board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules 63ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sim/board.sim.ts > board DST > board DST sweep holds INV-001..INV-004 and PRG-001 across fault schedules
+AssertionError: DST_SEED=2 failed (1 violations)
+  step=13 [PRG-001] ownerPostMessage: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+DST_SEED=3 failed (6 violations)
+  step=6 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=7 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=21 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=22 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=23 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=24 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+DST_SEED=5 failed (2 violations)
+  step=7 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=8 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+DST_SEED=9 failed (5 violations)
+  step=13 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=13 [PRG-001] nonOwnerCreateCardProbe: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=14 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=15 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=15 [PRG-001] nonOwnerCreateCardProbe: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+DST_SEED=11 failed (3 violations)
+  step=7 [PRG-001] ownerPostMessage: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=7 [PRG-001] duplicateRedeemProbe: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=8 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+DST_SEED=15 failed (2 violations)
+  step=7 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=8 [PRG-001] charlieOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+DST_SEED=21 failed (3 violations)
+  step=16 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=17 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=18 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+DST_SEED=26 failed (4 violations)
+  step=8 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=9 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=10 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=11 [PRG-001] charlieOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+DST_SEED=27 failed (6 violations)
+  step=7 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=7 [PRG-001] nonOwnerCreateCardProbe: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=8 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=13 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=14 [PRG-001] serverRestartFault: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=14 [PRG-001] charlieOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+DST_SEED=31 failed (26 violations)
+  step=5 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=6 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=7 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=7 [PRG-001] nonOwnerCreateCardProbe: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=8 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=9 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=10 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=11 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=12 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=13 [PRG-001] charlieJoinViaActiveLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=14 [PRG-001] serverRestartFault: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=15 [PRG-001] serverRestartFault: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=15 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=16 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=17 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=18 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=19 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=20 [PRG-001] aliceDropStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=21 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=22 [PRG-001] aliceDropStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=23 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=24 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=25 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=26 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=27 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=27 [PRG-001] aliceCatchUp: aliceSeenSeq=0 msgSeq=1
+DST_SEED=32 failed (3 violations)
+  step=6 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=7 [PRG-001] charlieJoinViaActiveLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=8 [PRG-001] charlieOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+DST_SEED=34 failed (1 violations)
+  step=7 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+DST_SEED=35 failed (2 violations)
+  step=7 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=8 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+DST_SEED=39 failed (3 violations)
+  step=18 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=18 [PRG-001] duplicateRedeemProbe: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=19 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+DST_SEED=41 failed (2 violations)
+  step=7 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=8 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+DST_SEED=45 failed (3 violations)
+  step=9 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=10 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=17 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+DST_SEED=49 failed (12 violations)
+  step=12 [PRG-001] ownerPostMessage: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=13 [PRG-001] ownerPostMessage: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=14 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=15 [PRG-001] aliceDropStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=16 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=17 [PRG-001] serverRestartFault: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=17 [PRG-001] aliceCatchUp: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=18 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=19 [PRG-001] charlieJoinViaActiveLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=20 [PRG-001] aliceDropStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=21 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+  step=21 [PRG-001] duplicateRedeemProbe: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2
+DST_SEED=50 failed (4 violations)
+  step=5 [PRG-001] aliceRedeemLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=5 [PRG-001] duplicateRedeemProbe: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=6 [PRG-001] charlieJoinViaActiveLink: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1
+  step=7 [PRG-001] aliceOpenStream: catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1: expected [ …(88) ] to deeply equal []
+
+- Expected
++ Received
+
+- []
++ [
++   {
++     "seed": 2,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 3,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 5,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 5,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 9,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 11,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 11,
++     "violation": {
++       "action": "duplicateRedeemProbe",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 11,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 15,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 15,
++     "violation": {
++       "action": "charlieOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 21,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 26,
++     "violation": {
++       "action": "charlieOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 27,
++     "violation": {
++       "action": "charlieOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "nonOwnerCreateCardProbe",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 11,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceDropStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceDropStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 22,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 23,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 24,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 25,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 26,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 27,
++     },
++   },
++   {
++     "seed": 31,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 27,
++     },
++   },
++   {
++     "seed": 32,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 32,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 32,
++     "violation": {
++       "action": "charlieOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 34,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 35,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 35,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "duplicateRedeemProbe",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 39,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 41,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++   {
++     "seed": 41,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 8,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 9,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 10,
++     },
++   },
++   {
++     "seed": 45,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 12,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "ownerPostMessage",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 13,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 14,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "aliceDropStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 15,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 16,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "serverRestartFault",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "aliceCatchUp",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 17,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 18,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 19,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "aliceDropStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 20,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 49,
++     "violation": {
++       "action": "duplicateRedeemProbe",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=2",
++       "invariantId": "PRG-001",
++       "stepIndex": 21,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "aliceRedeemLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "duplicateRedeemProbe",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 5,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "charlieJoinViaActiveLink",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 6,
++     },
++   },
++   {
++     "seed": 50,
++     "violation": {
++       "action": "aliceOpenStream",
++       "detail": "catch-up unreachable while pending: aliceSeenSeq=0 msgSeq=1",
++       "invariantId": "PRG-001",
++       "stepIndex": 7,
++     },
++   },
++ ]
+
+ ❯ sim/board.sim.ts:35:81
+     33|
+     34|     const failedRuns = batch.runs.filter((run) => run.violations.lengt…
+     35|     expect(batch.violations, failedRuns.map(formatBoardSeedFailure).jo…
+       |                                                                                 ^
+     36|
+     37|     if (seeds.length >= 20) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  08:23:58
+   Duration  859ms (transform 52%, import 26%, tests 18%, worker 4%)
+
+TEST_EXIT_CODE=1
+$ git checkout -- .
+RESET_EXIT_CODE=0
+$ git status --short
+STATUS_EXIT_CODE=0

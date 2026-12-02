@@ -1,0 +1,12 @@
+diff --git a/modules/live/lib/hub.ts b/modules/live/lib/hub.ts
+index f348c99..806fa45 100644
+--- a/modules/live/lib/hub.ts
++++ b/modules/live/lib/hub.ts
+@@ -58,6 +58,7 @@ export class InMemoryLiveHub implements LiveHub {
+   }
+ 
+   revokeCardAccess(cardId: CardId, removedUserIds: readonly UserId[]): void {
++    return;
+     const frame = formatSseFrame("card_removed", { cardId });
+     const recipients = new Set<UserId>(removedUserIds);
+     for (const userId of recipients) {

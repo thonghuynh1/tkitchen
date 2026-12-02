@@ -1,0 +1,160 @@
+Profile: thorough (.scratch/waiter-board/model/model.mjs:3 archive; .scratch/waiter-board/model/model.mjs:167 archived; .scratch/waiter-board/model/model.mjs:174 archived; .scratch/waiter-board/model/model.mjs:181 archived; modules/board-http/lib/adapters/card-routes.ts:110 archive; 17 detached or no-longer-awaited call(s))
+Code files (73): .scratch/waiter-board/model/model.mjs, .scratch/waiter-board/model/mutants.mjs, deploy/host-board.test.ts, deploy/host-board.ts, index.ts, modules/board-http/lib/adapters/auth-routes.ts, modules/board-http/lib/adapters/card-routes.ts, modules/board-http/lib/adapters/chat-routes.ts, modules/board-http/lib/adapters/live-routes.ts, modules/board-http/lib/adapters/server.ts, modules/board-http/lib/contract.ts, modules/board-http/lib/cookies.ts, modules/board-http/tests/auth.test.ts, modules/board-http/tests/cards.test.ts, modules/board-http/tests/live-chat.test.ts, modules/board-http/tests/web-e2e.test.ts, modules/cards/adapters.ts, modules/cards/index.ts, modules/cards/lib/adapters/sqlite-store.ts, modules/cards/lib/contract.ts, modules/cards/lib/service.ts, modules/cards/tests/cards.test.ts, modules/cards/web.ts, modules/chat/adapters.ts, modules/chat/index.ts, modules/chat/lib/adapters/sqlite-store.ts, modules/chat/lib/contract.ts, modules/chat/lib/service.ts, modules/chat/lib/waiter-mention.ts, modules/chat/tests/chat.test.ts, modules/chat/web.ts, modules/cli/lib/adapters/run.ts, modules/cli/lib/contract.ts, modules/cli/lib/parse.ts, modules/cli/tests/parse-board.test.ts, modules/git/tests/git-repo.contract.ts, modules/identities/adapters.ts, modules/identities/index.ts, modules/identities/lib/adapters/github-oauth.ts, modules/identities/lib/adapters/sqlite-store.ts, modules/identities/lib/contract.ts, modules/identities/lib/owner.ts, modules/identities/lib/return-to.ts, modules/identities/lib/service.ts, modules/identities/tests/fakes.ts, modules/identities/tests/identities.test.ts, modules/identities/web.ts, modules/live/index.ts, modules/live/lib/contract.ts, modules/live/lib/hub.ts, modules/live/tests/live.test.ts, modules/live/web.ts, modules/platform/adapters.ts, sim/board.sim.ts, sim/doubles/sim-board-stores.ts, sim/oracles/board-invariants.ts, sim/runner/board-runner.ts, src/app.tsx, src/components/auth-screen.tsx, src/components/board-header.tsx, src/components/card-chat-panel.tsx, src/components/card-item.tsx, src/components/invite-invalid-screen.tsx, src/components/new-card-dialog.tsx, src/components/ui/badge.tsx, src/components/ui/button.tsx, src/components/ui/input.tsx, src/lib/board-api.ts, src/lib/board-state.ts, src/main.tsx, src/prototype/work-dag-data.ts, src/prototype/work-dag-graph.tsx, src/prototype/work-dag-prototype.tsx
+
+Exit-parity hints (early exit between busy set and happy-path reset):
+  modules/board-http/tests/web-e2e.test.ts:579 (NextLogin set at L548, reset at L586): "(() => { const card = document.querySelector('[data-card-title=\"Card A\"]'); const btn = [...(card?.querySelectorAll('button') ?? [])].find((n) => n.textContent?.trim() === 'Copy invite link'); if (!btn) return false; btn.click(); return true; })()",
+  sim/doubles/sim-board-stores.ts:257 (open set at L246, reset at L265): return maxSeq;
+  sim/doubles/sim-board-stores.ts:272 (open set at L246, reset at L284): if (!this.open) throw new Error("stream is closed");
+  sim/runner/board-runner.ts:520 (aliceDroppedRecently set at L518, reset at L566): return;
+  sim/runner/board-runner.ts:523 (aliceDroppedRecently set at L518, reset at L566): if (cardId === null) throw new Error("cardId missing");
+  sim/runner/board-runner.ts:524 (aliceDroppedRecently set at L518, reset at L566): if (!cardService.isMember(cardId, charlie.user.id)) return;
+  sim/runner/board-runner.ts:529 (aliceDroppedRecently set at L518, reset at L566): return;
+  sim/runner/board-runner.ts:532 (aliceDroppedRecently set at L518, reset at L566): if (cardId === null) throw new Error("cardId missing");
+  sim/runner/board-runner.ts:540 (aliceDroppedRecently set at L518, reset at L566): if (!outcome.ok) throw new Error("ownerPostMessage failed: " + outcome.reason);
+  sim/runner/board-runner.ts:551 (aliceDroppedRecently set at L518, reset at L566): return;
+  sim/runner/board-runner.ts:554 (aliceDroppedRecently set at L518, reset at L566): if (cardId === null) throw new Error("cardId missing");
+
+Detached / no-longer-awaited async work:
+  [fire_and_forget] modules/board-http/lib/adapters/live-routes.ts:51: const keepalive = setInterval(() => {
+  [fire_and_forget] src/app.tsx:141: void bootstrap();
+  [fire_and_forget] src/app.tsx:204: void loadBoardCards();
+  [fire_and_forget] src/app.tsx:208: void loadCardChat(activeId, afterSeq);
+  [fire_and_forget] src/app.tsx:238: void loadCardChat(cardId, existing.length > 0 ? lastSeqOf(existing) : 0);
+  [fire_and_forget] src/app.tsx:240: void loadBoardCards();
+  [fire_and_forget] src/app.tsx:368: void loadBoardCards();
+  [fire_and_forget] src/app.tsx:386: void onSignOut();
+  [fire_and_forget] src/components/card-chat-panel.tsx:117: void submitDraft();
+  [fire_and_forget] src/components/card-chat-panel.tsx:206: void submitDraft();
+  [fire_and_forget] src/components/card-item.tsx:78: void onMoveColumn(card.id, column);
+  [fire_and_forget] src/components/card-item.tsx:93: void onCopyInvite(card.id);
+  [fire_and_forget] src/components/card-item.tsx:103: void onCloseSharing(card.id);
+  [fire_and_forget] src/components/card-item.tsx:116: void onDeleteCard(card.id);
+  [fire_and_forget] src/components/card-item.tsx:172: void onRemoveMember(card.id, memberId);
+  [fire_and_forget] src/components/new-card-dialog.tsx:20: void onCreate(trimmed);
+  [fire_and_forget] src/prototype/work-dag-prototype.tsx:385: const timer = window.setInterval(() => {
+
+Touched state identifiers (143): Column, DEFAULT_SEED_COUNT, LiveFrameKind, ProtoVariant, RETURN_COOKIE, SESSION_COOKIE, STATE_COOKIE, TaskStatus, WAITER_HANDLE, active, activeCount, aliceClient, aliceDroppedRecently, aliceLinkVersion, aliceSawPostRemovalMsg, allDepsDone, allDone, archivedHasActiveInvite, archivedHasNonOwnerMember, archivedHasOpenStream, autoPlay, boardNotice, busy, cancelled, candidates, cardState, cards, charlieClient, chatError, chatLoading, closeSharingExecuted, closed, confirmingDelete, copiedInvites, count, done, doneCount, draft, ended, entriesByCard, expectedCount, fill, finalState, finished, initialState, interval, inviteActive, inviteVersion, isDown, isFocus, isMemberNow, isOwner, isPrototype, isReply, isSelected, isUp, journal_mode, label, lastValue, loading, loginByUserId, markerHeight, markerWidth, mentionMatch, modal, mutatedWhileArchived, needsCatchUp, newCardBusy, newCardError, newCardOpen, newlyReady, nextCode, nextLogin, nonOwnerCreatedCard, open, openCardId, openedOnce, orient, oversized, pending, posts, rawCount, ready, refX, refY, rejoinedWithOldLink, replyingTo, restartPendingCatchUp, restartPendingRevokedCheck, role, selected, selectedTaskId, selectionRange, sending, session, setAutoPlay, setBoardNotice, setCards, setChatError, setChatLoading, setConfirmingDelete, setCopiedInvites, setDraft, setEntriesByCard, setInterval, setLoginByUserId, setMentionMatch, setNewCardBusy, setNewCardError, setNewCardOpen, setNextLogin, setOpenCardId, setPosts, setReplyingTo, setSelectedTaskId, setSelectionRange, setSending, setSession, setTabA, setTabC, setTasks, setTimeout, setTitle, setVariant, size, slot, state, status, step, stopping, tabA, tabC, tasks, textAnchor, timeout, title, tkitchen_oauth_state, type, unknown, unregister, user_version, variant, version
+  DEFAULT_SEED_COUNT (1 writer(s), 1 reader(s)):
+    [writer] sim/runner/board-runner.ts:68: const DEFAULT_SEED_COUNT = 200;
+    [reader] sim/runner/board-runner.ts:729: rawCount !== undefined && rawCount.trim() !== "" ? Number.parseInt(rawCount.trim(), 10) : DEFAULT_SEED_COUNT;
+  LiveFrameKind (1 writer(s), 6 reader(s)):
+    [reader] index.ts:75: export type { LiveFrameKind, LiveHandle, LiveHub } from "./modules/live/index.ts";
+    [reader] modules/live/index.ts:2: export type { LiveFrameKind, LiveHandle, LiveHub } from "./lib/contract.ts";
+    [writer] modules/live/lib/contract.ts:4: export type LiveFrameKind = "card_created" | "card_moved" | "message_created" | "card_removed";
+    [reader] modules/live/lib/contract.ts:13: broadcast(userIds: readonly UserId[], kind: LiveFrameKind, payload: unknown): void;
+    [reader] modules/live/lib/hub.ts:3: import type { LiveFrameKind, LiveHandle, LiveHub } from "./contract.ts";
+    [reader] modules/live/lib/hub.ts:5: export function formatSseFrame(kind: LiveFrameKind, payload: unknown): string {
+    [reader] modules/live/lib/hub.ts:44: broadcast(userIds: readonly UserId[], kind: LiveFrameKind, payload: unknown): void {
+  ProtoVariant (1 writer(s), 6 reader(s)):
+    [writer] src/prototype/work-dag-prototype.tsx:26: type ProtoVariant = "A" | "B" | "C";
+    [reader] src/prototype/work-dag-prototype.tsx:28: const VARIANTS: readonly { readonly key: ProtoVariant; readonly label: string }[] = [
+    [reader] src/prototype/work-dag-prototype.tsx:34: function readVariant(): ProtoVariant {
+    [reader] src/prototype/work-dag-prototype.tsx:39: function stepVariant(current: ProtoVariant, delta: number): ProtoVariant {
+    [reader] src/prototype/work-dag-prototype.tsx:44: function writeVariant(v: ProtoVariant): void {
+    [reader] src/prototype/work-dag-prototype.tsx:330: const [variant, setVariant] = useState<ProtoVariant>(() => readVariant());
+    [reader] src/prototype/work-dag-prototype.tsx:343: function changeVariant(next: ProtoVariant): void {
+  RETURN_COOKIE (1 writer(s), 3 reader(s)):
+    [writer] modules/board-http/lib/adapters/auth-routes.ts:14: const RETURN_COOKIE = "tkitchen_oauth_return";
+    [reader] modules/board-http/lib/adapters/auth-routes.ts:70: serializeCookie(RETURN_COOKIE, encodeURIComponent(start.returnTo), attributes),
+    [reader] modules/board-http/lib/adapters/auth-routes.ts:77: const spent = [clearedCookie(STATE_COOKIE, secure), clearedCookie(RETURN_COOKIE, secure)];
+    [reader] modules/board-http/lib/adapters/auth-routes.ts:100: const savedReturn = cookies.get(RETURN_COOKIE);
+  SESSION_COOKIE (1 writer(s), 3 reader(s)):
+    [writer] modules/board-http/lib/adapters/auth-routes.ts:12: const SESSION_COOKIE = "tkitchen_session";
+    [reader] modules/board-http/lib/adapters/auth-routes.ts:55: return parseCookies(req.headers.cookie).get(SESSION_COOKIE);
+    [reader] modules/board-http/lib/adapters/auth-routes.ts:104: serializeCookie(SESSION_COOKIE, outcome.sessionId, { maxAgeSeconds: outcome.maxAgeSeconds, secure }),
+    [reader] modules/board-http/lib/adapters/auth-routes.ts:110: sendJson(res, STATUS_OK, { ok: true }, [clearedCookie(SESSION_COOKIE, isSecure(context))]);
+  STATE_COOKIE (1 writer(s), 3 reader(s)):
+    [writer] modules/board-http/lib/adapters/auth-routes.ts:13: const STATE_COOKIE = "tkitchen_oauth_state";
+    [reader] modules/board-http/lib/adapters/auth-routes.ts:69: serializeCookie(STATE_COOKIE, start.state, attributes),
+    [reader] modules/board-http/lib/adapters/auth-routes.ts:77: const spent = [clearedCookie(STATE_COOKIE, secure), clearedCookie(RETURN_COOKIE, secure)];
+    [reader] modules/board-http/lib/adapters/auth-routes.ts:87: expectedState: cookies.get(STATE_COOKIE),
+  TaskStatus (1 writer(s), 4 reader(s)):
+    [writer] src/prototype/work-dag-data.ts:12: export type TaskStatus = "waiting" | "ready" | "active" | "verifying" | "done" | "blocked";
+    [reader] src/prototype/work-dag-data.ts:19: readonly status: TaskStatus;
+    [reader] src/prototype/work-dag-graph.tsx:3: import type { TaskId, TaskStatus, WorkDagTask } from "./work-dag-data";
+    [reader] src/prototype/work-dag-graph.tsx:6: TaskStatus,
+    [reader] src/prototype/work-dag-prototype.tsx:24: import type { ProtoChatPost, TaskId, TaskStatus, WorkDagTask } from "./work-dag-data";
+  WAITER_HANDLE (1 writer(s), 1 reader(s)):
+    [writer] src/lib/board-state.ts:35: const WAITER_HANDLE = "waiter";
+    [reader] src/lib/board-state.ts:140: if (!WAITER_HANDLE.startsWith(query.toLowerCase())) return null;
+  active (0 writer(s), 20 reader(s)):
+    [reader] .scratch/waiter-board/model/model.mjs:7: cardState: "none", // "none" | "active" | "archived"
+    [reader] .scratch/waiter-board/model/model.mjs:28: step: (s) => ({ ...s, cardState: "active" }),
+    [reader] .scratch/waiter-board/model/model.mjs:32: guard: (s) => s.cardState === "active" && !s.inviteActive && s.inviteVersion < 2,
+    [reader] .scratch/waiter-board/model/model.mjs:41: guard: (s) => s.cardState === "active" && s.inviteActive && s.aliceLinkVersion < s.inviteVersion,
+    [reader] .scratch/waiter-board/model/model.mjs:48: if (s.cardState === "active" && s.inviteActive && s.aliceLinkVersion === s.inviteVersion) {
+    [reader] .scratch/waiter-board/model/model.mjs:60: label: "Charlie joins via current active invite link",
+    [reader] .scratch/waiter-board/model/model.mjs:61: guard: (s) => s.cardState === "active" && s.inviteActive && !s.charlieMember,
+    [reader] .scratch/waiter-board/model/model.mjs:66: guard: (s) => s.cardState === "active" && s.aliceMember && !s.aliceStream,
+  activeCount (1 writer(s), 2 reader(s)):
+    [writer] src/prototype/work-dag-prototype.tsx:340: const activeCount = tasks.filter((t) => t.status === "active" || t.status === "verifying").length;
+    [reader] src/prototype/work-dag-prototype.tsx:479: {activeCount > 0 ? (
+    [reader] src/prototype/work-dag-prototype.tsx:482: {String(activeCount)} live
+  aliceClient (6 writer(s), 6 reader(s)):
+    [reader] sim/runner/board-runner.ts:266: let aliceClient: SimStreamClient | null = null;
+    [writer] sim/runner/board-runner.ts:435: aliceClient = null;
+    [writer] sim/runner/board-runner.ts:511: aliceClient = client;
+    [reader] sim/runner/board-runner.ts:515: if (aliceClient !== null) {
+    [reader] sim/runner/board-runner.ts:516: aliceClient.drop();
+    [writer] sim/runner/board-runner.ts:517: aliceClient = null;
+    [reader] sim/runner/board-runner.ts:533: const prevMaxSeq = aliceClient?.maxReceivedSeq ?? 0;
+    [reader] sim/runner/board-runner.ts:545: if (aliceClient !== null && aliceClient.maxReceivedSeq > prevMaxSeq) {
+  aliceDroppedRecently (4 writer(s), 6 reader(s)):
+    [reader] sim/runner/board-runner.ts:117: aliceDroppedRecently: boolean,
+    [reader] sim/runner/board-runner.ts:121: if (action === "ownerPostMessage") return aliceDroppedRecently ? 10 : 1;
+    [reader] sim/runner/board-runner.ts:197: aliceDroppedRecently: boolean,
+    [reader] sim/runner/board-runner.ts:220: const copies = actionWeight(action, state, profile, stepIndex, aliceDroppedRecently);
+    [writer] sim/runner/board-runner.ts:269: let aliceDroppedRecently = false;
+    [writer] sim/runner/board-runner.ts:438: aliceDroppedRecently = true;
+    [writer] sim/runner/board-runner.ts:518: aliceDroppedRecently = true;
+    [reader] sim/runner/board-runner.ts:564: if (aliceDroppedRecently) {
+  aliceLinkVersion (3 writer(s), 14 reader(s)):
+    [reader] .scratch/waiter-board/model/model.mjs:12: aliceLinkVersion: 0,
+    [reader] .scratch/waiter-board/model/model.mjs:41: guard: (s) => s.cardState === "active" && s.inviteActive && s.aliceLinkVersion < s.inviteVersion,
+    [reader] .scratch/waiter-board/model/model.mjs:42: step: (s) => ({ ...s, aliceLinkVersion: s.inviteVersion }),
+    [reader] .scratch/waiter-board/model/model.mjs:46: guard: (s) => s.cardState !== "none" && s.aliceLinkVersion > 0 && !s.aliceMember,
+    [reader] .scratch/waiter-board/model/model.mjs:48: if (s.cardState === "active" && s.inviteActive && s.aliceLinkVersion === s.inviteVersion) {
+    [reader] .scratch/waiter-board/model/model.mjs:53: rejoinedWithOldLink: s.aliceLinkVersion <= s.aliceKickedAt ? true : s.rejoinedWithOldLink,
+    [reader] sim/oracles/board-invariants.ts:7: aliceLinkVersion: number;
+    [writer] sim/oracles/board-invariants.ts:69: detail: "aliceLinkVersion=" + String(state.aliceLinkVersion) + " aliceKickedAt=" + String(state.aliceKickedAt),
+  aliceSawPostRemovalMsg (4 writer(s), 9 reader(s)):
+    [reader] .scratch/waiter-board/model/model.mjs:19: aliceSawPostRemovalMsg: false,
+    [reader] .scratch/waiter-board/model/model.mjs:89: aliceSawPostRemovalMsg:
+    [reader] .scratch/waiter-board/model/model.mjs:90: !s.aliceMember && deliveredToAlice ? true : s.aliceSawPostRemovalMsg,
+    [reader] .scratch/waiter-board/model/model.mjs:160: !s.aliceSawPostRemovalMsg &&
+    [reader] sim/oracles/board-invariants.ts:14: aliceSawPostRemovalMsg: boolean;
+    [reader] sim/oracles/board-invariants.ts:74: !state.aliceSawPostRemovalMsg &&
+    [writer] sim/oracles/board-invariants.ts:82: "aliceSawPostRemovalMsg=" +
+    [reader] sim/oracles/board-invariants.ts:83: String(state.aliceSawPostRemovalMsg) +
+
+Tagged changed lines (2015, showing up to 30):
+  .scratch/waiter-board/model/model.mjs:3 [error,lifecycle,persist] description: "Bounded model of card ownership, multi-use invites, individual kick, close-sharing, soft-delete/
+  .scratch/waiter-board/model/model.mjs:6 [lifecycle] init: () => ({
+  .scratch/waiter-board/model/model.mjs:27 guard: (s) => s.cardState === "none",
+  .scratch/waiter-board/model/model.mjs:32 guard: (s) => s.cardState === "active" && !s.inviteActive && s.inviteVersion < 2,
+  .scratch/waiter-board/model/model.mjs:41 guard: (s) => s.cardState === "active" && s.inviteActive && s.aliceLinkVersion < s.inviteVersion,
+  .scratch/waiter-board/model/model.mjs:46 guard: (s) => s.cardState !== "none" && s.aliceLinkVersion > 0 && !s.aliceMember,
+  .scratch/waiter-board/model/model.mjs:48 if (s.cardState === "active" && s.inviteActive && s.aliceLinkVersion === s.inviteVersion) {
+  .scratch/waiter-board/model/model.mjs:49 [exit] return {
+  .scratch/waiter-board/model/model.mjs:56 [exit] return s; // rejected (410)
+  .scratch/waiter-board/model/model.mjs:61 guard: (s) => s.cardState === "active" && s.inviteActive && !s.charlieMember,
+  .scratch/waiter-board/model/model.mjs:66 guard: (s) => s.cardState === "active" && s.aliceMember && !s.aliceStream,
+  .scratch/waiter-board/model/model.mjs:76 guard: (s) => s.cardState === "active" && s.charlieMember && !s.charlieStream,
+  .scratch/waiter-board/model/model.mjs:81 guard: (s) => s.cardState === "active" && s.msgSeq < 2,
+  .scratch/waiter-board/model/model.mjs:85 [exit] return {
+  .scratch/waiter-board/model/model.mjs:96 guard: (s) => s.cardState === "active" && s.aliceSeenSeq < s.msgSeq,
+  .scratch/waiter-board/model/model.mjs:98 [exit] if (!s.aliceMember) return s; // 403 Forbidden
+  .scratch/waiter-board/model/model.mjs:99 [exit] return { ...s, aliceSeenSeq: s.msgSeq };
+  .scratch/waiter-board/model/model.mjs:104 guard: (s) => s.cardState === "active" && s.aliceMember,
+  .scratch/waiter-board/model/model.mjs:115 [lifecycle] label: "owner clicks Close sharing (kicks all non-owners + closes all streams + revokes invite)",
+  .scratch/waiter-board/model/model.mjs:116 guard: (s) => s.cardState === "active" && (s.inviteActive || s.aliceMember || s.charlieMember),
+  .scratch/waiter-board/model/model.mjs:130 guard: (s) => s.cardState === "active",
+  .scratch/waiter-board/model/model.mjs:152 [lifecycle] rule: "A removed member can never rejoin using an invite link created before or at their removal",
+  .scratch/waiter-board/model/model.mjs:157 [error] rule: "A non-member never receives messages posted after removal (neither via SSE nor via catch-up)",
+  .scratch/waiter-board/model/model.mjs:167 s.cardState !== "archived" ||
+  .scratch/waiter-board/model/model.mjs:174 [error] rule: "An active member who missed messages during a disconnect can always catch up (or be removed/archived)",
+  .scratch/waiter-board/model/model.mjs:176 pending: (s) => s.cardState === "active" && s.aliceMember && s.aliceSeenSeq < s.msgSeq,
+  .scratch/waiter-board/model/model.mjs:177 done: (s) => s.cardState !== "active" || !s.aliceMember || s.aliceSeenSeq === s.msgSeq,
+  .scratch/waiter-board/model/model.mjs:181 terminal: (s) => s.cardState === "archived",
+  .scratch/waiter-board/model/mutants.mjs:3 [lifecycle] label: "ownerRemoveAlice forgets to close Alice's SSE stream",
+  .scratch/waiter-board/model/mutants.mjs:78 [error] label: "aliceCatchUp disabled while member is offline (no catch-up path)",
