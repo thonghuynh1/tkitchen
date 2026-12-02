@@ -111,8 +111,11 @@ export class ChatService {
       if (winner === null) throw error;
       return { ok: true, entry: winner, repeated: true };
     }
-    onCreated?.(entry);
-    if (entry.mentionsWaiter) this.onWaiterLetter?.();
+    try {
+      onCreated?.(entry);
+    } finally {
+      if (entry.mentionsWaiter) this.onWaiterLetter?.();
+    }
     return { ok: true, entry, repeated: false };
   }
 }
