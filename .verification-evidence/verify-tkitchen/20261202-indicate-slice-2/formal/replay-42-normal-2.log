@@ -1,0 +1,38 @@
++ set -x
++ env -u DST_TRACE_OUT 'TEMP=C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-indicate-slice-2\formal\trace-tmp' 'TMP=C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-indicate-slice-2\formal\trace-tmp' DST_SEED=42 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:21204) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+waiter DST: seeds=1 delivered=1 violations=0 gaveUp=0 retryDelivered=0 crashInserted=0
+ ❯ sim/waiter.sim.ts (2 tests | 1 failed) 387ms
+   ❯ waiter DST (2)
+     × waiter DST holds INV-005..INV-009 and PRG-002 across crashes, lock bursts and retries 88ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sim/waiter.sim.ts > waiter DST > waiter DST holds INV-005..INV-009 and PRG-002 across crashes, lock bursts and retries
+AssertionError: expected 0 to be greater than 0
+ ❯ sim/waiter.sim.ts:54:20
+     52|     expect(failures.join("\n")).toBe("");
+     53|     expect(delivered).toBe(seeds.length);
+     54|     expect(gaveUp).toBeGreaterThan(0);
+       |                    ^
+     55|     expect(retryDelivered).toBeGreaterThan(0);
+     56|     expect(crashInserted).toBeGreaterThan(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  10:22:09
+   Duration  775ms (tests 70%, transform 17%, import 12%, worker 1%)
+
+
+real	0m3.899s
+user	0m0.121s
+sys	0m0.229s
++ echo VITEST_EXIT=1
+VITEST_EXIT=1

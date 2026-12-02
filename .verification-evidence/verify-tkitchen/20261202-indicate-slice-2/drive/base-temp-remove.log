@@ -1,0 +1,5 @@
+cwd=C:/Hackathon/tkitchen
+command=rmdir /tmp/tmp.oyttsiq8Qn/home /tmp/tmp.oyttsiq8Qn 
+rmdir: failed to remove '/tmp/tmp.oyttsiq8Qn': Directory not empty
+
+exit=1 duration_ms=597

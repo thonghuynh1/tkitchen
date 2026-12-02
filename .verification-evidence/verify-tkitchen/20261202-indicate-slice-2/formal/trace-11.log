@@ -1,0 +1,23 @@
++ set -x
++ TEMP='C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-indicate-slice-2\formal\trace-tmp'
++ TMP='C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-indicate-slice-2\formal\trace-tmp'
++ DST_SEED=11
++ DST_TRACE_OUT=.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-11.jsonl
++ npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:38188) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  10:21:52
+   Duration  562ms (tests 66%, transform 19%, import 13%, worker 1%)
+
++ echo VITEST_EXIT=0
+VITEST_EXIT=0
++ node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-11.jsonl
+Trace conformance PASS: waiter-board-ticket-02-mailbox (10 steps matched model + invariants).
++ echo FORMAL_EXIT=0
+FORMAL_EXIT=0

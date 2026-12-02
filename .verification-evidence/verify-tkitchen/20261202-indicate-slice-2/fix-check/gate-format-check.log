@@ -1,0 +1,8 @@
+
+> tkitchen@0.1.0 format:check
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 42ms on 235 files using 22 threads.

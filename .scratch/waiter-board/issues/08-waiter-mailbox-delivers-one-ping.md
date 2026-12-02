@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 2
 parent_tickets: [02-waiter-reaches-the-owner]
 covers_decisions: [D19, D26, D27, D28, D30]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -125,3 +125,15 @@ File names inside `modules/waiter/lib/`, helper names, the sim scheduler's shape
 ## Blocked by
 
 - Local: `07-kitchen-reads-board-triggers.md` — provides `BoardTrigger`, `KitchenStore.hasEvent`, WAL on `kitchen.db`, and git-only notices/export. Consumer: `waiterPing()` returns `BoardTrigger`; `Deliverer` uses `KitchenStore` as `KitchenInbox`. Proof: the deliverer test above reads the row back through `KitchenStore.listTriggers({ source: "board" })`.
+
+## QA review (2026-12-02)
+
+- **Verdict: fail** at `40ce500f15315ea5d11f2ba739ddedac76ec6594`. The real board strands a pending letter if it restarts before the letter's persisted `due_at`. After the deadline, the letter is still pending with no ping; a second restart delivers it. The same short Kitchen lock without a restart retries successfully.
+- All nine repository gate checks passed via pinned replays. The focused tests and the model trace check also passed; they do not cover a real restart before a retry is due.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q08-40ce500/evidence.md`.
+
+## QA re-review (2026-12-02)
+
+- **Verdict: pass** at `4899c4f4c310d155cfb4e92a8f90c8182f0759f8`. The same real-board probe reproduced zero pings on the prior commit and exactly one on the repair. The repaired board started before the saved retry deadline and delivered without a second restart, new post, or manual wake.
+- All nine pinned gate checks replayed successfully. Fresh focused tests and mailbox trace conformance passed. The checked-in test covers scheduling but calls `wake()` itself; the evidence probe covers real CLI startup.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q08-rereview-4899c4f/evidence.md`.

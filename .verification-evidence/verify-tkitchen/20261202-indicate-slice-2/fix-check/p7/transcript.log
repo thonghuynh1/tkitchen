@@ -1,0 +1,127 @@
+# world created 2026-12-02T10:18:39.395Z repo=C:\Hackathon\tkitchen head=bb13570e763cf98098abfd9399ad1eb3e4e80acb
+$ doctor
+ok node>=22.19: 22.22.1
+ok git: git version 2.56.1.windows.2
+ok deps installed: C:\Hackathon\tkitchen\node_modules
+ok world exists: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-indicate-slice-2\fix-check\p7
+ok home isolated: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-indicate-slice-2\fix-check\p7\home
+ok fake gh first on PATH: []
+ok lock: absent
+$ [dev] branch C from main -> 7dc287a
+$ [dev] branch B from C -> 84c9bc0
+$ bases {"C":"main","B":"C"}
+$ tkitchen round
+[stderr]
+(node:18952) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ [mate] commit 1 on C -> 355ca3d
+$ tkitchen round
+[stderr]
+(node:49628) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen notices --history --json
+{"history":[{"event":{"id":"97b0ef19beb3f5345c18b912e737e3e7fbf9be615a0f7e28f2257550d907d268","threads":["git:x:B"],"actor":"git","human":false,"addressed":null,"at":"2026-12-02T10:18:48.429Z","text":null,"channel":null,"url":null,"machine":"PRDPF5DFZH6","source":"git","meta":{"base":"C","oldHead":"7dc287af212caf158c36733e2b55e37e328f87e4","newHead":"355ca3d6fe98453ee41513e9556baed7e743f603"}},"dispositions":[{"eventId":"97b0ef19beb3f5345c18b912e737e3e7fbf9be615a0f7e28f2257550d907d268","thread":"git:x:B","consumer":"notice","filtered":false,"outcome":"behind","outcomeEventId":null,"ruleId":"notice.base-moved","policyVersion":1,"handbacks":[],"at":"2026-12-02T10:18:48.429Z","meta":{"behindBy":1}}]}]}
+[stderr]
+(node:52824) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen export --json
+{"type":"header","schema":"tkitchen.export/1","machine":"PRDPF5DFZH6","reset":false}
+{"type":"event","seq":1,"id":"97b0ef19beb3f5345c18b912e737e3e7fbf9be615a0f7e28f2257550d907d268","source":"git","threads":["git:x:B"],"actor":"git","human":false,"addressed":null,"at":"2026-12-02T10:18:48.429Z","text":null,"channel":null,"url":null,"machine":"PRDPF5DFZH6","meta":{"base":"C","oldHead":"7dc287af212caf158c36733e2b55e37e328f87e4","newHead":"355ca3d6fe98453ee41513e9556baed7e743f603"}}
+{"type":"end","cursor":"eyJzIjoxLCJpZCI6Ijk3YjBlZjE5YmViM2Y1MzQ1YzE4YjkxMmU3MzdlM2U3ZmJmOWJlNjE1YTBmN2UyOGYyMjU3NTUwZDkwN2QyNjgifQ","events":1}
+[stderr]
+(node:6528) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ sql SELECT rowid, * FROM event ORDER BY rowid
+[
+ {
+  "rowid": 1,
+  "id": "97b0ef19beb3f5345c18b912e737e3e7fbf9be615a0f7e28f2257550d907d268",
+  "seq": 1,
+  "source": "git",
+  "threads": "[\"git:x:B\"]",
+  "actor": "git",
+  "human": 0,
+  "addressed": null,
+  "at": "2026-12-02T10:18:48.429Z",
+  "text": null,
+  "channel": null,
+  "url": null,
+  "machine": "PRDPF5DFZH6",
+  "meta": "{\"base\":\"C\",\"oldHead\":\"7dc287af212caf158c36733e2b55e37e328f87e4\",\"newHead\":\"355ca3d6fe98453ee41513e9556baed7e743f603\"}"
+ }
+]
+(node:37844) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ board-start pid=47468 (output in board.log)
+> GET /v1/auth/github?returnTo=%2F
+< 302 
+> GET /v1/auth/github/callback?code=owner&state=59756d73fb10489d894b0dc8540b47b23eeff2a31f944479bbc61ee14cca622c
+< 302 
+> POST /v1/cards {"title":"P7 git readers"}
+< 201 {"ok":true,"card":{"id":"ef87d5fe-a35e-4286-8acc-e67ce1e04fa6","title":"P7 git readers","column":"todo","ownerId":"github:42","memberIds":["github:42"],"members":[{"id":"github:42","login":"owner"}],"createdAt":"2026-12-02T10:18:51.165Z","updatedAt":"2026-12-02T10:18:51.165Z"}}
+> POST /v1/cards/ef87d5fe-a35e-4286-8acc-e67ce1e04fa6/messages {"text":"@waiter can you look at this?","orderSlip":"p7-git-only-cli-slip"}
+< 201 {"ok":true,"message":{"id":"48447f10-35d8-44a6-aaeb-86a392564615","cardId":"ef87d5fe-a35e-4286-8acc-e67ce1e04fa6","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T10:18:51.179Z","waiter":{"status":"sending"}}}
+$ sql SELECT COUNT(*) AS n FROM event WHERE source='board'
+[
+ {
+  "n": 1
+ }
+]
+(node:7212) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ tkitchen notices --history --json
+{"history":[{"event":{"id":"97b0ef19beb3f5345c18b912e737e3e7fbf9be615a0f7e28f2257550d907d268","threads":["git:x:B"],"actor":"git","human":false,"addressed":null,"at":"2026-12-02T10:18:48.429Z","text":null,"channel":null,"url":null,"machine":"PRDPF5DFZH6","source":"git","meta":{"base":"C","oldHead":"7dc287af212caf158c36733e2b55e37e328f87e4","newHead":"355ca3d6fe98453ee41513e9556baed7e743f603"}},"dispositions":[{"eventId":"97b0ef19beb3f5345c18b912e737e3e7fbf9be615a0f7e28f2257550d907d268","thread":"git:x:B","consumer":"notice","filtered":false,"outcome":"behind","outcomeEventId":null,"ruleId":"notice.base-moved","policyVersion":1,"handbacks":[],"at":"2026-12-02T10:18:48.429Z","meta":{"behindBy":1}}]}]}
+[stderr]
+(node:49288) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ tkitchen export --json
+{"type":"header","schema":"tkitchen.export/1","machine":"PRDPF5DFZH6","reset":false}
+{"type":"event","seq":1,"id":"97b0ef19beb3f5345c18b912e737e3e7fbf9be615a0f7e28f2257550d907d268","source":"git","threads":["git:x:B"],"actor":"git","human":false,"addressed":null,"at":"2026-12-02T10:18:48.429Z","text":null,"channel":null,"url":null,"machine":"PRDPF5DFZH6","meta":{"base":"C","oldHead":"7dc287af212caf158c36733e2b55e37e328f87e4","newHead":"355ca3d6fe98453ee41513e9556baed7e743f603"}}
+{"type":"end","cursor":"eyJzIjoxLCJpZCI6Ijk3YjBlZjE5YmViM2Y1MzQ1YzE4YjkxMmU3MzdlM2U3ZmJmOWJlNjE1YTBmN2UyOGYyMjU3NTUwZDkwN2QyNjgifQ","events":1}
+[stderr]
+(node:26704) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[exit 0]
+$ sql SELECT rowid, * FROM event ORDER BY rowid
+[
+ {
+  "rowid": 1,
+  "id": "97b0ef19beb3f5345c18b912e737e3e7fbf9be615a0f7e28f2257550d907d268",
+  "seq": 1,
+  "source": "git",
+  "threads": "[\"git:x:B\"]",
+  "actor": "git",
+  "human": 0,
+  "addressed": null,
+  "at": "2026-12-02T10:18:48.429Z",
+  "text": null,
+  "channel": null,
+  "url": null,
+  "machine": "PRDPF5DFZH6",
+  "meta": "{\"base\":\"C\",\"oldHead\":\"7dc287af212caf158c36733e2b55e37e328f87e4\",\"newHead\":\"355ca3d6fe98453ee41513e9556baed7e743f603\"}"
+ },
+ {
+  "rowid": 2,
+  "id": "8b92d59fd3ba8547198c04c15120eeead6a6caf8c1131bb889afe2b1e14bb9bd",
+  "seq": 2,
+  "source": "board",
+  "threads": "[\"board:ef87d5fe-a35e-4286-8acc-e67ce1e04fa6\"]",
+  "actor": "github:42",
+  "human": 1,
+  "addressed": "direct",
+  "at": "2026-12-02T10:18:51.179Z",
+  "text": "@waiter can you look at this?",
+  "channel": null,
+  "url": null,
+  "machine": "PRDPF5DFZH6",
+  "meta": "{\"cardId\":\"ef87d5fe-a35e-4286-8acc-e67ce1e04fa6\",\"entryId\":\"48447f10-35d8-44a6-aaeb-86a392564615\",\"seq\":1}"
+ }
+]
+(node:34056) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+$ cleanup killed board pid 47468

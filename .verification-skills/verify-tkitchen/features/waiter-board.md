@@ -49,7 +49,9 @@ Check, without reloading: Alice's board after joining (no owner controls, chat o
 
 Also checked by `npx vitest run modules/board-http/tests/web-e2e.test.ts` (headless Chromium, injected OAuth port).
 
-### 7. Waiter ping reaches the kitchen (`planned`)
+### 7. Waiter ping reaches the kitchen (shipped, slice 2; synced at `bb13570`)
+
+Run: `node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs` (Node, not bash). Give it a private `TMP`/`TEMP` when any other waiter sim runs on the machine: W7 checks that the shared sim temp root `%TEMP%\tkitchen-waiter-sim` is empty, and a concurrent sweep fills it.
 
 - **W1 one ping**: owner posts `@waiter can you look at this?` with an Order slip; `kitchen.db` gets exactly one `event` row with `source='board'`, `threads=["board:<card>"]`, `actor=github:42`, `human=1`, `addressed='direct'`, id `sha256("board-waiter\0<card>\0<entry>")`; the message shows `received` live to both members and after catch-up. Works with `tkitchen serve` not running.
 - **W2 repeated POST**: the same Order slip posted again returns `200` with the first entry; still one Chat entry and one Waiter ping; a missing or malformed `orderSlip` is `400` with nothing written.
@@ -57,7 +59,9 @@ Also checked by `npx vitest run modules/board-http/tests/web-e2e.test.ts` (headl
 - **W4 crash**: kill the board right after posting; restart → the pending letter is delivered; one Waiter ping.
 - **W5 git-only readers**: with board rows in `kitchen.db`, `tkitchen notices` history and `tkitchen export` print exactly what they print without them.
 - **W6 upgrade**: start the board on a slice-1 `board.db`; old chat stays, new pings work.
-- **W7 DST**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` holds INV-005..INV-009 and PRG-002 on real SQLite; the sim temp root is empty afterwards; `DST_SEED=<n> DST_TRACE_OUT=<file>` then `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace <file>` exits 0.
+- **W7 DST**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` holds INV-005..INV-009 and PRG-002 on real SQLite; the sim temp root is empty afterwards; `DST_SEED=<n> DST_TRACE_OUT=<file>` then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace <file>` exits 0.
+- **W5 limit**: the journey's notices history is empty, so its before/after match does not include git Triggers. `node .scratch/waiter-board/evidence/slice-2-probes/p7-git-only-cli.mjs` runs `round` first and compares notices and export byte for byte with one git Trigger present.
+- **Slice-2 review probes**: `bash .scratch/waiter-board/evidence/slice-2-probes/run.sh [p1..p5]` (see `feedback-slice-2.md`).
 
 ### 6. Live GitHub OAuth + Cloudflare Named Tunnel smoke (`HITL`, issue 06)
 

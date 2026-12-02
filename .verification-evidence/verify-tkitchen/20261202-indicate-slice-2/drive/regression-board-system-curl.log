@@ -1,0 +1,12 @@
+cwd=C:/Hackathon/tkitchen
+command=env PATH=/c/Windows/System32:/ucrt64/bin:/usr/bin:/c/Users/920287/bin:/c/Users/920287/.pi/agent/bin:/c/Program\ Files/Microsoft\ SDKs/Azure/CLI2/wbin:/c/Windows/system32:/c/Windows:/c/Windows/System32/Wbem:/c/Windows/System32/WindowsPowerShell/v1.0:/c/Windows/System32/OpenSSH:/c/Program\ Files/Microsoft\ SQL\ Server/170/Tools/Binn:/c/Program\ Files/Microsoft\ SQL\ Server/Client\ SDK/ODBC/170/Tools/Binn:/c/Program\ Files/dotnet:/c/Program\ Files/nodejs:/c/Program\ Files/GitExtensions:/c/Program\ Files/GitHub\ CLI:/c/Program\ Files/GitComet/bin:/c/Program\ Files/Go/bin:/c/TDM-GCC-64/bin:/c/Program\ Files\ \(x86\)/Windows\ Kits/10/Windows\ Performance\ Toolkit:/cmd:/c/Users/920287/.cargo/bin:/c/Users/920287/AppData/Local/Programs/muse:/c/Users/920287/.herdr/packages/standalone/releases/0.9.1-x86_64-pc-windows-msvc:/c/Users/920287/.local/bin:/c/Users/920287/AppData/Local/Programs/oh-my-posh/bin:/c/Users/920287/AppData/Local/agy/bin:/c/Windows/system32/config/systemprofile/AppData/Local/Microsoft/WindowsApps:/c/Users/920287/AppData/Local/Programs/Microsoft\ VS\ Code/bin:/c/Windows/system32/config/systemprofile/.dotnet/tools:/c/Users/920287/AppData/Roaming/npm:/c/Users/920287/AppData/Local/Microsoft/WinGet/Links:/c/Users/920287/AppData/Local/Programs/Lens/resources/cli/bin:/c/Users/920287/.dotnet/tools:/c/Users/920287/AppData/Local/PowerToys/DSCModules:/c/Users/920287/go/bin:/c/Users/920287/AppData/Local/Programs/orca/resources/bin:/c/Users/920287/.dotnet/tools:/c/Users/920287/AppData/Local/Python/bin:/c/Users/920287/AppData/Local/Programs/Cua/cua-driver/bin:/c/Users/920287/.dotnet/tools:/c/Users/920287/AppData/Local/Programs/cua/bin:/c/Users/920287/AppData/Local/Programs/Obsidian:/c/Users/920287/AppData/Local/Programs/Zed/bin:/c/Users/920287/AppData/Local/PowerToys/bin:/c/Users/920287/AppData/Local/Programs/herdr-app:/c/Users/920287/AppData/Local/Programs/herdr-core:/c/Users/920287/AppData/Local/Programs/PowerShell/7:/c/GitRepos/tools VT_STAMP=indicate-s2-system-curl /usr/bin/bash .verification-skills/verify-tkitchen/scripts/journeys/board.sh 
+world: .verification-evidence/verify-tkitchen/indicate-s2-system-curl-board
+PASS board page is built
+PASS board prints its URL
+PASS GET /v1/health answers ok true
+PASS GET / serves the board page
+PASS the page's script asset loads
+PASS after cleanup the port is closed
+summary indicate-s2-system-curl-board: pass=6 fail=0 evidence=.verification-evidence/verify-tkitchen/indicate-s2-system-curl-board
+
+exit=0 duration_ms=4876

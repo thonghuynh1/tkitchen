@@ -33,6 +33,16 @@ Steps 1–4 all pass → `hard_pass`; record seeds, steps and bounds. Any failin
 - The DST drives in-memory doubles and calls hub revocation itself: it does not exercise SQLite or HTTP route wiring (FB-3). Step 5 and the CLI journey (`verify-tkitchen`, `features/waiter-board.md`) cover those layers.
 - At `f0d0db5`, `DST_SEEDS=50` fails its own `serverRestartCatchUp` coverage assertion (FB-3); use 200+ seeds.
 
+## Waiter mailbox (slice 2)
+
+Added at slice 2 indicate (2026-12-02, `bb13570`). Model: `.scratch/waiter-board/model/mailbox.mjs` (INV-005..INV-009, PRG-002; definitions in `.scratch/waiter-board/ledger.md`); mutants: `mailbox-mutants.mjs`. Harm: a duplicate or lost Waiter ping, or a member shown the wrong status.
+
+1. Model: `cli.js .scratch/waiter-board/model/mailbox.mjs` → 753 states, all properties pass; mutants 6/6 killed. Combined ledger model: 43,986 states, 11/11.
+2. Sweep (real SQLite, use a private `TMP`/`TEMP`): `DST_SEEDS=2000 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` → `violations=0`, `gaveUp`, `retryDelivered`, `crashInserted` all > 0; `%TEMP%\tkitchen-waiter-sim` empty afterwards.
+3. Trace conformance, per seed in 1, 7, 11, 42, 1234: `DST_SEED=<n> DST_TRACE_OUT=<dir>/trace-<n>.jsonl npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts`, then `cli.js .scratch/waiter-board/model/mailbox.mjs --trace <dir>/trace-<n>.jsonl` → exit 0.
+
+Limits: a single `DST_SEED=<n>` run without a trace fails the batch-only coverage assertion (`gaveUp=0`); replay a seed with `DST_TRACE_OUT` set. The trace run is one scripted two-try schedule, the same for every seed, read from real SQLite snapshots. The crash faults are handled by the deliverer as ordinary failures (slice-2 FB-5), so they do not yet prove stop-at-boundary crashes; the CLI journey's W4 kills a real process.
+
 ## Coverage record
 
-Synced at `f0d0db5`: `modules/{identities,cards,chat,live,board-http}/lib/**`, `sim/board.sim.ts`, `sim/runner/board-runner.ts`, `sim/doubles/sim-board-stores.ts`, `sim/oracles/board-invariants.ts`. Rerun this skill when any of them changes.
+Synced at `f0d0db5`: `modules/{identities,cards,chat,live,board-http}/lib/**`, `sim/board.sim.ts`, `sim/runner/board-runner.ts`, `sim/doubles/sim-board-stores.ts`, `sim/oracles/board-invariants.ts`. Synced at `bb13570` (slice 2): `modules/waiter/lib/**`, `modules/triggers/lib/adapters/store.ts`, `sim/waiter.sim.ts`, `sim/runner/waiter-runner.ts`, `sim/faults/kitchen-faults.ts`, `sim/faults/crash.ts`. Rerun this skill when any of them changes.

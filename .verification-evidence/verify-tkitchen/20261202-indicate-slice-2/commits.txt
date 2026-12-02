@@ -1,0 +1,14 @@
+bb13570 chore(gate): skip internal work folders and normalize line endings
+1ab1402 test(waiter): journey covers W4 crash/restart, W6 upgrade, W7 DST (issue 11 repair)
+5034489 feat(waiter): live status label on the ping, with Retry (issue 11)
+1efeb53 fix(waiter): restore 15s give-up under lock, sweep at five tries, observed trace (issue 10 repair)
+8c91d04 feat(waiter): give up only when the kitchen lacks the ping, and Retry re-queues it (issue 10)
+c2aec76 feat(waiter): one Order slip saves one Chat entry (issue 09)
+a684128 docs(context): stop banning order where Order slip is the term
+4899c4f fix(waiter): schedule not-yet-due letters on board start
+40ce500 feat(waiter): deliver one Waiter ping from the mailbox (issue 08)
+ed44c00 fix(triggers): tolerate concurrent first opens of kitchen.db
+f73c197 chore(checks): skip scratch and verification folders in every verify tool
+3cb66e3 fix(triggers): allocate event seq inside the insert
+0046c2d feat(kitchen): read board Triggers in kitchen.db (issue 07)
+d055288 update

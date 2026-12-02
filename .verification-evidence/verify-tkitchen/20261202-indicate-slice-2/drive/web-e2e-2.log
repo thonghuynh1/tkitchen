@@ -1,0 +1,20 @@
+cwd=C:/Hackathon/tkitchen
+command=npx vitest run modules/board-http/tests/web-e2e.test.ts --reporter=verbose 
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:42920) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat 1330ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > composer reuses its Order slip after a failed send 631ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > waiter status label updates live and Retry recovers 16334ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > close sharing and delete card update clients live and sign out returns to GitHub login 1113ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > switching cards clears unsent drafts and idle invitee appears immediately for owner removal 1154ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  10:22:03
+   Duration  26.12s (tests 99%)
+
+
+exit=0 duration_ms=28542

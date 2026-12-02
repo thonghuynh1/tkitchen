@@ -1,0 +1,5 @@
+cwd=C:/Hackathon/tkitchen
+command=node .verification-skills/verify-tkitchen/scripts/vt.mjs cleanup .verification-evidence/verify-tkitchen/indicate-s2-system-curl-board 
+cleaned C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-s2-system-curl-board (transcript kept: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-s2-system-curl-board\transcript.log)
+
+exit=0 duration_ms=200

@@ -1,0 +1,4 @@
+cwd=C:/Hackathon/tkitchen
+command=cmp /c/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/drive/initial-tracked-status.log /c/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/drive/final-tracked-status.log 
+
+exit=0 duration_ms=217

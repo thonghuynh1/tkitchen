@@ -1,0 +1,31 @@
++ for n in 1 7 11 42 1234
++ for n in 1 7 11 42 1234
++ for n in 1 7 11 42 1234
++ for n in 1 7 11 42 1234
++ for n in 1 7 11 42 1234
++ TEMP='C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-indicate-slice-2\formal\trace-tmp'
++ TMP='C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\20261202-indicate-slice-2\formal\trace-tmp'
++ DST_SEED=42
++ DST_TRACE_OUT=.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42-replay.jsonl
++ npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:53160) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  10:22:01
+   Duration  680ms (tests 69%, transform 18%, import 12%, worker 1%)
+
++ echo TRACE_REPLAY_EXIT=0
+TRACE_REPLAY_EXIT=0
++ sha256sum .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42.jsonl .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42-replay.jsonl
+a2c7edf4eb445fa44e28f7f7ab4adbdfd6b31710099845dfb448f693d026e856 *.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42.jsonl
+a2c7edf4eb445fa44e28f7f7ab4adbdfd6b31710099845dfb448f693d026e856 *.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42-replay.jsonl
++ cmp .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42.jsonl .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42-replay.jsonl
++ echo CMP_EXIT=0
+CMP_EXIT=0
++ for r in 1 2
++ for r in 1 2

@@ -49,3 +49,46 @@
 - Confirmed: [01 Board and card chat](wayfinder/01-board-and-card-chat.md) — D12–D18 delivered and accepted, except D12's tunnel path (issue 06, unverified).
 - Parked: review judgement calls above, for a later pick.
 - Feedback routed: none outside this slice.
+
+## Slice 2 — Waiter ping reaches the kitchen
+
+### What was built
+- [07 Kitchen reads board Triggers](issues/07-kitchen-reads-board-triggers.md): built
+- [08 Waiter mailbox delivers one ping](issues/08-waiter-mailbox-delivers-one-ping.md): built
+- [09 Order slip: one Chat entry per Send](issues/09-order-slip-one-entry-per-send.md): built
+- [10 Give up after 5 tries, and Retry](issues/10-give-up-check-and-retry.md): built
+- [11 Waiter status label, live](issues/11-waiter-status-label-live.md): built (frame order and stale catch-up fixed as FB-1, FB-2)
+
+### Drift
+- CONTEXT.md narrowed the "_Avoid_: order" ban so `Order slip` (D26) is allowed (`a684128`, made without a lint approval because the guard does not watch CONTEXT.md) → approved by the user, 2026-12-02.
+- D26: a seen Order slip now wins over field validation (FB-3); before, a replay with changed fields got 400.
+- D25: a fault-injected crash now stops the deliverer at the boundary (`ProcessCrash` seam in `modules/platform`, FB-5); `run.ts` stops it on shutdown and its timers are unref'd (FB-4).
+
+### Review
+- Spec/State/Standards findings → FB-1..FB-6, all verified at `38eac95` (FB-6 in `5218e3e`, `Lint-approved-by: Thong`).
+- Fix-diff review: a throwing announce skipped the delivery wake → fixed in `38eac95`.
+- Judgement calls not queued (user accepted the slice; still open to a later call): Retry error shown on whichever card is open; an edit after an ambiguous failed Send is dropped by slip reuse; two boards on one `board.db`; `crypto.randomUUID()` in `card-chat-panel.tsx` (checker scans only `modules/`); duplicated validators and waiter SQL; drain's crash restart skipping one oracle checkpoint; W7's shared sim temp root; no ordering on the wire between `sending` and `not_delivered`.
+
+### Verification and acceptance
+- Report: [Slice 2 verification](verification-slice-2.md)
+- Acceptance brief: S2 slip replay, S3 crash and restart, S5 git-only output unchanged, S6 board.db upgrade — verified; S1 one ping and live label, S4 give-up and Retry — harness pass, Jev inconclusive.
+- Required checks at `38eac95`: `npm run verify` 9/9 (268 unit, 25 sim, build); journey 105/105; probes p1–p5 fail at `bb13570` and pass; p7 pass; mailbox model 753 states, mutants 6/6; trace conformance 5/5; 2,000 waiter seeds 0 violations (crashInserted 489); board DST 300 seeds 0 violations; web-e2e 3/3 runs.
+- Jev: S2 0.88, S3 0.89, S5 0.95, S6 0.99 VERIFIED; S1 INCONCLUSIVE 0.44 (`jev/S1-r3`), S4 INCONCLUSIVE 0.77.
+- Feedback: [Slice 2 feedback](feedback-slice-2.md) — 6 verified, 0 ticketed, 0 residual. Fixed and verified in the same session at the user's request; judge edits listed in the feedback file.
+- Waived or unchecked: S1 and S4 rest on harness proof only; the real home-PC `board.db` upgrade was run on a downgraded fixture; issue 06 still open.
+- User reaction: "accept this slide" (2026-12-02).
+
+### What surprised us
+- The DST's crash faults were swallowed by the deliverer's ordinary catch, so "crash after the kitchen write" was really "failed try"; only a boundary probe showed it.
+- A probe "failure" can be vacuous: p1's reply case crashed on a missing fixture export and never reached its assertion.
+- The lock module's delayed-takeover test failed once under the full gate and passed alone; timing-sensitive.
+
+### What we learned
+- Fault-injected crashes need a type every catch block lets through (`ProcessCrash`), or the sim tests a different program.
+- Callbacks that announce work must not stand between a commit and the wake that finishes it (`try/finally`).
+- Check each failing probe's error, not only its exit code, before calling it proof.
+
+### Map updates
+- Confirmed: [02 Waiter reaches the owner](wayfinder/02-waiter-reaches-the-owner.md) — D19–D30 delivered and accepted.
+- Parked: review judgement calls above, for a later pick.
+- Feedback routed: none outside this slice.

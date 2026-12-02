@@ -1,0 +1,12 @@
+$ node node_modules/vitest/vitest.mjs run --config .scratch/waiter-board/evidence/slice-2-probes/vitest.probes.config.ts .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:49036) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  11:27:42
+   Duration  506ms (tests 39%, transform 36%, import 23%, worker 2%)
+

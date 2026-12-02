@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 2
 parent_tickets: [02-waiter-reaches-the-owner]
 covers_decisions: [D25, D24]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -51,38 +51,61 @@ Label styling and copy beyond the three strings above, component split, test nam
 
 ## Acceptance criteria
 
-- [ ] POST and catch-up carry the status; a plain message carries `null`
+- [x] POST and catch-up carry the status; a plain message carries `null`
   - Run: `npx vitest run modules/board-http/tests/live-chat.test.ts`
   - Test: `planned` → `live-chat.test.ts` → `chat entries carry waiter status`
   - Expected: POST `@waiter …` → `message.waiter = { status: "sending" }`; after delivery, `GET ?after=0` returns it with `{ status: "received" }`; a plain message has `waiter: null`.
   - Fails when: the status is missing or stale on catch-up.
 
-- [ ] Members get `waiter_status` frames for received, not delivered, and Retry — strangers and removed members get none
+- [x] Members get `waiter_status` frames for received, not delivered, and Retry — strangers and removed members get none
   - Run: `npx vitest run modules/board-http/tests/waiter-ping.test.ts`
   - Test: `planned` → `waiter-ping.test.ts` → `waiter_status frames reach current members only`
   - Expected: Alice's stream gets `waiter_status { status: "received" }` after delivery; with the kitchen locked past 5 tries, `{ status: "not_delivered" }`; after Retry, `{ status: "sending" }` then `{ status: "received" }`; Bob (non-member) and a member removed before the change get no frame.
   - Fails when: a frame is missing, out of order, or reaches a non-member.
 
-- [ ] Two browsers see the label change live, and Retry works from the button
+- [x] Two browsers see the label change live, and Retry works from the button
   - Run: `npx vitest run modules/board-http/tests/web-e2e.test.ts`
   - Test: `planned` → `web-e2e.test.ts` → `waiter status label updates live and Retry recovers`
   - Expected: owner posts `@waiter can you look at this?`; both pages show `✓ received` without reload; with the kitchen locked past the give-up, both show `not delivered`; Alice clicks `Retry waiter ping`; after unlock both show `✓ received`; `kitchen.db` has 1 board row.
   - Fails when: a page needs a reload, or Retry makes a second ping.
 
-- [ ] DST: frames match letter state on every seed
+- [x] DST: frames match letter state on every seed
   - Run: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts`
   - Expected: 0 mismatches; with a test-only switch that drops the `failed` frame, the oracle fails within the 300 seeds; the sim temp root is empty afterwards.
   - Fails when: a member's last seen status differs from `board.db`.
 
-- [ ] Verification journey covers W1–W7 (`.verification-skills/verify-tkitchen/features/waiter-board.md` §7)
+- [x] Verification journey covers W1–W7 (`.verification-skills/verify-tkitchen/features/waiter-board.md` §7)
   - Run: `node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs`
   - Expected: the journey gains W-checks for one ping, repeated POST, retry, git-only notices/export, and prints `PASS` for each with `SUMMARY` 0 failures.
   - Fails when: any W-check is missing or fails.
 
-- [ ] The repo gate stays green
+- [x] The repo gate stays green
   - Run: `npm run verify` (LF worktree)
 
 ## Blocked by
 
 - Local: `09-order-slip-one-entry-per-send.md` — the web client must already send `orderSlip` for the browser tests to post. Proof: the web-e2e AC posts through the real composer.
 - Local: `10-give-up-check-and-retry.md` — provides the `failed` state, the retry route, and `onChange` for give-up. Consumer: the label and the Retry button. Proof: the second and third ACs drive a real give-up and a real Retry.
+
+## Implementation evidence
+
+- Implemented at commit `5034489` on `feature/waiter-slice-2`: `ChatEntry.waiter` from the mailbox letter (LEFT JOIN), wire mapping pending to sending, delivered to received, failed to not_delivered, `waiter_status` live frame to current members only (deliverer `onChange` wired in `run.ts`; Retry broadcasts `sending` before the deliverer wake), web status label and Retry button, and the DST D25 oracle with a `drop-failed-frame` guard.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-i11/evidence.md`; journey run `20261202-i11-waiter-board-r2` (96 passed, 0 failed, including W1-W3 and W5).
+- `npm run verify` passed at `5034489` through the worker `run-check` gate.
+
+## Independent QA
+
+- **Fail** at `50344896e622b09f7e40f851898625587a3bbc62`. The real-composer Chromium test, 16 HTTP/SSE tests, 300-seed waiter DST and its D25 negative control all passed. The LF `npm run verify` command and all nine component checks replayed their pinned passing results.
+- The CLI journey reported 96 passes but emitted only W1, W2, W3 and W5. Add W4's pending-letter crash/restart, W6's slice-1 upgrade, and W7's DST/trace checks to the journey. The current restart check inspects already-delivered events; it is not W4.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q11-5034489-independent/evidence.md`.
+
+## Repair round 5
+
+- Independent QA at `5034489` passed the product behavior but failed the journey criterion: only W1, W2, W3 and W5 were reported. Commit `1ab1402` adds W4 (pending-letter crash/restart, delivered exactly once), W6 (slice-1 board.db downgrade then upgrade, old chat readable, new pings work) and W7 (journey runs the 300-seed waiter DST and the seed-11 mailbox trace conformance) to the waiter-board journey, closes the W1 stranger-frame, W3 short-lock and W5 before/after holes, and adds a W1-W7 manifest check.
+- Journey run `20261202-i11-repair-r5b`: 105 passed, 0 failed. `npm run verify` and all nine gate checks passed at `1ab1402`.
+
+## Independent re-review
+
+- **Pass** at `1ab1402eff29974b71fe035085f3a32bfe4ef1c7`. The independent CLI run reported 105 passes, zero failures, and all W1–W7 checks. It delivered the pending ping once after restart, preserved old chat through the upgrade, and passed the 300-seed sweep and mailbox trace conformance.
+- The focused real-composer Chromium test and all 16 HTTP/SSE tests passed fresh. `npm run verify` and the nine component checks replayed their pinned passing results.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q11-1ab1402-rereview/evidence.md`.

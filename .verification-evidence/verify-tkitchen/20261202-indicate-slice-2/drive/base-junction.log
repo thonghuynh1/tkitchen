@@ -1,0 +1,4 @@
+cwd=C:/Hackathon/tkitchen
+command=node -e require\(\"node:fs\"\).symlinkSync\(process.argv\[1\]\,\ process.argv\[2\]\,\ \"junction\"\) C:/Hackathon/tkitchen/node_modules C:\\Users\\920287\\AppData\\Local\\Temp\\tmp.oyttsiq8Qn\\base/node_modules 
+
+exit=0 duration_ms=165

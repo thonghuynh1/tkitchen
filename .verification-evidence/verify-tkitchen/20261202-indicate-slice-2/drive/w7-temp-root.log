@@ -1,0 +1,7 @@
+cwd=C:/Hackathon/tkitchen
+command=ls -la /c/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/drive/w7-tmp/tkitchen-waiter-sim 
+total 0
+drwxr-xr-x 1 BS+920287 4096 0 Dec  2 10:29 .
+drwxr-xr-x 1 BS+920287 4096 0 Dec  2 10:29 ..
+
+exit=0 duration_ms=103

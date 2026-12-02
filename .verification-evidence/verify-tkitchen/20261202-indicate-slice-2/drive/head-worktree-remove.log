@@ -1,0 +1,4 @@
+cwd=C:/Hackathon/tkitchen
+command=git worktree remove --force /tmp/tmp.a9jB8cY8Ge/head 
+
+exit=0 duration_ms=322

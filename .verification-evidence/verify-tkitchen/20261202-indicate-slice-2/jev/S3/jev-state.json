@@ -1,0 +1,23 @@
+{
+  "claim": {
+    "text": "If the board process dies after saving a @waiter entry but before the ping reaches kitchen.db, then on restart the ping reaches kitchen.db exactly once and the message shows received.",
+    "condition": "tkitchen @ bb13570, isolated TKITCHEN_HOME, real CLI board + real SQLite, fake GitHub OAuth",
+    "metric": "Waiter pings after restart",
+    "threshold": "every listed check PASS with the stated counts",
+    "surface": "cli"
+  },
+  "compare": {
+    "draft_verdict": "hard_pass",
+    "method": "Real CLI journey (.verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs) with SQL reads of kitchen.db/board.db, plus vitest route/browser tests",
+    "baseline_summary": "Base de43ae2 has no waiter mailbox: @waiter posts produce no kitchen.db row (feature absent).",
+    "treatment_summary": "Journey waiter-board at bb13570: 105 passed, 0 failed; focused suites 38/38; web-e2e 5/5 runs; npm run verify PASS; waiter DST 2000 seeds 0 violations.",
+    "confound_notes": [
+      "Probe P5: DST 'after-kitchen-write' crash fault is handled as an ordinary failure (attempts increments) rather than stopping execution; the real-process kill in W4 is the crash proof"
+    ]
+  },
+  "excerpts": {
+    "checks": "PASS W4 crash: POST is accepted with a pending letter while the kitchen is locked | actual: {\"status\":\"sending\"}\nPASS W4 crash/restart: the pending letter is delivered exactly once after restart | actual: 1\nPASS W7 DST: 300 seeds, no violations, sim temp root empty | actual: \"waiter DST: seeds=300 delivered=300 violations=0 gaveUp=15 retryDelivered=15 crashInserted=75\"\nPASS W7 DST trace conforms to the mailbox model | actual: {\"traceRun\":0,\"conformance\":0,\"out\":\"Trace conformance PASS: waiter-board-ticket-02-mailbox (10 steps matched model + invariants).\\n\"}\nPASS W manifest: every W1-W7 check is reported by this journey | actual: []",
+    "journey_src": "async function scenarioW4() {\n  log(\"\\n=== Scenario W4: crash with a pending letter, restart delivers it once ===\");\n  const lockDb = new DatabaseSync(KITCHEN_DB);\n  lockDb.exec(\"BEGIN IMMEDIATE\");\n  let entryId = null;\n  try {\n    const post = await call(\"owner\", \"POST\", `/v1/cards/${wCard}/messages`, {\n      text: \"@waiter crash ping\",\n      orderSlip: \"waiter-journey-slip-4\",\n    });\n    entryId = post.json.message.id;\n    check(\n      \"W4 crash: POST is accepted with a pending letter while the kitchen is locked\",\n      post.status === 201 &&\n        post.json.message.waiter?.status === \"sending\" &&\n        sql(\"SELECT status FROM waiter_delivery WHERE entry_id = ?\", entryId)[0]?.status === \"pending\" &&\n        boardEventsFor(wCard, entryId).length === 0,\n      post.json.message.waiter,\n    );\n    await stopBoard();\n    log(\"$ board crashed (killed) with the letter pending\");\n  } finally {\n    lockDb.exec(\"ROLLBACK\");\n    lockDb.close();\n  }\n  await startBoard();\n  const caught = await (async () => {\n    const until = Date.now() + 15_000;\n    while (Date.now() < until) {\n      const list = await call(\"owner\", \"GET\", `/v1/cards/${wCard}/messages?after=0`);\n      if (list.json?.messages?.find((m) => m.id === entryId)?.waiter?.status === \"received\") return list;\n      await sleep(50);\n    }\n    return null;\n  })();\n  check(\n    \"W4 crash/restart: the pending letter is delivered exactly once after restart\",\n    caught !== null &&\n      boardEventsFor(wCard, entryId).length === 1 &&\n      sql(\"SELECT status FROM waiter_delivery WHERE entry_id = ?\", entryId)[0]?.status === \"delivered\",\n    boardEventsFor(wCard, entryId).length,\n  );\n}\n\n\n[147 more lines in file. Use offset=988 to continue.]",
+    "dst": "board-sweep-300.log\ncombined.log\ninspection.log\nmailbox-mutants.log\nmailbox.log\nmodel.log\nreplay-42-normal-1.log\nreplay-42-normal-2.log\nreplay-42.log\ntrace-1.jsonl\ntrace-1.log\ntrace-11.jsonl\ntrace-11.log\ntrace-1234.jsonl\ntrace-1234.log\ntrace-42-replay.jsonl\ntrace-42.jsonl\ntrace-42.log\ntrace-7.jsonl\ntrace-7.log\ntrace-tmp\nwaiter-sweep-2000.log\nwaiter-sweep-progress.log\n"
+  }
+}

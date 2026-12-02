@@ -1,0 +1,66 @@
+$ node node_modules/vitest/vitest.mjs run --config .scratch/waiter-board/evidence/slice-2-probes/vitest.probes.config.ts .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:8132) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts > P1 root: message_created/sending precedes waiter_status/received on the wire
+event: waiter_status
+data: {"cardId":"00000000-0000-4000-8000-000000000001","entryId":"00000000-0000-4000-8000-000000000001","status":"received"}
+
+stdout | .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts > P1 root: message_created/sending precedes waiter_status/received on the wire
+event: message_created
+data: {"message":{"id":"00000000-0000-4000-8000-000000000001","cardId":"00000000-0000-4000-8000-000000000001","seq":1,"parentId":null,"authorId":"github:1","authorLogin":"owner","text":"@waiter hi","mentionsWaiter":true,"createdAt":"2023-11-14T22:13:20.000Z","waiter":{"status":"sending"}}}
+
+stdout | .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts > P1 reply: message_created/sending precedes waiter_status/received on the wire
+event: waiter_status
+data: {"cardId":"00000000-0000-4000-8000-000000000001","entryId":"00000000-0000-4000-8000-000000000002","status":"received"}
+
+stdout | .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts > P1 reply: message_created/sending precedes waiter_status/received on the wire
+event: message_created
+data: {"message":{"id":"00000000-0000-4000-8000-000000000002","cardId":"00000000-0000-4000-8000-000000000001","seq":2,"parentId":"00000000-0000-4000-8000-000000000001","authorId":"github:1","authorLogin":"owner","text":"@waiter hi","mentionsWaiter":true,"createdAt":"2023-11-14T22:13:20.000Z","waiter":{"status":"sending"}}}
+
+ ❯ .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts (2 tests | 2 failed) 171ms
+   × P1 root: message_created/sending precedes waiter_status/received on the wire 115ms
+   × P1 reply: message_created/sending precedes waiter_status/received on the wire 54ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts > P1 root: message_created/sending precedes waiter_status/received on the wire
+ FAIL  .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts > P1 reply: message_created/sending precedes waiter_status/received on the wire
+AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]
+
+- Expected
++ Received
+
+  [
+    [
+-     "message_created",
+-     "sending",
+-   ],
+-   [
+      "waiter_status",
+      "received",
++   ],
++   [
++     "message_created",
++     "sending",
+    ],
+  ]
+
+ ❯ .scratch/waiter-board/evidence/slice-2-probes/p1-sse-order.probe.test.ts:34:22
+     32|       }
+     33|     }
+     34|     expect(observed).toEqual([["message_created", "sending"], ["waiter…
+       |                      ^
+     35|   } finally {
+     36|     await stream.close();
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed (2)
+   Start at  11:17:26
+   Duration  609ms (tests 41%, transform 36%, import 21%, worker 1%)
+

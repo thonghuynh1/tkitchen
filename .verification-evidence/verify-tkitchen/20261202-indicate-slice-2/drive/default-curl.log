@@ -1,0 +1,5 @@
+cwd=C:/Hackathon/tkitchen
+command=curl --version 
+/c/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/drive/record.sh: line 6: /ucrt64/bin/curl: Permission denied
+
+exit=126 duration_ms=327

@@ -1,0 +1,4 @@
+cwd=C:/Hackathon/tkitchen
+command=test -d node_modules 
+
+exit=0 duration_ms=44

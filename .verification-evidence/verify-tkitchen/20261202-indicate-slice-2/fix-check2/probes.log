@@ -1,0 +1,6 @@
+PASS .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/probes/p1-sse-order.log
+PASS .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/probes/p2-slip-replay.log
+PASS .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/probes/p3-stale-get.log
+PASS .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/probes/p4-shutdown.log
+PASS .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/probes/p5-crash-boundary.log
+probes exit=0

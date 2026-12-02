@@ -1,0 +1,16 @@
+cwd=C:/Hackathon/tkitchen
+command=env VT_STAMP=indicate-s2 bash .verification-skills/verify-tkitchen/scripts/journeys/board.sh 
+world: .verification-evidence/verify-tkitchen/indicate-s2-board
+PASS board page is built
+PASS board prints its URL
+.verification-skills/verify-tkitchen/scripts/journeys/board.sh: line 11: /ucrt64/bin/curl: Permission denied
+FAIL GET /v1/health answers ok true :: expected [{"ok":true}] got []
+.verification-skills/verify-tkitchen/scripts/journeys/board.sh: line 12: /ucrt64/bin/curl: Permission denied
+FAIL GET / serves the board page :: expected [1] got [0]
+.verification-skills/verify-tkitchen/scripts/journeys/board.sh: line 15: /ucrt64/bin/curl: Permission denied
+FAIL the page's script asset loads :: expected [200] got []
+.verification-skills/verify-tkitchen/scripts/journeys/board.sh: line 17: /ucrt64/bin/curl: Permission denied
+PASS after cleanup the port is closed
+summary indicate-s2-board: pass=3 fail=3 evidence=.verification-evidence/verify-tkitchen/indicate-s2-board
+
+exit=1 duration_ms=4992

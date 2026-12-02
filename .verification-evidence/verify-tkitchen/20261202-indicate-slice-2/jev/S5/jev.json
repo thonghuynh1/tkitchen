@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-02T09:36:37.339Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "With git Triggers and a Waiter ping in kitchen.db, tkitchen notices history and tkitchen export print exactly what they print without the Waiter ping.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.37,
+      "distribution": {
+        "supports": 0.53,
+        "contradicts": 0.01,
+        "insufficient": 0.03,
+        "confounded": 0.43
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.65
+    },
+    "proof_clarity": {
+      "score": 2.5,
+      "confidence": 0.22
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "evidence_relation confidence 0.37 < 0.8."
+    ],
+    "final_verdict": "INCONCLUSIVE",
+    "rule": "3_low_confidence"
+  },
+  "usage": {
+    "input_tokens": 4157,
+    "output_tokens": 88
+  },
+  "offline": false
+}

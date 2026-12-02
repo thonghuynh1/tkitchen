@@ -1,0 +1,106 @@
+PASS S1 health 200 | actual: "200"
+PASS S1 GET / serves the board page and its script asset loads | actual: {"page":200,"script":"/assets/index-DVHas7Nl.js","asset":200}
+PASS S1 /v1/me unauthenticated -> 401 | actual: 401
+PASS S1 /v1/auth/github -> 302 to github authorize | actual: "https://github.com/login/oauth/authorize?client_id=verify-client&redirect_uri=https%3A%2F%2Fboard.example.test%2Fv1%2Fauth%2Fgithub%2Fcallback&state=c7c88ead9af04ab7a92e836843674b67346de1b533ed48829e002922007e5817"
+PASS S1 redirect_uri derives from --public-url | actual: "https://board.example.test/v1/auth/github/callback"
+PASS S1 state cookie HttpOnly; SameSite=Lax; Secure | actual: "tkitchen_oauth_state=c7c88ead9af04ab7a92e836843674b67346de1b533ed48829e002922007e5817; Path=/; Max-Age=600; HttpOnly; SameSite=Lax; Secure"
+PASS S1 callback -> 302 to saved returnTo | actual: "/after-login"
+PASS S1 session cookie HttpOnly; SameSite=Lax; Secure (https public URL) | actual: "tkitchen_session=662e6335a64f47958ba6c207f419f8cfca65c48a9c524e308b9b409692447cd7; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax; Secure"
+PASS S1 code exchange sends the public callback URL | actual: {"url":"https://github.com/login/oauth/access_token","code":"owner","redirect_uri":"https://board.example.test/v1/auth/github/callback","client_id":"verify-client"}
+PASS S1 owner /v1/me -> github:42, isOwner true | actual: {"ok":true,"authenticated":true,"user":{"id":"github:42","login":"owner","isOwner":true}}
+PASS S1 mismatched state -> 400 and no session row | actual: {"status":400,"sessionsBefore":1,"sessionsAfter":1}
+PASS S1 returnTo=//evil.test is normalized to / | actual: "/"
+PASS S1 stranger bob /v1/me isOwner false | actual: {"ok":true,"authenticated":true,"user":{"id":"github:99","login":"bob","isOwner":false}}
+PASS S1 stranger create card -> 403 | actual: 403
+PASS S1 no card written by stranger | actual: 0
+PASS S1 stranger sees empty board | actual: {"ok":true,"cards":[]}
+PASS S1 users keyed by numeric id | actual: [{"id":"github:42","login":"owner"},{"id":"github:99","login":"bob"}]
+PASS S1 logout -> 200 and /v1/me 401 after | actual: [200,401]
+PASS S2 owner creates Card 1 -> 201 | actual: 201
+PASS S2 empty title -> 400 | actual: 400
+PASS S2 invite url uses public URL | actual: {"ok":true,"token":"851ede5c080d448b99c6146ffe21ebe1f211557dee3b4756ad8e60d7a3589907","url":"https://board.example.test/invite/851ede5c080d448b99c6146ffe21ebe1f211557dee3b4756ad8e60d7a3589907"}
+PASS S2 second invite call returns the same active token | actual: "851ede5c080d448b99c6146ffe21ebe1f211557dee3b4756ad8e60d7a3589907"
+PASS S2 multi-use: alice and charlie redeem T1 (and re-redeem is idempotent) | actual: [200,200,200]
+PASS S2 one membership row per person | actual: "1"
+PASS S2 alice and charlie see Card 1 | actual: [1,1]
+PASS S2 member alice moves Card 1 to doing | actual: {"ok":true,"card":{"id":"44cf574b-109a-4350-bd08-71540f3f2ef9","title":"Card 1","column":"doing","ownerId":"github:42","memberIds":["github:42","github:2","github:3"],"members":[{"id":"github:42","login":"owner"},{"id":"github:2","login":"alice"},{"id":"github:3","login":"charlie"}],"createdAt":"2026-12-02T09:30:15.443Z","updatedAt":"2026-12-02T09:30:15.480Z"}}
+PASS S2 invalid column -> 400 | actual: 400
+PASS S2 stranger move -> 403 | actual: 403
+PASS S2 stranger still sees nothing | actual: "0"
+PASS S2 member cannot invite/remove/close/delete (403 x4) | actual: [403,403,403,403]
+PASS S2 non-owner delete leaves archived_at NULL | actual: [{"archived_at":null}]
+PASS S2 charlie still a member after alice's failed remove | actual: "1"
+PASS S2 removing the owner -> 400 | actual: 400
+PASS S2 owner removes alice -> 200 | actual: {"ok":true,"removedUserId":"github:2"}
+PASS S2 removed alice: move -> 403 | actual: "403"
+PASS S2 removed alice: board empty | actual: "0"
+PASS S2 removed alice replays T1 -> 410 (INV-002) | actual: 410
+PASS S2 charlie stays after alice's removal | actual: "member"
+PASS S2 fresh invite T2 differs from T1 | actual: {"T1":"851ede5c080d448b99c6146ffe21ebe1f211557dee3b4756ad8e60d7a3589907","T2":"133da97b8dee49a98fef07819c0db0c65ecc943253314e21b6df6fd3af2eeaab"}
+PASS S2 alice rejoins with T2 | actual: "200"
+PASS S2 Close sharing removes alice and charlie | actual: {"ok":true,"removedUserIds":["github:3","github:2"]}
+PASS S2 Close sharing revokes T2 -> 410 | actual: "410"
+PASS S2 charlie's board empty after Close sharing | actual: "0"
+PASS S2 only the owner remains a member | actual: [{"user_id":"github:42"}]
+PASS S2 alice rejoins after Close sharing with fresh T3 | actual: "200"
+PASS S2 owner soft-deletes Card 1 -> 200 with archivedAt | actual: {"ok":true,"archivedAt":"2026-12-02T09:30:15.561Z","removedUserIds":["github:2"]}
+PASS S2 card row kept with archived_at set | actual: [{"id":"44cf574b-109a-4350-bd08-71540f3f2ef9","archived_at":"2026-12-02T09:30:15.561Z"}]
+PASS S2 archived card off the owner's board | actual: "absent"
+PASS S2 archived card -> 404 on move/invite/close/remove/delete/chat | actual: [404,404,404,404,404,404]
+PASS S2 archived card's invite T3 -> 410 | actual: "410"
+PASS S2 archive leaves no non-owner member rows (INV-004) | actual: [{"user_id":"github:42"}]
+PASS S2 archive revoked every invite | actual: "0"
+PASS S3 owner opens /v1/stream (text/event-stream 200) | actual: 200
+PASS S3 unauthenticated /v1/stream -> 401 | actual: 401
+PASS S3 owner gets card_created live | actual: ["card_created"]
+PASS S3 alice gets card_moved live | actual: ["card_created","card_created","card_moved"]
+PASS S3 post -> 201, mentionsWaiter true for '@Waiter,' | actual: {"ok":true,"message":{"id":"23907c6f-2915-4c6d-93c9-b30602cd4c97","cardId":"9b4e4e6c-f74f-4a06-9a14-73b0a700a11b","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"hey @Waiter, check this","mentionsWaiter":true,"createdAt":"2026-12-02T09:30:15.692Z","waiter":{"status":"sending"}}}
+PASS S3 alice receives message_created live | actual: 1
+PASS S3 stranger bob receives nothing for Card 2 | actual: []
+PASS S3 reply attaches to parent | actual: {"id":"7380fd23-096b-4532-bb62-121b7cf42972","cardId":"9b4e4e6c-f74f-4a06-9a14-73b0a700a11b","seq":2,"parentId":"23907c6f-2915-4c6d-93c9-b30602cd4c97","authorId":"github:2","authorLogin":"alice","text":"reply","mentionsWaiter":false,"createdAt":"2026-12-02T09:30:15.737Z","waiter":null}
+PASS S3 reply-to-reply flattens onto the top-level parent (D9) | actual: {"id":"3e722646-0f05-48b3-a059-79c822165696","cardId":"9b4e4e6c-f74f-4a06-9a14-73b0a700a11b","seq":3,"parentId":"23907c6f-2915-4c6d-93c9-b30602cd4c97","authorId":"github:42","authorLogin":"owner","text":"reply to reply","mentionsWaiter":false,"createdAt":"2026-12-02T09:30:15.745Z","waiter":null}
+PASS S3 unknown parentId -> 400, nothing written | actual: {"status":400,"countBefore":1}
+PASS S3 empty text -> 400 | actual: 400
+PASS S3 email / inline code / @waiters / fenced code -> mentionsWaiter false | actual: [["alice@waiter.io",false],["see `@waiter` here",false],["@waiters please",false],["```\n@waiter\n```",false]]
+PASS S3 '@waiter: help' -> mentionsWaiter true | actual: {"id":"989edb84-8256-445e-9a91-dac72276bad0","cardId":"9b4e4e6c-f74f-4a06-9a14-73b0a700a11b","seq":8,"parentId":null,"authorId":"github:2","authorLogin":"alice","text":"@waiter: help","mentionsWaiter":true,"createdAt":"2026-12-02T09:30:15.798Z","waiter":{"status":"sending"}}
+PASS S3 @waiter chat posts land as board pings in kitchen.db (slice 2) | actual: 2
+PASS S3 catch-up ?after=<lastSeq> returns exactly the missed messages in seq order | actual: {"lastSeen":8,"seqs":[9,10]}
+PASS S3 seq strictly increasing from 1 with no gaps | actual: [1,2,3,4,5,6,7,8,9,10]
+PASS S3 bob (non-member) catch-up -> 403 | actual: "403"
+PASS S3 bob (non-member) post -> 403 | actual: "403"
+PASS S3 removal -> alice gets card_removed | actual: ["card_removed"]
+PASS S3 removal closes alice's stream at once | actual: {"ended":true,"msAfterResponse":-2,"responseMs":6}
+PASS S3 post-removal message never reaches alice (INV-003) | actual: []
+PASS S3 charlie still receives it | actual: 11
+PASS S3 removed alice catch-up -> 403 | actual: "403"
+PASS S3 removed alice replays invite -> 410 | actual: "410"
+PASS S3 rm response ok | actual: 200
+PASS S3 Close sharing -> charlie gets card_removed and stream ends | actual: {"ended":true,"kinds":["message_created","message_created","card_removed"]}
+PASS S3 archive -> charlie gets card_removed and stream ends | actual: {"ended":true}
+PASS S3 owner stream gets card_removed for the archived card | actual: ["card_created","message_created","card_removed"]
+PASS S3 owner stream stays open after archive | actual: false
+PASS S3 archived chat -> 404 for owner and former member | actual: "404"
+PASS S3 kitchen.db board pings unchanged by plain archive chat | actual: 2
+PASS R messages survive a board restart (same order, same flags) | actual: {"before":11,"after":11}
+PASS R @waiter flag persisted | actual: "true"
+PASS R session survives restart | actual: "200"
+PASS R revoked invite stays dead after restart | actual: "410"
+PASS R kitchen.db board pings survive board restart | actual: 2
+PASS W1 one ping: POST carries sending and exactly one board event with the ping id | actual: {"ok":true,"message":{"id":"915b1b58-e68f-4bf5-9a38-45d767fb298f","cardId":"0d585fcc-7cae-48e8-b484-ff8b60844eb8","seq":1,"parentId":null,"authorId":"github:42","authorLogin":"owner","text":"@waiter can you look at this?","mentionsWaiter":true,"createdAt":"2026-12-02T09:30:16.643Z","waiter":{"status":"sending"}}}
+PASS W1 one ping: members get waiter_status received live, stranger gets none | actual: {"alice":["received"],"bob":[]}
+PASS W1 catch-up carries received and a plain message carries waiter null | actual: [{"status":"received"},null]
+PASS W2 repeated POST returns the first entry, one entry and one ping; missing slip writes nothing | actual: {"repeat":200,"missing":400,"beforeRepeat":2}
+PASS W3 short lock: the ping lands when the kitchen frees, without Retry | actual: ["received"]
+PASS W3 locked ping shows not delivered after the give-up | actual: ["not_delivered"]
+PASS W3 Retry by a member: 202 sending, then received, still one ping | actual: {"retry":202,"frames":["not_delivered","sending","received"]}
+PASS W3 Retry on a delivered ping -> 409 | actual: 409
+PASS W5 git-only readers: notices history and export are identical before and after a board ping | actual: {"noticesBefore":"{\"history\":[]}\n","noticesAfter":"{\"history\":[]}\n","exportEvents":true}
+PASS W4 crash: POST is accepted with a pending letter while the kitchen is locked | actual: {"status":"sending"}
+PASS W4 crash/restart: the pending letter is delivered exactly once after restart | actual: 1
+PASS W6 setup: legacy card chat is written before the downgrade | actual: {"plain":201,"waiter":201}
+PASS W6 upgrade: old chat stays readable on the slice-1 board.db | actual: ["old plain note","@waiter old ping"]
+PASS W6 upgrade: new pings work on the upgraded board.db | actual: {"status":201,"newEvents":1}
+PASS W7 DST: 300 seeds, no violations, sim temp root empty | actual: "waiter DST: seeds=300 delivered=300 violations=0 gaveUp=15 retryDelivered=15 crashInserted=75"
+PASS W7 DST trace conforms to the mailbox model | actual: {"traceRun":0,"conformance":0,"out":"Trace conformance PASS: waiter-board-ticket-02-mailbox (10 steps matched model + invariants).\n"}
+PASS W manifest: every W1-W7 check is reported by this journey | actual: []
+SUMMARY waiter-board: 105 passed, 0 failed (run dir C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-s2-isolated-waiter-board)

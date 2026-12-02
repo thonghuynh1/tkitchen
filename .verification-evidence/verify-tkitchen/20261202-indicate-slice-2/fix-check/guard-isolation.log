@@ -1,0 +1,6 @@
+skip-giveup-check INV-009 not caught in seeds 1–20
+(node:51684) ExperimentalWarning: Transform Types is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:51684) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+drop-failed-frame D25 caught at seed 1
+temp root empty true

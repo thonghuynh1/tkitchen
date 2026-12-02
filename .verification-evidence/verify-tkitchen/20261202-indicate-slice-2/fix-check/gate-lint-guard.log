@@ -1,0 +1,29 @@
+
+> tkitchen@0.1.0 lint:guard
+> node scripts/lint-config-guard.ts
+
+docs/lint-opt-outs.md [opt-out-added] - `ignorePatterns: .verification-evidence` (all files): verification run output and captured evidence, not code.
+  in working tree (uncommitted, so no trailer)
+diff --git a/docs/lint-opt-outs.md b/docs/lint-opt-outs.md
+index bb2f1f8..aaaf1fa 100644
+--- a/docs/lint-opt-outs.md
++++ b/docs/lint-opt-outs.md
+@@ -6,2 +6,4 @@ Every rule that `.oxlintrc.json` turns off or loosens, and why. Adding an entry
+ - `ignorePatterns: .scratch` (all files): planning notes and issues, not code.
++- `ignorePatterns: .verification-evidence` (all files): verification run output and captured evidence, not code.
++- `ignorePatterns: .verification-skills` (all files): verifier skills and their journey scripts, run by hand against the CLI, not shipped.
+ - `scripts/**`: `eslint/complexity`, `typescript/no-unnecessary-type-assertion`, `typescript/no-non-null-assertion`, `typescript/no-unsafe-*` off: developer scripts read untyped JSON and git output and are run by hand, not shipped.
+
+docs/lint-opt-outs.md [opt-out-added] - `ignorePatterns: .verification-skills` (all files): verifier skills and their journey scripts, run by hand against the CLI, not shipped.
+  in working tree (uncommitted, so no trailer)
+diff --git a/docs/lint-opt-outs.md b/docs/lint-opt-outs.md
+index bb2f1f8..aaaf1fa 100644
+--- a/docs/lint-opt-outs.md
++++ b/docs/lint-opt-outs.md
+@@ -6,2 +6,4 @@ Every rule that `.oxlintrc.json` turns off or loosens, and why. Adding an entry
+ - `ignorePatterns: .scratch` (all files): planning notes and issues, not code.
++- `ignorePatterns: .verification-evidence` (all files): verification run output and captured evidence, not code.
++- `ignorePatterns: .verification-skills` (all files): verifier skills and their journey scripts, run by hand against the CLI, not shipped.
+ - `scripts/**`: `eslint/complexity`, `typescript/no-unnecessary-type-assertion`, `typescript/no-non-null-assertion`, `typescript/no-unsafe-*` off: developer scripts read untyped JSON and git output and are run by hand, not shipped.
+
+2 unapproved finding(s). Loosening needs the user's approval: a commit touching the file with the trailer 'Lint-approved-by: <name>'.

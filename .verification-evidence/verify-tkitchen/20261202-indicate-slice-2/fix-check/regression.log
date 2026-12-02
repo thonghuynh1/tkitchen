@@ -1,0 +1,144 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:51904) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:52220) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:15964) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:8496) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36216) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:48204) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:51660) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:18180) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36640) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:41068) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/triggers/tests/board-trigger.test.ts > board triggers in kitchen.db > lists git and board Triggers with meta per source 84ms
+ ✓ modules/export/tests/export-git-only.test.ts > export with a board Trigger in kitchen.db > export skips board Triggers and keeps tkitchen.export/1 67ms
+(node:30840) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/chat/tests/waiter-letter.test.ts > waiter letter in SqliteChatStore > appendEntry writes the letter in the same transaction 86ms
+ ✓ modules/chat/tests/waiter-letter.test.ts > waiter letter in SqliteChatStore > rolls back the message when the letter insert fails 103ms
+(node:23228) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/triggers/tests/sqlite.test.ts > sqlite store > migrates once and dedupes triggers with monotonic seq 51ms
+(node:45196) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/board-http/tests/health.test.ts > board server > answers health with ok true 116ms
+ ✓ modules/board-http/tests/health.test.ts > board server > serves the page at the root 36ms
+ ✓ modules/board-http/tests/health.test.ts > board server > serves built assets with their content type 38ms
+(node:14784) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/waiter/tests/deliverer.test.ts > waiter deliverer > delivers one Waiter ping with the settled fields 76ms
+ ✓ modules/waiter/tests/deliverer.test.ts > waiter deliverer > schedules a not-yet-due letter on wake and delivers it when the timer fires 55ms
+ ✓ modules/board-http/tests/health.test.ts > board server > answers an unknown client route with the page 40ms
+ ✓ modules/board-http/tests/health.test.ts > board server > refuses a missing asset and a path outside the web root 23ms
+ ✓ modules/board-http/tests/health.test.ts > board server > refuses non-GET requests 17ms
+ ✓ modules/triggers/tests/board-trigger.test.ts > board triggers in kitchen.db > two writer processes keep every distinct Trigger with its own seq 576ms
+(node:18364) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/chat/tests/order-slip.test.ts > slip is unique per card and author 64ms
+ ✓ modules/triggers/tests/board-trigger.test.ts > board triggers in kitchen.db > a prompt kitchen store fails a locked write at once while the default waits 34ms
+ ✓ modules/triggers/tests/board-trigger.test.ts > board triggers in kitchen.db > kitchen store is WAL with busy timeout and hasEvent 24ms
+ ✓ modules/board-http/tests/auth.test.ts > board auth > completes OAuth callback, sets Secure cookie for https publicUrl, and distinguishes owner from non-owner 314ms
+ ✓ modules/chat/tests/upgrade.test.ts > slice-1 board.db gains order_slip and waiter_delivery without losing rows 92ms
+ ✓ modules/chat/tests/order-slip.test.ts > returns the original entry before validating changed text or resolving a reply 38ms
+ ✓ modules/chat/tests/order-slip.test.ts > returns the winning entry when the unique index rejects a racing append 42ms
+ ✓ modules/chat/tests/order-slip.test.ts > propagates a unique conflict on the entry id instead of treating it as a repeat 41ms
+ ✓ modules/chat/tests/chat.test.ts > chat domain > flattens reply-to-reply onto parent and parses @waiter outside code spans 13ms
+ ✓ modules/chat/tests/chat.test.ts > chat domain > persists monotonic per-card seq in SqliteChatStore across reopen and enforces membership 69ms
+ ✓ modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > board writes the Waiter ping through real routes 337ms
+ ✓ modules/waiter/tests/deliverer.test.ts > waiter deliverer > retries after a kitchen failure with backoff and then delivers 56ms
+ ✓ modules/waiter/tests/deliverer.test.ts > waiter deliverer > gives up after 5 tries only when the kitchen lacks the ping 142ms
+ ✓ modules/board-http/tests/cards.test.ts > board cards HTTP > owner creates card, multi-use invite admits Alice and Charlie, stranger Bob is denied 370ms
+ ✓ modules/board-http/tests/auth.test.ts > board auth > leaves Secure off when publicUrl is http, and defaults publicUrl to the bind url 47ms
+ ✓ modules/board-http/tests/auth.test.ts > board auth > rejects bad OAuth state without creating a session and sanitizes returnTo 83ms
+ ✓ modules/cli/tests/config-file.test.ts > config file > missing file exits 2 naming the path and writes no db 986ms
+ ✓ modules/waiter/tests/deliverer.test.ts > waiter deliverer > crash after kitchen write then long lock is delivered (INV-009 counterexample) 99ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > same Order slip returns the saved entry without a second row, letter, or frame 430ms
+ ✓ modules/board-http/tests/auth.test.ts > board auth > logout invalidates session and never touches kitchen.db 46ms
+ ✓ modules/board-http/tests/auth.test.ts > board auth > answers 401 with no cookie, 405 on the wrong method, and 503 when sign-in is not configured 51ms
+ ✓ modules/board-http/tests/cards.test.ts > board cards HTTP > removing Alice revokes active invite while keeping Charlie, and fresh invite allows rejoin 100ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > orderSlip is required and validated 133ms
+ ✓ modules/board-http/tests/cards.test.ts > board cards HTTP > close sharing kicks all non-owners and soft-delete archives card while keeping SQLite row 120ms
+ ✓ modules/board-http/tests/cards.test.ts > board cards HTTP > enforces auth, validation, methods, 503 when unconfigured, and never creates kitchen.db 61ms
+(node:45016) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ modules/board-http/tests/cards.test.ts > board cards HTTP > denies column move by a replacement host owner who is not a member of an existing card 70ms
+ ✓ modules/notices/tests/history-git-only.test.ts > history with a board Trigger in kitchen.db > history ignores board Triggers 28ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > chat entries carry waiter status 78ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > session expiry closes the board SSE stream without waiting for the next keepalive 82ms
+ ✓ modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > pending letter with a future retry deadline is delivered on board start without another wake 355ms
+ ✓ modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > pending letter is delivered on board start 86ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > streams live messages over SSE and catches up missed messages after disconnect 100ms
+ ✓ modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > retry re-queues the same letter 121ms
+ ✓ modules/triggers/tests/trigger.test.ts > trigger id > matches the sha256 recipe 6ms
+ ✓ modules/cli/tests/parse-board.test.ts > board --public-url > parses --public-url and rejects invalid URLs 8ms
+ ✓ modules/cli/tests/parse-board.test.ts > board --public-url > leaves publicUrl undefined when the flag is absent 1ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > no words asks for help 4ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > every help spelling asks for help 1ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > an unknown command is refused with the usage 0ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > serve takes no arguments 1ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > board defaults to port 3000 on this machine 1ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > board takes a port and a host 1ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > board refuses a port that is not a number from 0 to 65535 1ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > board refuses a host with no address 0ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > round runs for every repo unless one is named 1ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > round refuses a repo flag with no name and unknown arguments 0ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > export needs --json, shown by the usage alone 0ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > export takes one cursor 0ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > export refuses a second --json 0ms
+ ✓ modules/cli/tests/parse.test.ts > parseCommand > notices reads its flags from anywhere and ignores the rest 0ms
+ ✓ modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > retry rejections leave the letter unchanged 243ms
+ ✓ modules/cli/tests/config-file.test.ts > config file > non-git repo path exits 2 naming repos[0].path and writes no db 756ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > an idle SSE stream closes at the session expiry deadline without any request 1093ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > removal, close-sharing, and archive immediately end SSE streams and prevent post-removal leaks 164ms
+ ✓ modules/board-http/tests/waiter-ping.test.ts > waiter ping through the board > waiter_status frames reach current members only 1157ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > persists messages across restart and writes nothing to kitchen.db 101ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > pushes card_created and card_moved over SSE and enforces auth and validation 80ms
+ ✓ modules/board-http/tests/live-chat.test.ts > board live chat and SSE > allows a replacement host owner without membership to read and post chat while keeping SSE member-only and archived 404 147ms
+ ✓ modules/cli/tests/serve-lock.test.ts > serve lock > second serve refuses while the first runs 3629ms
+ ✓ modules/cli/tests/serve-lock.test.ts > serve lock > round refuses while serve runs and --force is not a bypass 3434ms
+ ✓ modules/cli/tests/serve-lock.test.ts > serve lock > dead pid lock is taken over 2379ms
+ ✓ modules/cli/tests/forge-none.test.ts > forge none > never runs gh: a failing gh still completes the Round 11742ms
+ ✓ modules/cli/tests/pr-base.test.ts > pr bases > teammate branch gets its base from a PR 12534ms
+ ✓ modules/cli/tests/serve-lock.test.ts > serve lock > round runs when no serve holds the lock and releases it 3099ms
+ ✓ modules/cli/tests/reflog-base.test.ts > reflog bases > reflog and reflog-tip branches are behind after base moves 15415ms
+ ✓ modules/cli/tests/walking-skeleton.test.ts > walking skeleton > push to base marks children behind 16032ms
+ ✓ modules/cli/tests/export.test.ts > export > full export 17390ms
+ ✓ modules/cli/tests/pr-base.test.ts > pr bases > retarget is seen without a push 8759ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat 2338ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > composer reuses its Order slip after a failed send 987ms
+ ✓ modules/cli/tests/reflog-base.test.ts > reflog bases > branch created from a foreign remote ref is needs_base 11864ms
+ ✓ modules/cli/tests/walking-skeleton.test.ts > walking skeleton > first round writes no trigger but fills branch_state 11817ms
+ ✓ modules/cli/tests/forge-none.test.ts > forge none > ignores open PRs and keeps the reflog base 19970ms
+ ✓ modules/cli/tests/pr-base.test.ts > pr bases > gh failure changes nothing 10928ms
+ ✓ modules/cli/tests/export.test.ts > export > after cursor streams only newer 18960ms
+ ✓ modules/cli/tests/forge-none.test.ts > forge none > an unknown forge exits 2 naming repos[0].forge 4983ms
+ ✓ modules/cli/tests/reflog-base.test.ts > reflog bases > branch pushed from another clone is needs_base 10787ms
+ ✓ modules/cli/tests/walking-skeleton.test.ts > walking skeleton > rerun with no push adds no rows 15777ms
+ ✓ modules/cli/tests/reflog-base.test.ts > reflog bases > history lists triggers with dispositions 12303ms
+ ✓ modules/cli/tests/export.test.ts > export > missing seq and changed id are resets 14825ms
+ ✓ modules/cli/tests/pr-base.test.ts > pr bases > fork and ambiguous prs 23135ms
+ ✓ modules/cli/tests/export.test.ts > export > empty store 5426ms
+ ✓ modules/cli/tests/walking-skeleton.test.ts > walking skeleton > child merge closes notice 14225ms
+ ✓ modules/cli/tests/export.test.ts > export > bad cursor 4503ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > waiter status label updates live and Retry recovers 41149ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > close sharing and delete card update clients live and sign out returns to GitHub login 1811ms
+ ✓ modules/cli/tests/walking-skeleton.test.ts > walking skeleton > round runs only read commands 9922ms
+ ✓ modules/board-http/tests/web-e2e.test.ts > board web UI E2E > switching cards clears unsent drafts and idle invitee appears immediately for owner removal 1724ms
+ ✓ modules/cli/tests/export.test.ts > export > no per-machine tables exported 20389ms
+
+ Test Files  25 passed (25)
+      Tests  103 passed (103)
+   Start at  11:18:48
+   Duration  82.05s (tests 99%, import 1%)
+

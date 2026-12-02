@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-02T09:36:37.240Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "A member's '@waiter can you look at this?' post on card C1 makes exactly one Trigger with source board and Thread board:C1 in kitchen.db, while tkitchen serve is not running, and members see 'received' live without reloading (strangers get no frame).",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.51,
+      "distribution": {
+        "supports": 0.63,
+        "contradicts": 0.04,
+        "insufficient": 0.22,
+        "confounded": 0.11
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.54
+    },
+    "proof_clarity": {
+      "score": 3.26,
+      "confidence": 0.38
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "evidence_relation confidence 0.51 < 0.8."
+    ],
+    "final_verdict": "INCONCLUSIVE",
+    "rule": "3_low_confidence"
+  },
+  "usage": {
+    "input_tokens": 5068,
+    "output_tokens": 88
+  },
+  "offline": false
+}

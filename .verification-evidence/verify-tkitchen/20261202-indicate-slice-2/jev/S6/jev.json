@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-02T09:36:37.340Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "Starting tkitchen board on a slice-1 board.db keeps the old chat readable and new @waiter pings work.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.99,
+      "distribution": {
+        "supports": 0.99,
+        "contradicts": 0,
+        "insufficient": 0,
+        "confounded": 0.01
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.92
+    },
+    "proof_clarity": {
+      "score": 3.23,
+      "confidence": 0.38
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "Deterministic draft allowed and Jev supports with gates cleared."
+    ],
+    "final_verdict": "VERIFIED",
+    "rule": "6_supports_with_threshold_and_clarity"
+  },
+  "usage": {
+    "input_tokens": 4411,
+    "output_tokens": 88
+  },
+  "offline": false
+}

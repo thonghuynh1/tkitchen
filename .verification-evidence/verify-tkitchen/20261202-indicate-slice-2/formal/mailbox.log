@@ -1,0 +1,15 @@
++ case "$mode" in
++ node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs
+Model: waiter-board-ticket-02-mailbox — PASS (753 states, 1648 transitions, max depth 16, 16.63ms)
+
+Invariants:
+  PASS INV-005: One @waiter chat entry makes at most one Trigger in kitchen.db, across retries and board crashes
+  PASS INV-006: A saved @waiter chat entry always has its mailbox letter (both commit in one board.db transaction)
+  PASS INV-008: One Send (one Order slip) saves at most one chat entry, however many times the browser POSTs it
+  PASS INV-009: A letter shown as not delivered has no Trigger in kitchen.db
+  PASS INV-007: A letter is marked delivered only after kitchen.db holds its Trigger
+
+Progress (a pending item can always still finish):
+  PASS PRG-002: A pending letter always ends delivered or failed (never stuck pending) once the board runs
++ echo EXIT=0
+EXIT=0

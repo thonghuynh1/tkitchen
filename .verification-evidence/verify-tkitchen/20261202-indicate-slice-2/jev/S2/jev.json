@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-02T09:36:37.333Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "When a member's POST reply is lost and they click Send again with the same Order slip, the card shows the message once and kitchen.db holds one Waiter ping.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.88,
+      "distribution": {
+        "supports": 0.91,
+        "contradicts": 0.04,
+        "insufficient": 0.04,
+        "confounded": 0.01
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.81
+    },
+    "proof_clarity": {
+      "score": 3.55,
+      "confidence": 0.62
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "Deterministic draft allowed and Jev supports with gates cleared."
+    ],
+    "final_verdict": "VERIFIED",
+    "rule": "6_supports_with_threshold_and_clarity"
+  },
+  "usage": {
+    "input_tokens": 2838,
+    "output_tokens": 88
+  },
+  "offline": false
+}

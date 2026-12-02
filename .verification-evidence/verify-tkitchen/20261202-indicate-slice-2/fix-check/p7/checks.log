@@ -1,0 +1,6 @@
+PASS before notices has git Triggers: 1
+PASS before export has git Triggers: 1
+PASS exactly one board row for the post: 1
+PASS SQL event snapshot differs only by the board row
+PASS notices stdout byte equality: before 709 B sha256=c1d91d244ee3d05cb1a311ddaec5858793c3ba6665e54b4e74b5acac21da6cee; after 709 B sha256=c1d91d244ee3d05cb1a311ddaec5858793c3ba6665e54b4e74b5acac21da6cee
+PASS export stdout byte equality: before 628 B sha256=85ae5b284ea37ffbc263aab19890a64351389e1c8843fd3f001053143079a1f1; after 628 B sha256=85ae5b284ea37ffbc263aab19890a64351389e1c8843fd3f001053143079a1f1

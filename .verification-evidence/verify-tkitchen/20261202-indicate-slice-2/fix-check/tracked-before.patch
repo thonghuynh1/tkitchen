@@ -1,0 +1,508 @@
+diff --git a/.scratch/waiter-board/issues/07-kitchen-reads-board-triggers.md b/.scratch/waiter-board/issues/07-kitchen-reads-board-triggers.md
+index 729aed4..2f9287a 100644
+--- a/.scratch/waiter-board/issues/07-kitchen-reads-board-triggers.md
++++ b/.scratch/waiter-board/issues/07-kitchen-reads-board-triggers.md
+@@ -94,3 +94,12 @@ Helper names, where the narrowing helper lives, test file names.
+ ## Blocked by
+ 
+ None - can start immediately.
++
++## Comments
++
++- Independent QA on `0046c2d7179139f2c638d5519917d2ed23490ce2`: verdict **fail**. A board insert racing a git round can return normally without persisting the new id. Both choose the same unique sequence and `INSERT OR IGNORE` suppresses the collision. Mixed-source reads, git-only CLI output and cursor, and the recorded nine-check gate passed.
++- Evidence and deterministic two-process reproduction: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q07-independent-0046c2d/evidence.md`.
++
++- Independent re-review on `f73c1977e9f2ce6d485ef3690886f4a259746b62`: verdict **fail**. The previous sequence collision is fixed; both writers now persist their rows when the database is initialized. On simultaneous first startup, one process still fails at WAL setup or schema creation (6/8 attempts, 5/8 on rerun). Git-only CLI output and cursor and all nine recorded checks passed. [Evidence and replay](C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q07-rereview-f73c197/evidence.md).
++
++- Independent QA on ed44c00 (`ed44c00e5c08ff00a85bc67abc9e4620f3574a50`): verdict **pass**. The same cold-start probe failed on 4/8 baseline attempts and passed 16/16 on this revision, with both writers' rows persisted. The sequence-race probe, focused suites, CLI comparisons, and all nine recorded verification checks passed. [Evidence](C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q07-rereview-ed44c00/evidence.md).
+diff --git a/.scratch/waiter-board/issues/08-waiter-mailbox-delivers-one-ping.md b/.scratch/waiter-board/issues/08-waiter-mailbox-delivers-one-ping.md
+index 7e0cd5c..4314ded 100644
+--- a/.scratch/waiter-board/issues/08-waiter-mailbox-delivers-one-ping.md
++++ b/.scratch/waiter-board/issues/08-waiter-mailbox-delivers-one-ping.md
+@@ -125,3 +125,15 @@ File names inside `modules/waiter/lib/`, helper names, the sim scheduler's shape
+ ## Blocked by
+ 
+ - Local: `07-kitchen-reads-board-triggers.md` — provides `BoardTrigger`, `KitchenStore.hasEvent`, WAL on `kitchen.db`, and git-only notices/export. Consumer: `waiterPing()` returns `BoardTrigger`; `Deliverer` uses `KitchenStore` as `KitchenInbox`. Proof: the deliverer test above reads the row back through `KitchenStore.listTriggers({ source: "board" })`.
++
++## QA review (2026-12-02)
++
++- **Verdict: fail** at `40ce500f15315ea5d11f2ba739ddedac76ec6594`. The real board strands a pending letter if it restarts before the letter's persisted `due_at`. After the deadline, the letter is still pending with no ping; a second restart delivers it. The same short Kitchen lock without a restart retries successfully.
++- All nine repository gate checks passed via pinned replays. The focused tests and the model trace check also passed; they do not cover a real restart before a retry is due.
++- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q08-40ce500/evidence.md`.
++
++## QA re-review (2026-12-02)
++
++- **Verdict: pass** at `4899c4f4c310d155cfb4e92a8f90c8182f0759f8`. The same real-board probe reproduced zero pings on the prior commit and exactly one on the repair. The repaired board started before the saved retry deadline and delivered without a second restart, new post, or manual wake.
++- All nine pinned gate checks replayed successfully. Fresh focused tests and mailbox trace conformance passed. The checked-in test covers scheduling but calls `wake()` itself; the evidence probe covers real CLI startup.
++- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q08-rereview-4899c4f/evidence.md`.
+diff --git a/.scratch/waiter-board/issues/09-order-slip-one-entry-per-send.md b/.scratch/waiter-board/issues/09-order-slip-one-entry-per-send.md
+index 64525bf..57d38ec 100644
+--- a/.scratch/waiter-board/issues/09-order-slip-one-entry-per-send.md
++++ b/.scratch/waiter-board/issues/09-order-slip-one-entry-per-send.md
+@@ -99,3 +99,10 @@ Slip generation helper name and placement in `src/`, test names.
+ ## Blocked by
+ 
+ - Local: `08-waiter-mailbox-delivers-one-ping.md` — provides the `waiter_delivery` letter written in `appendEntry` and the `sim/waiter.sim.ts` harness. Consumer: the repeat path must skip `appendEntry` (no letter) and the harness gains `browserResendsPost`. Proof: the first AC counts `waiter_delivery` rows; the DST AC runs in the issue-08 harness.
++
++
++## Independent QA
++
++- Verdict: pass at `c2aec769cb0e41d766fe4be1fbda62cbac2c7f9a`. All seven acceptance criteria verified.
++- The real CLI duplicate probe failed on the parent and passed at the reviewed commit, including after board restart. The focused Chromium, HTTP and SQLite checks, 300 waiter DST seeds, and all nine gate replays passed.
++- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q09-c2aec76/evidence.md`.
+diff --git a/.scratch/waiter-board/issues/10-give-up-check-and-retry.md b/.scratch/waiter-board/issues/10-give-up-check-and-retry.md
+index dca97ca..24fd973 100644
+--- a/.scratch/waiter-board/issues/10-give-up-check-and-retry.md
++++ b/.scratch/waiter-board/issues/10-give-up-check-and-retry.md
+@@ -95,3 +95,15 @@ Helper names, test names.
+ ## Blocked by
+ 
+ - Local: `08-waiter-mailbox-delivers-one-ping.md` — provides `Deliverer`, `WaiterMailbox` (incl. `markFailed` in the contract), `KitchenInbox.hasEvent` wiring, `onWaiterLetter` hook, and the DST harness. Consumer: the give-up branch and `requeue`. Proof: the route AC runs through the real `runBoard`-shaped wiring in `waiter-ping.test.ts`.
++
++## Independent QA
++
++- Verdict: fail at `8c91d0496a52142db232e938454834fddd85e9f9`. A real 21 s Kitchen write lock left the ping pending; it delivered after unlock without Retry. Under a continuous lock the fifth failure took 42.5 s, not about 15 s.
++- The 300-seed sweep uses two tries outside trace mode, and the model trace supplies intermediate Retry states instead of observing them. All nine pinned gate checks replayed successfully. Fresh focused checks passed, and Alice's real Retry after give-up delivered the original ping exactly once. Rejected calls left all three tables unchanged.
++- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/evidence.md`.
++
++## Independent QA re-review
++
++- Verdict: pass at `1efeb53794dba1135ac3a64370d50b5cf5dcadca`. The same real CLI probe observed the fifth failure at 15.126 s instead of 42.538 s. A 21 s lock now leaves the letter failed with no Trigger after unlock. Member Retry delivered the original ping exactly once, and rejections left all three tables unchanged.
++- All 14 focused tests passed. The five-try sweep covered give-up, Retry delivery and crash-after-insert across 300 seeds with zero violations. The observed Retry trace conformed to the model, and all nine pinned gate checks replayed successfully.
++- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-rereview-1efeb53/evidence.md`.
+diff --git a/.scratch/waiter-board/issues/11-waiter-status-label-live.md b/.scratch/waiter-board/issues/11-waiter-status-label-live.md
+index 544010f..84bd986 100644
+--- a/.scratch/waiter-board/issues/11-waiter-status-label-live.md
++++ b/.scratch/waiter-board/issues/11-waiter-status-label-live.md
+@@ -51,38 +51,61 @@ Label styling and copy beyond the three strings above, component split, test nam
+ 
+ ## Acceptance criteria
+ 
+-- [ ] POST and catch-up carry the status; a plain message carries `null`
++- [x] POST and catch-up carry the status; a plain message carries `null`
+   - Run: `npx vitest run modules/board-http/tests/live-chat.test.ts`
+   - Test: `planned` → `live-chat.test.ts` → `chat entries carry waiter status`
+   - Expected: POST `@waiter …` → `message.waiter = { status: "sending" }`; after delivery, `GET ?after=0` returns it with `{ status: "received" }`; a plain message has `waiter: null`.
+   - Fails when: the status is missing or stale on catch-up.
+ 
+-- [ ] Members get `waiter_status` frames for received, not delivered, and Retry — strangers and removed members get none
++- [x] Members get `waiter_status` frames for received, not delivered, and Retry — strangers and removed members get none
+   - Run: `npx vitest run modules/board-http/tests/waiter-ping.test.ts`
+   - Test: `planned` → `waiter-ping.test.ts` → `waiter_status frames reach current members only`
+   - Expected: Alice's stream gets `waiter_status { status: "received" }` after delivery; with the kitchen locked past 5 tries, `{ status: "not_delivered" }`; after Retry, `{ status: "sending" }` then `{ status: "received" }`; Bob (non-member) and a member removed before the change get no frame.
+   - Fails when: a frame is missing, out of order, or reaches a non-member.
+ 
+-- [ ] Two browsers see the label change live, and Retry works from the button
++- [x] Two browsers see the label change live, and Retry works from the button
+   - Run: `npx vitest run modules/board-http/tests/web-e2e.test.ts`
+   - Test: `planned` → `web-e2e.test.ts` → `waiter status label updates live and Retry recovers`
+   - Expected: owner posts `@waiter can you look at this?`; both pages show `✓ received` without reload; with the kitchen locked past the give-up, both show `not delivered`; Alice clicks `Retry waiter ping`; after unlock both show `✓ received`; `kitchen.db` has 1 board row.
+   - Fails when: a page needs a reload, or Retry makes a second ping.
+ 
+-- [ ] DST: frames match letter state on every seed
++- [x] DST: frames match letter state on every seed
+   - Run: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts`
+   - Expected: 0 mismatches; with a test-only switch that drops the `failed` frame, the oracle fails within the 300 seeds; the sim temp root is empty afterwards.
+   - Fails when: a member's last seen status differs from `board.db`.
+ 
+-- [ ] Verification journey covers W1–W7 (`.verification-skills/verify-tkitchen/features/waiter-board.md` §7)
++- [x] Verification journey covers W1–W7 (`.verification-skills/verify-tkitchen/features/waiter-board.md` §7)
+   - Run: `node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs`
+   - Expected: the journey gains W-checks for one ping, repeated POST, retry, git-only notices/export, and prints `PASS` for each with `SUMMARY` 0 failures.
+   - Fails when: any W-check is missing or fails.
+ 
+-- [ ] The repo gate stays green
++- [x] The repo gate stays green
+   - Run: `npm run verify` (LF worktree)
+ 
+ ## Blocked by
+ 
+ - Local: `09-order-slip-one-entry-per-send.md` — the web client must already send `orderSlip` for the browser tests to post. Proof: the web-e2e AC posts through the real composer.
+ - Local: `10-give-up-check-and-retry.md` — provides the `failed` state, the retry route, and `onChange` for give-up. Consumer: the label and the Retry button. Proof: the second and third ACs drive a real give-up and a real Retry.
++
++## Implementation evidence
++
++- Implemented at commit `5034489` on `feature/waiter-slice-2`: `ChatEntry.waiter` from the mailbox letter (LEFT JOIN), wire mapping pending to sending, delivered to received, failed to not_delivered, `waiter_status` live frame to current members only (deliverer `onChange` wired in `run.ts`; Retry broadcasts `sending` before the deliverer wake), web status label and Retry button, and the DST D25 oracle with a `drop-failed-frame` guard.
++- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-i11/evidence.md`; journey run `20261202-i11-waiter-board-r2` (96 passed, 0 failed, including W1-W3 and W5).
++- `npm run verify` passed at `5034489` through the worker `run-check` gate.
++
++## Independent QA
++
++- **Fail** at `50344896e622b09f7e40f851898625587a3bbc62`. The real-composer Chromium test, 16 HTTP/SSE tests, 300-seed waiter DST and its D25 negative control all passed. The LF `npm run verify` command and all nine component checks replayed their pinned passing results.
++- The CLI journey reported 96 passes but emitted only W1, W2, W3 and W5. Add W4's pending-letter crash/restart, W6's slice-1 upgrade, and W7's DST/trace checks to the journey. The current restart check inspects already-delivered events; it is not W4.
++- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q11-5034489-independent/evidence.md`.
++
++## Repair round 5
++
++- Independent QA at `5034489` passed the product behavior but failed the journey criterion: only W1, W2, W3 and W5 were reported. Commit `1ab1402` adds W4 (pending-letter crash/restart, delivered exactly once), W6 (slice-1 board.db downgrade then upgrade, old chat readable, new pings work) and W7 (journey runs the 300-seed waiter DST and the seed-11 mailbox trace conformance) to the waiter-board journey, closes the W1 stranger-frame, W3 short-lock and W5 before/after holes, and adds a W1-W7 manifest check.
++- Journey run `20261202-i11-repair-r5b`: 105 passed, 0 failed. `npm run verify` and all nine gate checks passed at `1ab1402`.
++
++## Independent re-review
++
++- **Pass** at `1ab1402eff29974b71fe035085f3a32bfe4ef1c7`. The independent CLI run reported 105 passes, zero failures, and all W1–W7 checks. It delivered the pending ping once after restart, preserved old chat through the upgrade, and passed the 300-seed sweep and mailbox trace conformance.
++- The focused real-composer Chromium test and all 16 HTTP/SSE tests passed fresh. `npm run verify` and the nine component checks replayed their pinned passing results.
++- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q11-1ab1402-rereview/evidence.md`.
+diff --git a/.verification-skills/verify-tkitchen/features/waiter-board.md b/.verification-skills/verify-tkitchen/features/waiter-board.md
+index 7c0ccbe..b57dfcc 100644
+--- a/.verification-skills/verify-tkitchen/features/waiter-board.md
++++ b/.verification-skills/verify-tkitchen/features/waiter-board.md
+@@ -49,7 +49,9 @@ Check, without reloading: Alice's board after joining (no owner controls, chat o
+ 
+ Also checked by `npx vitest run modules/board-http/tests/web-e2e.test.ts` (headless Chromium, injected OAuth port).
+ 
+-### 7. Waiter ping reaches the kitchen (`planned`)
++### 7. Waiter ping reaches the kitchen (shipped, slice 2; synced at `bb13570`)
++
++Run: `node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs` (Node, not bash). Give it a private `TMP`/`TEMP` when any other waiter sim runs on the machine: W7 checks that the shared sim temp root `%TEMP%\tkitchen-waiter-sim` is empty, and a concurrent sweep fills it.
+ 
+ - **W1 one ping**: owner posts `@waiter can you look at this?` with an Order slip; `kitchen.db` gets exactly one `event` row with `source='board'`, `threads=["board:<card>"]`, `actor=github:42`, `human=1`, `addressed='direct'`, id `sha256("board-waiter\0<card>\0<entry>")`; the message shows `received` live to both members and after catch-up. Works with `tkitchen serve` not running.
+ - **W2 repeated POST**: the same Order slip posted again returns `200` with the first entry; still one Chat entry and one Waiter ping; a missing or malformed `orderSlip` is `400` with nothing written.
+@@ -57,7 +59,9 @@ Also checked by `npx vitest run modules/board-http/tests/web-e2e.test.ts` (headl
+ - **W4 crash**: kill the board right after posting; restart → the pending letter is delivered; one Waiter ping.
+ - **W5 git-only readers**: with board rows in `kitchen.db`, `tkitchen notices` history and `tkitchen export` print exactly what they print without them.
+ - **W6 upgrade**: start the board on a slice-1 `board.db`; old chat stays, new pings work.
+-- **W7 DST**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` holds INV-005..INV-009 and PRG-002 on real SQLite; the sim temp root is empty afterwards; `DST_SEED=<n> DST_TRACE_OUT=<file>` then `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace <file>` exits 0.
++- **W7 DST**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` holds INV-005..INV-009 and PRG-002 on real SQLite; the sim temp root is empty afterwards; `DST_SEED=<n> DST_TRACE_OUT=<file>` then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace <file>` exits 0.
++- **W5 limit**: the journey's notices history is empty, so its before/after match does not include git Triggers. `node .scratch/waiter-board/evidence/slice-2-probes/p7-git-only-cli.mjs` runs `round` first and compares notices and export byte for byte with one git Trigger present.
++- **Slice-2 review probes**: `bash .scratch/waiter-board/evidence/slice-2-probes/run.sh [p1..p5]` (see `feedback-slice-2.md`).
+ 
+ ### 6. Live GitHub OAuth + Cloudflare Named Tunnel smoke (`HITL`, issue 06)
+ 
+diff --git a/.verification-skills/verify-waiter-board-formal/SKILL.md b/.verification-skills/verify-waiter-board-formal/SKILL.md
+index 7548a70..0b0d0e5 100644
+--- a/.verification-skills/verify-waiter-board-formal/SKILL.md
++++ b/.verification-skills/verify-waiter-board-formal/SKILL.md
+@@ -33,6 +33,16 @@ Steps 1–4 all pass → `hard_pass`; record seeds, steps and bounds. Any failin
+ - The DST drives in-memory doubles and calls hub revocation itself: it does not exercise SQLite or HTTP route wiring (FB-3). Step 5 and the CLI journey (`verify-tkitchen`, `features/waiter-board.md`) cover those layers.
+ - At `f0d0db5`, `DST_SEEDS=50` fails its own `serverRestartCatchUp` coverage assertion (FB-3); use 200+ seeds.
+ 
++## Waiter mailbox (slice 2)
++
++Added at slice 2 indicate (2026-12-02, `bb13570`). Model: `.scratch/waiter-board/model/mailbox.mjs` (INV-005..INV-009, PRG-002; definitions in `.scratch/waiter-board/ledger.md`); mutants: `mailbox-mutants.mjs`. Harm: a duplicate or lost Waiter ping, or a member shown the wrong status.
++
++1. Model: `cli.js .scratch/waiter-board/model/mailbox.mjs` → 753 states, all properties pass; mutants 6/6 killed. Combined ledger model: 43,986 states, 11/11.
++2. Sweep (real SQLite, use a private `TMP`/`TEMP`): `DST_SEEDS=2000 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` → `violations=0`, `gaveUp`, `retryDelivered`, `crashInserted` all > 0; `%TEMP%\tkitchen-waiter-sim` empty afterwards.
++3. Trace conformance, per seed in 1, 7, 11, 42, 1234: `DST_SEED=<n> DST_TRACE_OUT=<dir>/trace-<n>.jsonl npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts`, then `cli.js .scratch/waiter-board/model/mailbox.mjs --trace <dir>/trace-<n>.jsonl` → exit 0.
++
++Limits: a single `DST_SEED=<n>` run without a trace fails the batch-only coverage assertion (`gaveUp=0`); replay a seed with `DST_TRACE_OUT` set. The trace run is one scripted two-try schedule, the same for every seed, read from real SQLite snapshots. The crash faults are handled by the deliverer as ordinary failures (slice-2 FB-5), so they do not yet prove stop-at-boundary crashes; the CLI journey's W4 kills a real process.
++
+ ## Coverage record
+ 
+-Synced at `f0d0db5`: `modules/{identities,cards,chat,live,board-http}/lib/**`, `sim/board.sim.ts`, `sim/runner/board-runner.ts`, `sim/doubles/sim-board-stores.ts`, `sim/oracles/board-invariants.ts`. Rerun this skill when any of them changes.
++Synced at `f0d0db5`: `modules/{identities,cards,chat,live,board-http}/lib/**`, `sim/board.sim.ts`, `sim/runner/board-runner.ts`, `sim/doubles/sim-board-stores.ts`, `sim/oracles/board-invariants.ts`. Synced at `bb13570` (slice 2): `modules/waiter/lib/**`, `modules/triggers/lib/adapters/store.ts`, `sim/waiter.sim.ts`, `sim/runner/waiter-runner.ts`, `sim/faults/kitchen-faults.ts`, `sim/faults/crash.ts`. Rerun this skill when any of them changes.
+diff --git a/docs/lint-opt-outs.md b/docs/lint-opt-outs.md
+index bb2f1f8..aaaf1fa 100644
+--- a/docs/lint-opt-outs.md
++++ b/docs/lint-opt-outs.md
+@@ -4,6 +4,8 @@ Every rule that `.oxlintrc.json` turns off or loosens, and why. Adding an entry
+ 
+ - `categories.correctness: off` (all files): rules are picked one by one in `rules`, so a new oxlint release cannot turn on unreviewed rules.
+ - `ignorePatterns: .scratch` (all files): planning notes and issues, not code.
++- `ignorePatterns: .verification-evidence` (all files): verification run output and captured evidence, not code.
++- `ignorePatterns: .verification-skills` (all files): verifier skills and their journey scripts, run by hand against the CLI, not shipped.
+ - `scripts/**`: `eslint/complexity`, `typescript/no-unnecessary-type-assertion`, `typescript/no-non-null-assertion`, `typescript/no-unsafe-*` off: developer scripts read untyped JSON and git output and are run by hand, not shipped.
+ - `**/*.js`, `**/*.mjs`, `**/*.cjs`: `typescript/no-unsafe-*` off: plain JavaScript has no types, so every value would count as `any`.
+ - `**/fixtures/**`, `**/*.d.ts`: `eslint/no-magic-numbers` off: fixture data and declarations are literal by nature.
+diff --git a/modules/board-http/lib/adapters/chat-routes.ts b/modules/board-http/lib/adapters/chat-routes.ts
+index a53548c..06aae20 100644
+--- a/modules/board-http/lib/adapters/chat-routes.ts
++++ b/modules/board-http/lib/adapters/chat-routes.ts
+@@ -160,6 +160,11 @@ async function postChatReply(
+     sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid orderSlip" });
+     return;
+   }
++  const repeated = chat.repeatedEntry(viewer, { cardId, orderSlip });
++  if (repeated !== null) {
++    sendJson(res, STATUS_OK, { ok: true, message: wireChatEntry(repeated) });
++    return;
++  }
+   const text = parsed.body["text"];
+   if (typeof text !== "string") {
+     sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "text is required" });
+@@ -170,7 +175,9 @@ async function postChatReply(
+     sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid parentId" });
+     return;
+   }
+-  const outcome = chat.postEntry(viewer, { cardId, text, replyToId: rawReplyTo ?? null, orderSlip });
++  const outcome = chat.postEntry(viewer, { cardId, text, replyToId: rawReplyTo ?? null, orderSlip }, (entry) => {
++    live?.broadcast(cards.listMemberIds(cardId), "message_created", { message: wireChatEntry(entry) });
++  });
+   if (!outcome.ok) {
+     if (outcome.reason === "forbidden") sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
+     else if (outcome.reason === "not-found") sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
+@@ -179,9 +186,7 @@ async function postChatReply(
+     } else sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid parentId" });
+     return;
+   }
+-  const wire = wireChatEntry(outcome.entry);
+-  if (!outcome.repeated) live?.broadcast(cards.listMemberIds(cardId), "message_created", { message: wire });
+-  sendJson(res, outcome.repeated ? STATUS_OK : STATUS_CREATED, { ok: true, message: wire });
++  sendJson(res, outcome.repeated ? STATUS_OK : STATUS_CREATED, { ok: true, message: wireChatEntry(outcome.entry) });
+ }
+ 
+ export async function routeChat(
+diff --git a/modules/chat/lib/service.ts b/modules/chat/lib/service.ts
+index 7fa60a3..0bb00e1 100644
+--- a/modules/chat/lib/service.ts
++++ b/modules/chat/lib/service.ts
+@@ -66,9 +66,15 @@ export class ChatService {
+     return { ok: true, entries: this.store.listEntriesAfter(input.cardId, input.afterSeq) };
+   }
+ 
++  repeatedEntry(viewer: Viewer, input: { cardId: CardId; orderSlip: string }): ChatEntry | null {
++    if (this.checkAccess(viewer, input.cardId) !== "ok") return null;
++    return this.store.getEntryByOrderSlip(input.cardId, viewer.user.id, input.orderSlip);
++  }
++
+   postEntry(
+     viewer: Viewer,
+     input: { cardId: CardId; text: string; replyToId: string | null; orderSlip: string },
++    onCreated?: (entry: ChatEntry) => void,
+   ): PostChatOutcome {
+     const access = this.checkAccess(viewer, input.cardId);
+     if (access !== "ok") return { ok: false, reason: access };
+@@ -105,6 +111,7 @@ export class ChatService {
+       if (winner === null) throw error;
+       return { ok: true, entry: winner, repeated: true };
+     }
++    onCreated?.(entry);
+     if (entry.mentionsWaiter) this.onWaiterLetter?.();
+     return { ok: true, entry, repeated: false };
+   }
+diff --git a/modules/cli/lib/adapters/run.ts b/modules/cli/lib/adapters/run.ts
+index 1a6ec0b..7a0bc30 100644
+--- a/modules/cli/lib/adapters/run.ts
++++ b/modules/cli/lib/adapters/run.ts
+@@ -3,12 +3,12 @@ import { join } from "node:path";
+ import { FileConfig, ConfigError } from "../../../config/adapters.ts";
+ import { KitchenStore } from "../../../triggers/adapters.ts";
+ import {
++  BackgroundScheduler,
+   InterruptibleScheduler,
+   kitchenHome,
+   machineName,
+   SystemClock,
+   SystemIds,
+-  SystemScheduler,
+ } from "../../../platform/adapters.ts";
+ import { runRounds, serve } from "../../../rounds/index.ts";
+ import { FileLock } from "../../../lock/adapters.ts";
+@@ -165,7 +165,7 @@ function boardChat(
+       hasTrigger: (key) => kitchenStore.hasEvent(key),
+     },
+     clock: new SystemClock(),
+-    scheduler: new SystemScheduler(),
++    scheduler: new BackgroundScheduler(),
+     machine: machineName(),
+     onChange: (letter, status) => {
+       if (status !== "delivered" && status !== "failed") return;
+@@ -245,6 +245,7 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
+   if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
+   deliverer?.wake();
+   await waitForStopSignal();
++  deliverer?.stop();
+   await board.close();
+   chatStore?.close();
+   cardStore?.close();
+diff --git a/modules/platform/adapters.ts b/modules/platform/adapters.ts
+index b82c409..f3466ce 100644
+--- a/modules/platform/adapters.ts
++++ b/modules/platform/adapters.ts
+@@ -1,4 +1,5 @@
+ export {
++  BackgroundScheduler,
+   InterruptibleScheduler,
+   kitchenHome,
+   machineName,
+diff --git a/modules/platform/index.ts b/modules/platform/index.ts
+index 3839372..06eb6b8 100644
+--- a/modules/platform/index.ts
++++ b/modules/platform/index.ts
+@@ -1,2 +1,2 @@
+-export { PortError } from "./lib/contract.ts";
++export { PortError, ProcessCrash } from "./lib/contract.ts";
+ export type { Clock, Ids, Random, Scheduler } from "./lib/contract.ts";
+diff --git a/modules/platform/lib/adapters/env.ts b/modules/platform/lib/adapters/env.ts
+index 5a21aa6..bb0bad9 100644
+--- a/modules/platform/lib/adapters/env.ts
++++ b/modules/platform/lib/adapters/env.ts
+@@ -15,6 +15,13 @@ export class SystemScheduler implements Scheduler {
+     });
+   }
+ }
++export class BackgroundScheduler implements Scheduler {
++  sleep(ms: number): Promise<void> {
++    return new Promise((resolve) => {
++      setTimeout(resolve, ms).unref();
++    });
++  }
++}
+ export class InterruptibleScheduler implements Scheduler {
+   private timer: ReturnType<typeof setTimeout> | null = null;
+   private wake: (() => void) | null = null;
+diff --git a/modules/platform/lib/contract.ts b/modules/platform/lib/contract.ts
+index 749dde2..63992ac 100644
+--- a/modules/platform/lib/contract.ts
++++ b/modules/platform/lib/contract.ts
+@@ -10,6 +10,13 @@ export interface Random {
+ export interface Ids {
+   next(): string;
+ }
++// Thrown only by fault injection, where the real process would die: catch blocks must let it end the run.
++export class ProcessCrash extends Error {
++  constructor(message: string) {
++    super(message);
++    this.name = "ProcessCrash";
++  }
++}
+ export class PortError extends Error {
+   readonly kind: "timeout" | "failed";
+   constructor(kind: "timeout" | "failed", message: string) {
+diff --git a/modules/waiter/lib/deliverer.ts b/modules/waiter/lib/deliverer.ts
+index 0330f81..4c2cab7 100644
+--- a/modules/waiter/lib/deliverer.ts
++++ b/modules/waiter/lib/deliverer.ts
+@@ -1,3 +1,4 @@
++import { ProcessCrash } from "../../platform/index.ts";
+ import type { Clock, Scheduler } from "../../platform/index.ts";
+ import type { KitchenInbox, LetterStatus, WaiterLetter, WaiterMailbox } from "./contract.ts";
+ import { waiterPing, waiterPingId } from "./ping.ts";
+@@ -37,6 +38,7 @@ export class Deliverer {
+   private running = false;
+   private again = false;
+   private armedForMs: number | null = null;
++  private stopped = false;
+ 
+   constructor(deps: DelivererDeps) {
+     this.mailbox = deps.mailbox;
+@@ -50,6 +52,7 @@ export class Deliverer {
+   }
+ 
+   wake(): void {
++    if (this.stopped) return;
+     if (this.running) {
+       this.again = true;
+       return;
+@@ -61,11 +64,19 @@ export class Deliverer {
+         this.runDue();
+       } while (this.again);
+       this.scheduleNext();
++    } catch (error) {
++      if (!(error instanceof ProcessCrash)) throw error;
++      this.stop();
+     } finally {
+       this.running = false;
+     }
+   }
+ 
++  stop(): void {
++    this.stopped = true;
++    this.armedForMs = null;
++  }
++
+   private scheduleNext(): void {
+     let next: Date | null;
+     try {
+@@ -95,7 +106,8 @@ export class Deliverer {
+         const deliveredAt = this.clock.now();
+         this.mailbox.markDelivered(letter.entryId, deliveredAt);
+         this.onChange?.({ ...letter, status: "delivered" }, "delivered");
+-      } catch {
++      } catch (error) {
++        if (error instanceof ProcessCrash) throw error;
+         const attempts = letter.attempts + 1;
+         const index = Math.min(attempts - 1, this.backoffMs.length - 1);
+         const delay = this.backoffMs[index] ?? 0;
+diff --git a/sim/faults/crash.ts b/sim/faults/crash.ts
+index 364a2ba..a1735c8 100644
+--- a/sim/faults/crash.ts
++++ b/sim/faults/crash.ts
+@@ -2,10 +2,11 @@ import type { Config } from "../../modules/config/index.ts";
+ import type { Forge } from "../../modules/forge/index.ts";
+ import type { GitRepo } from "../../modules/git/index.ts";
+ import type { Lock } from "../../modules/lock/index.ts";
++import { ProcessCrash } from "../../modules/platform/index.ts";
+ import type { Scheduler } from "../../modules/platform/index.ts";
+ import type { BoardTrigger, GitTrigger, Store, Trigger } from "../../modules/triggers/index.ts";
+ 
+-export class CrashError extends Error {
++export class CrashError extends ProcessCrash {
+   constructor(message: string) {
+     super(message);
+     this.name = "CrashError";
+diff --git a/sim/runner/waiter-runner.ts b/sim/runner/waiter-runner.ts
+index 90389bb..7614034 100644
+--- a/sim/runner/waiter-runner.ts
++++ b/sim/runner/waiter-runner.ts
+@@ -295,26 +295,26 @@ class WaiterWorld {
+ 
+   postWaiter(): void {
+     if (this.chat === null) throw new Error("chat not open");
+-    const outcome = this.chat.postEntry(OWNER, {
+-      cardId: requireCardId(CARD_RAW),
+-      text: "@waiter sim ping",
+-      replyToId: null,
+-      orderSlip: ORDER_SLIP,
+-    });
+-    if (outcome.ok) {
+-      this.entryId ??= outcome.entry.id;
+-      if (!outcome.repeated) {
+-        const fresh = this.chatStore?.getEntry(outcome.entry.cardId, outcome.entry.id) ?? outcome.entry;
+-        this.liveHub.broadcast(this.cardStore?.listMemberIds(outcome.entry.cardId) ?? [], "message_created", {
++    const outcome = this.chat.postEntry(
++      OWNER,
++      {
++        cardId: requireCardId(CARD_RAW),
++        text: "@waiter sim ping",
++        replyToId: null,
++        orderSlip: ORDER_SLIP,
++      },
++      (entry) => {
++        this.liveHub.broadcast(this.cardStore?.listMemberIds(entry.cardId) ?? [], "message_created", {
+           message: {
+-            id: fresh.id,
+-            cardId: fresh.cardId,
+-            seq: fresh.seq,
+-            waiter: fresh.waiter === null ? null : { status: waiterWireStatus(fresh.waiter.status) },
++            id: entry.id,
++            cardId: entry.cardId,
++            seq: entry.seq,
++            waiter: entry.waiter === null ? null : { status: waiterWireStatus(entry.waiter.status) },
+           },
+         });
+-      }
+-    }
++      },
++    );
++    if (outcome.ok) this.entryId ??= outcome.entry.id;
+   }
+ 
+   browserResendsPost(): void {
+@@ -441,6 +441,10 @@ class WaiterWorld {
+   async drain(): Promise<void> {
+     this.setLocked(false);
+     for (let i = 0; i < 40; i += 1) {
++      if (this.crashPending) {
++        this.clearCrashPending();
++        this.crashRestart(true);
++      }
+       if (this.letterRow()?.status === "failed") this.memberRetry();
+       await this.pump(10);
+       if (this.letterRow()?.status === "delivered") return;
+diff --git a/src/lib/board-state.ts b/src/lib/board-state.ts
+index d2fa804..f99f42f 100644
+--- a/src/lib/board-state.ts
++++ b/src/lib/board-state.ts
+@@ -112,7 +112,11 @@ export function closeCardSharingInList(cards: readonly WebCard[], cardId: WebCar
+ export function mergeChatEntries(existing: readonly WebChatEntry[], incoming: readonly WebChatEntry[]): WebChatEntry[] {
+   const byId = new Map<string, WebChatEntry>();
+   for (const entry of existing) byId.set(entry.id, entry);
+-  for (const entry of incoming) byId.set(entry.id, entry);
++  for (const entry of incoming) {
++    const known = byId.get(entry.id);
++    const keepReceived = known?.waiter?.status === "received" && entry.waiter?.status !== "received";
++    byId.set(entry.id, keepReceived ? { ...entry, waiter: known.waiter } : entry);
++  }
+   return [...byId.values()].sort((left, right) => left.seq - right.seq);
+ }
+ 

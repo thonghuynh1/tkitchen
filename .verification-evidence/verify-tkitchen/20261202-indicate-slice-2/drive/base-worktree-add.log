@@ -1,0 +1,6 @@
+cwd=C:/Hackathon/tkitchen
+command=git -c core.autocrlf=false worktree add --detach /tmp/tmp.oyttsiq8Qn/base de43ae2 
+Preparing worktree (detached HEAD de43ae2)
+HEAD is now at de43ae2 update
+
+exit=0 duration_ms=857

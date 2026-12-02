@@ -1,0 +1,5 @@
+cwd=C:/Hackathon/tkitchen
+command=node .verification-skills/verify-tkitchen/scripts/vt.mjs cleanup .verification-evidence/verify-tkitchen/indicate-s2-export 
+cleaned C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-s2-export (transcript kept: C:\Hackathon\tkitchen\.verification-evidence\verify-tkitchen\indicate-s2-export\transcript.log)
+
+exit=0 duration_ms=126

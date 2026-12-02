@@ -1,0 +1,23 @@
+cwd=C:/Hackathon/tkitchen
+command=env VT_STAMP=indicate-s2 bash .verification-skills/verify-tkitchen/scripts/journeys/round-and-notices.sh 
+world: .verification-evidence/verify-tkitchen/indicate-s2-round-notices
+PASS baseline round exits 0
+PASS baseline: B and D behind 1 (explicit), nothing for A/F
+PASS baseline writes no Trigger
+PASS round after push exits 0
+PASS round leaves origin refs unchanged
+PASS push to C: B and D behind 2
+PASS one Base moved Trigger with threads B,D
+PASS notice lastEventId is that Trigger
+PASS two Dispositions
+PASS quiet rerun adds no rows
+PASS B catches up: notice closed
+PASS B branch_state up_to_date
+PASS human notices line
+PASS rounds[].lastError null
+PASS --help lists commands
+PASS bad config path exits 2
+PASS bad config names repos[0].path
+summary indicate-s2-round-notices: pass=17 fail=0 evidence=.verification-evidence/verify-tkitchen/indicate-s2-round-notices
+
+exit=0 duration_ms=17816

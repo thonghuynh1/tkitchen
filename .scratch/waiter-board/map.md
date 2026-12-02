@@ -38,7 +38,7 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 
 - [Slice 1 — Board and card chat](wayfinder/01-board-and-card-chat.md#slice-1--board-and-card-chat): Delivered and accepted 2026-12-01 at `4a9c21c` ([journal](journal.md#slice-1--board-and-card-chat), [report](verification-slice-1.md)). D12–D18 confirmed in delivered behavior, except D12's tunnel path: issue 06 (real GitHub + Cloudflare tunnel) is still open and unverified.
 
-- [Slice 2 — Waiter ping reaches the kitchen](wayfinder/02-waiter-reaches-the-owner.md#slice-2--waiter-ping-reaches-the-kitchen): Planned 2026-12-02 at `de43ae2`; issues 07–11; implementation and /indicate pending.
+- [Slice 2 — Waiter ping reaches the kitchen](wayfinder/02-waiter-reaches-the-owner.md#slice-2--waiter-ping-reaches-the-kitchen): Delivered and accepted 2026-12-02 at `38eac95` ([journal](journal.md#slice-2--waiter-ping-reaches-the-kitchen), [report](verification-slice-2.md)). D19–D30 confirmed in delivered behavior; S1 and S4 rest on harness proof (Jev inconclusive).
 
 ## Not yet specified
 

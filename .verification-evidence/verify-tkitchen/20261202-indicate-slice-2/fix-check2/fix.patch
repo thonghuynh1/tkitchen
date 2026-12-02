@@ -1,0 +1,311 @@
+diff --git a/modules/board-http/lib/adapters/chat-routes.ts b/modules/board-http/lib/adapters/chat-routes.ts
+index a53548c..06aae20 100644
+--- a/modules/board-http/lib/adapters/chat-routes.ts
++++ b/modules/board-http/lib/adapters/chat-routes.ts
+@@ -160,6 +160,11 @@ async function postChatReply(
+     sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid orderSlip" });
+     return;
+   }
++  const repeated = chat.repeatedEntry(viewer, { cardId, orderSlip });
++  if (repeated !== null) {
++    sendJson(res, STATUS_OK, { ok: true, message: wireChatEntry(repeated) });
++    return;
++  }
+   const text = parsed.body["text"];
+   if (typeof text !== "string") {
+     sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "text is required" });
+@@ -170,7 +175,9 @@ async function postChatReply(
+     sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid parentId" });
+     return;
+   }
+-  const outcome = chat.postEntry(viewer, { cardId, text, replyToId: rawReplyTo ?? null, orderSlip });
++  const outcome = chat.postEntry(viewer, { cardId, text, replyToId: rawReplyTo ?? null, orderSlip }, (entry) => {
++    live?.broadcast(cards.listMemberIds(cardId), "message_created", { message: wireChatEntry(entry) });
++  });
+   if (!outcome.ok) {
+     if (outcome.reason === "forbidden") sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
+     else if (outcome.reason === "not-found") sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
+@@ -179,9 +186,7 @@ async function postChatReply(
+     } else sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid parentId" });
+     return;
+   }
+-  const wire = wireChatEntry(outcome.entry);
+-  if (!outcome.repeated) live?.broadcast(cards.listMemberIds(cardId), "message_created", { message: wire });
+-  sendJson(res, outcome.repeated ? STATUS_OK : STATUS_CREATED, { ok: true, message: wire });
++  sendJson(res, outcome.repeated ? STATUS_OK : STATUS_CREATED, { ok: true, message: wireChatEntry(outcome.entry) });
+ }
+ 
+ export async function routeChat(
+diff --git a/modules/chat/lib/service.ts b/modules/chat/lib/service.ts
+index 7fa60a3..0bb00e1 100644
+--- a/modules/chat/lib/service.ts
++++ b/modules/chat/lib/service.ts
+@@ -66,9 +66,15 @@ export class ChatService {
+     return { ok: true, entries: this.store.listEntriesAfter(input.cardId, input.afterSeq) };
+   }
+ 
++  repeatedEntry(viewer: Viewer, input: { cardId: CardId; orderSlip: string }): ChatEntry | null {
++    if (this.checkAccess(viewer, input.cardId) !== "ok") return null;
++    return this.store.getEntryByOrderSlip(input.cardId, viewer.user.id, input.orderSlip);
++  }
++
+   postEntry(
+     viewer: Viewer,
+     input: { cardId: CardId; text: string; replyToId: string | null; orderSlip: string },
++    onCreated?: (entry: ChatEntry) => void,
+   ): PostChatOutcome {
+     const access = this.checkAccess(viewer, input.cardId);
+     if (access !== "ok") return { ok: false, reason: access };
+@@ -105,6 +111,7 @@ export class ChatService {
+       if (winner === null) throw error;
+       return { ok: true, entry: winner, repeated: true };
+     }
++    onCreated?.(entry);
+     if (entry.mentionsWaiter) this.onWaiterLetter?.();
+     return { ok: true, entry, repeated: false };
+   }
+diff --git a/modules/cli/lib/adapters/run.ts b/modules/cli/lib/adapters/run.ts
+index 1a6ec0b..7a0bc30 100644
+--- a/modules/cli/lib/adapters/run.ts
++++ b/modules/cli/lib/adapters/run.ts
+@@ -3,12 +3,12 @@ import { join } from "node:path";
+ import { FileConfig, ConfigError } from "../../../config/adapters.ts";
+ import { KitchenStore } from "../../../triggers/adapters.ts";
+ import {
++  BackgroundScheduler,
+   InterruptibleScheduler,
+   kitchenHome,
+   machineName,
+   SystemClock,
+   SystemIds,
+-  SystemScheduler,
+ } from "../../../platform/adapters.ts";
+ import { runRounds, serve } from "../../../rounds/index.ts";
+ import { FileLock } from "../../../lock/adapters.ts";
+@@ -165,7 +165,7 @@ function boardChat(
+       hasTrigger: (key) => kitchenStore.hasEvent(key),
+     },
+     clock: new SystemClock(),
+-    scheduler: new SystemScheduler(),
++    scheduler: new BackgroundScheduler(),
+     machine: machineName(),
+     onChange: (letter, status) => {
+       if (status !== "delivered" && status !== "failed") return;
+@@ -245,6 +245,7 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
+   if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
+   deliverer?.wake();
+   await waitForStopSignal();
++  deliverer?.stop();
+   await board.close();
+   chatStore?.close();
+   cardStore?.close();
+diff --git a/modules/platform/adapters.ts b/modules/platform/adapters.ts
+index b82c409..f3466ce 100644
+--- a/modules/platform/adapters.ts
++++ b/modules/platform/adapters.ts
+@@ -1,4 +1,5 @@
+ export {
++  BackgroundScheduler,
+   InterruptibleScheduler,
+   kitchenHome,
+   machineName,
+diff --git a/modules/platform/index.ts b/modules/platform/index.ts
+index 3839372..06eb6b8 100644
+--- a/modules/platform/index.ts
++++ b/modules/platform/index.ts
+@@ -1,2 +1,2 @@
+-export { PortError } from "./lib/contract.ts";
++export { PortError, ProcessCrash } from "./lib/contract.ts";
+ export type { Clock, Ids, Random, Scheduler } from "./lib/contract.ts";
+diff --git a/modules/platform/lib/adapters/env.ts b/modules/platform/lib/adapters/env.ts
+index 5a21aa6..bb0bad9 100644
+--- a/modules/platform/lib/adapters/env.ts
++++ b/modules/platform/lib/adapters/env.ts
+@@ -15,6 +15,13 @@ export class SystemScheduler implements Scheduler {
+     });
+   }
+ }
++export class BackgroundScheduler implements Scheduler {
++  sleep(ms: number): Promise<void> {
++    return new Promise((resolve) => {
++      setTimeout(resolve, ms).unref();
++    });
++  }
++}
+ export class InterruptibleScheduler implements Scheduler {
+   private timer: ReturnType<typeof setTimeout> | null = null;
+   private wake: (() => void) | null = null;
+diff --git a/modules/platform/lib/contract.ts b/modules/platform/lib/contract.ts
+index 749dde2..c811ffc 100644
+--- a/modules/platform/lib/contract.ts
++++ b/modules/platform/lib/contract.ts
+@@ -10,6 +10,12 @@ export interface Random {
+ export interface Ids {
+   next(): string;
+ }
++export class ProcessCrash extends Error {
++  constructor(reason: string) {
++    super(reason);
++    this.name = "ProcessCrash";
++  }
++}
+ export class PortError extends Error {
+   readonly kind: "timeout" | "failed";
+   constructor(kind: "timeout" | "failed", message: string) {
+diff --git a/modules/waiter/lib/deliverer.ts b/modules/waiter/lib/deliverer.ts
+index 0330f81..4c2cab7 100644
+--- a/modules/waiter/lib/deliverer.ts
++++ b/modules/waiter/lib/deliverer.ts
+@@ -1,3 +1,4 @@
++import { ProcessCrash } from "../../platform/index.ts";
+ import type { Clock, Scheduler } from "../../platform/index.ts";
+ import type { KitchenInbox, LetterStatus, WaiterLetter, WaiterMailbox } from "./contract.ts";
+ import { waiterPing, waiterPingId } from "./ping.ts";
+@@ -37,6 +38,7 @@ export class Deliverer {
+   private running = false;
+   private again = false;
+   private armedForMs: number | null = null;
++  private stopped = false;
+ 
+   constructor(deps: DelivererDeps) {
+     this.mailbox = deps.mailbox;
+@@ -50,6 +52,7 @@ export class Deliverer {
+   }
+ 
+   wake(): void {
++    if (this.stopped) return;
+     if (this.running) {
+       this.again = true;
+       return;
+@@ -61,11 +64,19 @@ export class Deliverer {
+         this.runDue();
+       } while (this.again);
+       this.scheduleNext();
++    } catch (error) {
++      if (!(error instanceof ProcessCrash)) throw error;
++      this.stop();
+     } finally {
+       this.running = false;
+     }
+   }
+ 
++  stop(): void {
++    this.stopped = true;
++    this.armedForMs = null;
++  }
++
+   private scheduleNext(): void {
+     let next: Date | null;
+     try {
+@@ -95,7 +106,8 @@ export class Deliverer {
+         const deliveredAt = this.clock.now();
+         this.mailbox.markDelivered(letter.entryId, deliveredAt);
+         this.onChange?.({ ...letter, status: "delivered" }, "delivered");
+-      } catch {
++      } catch (error) {
++        if (error instanceof ProcessCrash) throw error;
+         const attempts = letter.attempts + 1;
+         const index = Math.min(attempts - 1, this.backoffMs.length - 1);
+         const delay = this.backoffMs[index] ?? 0;
+diff --git a/sim/faults/crash.ts b/sim/faults/crash.ts
+index 364a2ba..a1735c8 100644
+--- a/sim/faults/crash.ts
++++ b/sim/faults/crash.ts
+@@ -2,10 +2,11 @@ import type { Config } from "../../modules/config/index.ts";
+ import type { Forge } from "../../modules/forge/index.ts";
+ import type { GitRepo } from "../../modules/git/index.ts";
+ import type { Lock } from "../../modules/lock/index.ts";
++import { ProcessCrash } from "../../modules/platform/index.ts";
+ import type { Scheduler } from "../../modules/platform/index.ts";
+ import type { BoardTrigger, GitTrigger, Store, Trigger } from "../../modules/triggers/index.ts";
+ 
+-export class CrashError extends Error {
++export class CrashError extends ProcessCrash {
+   constructor(message: string) {
+     super(message);
+     this.name = "CrashError";
+diff --git a/sim/runner/waiter-runner.ts b/sim/runner/waiter-runner.ts
+index 90389bb..e72583a 100644
+--- a/sim/runner/waiter-runner.ts
++++ b/sim/runner/waiter-runner.ts
+@@ -295,26 +295,26 @@ class WaiterWorld {
+ 
+   postWaiter(): void {
+     if (this.chat === null) throw new Error("chat not open");
+-    const outcome = this.chat.postEntry(OWNER, {
+-      cardId: requireCardId(CARD_RAW),
+-      text: "@waiter sim ping",
+-      replyToId: null,
+-      orderSlip: ORDER_SLIP,
+-    });
+-    if (outcome.ok) {
+-      this.entryId ??= outcome.entry.id;
+-      if (!outcome.repeated) {
+-        const fresh = this.chatStore?.getEntry(outcome.entry.cardId, outcome.entry.id) ?? outcome.entry;
+-        this.liveHub.broadcast(this.cardStore?.listMemberIds(outcome.entry.cardId) ?? [], "message_created", {
++    const outcome = this.chat.postEntry(
++      OWNER,
++      {
++        cardId: requireCardId(CARD_RAW),
++        text: "@waiter sim ping",
++        replyToId: null,
++        orderSlip: ORDER_SLIP,
++      },
++      (entry) => {
++        this.liveHub.broadcast(this.cardStore?.listMemberIds(entry.cardId) ?? [], "message_created", {
+           message: {
+-            id: fresh.id,
+-            cardId: fresh.cardId,
+-            seq: fresh.seq,
+-            waiter: fresh.waiter === null ? null : { status: waiterWireStatus(fresh.waiter.status) },
++            id: entry.id,
++            cardId: entry.cardId,
++            seq: entry.seq,
++            waiter: entry.waiter === null ? null : { status: waiterWireStatus(entry.waiter.status) },
+           },
+         });
+-      }
+-    }
++      },
++    );
++    if (outcome.ok) this.entryId ??= outcome.entry.id;
+   }
+ 
+   browserResendsPost(): void {
+@@ -441,6 +441,10 @@ class WaiterWorld {
+   async drain(): Promise<void> {
+     this.setLocked(false);
+     for (let i = 0; i < 40; i += 1) {
++      if (this.crashPending) {
++        this.clearCrashPending();
++        this.crashRestart(true);
++      }
+       if (this.letterRow()?.status === "failed") this.memberRetry();
+       await this.pump(10);
+       if (this.letterRow()?.status === "delivered") return;
+@@ -602,7 +606,7 @@ export async function runBrokenWaiterSeed(seed: number, broken: WaiterBrokenGuar
+       check("memberPostsWaiter");
+       if (world.crashPending) {
+         world.clearCrashPending();
+-        world.crashRestart(true);
++        world.crashRestart(false);
+         check("boardCrashes/boardStarts");
+       }
+       world.setLocked(true);
+diff --git a/src/lib/board-state.ts b/src/lib/board-state.ts
+index d2fa804..f99f42f 100644
+--- a/src/lib/board-state.ts
++++ b/src/lib/board-state.ts
+@@ -112,7 +112,11 @@ export function closeCardSharingInList(cards: readonly WebCard[], cardId: WebCar
+ export function mergeChatEntries(existing: readonly WebChatEntry[], incoming: readonly WebChatEntry[]): WebChatEntry[] {
+   const byId = new Map<string, WebChatEntry>();
+   for (const entry of existing) byId.set(entry.id, entry);
+-  for (const entry of incoming) byId.set(entry.id, entry);
++  for (const entry of incoming) {
++    const known = byId.get(entry.id);
++    const keepReceived = known?.waiter?.status === "received" && entry.waiter?.status !== "received";
++    byId.set(entry.id, keepReceived ? { ...entry, waiter: known.waiter } : entry);
++  }
+   return [...byId.values()].sort((left, right) => left.seq - right.seq);
+ }
+ 

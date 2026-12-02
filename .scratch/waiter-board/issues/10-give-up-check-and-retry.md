@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 2
 parent_tickets: [02-waiter-reaches-the-owner]
 covers_decisions: [D23, D24]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -95,3 +95,15 @@ Helper names, test names.
 ## Blocked by
 
 - Local: `08-waiter-mailbox-delivers-one-ping.md` — provides `Deliverer`, `WaiterMailbox` (incl. `markFailed` in the contract), `KitchenInbox.hasEvent` wiring, `onWaiterLetter` hook, and the DST harness. Consumer: the give-up branch and `requeue`. Proof: the route AC runs through the real `runBoard`-shaped wiring in `waiter-ping.test.ts`.
+
+## Independent QA
+
+- Verdict: fail at `8c91d0496a52142db232e938454834fddd85e9f9`. A real 21 s Kitchen write lock left the ping pending; it delivered after unlock without Retry. Under a continuous lock the fifth failure took 42.5 s, not about 15 s.
+- The 300-seed sweep uses two tries outside trace mode, and the model trace supplies intermediate Retry states instead of observing them. All nine pinned gate checks replayed successfully. Fresh focused checks passed, and Alice's real Retry after give-up delivered the original ping exactly once. Rejected calls left all three tables unchanged.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-8c91d04-independent/evidence.md`.
+
+## Independent QA re-review
+
+- Verdict: pass at `1efeb53794dba1135ac3a64370d50b5cf5dcadca`. The same real CLI probe observed the fifth failure at 15.126 s instead of 42.538 s. A 21 s lock now leaves the letter failed with no Trigger after unlock. Member Retry delivered the original ping exactly once, and rejections left all three tables unchanged.
+- All 14 focused tests passed. The five-try sweep covered give-up, Retry delivery and crash-after-insert across 300 seeds with zero violations. The observed Retry trace conformed to the model, and all nine pinned gate checks replayed successfully.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q10-rereview-1efeb53/evidence.md`.

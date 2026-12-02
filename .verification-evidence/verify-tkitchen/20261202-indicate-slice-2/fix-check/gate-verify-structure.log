@@ -1,0 +1,5 @@
+
+> tkitchen@0.1.0 verify:structure
+> node scripts/check-module-structure.mjs
+
+Environment and size rules hold: 92 production files (.).

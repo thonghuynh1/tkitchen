@@ -1,0 +1,35 @@
++ case "$mode" in
++ node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/waiter-board.mjs --ledger .scratch/waiter-board/ledger.md --mutants .scratch/waiter-board/model/waiter-board-mutants.mjs
+Model: waiter-board-map — PASS (43986 states, 134042 transitions, max depth 27, 1264.81ms)
+
+Invariants:
+  PASS INV-001: Only the host owner may create cards; non-members may never hold an open live stream for a card
+  PASS INV-002: A removed member can never rejoin using an invite link created before or at their removal
+  PASS INV-003: A non-member never receives messages posted after removal (neither via SSE nor via catch-up)
+  PASS INV-004: A soft-deleted (archived) card has no active invite, no non-owner members, and no open live streams
+  PASS INV-005: One @waiter chat entry makes at most one Trigger in kitchen.db, across retries and board crashes
+  PASS INV-006: A saved @waiter chat entry always has its mailbox letter (both commit in one board.db transaction)
+  PASS INV-008: One Send (one Order slip) saves at most one chat entry, however many times the browser POSTs it
+  PASS INV-009: A letter shown as not delivered has no Trigger in kitchen.db
+  PASS INV-007: A letter is marked delivered only after kitchen.db holds its Trigger
+
+Progress (a pending item can always still finish):
+  PASS PRG-001: An active member who missed messages during a disconnect can always catch up (or be removed/archived)
+  PASS PRG-002: A pending letter always ends delivered or failed (never stuck pending) once the board runs
+
+Ledger: every INV/PRG it promises is checked by the model.
+
+Mutants (each relaxes one guard; the named property must catch it):
+  KILLED ownerRemoveAlice forgets to close Alice's SSE stream → expects INV-001
+  KILLED ownerRemoveAlice forgets to revoke the active invite link → expects INV-002
+  KILLED aliceCatchUp skips membership check after removal → expects INV-003
+  KILLED ownerArchiveCard forgets to revoke active invite link → expects INV-004
+  KILLED aliceCatchUp disabled while member is offline (no catch-up path) → expects PRG-001
+  KILLED retry makes a fresh Trigger id (plain INSERT, no fixed id) → expects INV-005
+  KILLED chat entry and mailbox letter saved in two transactions → expects INV-006
+  KILLED letter marked delivered before the kitchen write → expects INV-007
+  KILLED server ignores the Order slip: a resent POST saves a second entry → expects INV-008
+  KILLED board start does not wake the deliverer → expects PRG-002
+  KILLED deliverer gives up without reading kitchen.db first → expects INV-009
++ echo EXIT=0
+EXIT=0

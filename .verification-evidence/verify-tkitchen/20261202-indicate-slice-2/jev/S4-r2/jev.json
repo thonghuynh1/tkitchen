@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-02T09:38:53.697Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "When kitchen.db rejects writes past 5 tries (~15 s) the message shows 'not delivered' with Retry and kitchen.db holds no ping; after it frees, a member's Retry shows sending then received with exactly one ping; a shorter lock delivers without Retry; Retry on a delivered ping returns 409.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.77,
+      "distribution": {
+        "supports": 0.83,
+        "contradicts": 0.07,
+        "insufficient": 0.08,
+        "confounded": 0.02
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.58
+    },
+    "proof_clarity": {
+      "score": 3.11,
+      "confidence": 0.27
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "evidence_relation confidence 0.77 < 0.8."
+    ],
+    "final_verdict": "INCONCLUSIVE",
+    "rule": "3_low_confidence"
+  },
+  "usage": {
+    "input_tokens": 5231,
+    "output_tokens": 88
+  },
+  "offline": false
+}

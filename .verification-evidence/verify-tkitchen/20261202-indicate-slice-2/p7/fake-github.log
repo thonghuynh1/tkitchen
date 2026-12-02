@@ -1,0 +1,2 @@
+{"url":"https://github.com/login/oauth/access_token","code":"owner","redirect_uri":"https://board.example.test/v1/auth/github/callback","client_id":"verify-client"}
+{"url":"https://api.github.com/user","code":"owner"}

@@ -1,0 +1,21 @@
++ sha256sum .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-1.jsonl .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-11.jsonl .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-1234.jsonl .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42-replay.jsonl .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42.jsonl .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-7.jsonl
+a2c7edf4eb445fa44e28f7f7ab4adbdfd6b31710099845dfb448f693d026e856 *.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-1.jsonl
+a2c7edf4eb445fa44e28f7f7ab4adbdfd6b31710099845dfb448f693d026e856 *.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-11.jsonl
+a2c7edf4eb445fa44e28f7f7ab4adbdfd6b31710099845dfb448f693d026e856 *.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-1234.jsonl
+a2c7edf4eb445fa44e28f7f7ab4adbdfd6b31710099845dfb448f693d026e856 *.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42-replay.jsonl
+a2c7edf4eb445fa44e28f7f7ab4adbdfd6b31710099845dfb448f693d026e856 *.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-42.jsonl
+a2c7edf4eb445fa44e28f7f7ab4adbdfd6b31710099845dfb448f693d026e856 *.verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-7.jsonl
++ find .verification-evidence/verify-tkitchen/20261202-indicate-slice-2/formal/trace-tmp/tkitchen-waiter-sim -mindepth 1 -maxdepth 1 -print
++ git diff --name-only
+warning: in the working copy of '.scratch/waiter-board/issues/07-kitchen-reads-board-triggers.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of '.scratch/waiter-board/issues/08-waiter-mailbox-delivers-one-ping.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of '.scratch/waiter-board/issues/09-order-slip-one-entry-per-send.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of '.scratch/waiter-board/issues/10-give-up-check-and-retry.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of '.scratch/waiter-board/issues/11-waiter-status-label-live.md', CRLF will be replaced by LF the next time Git touches it
+.scratch/waiter-board/issues/07-kitchen-reads-board-triggers.md
+.scratch/waiter-board/issues/08-waiter-mailbox-delivers-one-ping.md
+.scratch/waiter-board/issues/09-order-slip-one-entry-per-send.md
+.scratch/waiter-board/issues/10-give-up-check-and-retry.md
+.scratch/waiter-board/issues/11-waiter-status-label-live.md
++ git rev-parse --short HEAD
+bb13570

@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-02T09:36:37.336Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "If the board process dies after saving a @waiter entry but before the ping reaches kitchen.db, then on restart the ping reaches kitchen.db exactly once and the message shows received.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.89,
+      "distribution": {
+        "supports": 0.92,
+        "contradicts": 0.01,
+        "insufficient": 0.03,
+        "confounded": 0.04
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.82
+    },
+    "proof_clarity": {
+      "score": 3.63,
+      "confidence": 0.71
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "Deterministic draft allowed and Jev supports with gates cleared."
+    ],
+    "final_verdict": "VERIFIED",
+    "rule": "6_supports_with_threshold_and_clarity"
+  },
+  "usage": {
+    "input_tokens": 1835,
+    "output_tokens": 88
+  },
+  "offline": false
+}

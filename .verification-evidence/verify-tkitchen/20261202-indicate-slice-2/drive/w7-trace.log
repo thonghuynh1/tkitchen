@@ -1,0 +1,17 @@
+cwd=C:/Hackathon/tkitchen
+command=env TMP=C:\\Hackathon\\tkitchen\\.verification-evidence\\verify-tkitchen\\20261202-indicate-slice-2\\drive\\w7-tmp TEMP=C:\\Hackathon\\tkitchen\\.verification-evidence\\verify-tkitchen\\20261202-indicate-slice-2\\drive\\w7-tmp DST_SEED=11 DST_TRACE_OUT=C:\\Hackathon\\tkitchen\\.verification-evidence\\verify-tkitchen\\20261202-indicate-slice-2\\drive/dst-trace-waiter.jsonl npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts --reporter=verbose 
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:4636) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ sim/waiter.sim.ts > waiter DST > waiter DST holds INV-005..INV-009 and PRG-002 across crashes, lock bursts and retries 40ms
+ ✓ sim/waiter.sim.ts > waiter DST > harness catches broken guards 284ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  10:29:58
+   Duration  713ms (tests 66%, transform 18%, import 14%, worker 1%)
+
+
+exit=0 duration_ms=4006

@@ -1,0 +1,10 @@
+$ node node_modules/vitest/vitest.mjs run --config .scratch/waiter-board/evidence/slice-2-probes/vitest.probes.config.ts .scratch/waiter-board/evidence/slice-2-probes/p3-stale-get.probe.test.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  11:27:44
+   Duration  205ms (import 38%, transform 37%, worker 15%, tests 9%)
+

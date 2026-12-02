@@ -1,0 +1,23 @@
+
+> tkitchen@0.1.0 verify
+> npm run format:check && npm run lint && npm run lint:guard && npm run typecheck && npm run seams && npm run verify:structure && npm test && npm run test:sim --if-present && npm run build:web
+
+
+> tkitchen@0.1.0 format:check
+> oxfmt --check .
+
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 82ms on 235 files using 22 threads.
+
+> tkitchen@0.1.0 lint
+> node scripts/lint-ratchet.ts
+
+modules/export/lib/adapters/export-store.ts design/no-unsafe-as: 1 < 2; tighten the baseline with npm run lint:baseline
+modules/export/lib/export.ts design/no-unsafe-as: 0 < 1; tighten the baseline with npm run lint:baseline
+modules/platform/lib/contract.ts tkitchen/no-comments: 1 > 0 in the baseline; the new ones are among these:
+modules/platform/lib/contract.ts:13 tkitchen/no-comments Comments are not allowed.
+modules/platform/lib/contract.ts design/context-terms: 2 > 1 in the baseline; the new ones are among these:
+modules/platform/lib/contract.ts:15 design/context-terms "message" uses "message", which CONTEXT.md avoids; the term is Trigger.
+modules/platform/lib/contract.ts:22 design/context-terms "message" uses "message", which CONTEXT.md avoids; the term is Trigger.

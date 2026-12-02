@@ -1,0 +1,162 @@
+warning: in the working copy of '.scratch/waiter-board/issues/07-kitchen-reads-board-triggers.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of '.scratch/waiter-board/issues/08-waiter-mailbox-delivers-one-ping.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of '.scratch/waiter-board/issues/09-order-slip-one-entry-per-send.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of '.scratch/waiter-board/issues/10-give-up-check-and-retry.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of '.scratch/waiter-board/issues/11-waiter-status-label-live.md', CRLF will be replaced by LF the next time Git touches it
+Profile: thorough (.scratch/waiter-board/model/mailbox-mutants.mjs:3 retry; .scratch/waiter-board/model/mailbox-mutants.mjs:22 transaction; .scratch/waiter-board/model/mailbox.mjs:9 transaction; .scratch/waiter-board/model/mailbox.mjs:17 INSERT; .scratch/waiter-board/model/mailbox.mjs:19 retry; 1 detached or no-longer-awaited call(s))
+Code files (56): .scratch/waiter-board/model/mailbox-mutants.mjs, .scratch/waiter-board/model/mailbox.mjs, .scratch/waiter-board/model/waiter-board-mutants.mjs, .scratch/waiter-board/model/waiter-board.mjs, .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs, index.ts, modules/board-http/lib/adapters/chat-routes.ts, modules/board-http/lib/adapters/server.ts, modules/board-http/tests/live-chat.test.ts, modules/board-http/tests/waiter-ping.test.ts, modules/board-http/tests/web-e2e.test.ts, modules/chat/index.ts, modules/chat/lib/adapters/sqlite-store.ts, modules/chat/lib/contract.ts, modules/chat/lib/service.ts, modules/chat/tests/chat.test.ts, modules/chat/tests/order-slip.test.ts, modules/chat/tests/upgrade.test.ts, modules/chat/tests/waiter-letter.test.ts, modules/chat/web.ts, modules/cli/lib/adapters/run.ts, modules/export/index.ts, modules/export/lib/adapters/export-store.ts, modules/export/lib/export.ts, modules/export/tests/export-git-only.test.ts, modules/live/lib/contract.ts, modules/live/web.ts, modules/notices/lib/notices.ts, modules/notices/tests/history-git-only.test.ts, modules/platform/adapters.ts, modules/rounds/lib/round.ts, modules/triggers/adapters.ts, modules/triggers/index.ts, modules/triggers/lib/adapters/store.ts, modules/triggers/lib/contract.ts, modules/triggers/lib/trigger.ts, modules/triggers/tests/board-trigger.test.ts, modules/triggers/tests/fixtures/concurrent-writer.mjs, modules/waiter/index.ts, modules/waiter/lib/contract.ts, modules/waiter/lib/deliverer.ts, modules/waiter/lib/ping.ts, modules/waiter/lib/status.ts, modules/waiter/tests/deliverer.test.ts, sim/doubles/sim-board-stores.ts, sim/doubles/sim-store.ts, sim/faults/crash.ts, sim/faults/kitchen-faults.ts, sim/runner/board-runner.ts, sim/runner/waiter-runner.ts, sim/scenarios/force-push-repeat.sim.ts, sim/waiter.sim.ts, src/app.tsx, src/components/card-chat-panel.tsx, src/lib/board-api.ts, vitest.config.ts
+
+Exit-parity hints (early exit between busy set and happy-path reset):
+  modules/waiter/lib/deliverer.ts:55 (again set at L54, reset at L60): return;
+
+Removed guards / resets:
+  [guard] modules/board-http/lib/adapters/chat-routes.ts:141: if (typeof rawReplyTo !== "string" || !isChatEntryId(rawReplyTo)) {
+  [guard] modules/board-http/lib/adapters/server.ts:61: if (isCardChatPath(url.pathname)) {
+  [guard] modules/export/lib/adapters/export-store.ts:18: if (typeof metaRaw !== "object" || metaRaw === null || Array.isArray(metaRaw)) throw new Error("bad event meta");
+  [guard] src/app.tsx:152: if (isWebCardId(frame.cardId)) {
+  [guard] src/app.tsx:166: if (isWebCardId(parsedEntry.cardId) && isCardMemberId(parsedEntry.authorId)) {
+  [guard] src/app.tsx:174: if (!isWebCardId(frame.cardId)) return;
+  [reset] src/app.tsx:184: setOpenCardId(null);
+
+Detached / no-longer-awaited async work:
+  [fire_and_forget] src/components/card-chat-panel.tsx:60: void onRetryWaiter(entry.id);
+
+Touched state identifiers (73): LetterStatus, LiveFrameKind, WaiterWireStatus, WebWaiterStatus, again, armedForMs, attempt, attempts, boardNotice, cardStore, cards, caught, chat, chatError, chatStore, count, coverageCrashInserted, coverageGaveUp, coverageRetryDelivered, crashAfterInsert, crashed, defaultCount, deliverer, entriesByCard, entryId, finished, immediate, insertCount, isReply, journal_mode, kitchen, letterStatus, lieHasTrigger, locked, lockedEntry, loginByUserId, nextLogin, openCardId, oracle, orderSlip, pending, randomId, rawCount, rawStatus, ready, reopened, restarted, retried, running, setBoardNotice, setCards, setChatError, setEntriesByCard, setImmediate, setLocked, setLoginByUserId, setNextLogin, setOpenCardId, setTimeout, shortEntry, size, source, started, state, status, step, timeout, tkitchen_oauth_state, tokenRaw, user_version, variant, version, wCard
+  LetterStatus (1 writer(s), 13 reader(s)):
+    [reader] index.ts:75: export type { KitchenInbox, LetterStatus, WaiterLetter, WaiterMailbox } from "./modules/waiter/index.ts";
+    [reader] modules/chat/lib/adapters/sqlite-store.ts:10: import type { LetterStatus, WaiterLetter, WaiterMailbox } from "../../../waiter/index.ts";
+    [reader] modules/chat/lib/adapters/sqlite-store.ts:43: function waiterFromRow(row: Row): { status: LetterStatus } | null {
+    [reader] modules/chat/lib/adapters/sqlite-store.ts:83: let status: LetterStatus;
+    [reader] modules/chat/lib/contract.ts:3: import type { LetterStatus } from "../../waiter/index.ts";
+    [reader] modules/chat/lib/contract.ts:23: waiter: { status: LetterStatus } | null;
+    [reader] modules/waiter/index.ts:1: export type { KitchenInbox, LetterStatus, WaiterLetter, WaiterMailbox } from "./lib/contract.ts";
+    [writer] modules/waiter/lib/contract.ts:5: export type LetterStatus = "pending" | "delivered" | "failed";
+  LiveFrameKind (1 writer(s), 6 reader(s)):
+    [reader] index.ts:77: export type { LiveFrameKind, LiveHandle, LiveHub } from "./modules/live/index.ts";
+    [reader] modules/live/index.ts:2: export type { LiveFrameKind, LiveHandle, LiveHub } from "./lib/contract.ts";
+    [writer] modules/live/lib/contract.ts:4: export type LiveFrameKind = "card_created" | "card_moved" | "message_created" | "card_removed" | "waiter_status";
+    [reader] modules/live/lib/contract.ts:14: broadcast(userIds: readonly UserId[], kind: LiveFrameKind, payload: unknown): void;
+    [reader] modules/live/lib/hub.ts:3: import type { LiveFrameKind, LiveHandle, LiveHub } from "./contract.ts";
+    [reader] modules/live/lib/hub.ts:5: export function formatSseFrame(kind: LiveFrameKind, payload: unknown): string {
+    [reader] modules/live/lib/hub.ts:83: broadcast(userIds: readonly UserId[], kind: LiveFrameKind, payload: unknown): void {
+  WaiterWireStatus (1 writer(s), 2 reader(s)):
+    [reader] modules/waiter/index.ts:4: export type { WaiterWireStatus } from "./lib/status.ts";
+    [writer] modules/waiter/lib/status.ts:3: export type WaiterWireStatus = "sending" | "received" | "not_delivered";
+    [reader] modules/waiter/lib/status.ts:5: export function waiterWireStatus(status: LetterStatus): WaiterWireStatus {
+  WebWaiterStatus (1 writer(s), 4 reader(s)):
+    [writer] modules/chat/web.ts:9: export type WebWaiterStatus = "sending" | "received" | "not_delivered";
+    [reader] modules/chat/web.ts:21: waiter: { status: WebWaiterStatus } | null;
+    [reader] modules/chat/web.ts:28: function parseWaiter(raw: unknown): { status: WebWaiterStatus } | null | undefined {
+    [reader] src/app.tsx:39: import type { WebChatEntry, WebChatEntryId, WebWaiterStatus } from "../modules/chat/web";
+    [reader] src/app.tsx:63: const pendingWaiterRef = useRef(new Map<string, WebWaiterStatus>());
+  again (3 writer(s), 2 reader(s)):
+    [reader] .scratch/waiter-board/model/mailbox.mjs:35: label: "reply lost; browser sends the same POST again with the same Order slip (D20): server returns the saved entry",
+    [writer] modules/waiter/lib/deliverer.ts:38: private again = false;
+    [writer] modules/waiter/lib/deliverer.ts:54: this.again = true;
+    [writer] modules/waiter/lib/deliverer.ts:60: this.again = false;
+    [reader] modules/waiter/lib/deliverer.ts:62: } while (this.again);
+  armedForMs (3 writer(s), 2 reader(s)):
+    [reader] modules/waiter/lib/deliverer.ts:39: private armedForMs: number | null = null;
+    [writer] modules/waiter/lib/deliverer.ts:77: this.armedForMs = null;
+    [reader] modules/waiter/lib/deliverer.ts:81: if (this.armedForMs === dueMs) return;
+    [writer] modules/waiter/lib/deliverer.ts:82: this.armedForMs = dueMs;
+    [writer] modules/waiter/lib/deliverer.ts:85: if (this.armedForMs === dueMs) this.armedForMs = null;
+  attempt (2 writer(s), 3 reader(s)):
+    [reader] .scratch/waiter-board/model/mailbox.mjs:20: inserted: false, // in-memory: this attempt wrote kitchen.db but has not marked the letter yet
+    [reader] .scratch/waiter-board/model/mailbox.mjs:75: label: "board process dies (in-memory wake, timers and in-flight attempt are lost)",
+    [writer] modules/lock/lib/adapters/lock-file.ts:245: for (let attempt = 0; attempt < MAX_ACQUIRE_ATTEMPTS; attempt++) {
+    [writer] modules/triggers/lib/adapters/store.ts:78: for (let attempt = 1; ; attempt += 1) {
+    [reader] modules/triggers/lib/adapters/store.ts:83: if (!isBusyError(e) || attempt >= attempts) throw e;
+  attempts (3 writer(s), 17 reader(s)):
+    [reader] .scratch/waiter-board/model/mailbox-mutants.mjs:79: s.attempts + 1 >= 2
+    [reader] .scratch/waiter-board/model/mailbox-mutants.mjs:80: ? { ...s, attempts: s.attempts + 1, letter: "failed", awake: false }
+    [reader] .scratch/waiter-board/model/mailbox-mutants.mjs:81: : { ...s, attempts: s.attempts + 1, awake: true },
+    [reader] .scratch/waiter-board/model/mailbox.mjs:23: attempts: 0,
+    [reader] .scratch/waiter-board/model/mailbox.mjs:50: label: "kitchen.db is locked: attempts + 1; arm one retry timer, or give up after GIVE_UP tries (D23)",
+    [reader] .scratch/waiter-board/model/mailbox.mjs:53: if (s.attempts + 1 < GIVE_UP) return { ...s, attempts: s.attempts + 1, awake: true };
+    [reader] .scratch/waiter-board/model/mailbox.mjs:55: if (s.triggerRows === 1) return { ...s, attempts: s.attempts + 1, letter: "delivered", awake: false };
+    [reader] .scratch/waiter-board/model/mailbox.mjs:56: return { ...s, attempts: s.attempts + 1, letter: "failed", awake: false };
+  boardNotice (0 writer(s), 3 reader(s)):
+    [reader] src/app.tsx:54: const [boardNotice, setBoardNotice] = useState<string | null>(null);
+    [reader] src/app.tsx:414: {boardNotice !== null ? (
+    [reader] src/app.tsx:420: <span>{boardNotice}</span>
+  cardStore (2 writer(s), 18 reader(s)):
+    [reader] modules/cli/lib/adapters/run.ts:144: cardStore: SqliteCardStore,
+    [reader] modules/cli/lib/adapters/run.ts:153: cards: cardStore,
+    [writer] modules/cli/lib/adapters/run.ts:222: const cardStore = signIn.identities === undefined ? undefined : new SqliteCardStore(boardDb);
+    [reader] modules/cli/lib/adapters/run.ts:224: cardStore === undefined
+    [reader] modules/cli/lib/adapters/run.ts:226: : new CardService({ store: cardStore, clock: new SystemClock(), ids: new SystemIds() });
+    [reader] modules/cli/lib/adapters/run.ts:229: cardStore === undefined || cards === undefined ? undefined : boardChat(boardDb, cardStore, cards, live);
+    [reader] modules/cli/lib/adapters/run.ts:250: cardStore?.close();
+    [writer] sim/runner/board-runner.ts:254: const cardStore = new SimCardStore((userId) => identityStore.getUser(userId)?.login ?? null);
+  cards (0 writer(s), 20 reader(s)):
+    [reader] .scratch/waiter-board/evidence/slice-1-probes/logout-closes-stream.probe.mjs:27: const post = await fetch(base + "/v1/cards/" + cardId + "/messages", {
+    [reader] .scratch/waiter-board/evidence/slice-1-probes/logout-probe-setup.mjs:14: const card = (await j(await fetch(base + "/v1/cards", { method: "POST", headers: { cookie: owner, "content-type": "appli
+    [reader] .scratch/waiter-board/evidence/slice-1-probes/logout-probe-setup.mjs:15: const inv = await j(await fetch(base + "/v1/cards/" + card.id + "/invite", { method: "POST", headers: { cookie: owner } 
+    [reader] .scratch/waiter-board/model/model.mjs:147: rule: "Only the host owner may create cards; non-members may never hold an open live stream for a card",
+    [reader] .verification-evidence/verify-tkitchen/fix-slice-1-eng/waiter-board.replica.mjs:291: const bobCreate = await call("bob", "POST", "/v1/cards", { title: "bob card" });
+    [reader] .verification-evidence/verify-tkitchen/fix-slice-1-eng/waiter-board.replica.mjs:295: sql("SELECT COUNT(*) AS n FROM cards")[0].n === 0,
+    [reader] .verification-evidence/verify-tkitchen/fix-slice-1-eng/waiter-board.replica.mjs:296: sql("SELECT COUNT(*) AS n FROM cards")[0].n,
+    [reader] .verification-evidence/verify-tkitchen/fix-slice-1-eng/waiter-board.replica.mjs:298: const bobList = await call("bob", "GET", "/v1/cards");
+  caught (3 writer(s), 7 reader(s)):
+    [writer] .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs:970: const caught = await (async () => {
+    [reader] .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs:981: caught !== null &&
+    [reader] sim/round.sim.ts:20: it("mutant: skip child-move recheck is caught", async () => {
+    [reader] sim/round.sim.ts:28: it("mutant: write inside collect is caught", async () => {
+    [reader] sim/round.sim.ts:72: it("mutant: missing fetch is caught", async () => {
+    [reader] sim/round.sim.ts:118: it("mutant: advance heads on forge failure is caught", async () => {
+    [writer] sim/waiter.sim.ts:71: let caught = false;
+    [reader] sim/waiter.sim.ts:72: for (let seed = 1; seed <= 20 && !caught; seed += 1) {
+  chat (0 writer(s), 20 reader(s)):
+    [reader] .scratch/waiter-board/evidence/reverify-slice-1.sh:32: step fb2-mnb npx vitest run modules/board-http/tests/live-chat.test.ts modules/live
+    [reader] .scratch/waiter-board/model/mailbox-mutants.mjs:14: label: "chat entry and mailbox letter saved in two transactions",
+    [reader] .scratch/waiter-board/model/mailbox.mjs:9: "Bounded model of one @waiter chat entry: saved with its mailbox letter in one board.db transaction, delivered to kitche
+    [reader] .scratch/waiter-board/model/mailbox.mjs:13: entries: 0, // chat entries the board saved for this one Send (browser may POST twice)
+    [reader] .scratch/waiter-board/model/mailbox.mjs:15: entry: "none", // "none" | "saved"   (the @waiter chat entry in board.db)
+    [reader] .scratch/waiter-board/model/mailbox.mjs:30: label: "member posts @waiter: chat entry + mailbox letter in one board.db transaction, then wake()",
+    [reader] .scratch/waiter-board/model/mailbox.mjs:88: rule: "One @waiter chat entry makes at most one Trigger in kitchen.db, across retries and board crashes",
+    [reader] .scratch/waiter-board/model/mailbox.mjs:93: rule: "A saved @waiter chat entry always has its mailbox letter (both commit in one board.db transaction)",
+  chatError (0 writer(s), 2 reader(s)):
+    [reader] src/app.tsx:53: const [chatError, setChatError] = useState<string | null>(null);
+    [reader] src/app.tsx:484: errorNotice={chatError}
+  chatStore (5 writer(s), 15 reader(s)):
+    [reader] modules/cli/lib/adapters/run.ts:136: chatStore: SqliteChatStore;
+    [writer] modules/cli/lib/adapters/run.ts:148: const chatStore = new SqliteChatStore(boardDb);
+    [reader] modules/cli/lib/adapters/run.ts:152: store: chatStore,
+    [reader] modules/cli/lib/adapters/run.ts:159: mailbox: chatStore,
+    [reader] modules/cli/lib/adapters/run.ts:162: mailbox: chatStore,
+    [reader] modules/cli/lib/adapters/run.ts:179: return { chatStore, kitchenStore, chat, deliverer };
+    [writer] modules/cli/lib/adapters/run.ts:230: const chatStore = boardChatParts?.chatStore;
+    [reader] modules/cli/lib/adapters/run.ts:249: chatStore?.close();
+
+Tagged changed lines (973, showing up to 30):
+  .scratch/waiter-board/model/mailbox-mutants.mjs:3 [timer,persist] label: "retry makes a fresh Trigger id (plain INSERT, no fixed id)",
+  .scratch/waiter-board/model/mailbox-mutants.mjs:22 [persist] label: "second transaction: write the mailbox letter",
+  .scratch/waiter-board/model/mailbox-mutants.mjs:62 [lifecycle] label: "board start does not wake the deliverer",
+  .scratch/waiter-board/model/mailbox-mutants.mjs:80 [error] ? { ...s, attempts: s.attempts + 1, letter: "failed", awake: false }
+  .scratch/waiter-board/model/mailbox.mjs:9 [timer,lifecycle,persist] "Bounded model of one @waiter chat entry: saved with its mailbox letter in one board.db transaction, delivered
+  .scratch/waiter-board/model/mailbox.mjs:12 [lifecycle] init: () => ({
+  .scratch/waiter-board/model/mailbox.mjs:16 [error] letter: "none", // "none" | "pending" | "delivered" | "failed"   (waiter mailbox row in board.db)
+  .scratch/waiter-board/model/mailbox.mjs:17 [persist] triggerRows: 0, // rows in kitchen.db event table for this entry (INSERT OR IGNORE on a fixed id)
+  .scratch/waiter-board/model/mailbox.mjs:19 [timer,lifecycle,persist] awake: false, // deliverer has a reason to run: wake() on save, wake() on start, or an armed retry timer
+  .scratch/waiter-board/model/mailbox.mjs:24 [error] retries: 0, // failed tries; GIVE_UP stands in for D23 5 tries
+  .scratch/waiter-board/model/mailbox.mjs:30 [persist] label: "member posts @waiter: chat entry + mailbox letter in one board.db transaction, then wake()",
+  .scratch/waiter-board/model/mailbox.mjs:40 [persist] label: "deliverer writes the Trigger to kitchen.db (INSERT OR IGNORE, fixed id)",
+  .scratch/waiter-board/model/mailbox.mjs:41 [guard] guard: (s) => s.boardUp && s.awake && s.letter === "pending" && !s.inserted && !s.kitchenLocked,
+  .scratch/waiter-board/model/mailbox.mjs:50 [timer] label: "kitchen.db is locked: attempts + 1; arm one retry timer, or give up after GIVE_UP tries (D23)",
+  .scratch/waiter-board/model/mailbox.mjs:51 [guard] guard: (s) => s.boardUp && s.awake && s.letter === "pending" && !s.inserted && s.kitchenLocked,
+  .scratch/waiter-board/model/mailbox.mjs:53 [exit] if (s.attempts + 1 < GIVE_UP) return { ...s, attempts: s.attempts + 1, awake: true };
+  .scratch/waiter-board/model/mailbox.mjs:55 [exit] if (s.triggerRows === 1) return { ...s, attempts: s.attempts + 1, letter: "delivered", awake: false };
+  .scratch/waiter-board/model/mailbox.mjs:56 [exit,error] return { ...s, attempts: s.attempts + 1, letter: "failed", awake: false };
+  .scratch/waiter-board/model/mailbox.mjs:60 [timer] label: "a member clicks Retry on a not-delivered ping (D24 B): same letter back to pending, same Trigger id",
+  .scratch/waiter-board/model/mailbox.mjs:61 [error] guard: (s) => s.boardUp && s.letter === "failed" && s.retries < 1,
+  .scratch/waiter-board/model/mailbox.mjs:93 [persist] rule: "A saved @waiter chat entry always has its mailbox letter (both commit in one board.db transaction)",
+  .scratch/waiter-board/model/mailbox.mjs:105 [error] check: (s) => s.letter !== "failed" || s.triggerRows === 0,
+  .scratch/waiter-board/model/mailbox.mjs:116 [error] rule: "A pending letter always ends delivered or failed (never stuck pending) once the board runs",
+  .scratch/waiter-board/model/mailbox.mjs:119 [error] done: (s) => s.letter === "delivered" || s.letter === "failed",
+  .scratch/waiter-board/model/mailbox.mjs:123 [error] terminal: (s) => s.letter === "delivered" || s.letter === "failed",
+  .scratch/waiter-board/model/waiter-board.mjs:27 [exit] return {
+  .scratch/waiter-board/model/waiter-board.mjs:31 [lifecycle] init: () => ({ board: a.init(), mailbox: b.init() }),
+  .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs:1 [async] import { spawn, spawnSync } from "node:child_process";
+  .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs:37 [error] } else failed += 1;
+  .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs:45 [async] async function startBoard(home = HOME) {

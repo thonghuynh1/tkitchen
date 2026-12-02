@@ -1,0 +1,7 @@
+
+> tkitchen@0.1.0 seams
+> depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.cjs
+
+
+✔ no dependency violations found (228 modules, 945 dependencies cruised)
+

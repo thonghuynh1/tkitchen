@@ -1,0 +1,36 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:5976) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ❯ sim/waiter.sim.ts (2 tests | 1 failed) 1872ms
+   ❯ waiter DST (2)
+     × harness catches broken guards 1808ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sim/waiter.sim.ts > waiter DST > harness catches broken guards
+AssertionError: broken guard skip-giveup-check was not caught: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ sim/waiter.sim.ts:81:67
+     79|         );
+     80|       }
+     81|       expect(caught, "broken guard " + guard + " was not caught").toBe…
+       |                                                                   ^
+     82|     }
+     83|     expect(waiterSimRootEmpty()).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  11:19:09
+   Duration  2.76s (tests 86%, transform 9%, import 5%)
+

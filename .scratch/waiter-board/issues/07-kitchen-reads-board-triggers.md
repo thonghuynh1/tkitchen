@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 2
 parent_tickets: [02-waiter-reaches-the-owner]
 covers_decisions: [D19, D21, D22]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -94,3 +94,12 @@ Helper names, where the narrowing helper lives, test file names.
 ## Blocked by
 
 None - can start immediately.
+
+## Comments
+
+- Independent QA on `0046c2d7179139f2c638d5519917d2ed23490ce2`: verdict **fail**. A board insert racing a git round can return normally without persisting the new id. Both choose the same unique sequence and `INSERT OR IGNORE` suppresses the collision. Mixed-source reads, git-only CLI output and cursor, and the recorded nine-check gate passed.
+- Evidence and deterministic two-process reproduction: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q07-independent-0046c2d/evidence.md`.
+
+- Independent re-review on `f73c1977e9f2ce6d485ef3690886f4a259746b62`: verdict **fail**. The previous sequence collision is fixed; both writers now persist their rows when the database is initialized. On simultaneous first startup, one process still fails at WAL setup or schema creation (6/8 attempts, 5/8 on rerun). Git-only CLI output and cursor and all nine recorded checks passed. [Evidence and replay](C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q07-rereview-f73c197/evidence.md).
+
+- Independent QA on ed44c00 (`ed44c00e5c08ff00a85bc67abc9e4620f3574a50`): verdict **pass**. The same cold-start probe failed on 4/8 baseline attempts and passed 16/16 on this revision, with both writers' rows persisted. The sequence-race probe, focused suites, CLI comparisons, and all nine recorded verification checks passed. [Evidence](C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q07-rereview-ed44c00/evidence.md).

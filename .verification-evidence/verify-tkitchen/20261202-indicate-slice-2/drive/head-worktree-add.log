@@ -1,0 +1,6 @@
+cwd=C:/Hackathon/tkitchen
+command=git -c core.autocrlf=false worktree add --detach /tmp/tmp.a9jB8cY8Ge/head HEAD 
+Preparing worktree (detached HEAD bb13570)
+HEAD is now at bb13570 chore(gate): skip internal work folders and normalize line endings
+
+exit=0 duration_ms=957

@@ -1,0 +1,12 @@
+{
+  "repos": [
+    {
+      "name": "x",
+      "path": "C:\\Hackathon\\tkitchen\\.verification-evidence\\verify-tkitchen\\20261202-indicate-slice-2\\p7\\dev",
+      "bases": {
+        "C": "main",
+        "B": "C"
+      }
+    }
+  ]
+}

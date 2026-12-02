@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 2
 parent_tickets: [02-waiter-reaches-the-owner]
 covers_decisions: [D20, D29]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -99,3 +99,10 @@ Slip generation helper name and placement in `src/`, test names.
 ## Blocked by
 
 - Local: `08-waiter-mailbox-delivers-one-ping.md` — provides the `waiter_delivery` letter written in `appendEntry` and the `sim/waiter.sim.ts` harness. Consumer: the repeat path must skip `appendEntry` (no letter) and the harness gains `browserResendsPost`. Proof: the first AC counts `waiter_delivery` rows; the DST AC runs in the issue-08 harness.
+
+
+## Independent QA
+
+- Verdict: pass at `c2aec769cb0e41d766fe4be1fbda62cbac2c7f9a`. All seven acceptance criteria verified.
+- The real CLI duplicate probe failed on the parent and passed at the reviewed commit, including after board restart. The focused Chromium, HTTP and SQLite checks, 300 waiter DST seeds, and all nine gate replays passed.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/verify-tkitchen/20261202-q09-c2aec76/evidence.md`.

@@ -1,0 +1,46 @@
+{
+  "kit": "evidence-claim",
+  "model": "jev-1.14.0",
+  "asked_at": "2026-12-02T09:38:53.697Z",
+  "draft_verdict": "hard_pass",
+  "claim_text": "With git Triggers and a Waiter ping in kitchen.db, tkitchen notices history and tkitchen export print exactly what they print without the Waiter ping.",
+  "answers": {
+    "evidence_relation": {
+      "value": "supports",
+      "confidence": 0.95,
+      "distribution": {
+        "supports": 0.96,
+        "contradicts": 0.01,
+        "insufficient": 0.01,
+        "confounded": 0.02
+      }
+    },
+    "threshold_met": {
+      "p_yes": 0.87
+    },
+    "proof_clarity": {
+      "score": 3.2,
+      "confidence": 0.51
+    }
+  },
+  "merge": {
+    "thresholds": {
+      "confidenceMin": 0.8,
+      "noulYesMin": 0.75,
+      "proofMin": 2,
+      "requireThreshold": true,
+      "requireProofClarity": true
+    },
+    "draft_verdict": "hard_pass",
+    "notes": [
+      "Deterministic draft allowed and Jev supports with gates cleared."
+    ],
+    "final_verdict": "VERIFIED",
+    "rule": "6_supports_with_threshold_and_clarity"
+  },
+  "usage": {
+    "input_tokens": 3894,
+    "output_tokens": 88
+  },
+  "offline": false
+}

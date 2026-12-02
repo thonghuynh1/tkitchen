@@ -1,0 +1,11 @@
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:40936) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  11:20:17
+   Duration  34.10s (tests 99%, transform 1%)
+

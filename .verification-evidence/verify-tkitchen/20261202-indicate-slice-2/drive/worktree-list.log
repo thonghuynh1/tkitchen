@@ -1,0 +1,6 @@
+cwd=C:/Hackathon/tkitchen
+command=git worktree list 
+C:/Hackathon/tkitchen                                  bb13570 [feature/waiter-board]
+C:/GitRepos/worktrees/tkitchen/feature--waiter-slice-2 1ab1402 [feature/waiter-slice-2]
+
+exit=0 duration_ms=199

@@ -1,0 +1,18 @@
+[
+ {
+  "rowid": 1,
+  "id": "97b0ef19beb3f5345c18b912e737e3e7fbf9be615a0f7e28f2257550d907d268",
+  "seq": 1,
+  "source": "git",
+  "threads": "[\"git:x:B\"]",
+  "actor": "git",
+  "human": 0,
+  "addressed": null,
+  "at": "2026-12-02T10:18:48.429Z",
+  "text": null,
+  "channel": null,
+  "url": null,
+  "machine": "PRDPF5DFZH6",
+  "meta": "{\"base\":\"C\",\"oldHead\":\"7dc287af212caf158c36733e2b55e37e328f87e4\",\"newHead\":\"355ca3d6fe98453ee41513e9556baed7e743f603\"}"
+ }
+]

@@ -1,0 +1,26 @@
++ env -u DST_SEED -u DST_TRACE_OUT DST_SEEDS=2000 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts
+
+ RUN  v5.1.0 C:/Hackathon/tkitchen
+
+(node:13756) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+waiter DST: seeds=2000 delivered=2000 violations=0 gaveUp=100 retryDelivered=100 crashInserted=500
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  10:20:24
+   Duration  177.92s (tests 100%)
+
+
+real	3m0.026s
+user	0m0.183s
+sys	0m0.152s
++ sweep=0
++ echo SWEEP_EXIT=0
+SWEEP_EXIT=0
++ node -e 'const {existsSync,readdirSync}=require("node:fs"),root=require("node:path").join(require("node:os").tmpdir(),"tkitchen-waiter-sim"); const contents=existsSync(root)?readdirSync(root):null; console.log(JSON.stringify({root,contents,clean:contents===null||contents.length===0})); if(contents?.length)process.exitCode=1;'
+{"root":"C:\\Users\\920287\\AppData\\Local\\Temp\\tkitchen-waiter-sim","contents":[],"clean":true}
++ echo CLEANUP_EXIT=0
+CLEANUP_EXIT=0
++ date -Is
+2026-12-02T10:23:22+01:00
