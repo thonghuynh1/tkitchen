@@ -42,11 +42,11 @@ A member writes `@waiter …`; the host's kitchen records one Trigger (`source: 
 
 - Cut: 2026-12-02
 - Base: `F:/MyWork/tkitchen` @ `de43ae20848ba9c283ee81b5b7238faff62c45c9` (uncommitted: `.scratch/waiter-board/*`, `CONTEXT.md`, `README.md`, `.verification-skills/verify-tkitchen/features/waiter-board.md` from the trek session)
-- Delivery status: Planned — implementation and /indicate pending
+- Delivery status: Delivered and accepted 2026-12-02 at `38eac95` (issues 07–11 closed at `b3c9dab`)
 - Intent: let any card member hand the host's kitchen a question with `@waiter`, and trust that it arrives exactly once — through crashes, a busy `kitchen.db`, and double clicks — while seeing where it stands.
 - Expected end result: a `@waiter` message becomes exactly one Waiter ping in the host's `kitchen.db` (`source: board`, Thread `board:<card>`), the message shows `sending to waiter…` → `received` live for every member, or `not delivered` with Retry when the kitchen stays locked; `tkitchen notices` and `tkitchen export` behave exactly as before.
 - In this slice: Trigger union and git-only notices/export (07); Waiter mailbox, deliverer, real-SQLite DST with cleanup (08); Order slip and the `board.db` upgrade (09); give-up with the kitchen check and Retry (10); status on the wire, `waiter_status` frames, the label and Retry button (11).
-- Not in this slice: the waiter reading the thread and replying (ticket 03, which extends `waiter.status` with `replied`); board pings in the aiNho export (later ticket, K7); notifications; any `serve`-side Station for Waiter pings; the live home-PC GitHub + tunnel run (issue 06, still open).
+- Not in this slice: the waiter reading the thread and replying (ticket 03, the reply-only judge from the plan runner, which extends `waiter.status` with `replied`); board pings in the aiNho export (later ticket, K7); notifications; any `serve`-side Station for Waiter pings; the live home-PC GitHub + tunnel run (issue 06, still open).
 - Decisions: [ledger.md](../ledger.md) D19–D30; this ticket's Resolution above.
 - Issues:
   - [07-kitchen-reads-board-triggers.md](../issues/07-kitchen-reads-board-triggers.md)
@@ -94,4 +94,4 @@ Feature: Waiter ping reaches the host's kitchen
 ```
 
 - Scenario coverage: one ping → 08 AC2–AC3, 11 AC1–AC3; lost reply → 09 AC1, AC5, AC6; crash → 08 AC3–AC4; locked → 10 AC1–AC5, 11 AC2–AC3; git readers → 07 AC2–AC3; slice-1 board → 09 AC4.
-- Indicate outcome: Pending — no delivery claim yet
+- Indicate outcome (accepted by the user 2026-12-02, `38eac95`) — [journal](../journal.md#slice-2--waiter-ping-reaches-the-kitchen), [verification report](../verification-slice-2.md): D19–D30 confirmed in delivered behavior; S1 and S4 rest on harness proof (Jev inconclusive).

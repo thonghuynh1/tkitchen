@@ -107,6 +107,10 @@ _Avoid_: mention trigger, bot event
 The board's saved list of Waiter pings not yet in the kitchen; each one ends received or not delivered.
 _Avoid_: outbox
 
+**Waiter reply**:
+A Chat entry the waiter writes under a Waiter ping, with author `waiter` instead of a Board user; it never makes a Waiter ping of its own.
+_Avoid_: bot message, bot reply
+
 ## Flagged ambiguities
 
 - The vault plan called the kitchen "the yard" until 2026-11-22: resolved, it is **tkitchen**, "the kitchen" in plain words.

@@ -1,6 +1,6 @@
 # Waiter board (board and card chat)
 
-Spec: `.scratch/waiter-board/map.md`, `.scratch/waiter-board/wayfinder/01-board-and-card-chat.md`, `.scratch/waiter-board/wayfinder/02-waiter-reaches-the-owner.md`, `.scratch/waiter-board/ledger.md` (D1–D5, D7–D30).
+Spec: `.scratch/waiter-board/map.md`, `.scratch/waiter-board/wayfinder/01-board-and-card-chat.md`, `.scratch/waiter-board/wayfinder/02-waiter-reaches-the-owner.md`, `.scratch/waiter-board/wayfinder/03-waiter-reads-and-replies.md`, `.scratch/waiter-board/ledger.md` (D1–D5, D7–D48).
 
 ## Sub-features
 
@@ -9,6 +9,7 @@ Spec: `.scratch/waiter-board/map.md`, `.scratch/waiter-board/wayfinder/01-board-
 - Kanban cards across `Todo`, `Doing`, and `Done` columns, owner soft-delete (`archived_at`), and per-card multi-use invite links with "Close sharing" and individual member removal
 - One-level card threads, `@waiter` mention detection with `@` composer picker, and live board + chat updates over a single per-user SSE stream (`GET /v1/stream`) with `?after=<seq>` catch-up on reconnect
 - Waiter ping: a Chat entry that says `@waiter` becomes one Waiter ping (`source: board`, Thread `board:<card>`) in the host's `kitchen.db` through the Waiter mailbox in `board.db`; the message shows `sending to waiter…` → `received`, or `not delivered` with Retry; an Order slip makes a repeated POST save one Chat entry; `tkitchen notices` and `tkitchen export` stay git-only
+- Waiter replies (judge): when a Waiter ping lands in `kitchen.db`, `JudgeRouter` on `tkitchen board` takes a per-card hold and the host slot, runs one fresh Pi SDK judge session over the card's whole chat with `decide` (`reply` or `escalate`) as its only tool, commits the judgment + `judge` Disposition in `kitchen.db`, posts one Waiter reply (`author_id = 'waiter'`) under each ping through an idempotent outbox, and projects `thinking… → replied` (or `not answered · <reason> · Retry`) live with a never-reset `waiter_rev`
 
 ## How to get to it (user POV)
 
@@ -62,6 +63,16 @@ Run: `node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mj
 - **W7 DST**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` holds INV-005..INV-009 and PRG-002 on real SQLite; the sim temp root is empty afterwards; `DST_SEED=<n> DST_TRACE_OUT=<file>` then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace <file>` exits 0.
 - **W5 limit**: the journey's notices history is empty, so its before/after match does not include git Triggers. `node .scratch/waiter-board/evidence/slice-2-probes/p7-git-only-cli.mjs` runs `round` first and compares notices and export byte for byte with one git Trigger present.
 - **Slice-2 review probes**: `bash .scratch/waiter-board/evidence/slice-2-probes/run.sh [p1..p5]` (see `feedback-slice-2.md`).
+
+### 8. Waiter reads and replies (`planned`)
+
+- **J1 probe & Pi SDK**: `scripts/judge-probe.ts` resolves `claude-bridge-2/claude-opus-5-5` under Pi 1.7.0 with `decide` as the only tool on both sides, `check()` distinguishes ready vs not ready without sending a prompt, and SDK imports stay confined to `modules/judge/lib/adapters/`.
+- **J2 live answer, badge & batching**: posting `@waiter <question>` moves the label `sending… → received → thinking… → replied` live and after catch-up; one Waiter reply (with `waiter` badge, never treated as a card member, never creating a mailbox letter) appears under the ping; a second ping sent while a session runs waits for the hold and is judged in the next session; `escalate` tags the Host owner (or says `Host owner:`).
+- **J3 upgrades, outbox replay & board lock**: `kitchen.db` upgrades v1 → v2 in place (including concurrent openers); `board.db` gains `answer`/`answer_reason`/`waiter_rev` in place; board restart replays an unposted judgment once (`waiterReplyId`) without re-judging; `replied` appears only after the reply is posted; a second `tkitchen board` on the same home exits 1 (`board.lock`) while `tkitchen serve` still runs beside it.
+- **J4 failures, caps, deadline, Retry, rev & archive**: NotReady host (`no waiter on this host`), model error (`waiter error`), `no-decide` (`waiter gave no answer`), timeout (`waiter timed out`, host slot held until idle, late `decide` refused), per-card hourly cap (`waiter limit reached, try later`), and chat too long (`chat too long for the waiter`) each show `not answered · <reason> · Retry`; Retry returns `202 { ok: true, status: "received" }` for `not_answered` (vs `sending` for delivery failure, `409` otherwise) and re-checks readiness; a stale GET cannot undo a newer `waiter_rev` frame; archiving a card skips pending pings, aborts running sessions, and suppresses unposted replies.
+- **J5 git-only readers**: with `judge` Dispositions in `kitchen.db`, `tkitchen notices history` and `tkitchen export` stay byte-identical.
+- **J6 DST & model conformance**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/judge.sim.ts` holds `INV-010..INV-015` and `PRG-003` on real SQLite with empty temp root; `DST_SEED=7 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-judge.jsonl` conforms to `.scratch/waiter-board/model/judge.mjs`.
+- **J7 hands-on smoke on this machine (`HITL`)**: following the README host setup, a real `@waiter` question gets a real answer under the ping on this host, and removing the login/model shows `not answered · no waiter on this host` with Retry.
 
 ### 6. Live GitHub OAuth + Cloudflare Named Tunnel smoke (`HITL`, issue 06)
 

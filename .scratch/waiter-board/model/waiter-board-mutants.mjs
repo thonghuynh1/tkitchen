@@ -1,11 +1,10 @@
-// Each part's mutants, applied to its own half of the composed model.
-import slice1 from "./model.mjs";
-import mailbox from "./mailbox.mjs";
+// Each part's mutants, applied to its own part of the sequenced model.
 import slice1Mutants from "./mutants.mjs";
 import mailboxMutants from "./mailbox-mutants.mjs";
-import { compose } from "./waiter-board.mjs";
+import judgeMutants from "./judge-mutants.mjs";
+import { parts, sequence } from "./waiter-board.mjs";
 
-export default [
-  ...slice1Mutants.map((mu) => ({ ...mu, mutate: () => compose(mu.mutate(slice1), mailbox) })),
-  ...mailboxMutants.map((mu) => ({ ...mu, mutate: () => compose(slice1, mu.mutate(mailbox)) })),
-];
+const into = (key, mutants) =>
+  mutants.map((mu) => ({ ...mu, mutate: () => sequence({ ...parts, [key]: mu.mutate(parts[key]) }) }));
+
+export default [...into("board", slice1Mutants), ...into("mailbox", mailboxMutants), ...into("judge", judgeMutants)];

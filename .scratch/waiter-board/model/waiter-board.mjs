@@ -1,40 +1,66 @@
-// Whole-map check: slice 1 (model.mjs) and ticket 02 (mailbox.mjs) run side by side.
-// They share no state, so ticket 02 runs after slice 1 reaches its terminal state (the board as
-// delivered); this keeps the product small; it exists so one --ledger run covers every
-// INV/PRG the ledger promises. Trace conformance keeps using each part on its own.
+// Whole-map check: slice 1 (model.mjs), ticket 02 (mailbox.mjs) and ticket 03 (judge.mjs) run in turn.
+// They share no state: each part starts once the part before it is terminal and sealed (a terminal part
+// is replaced by SEALED, so the next part is not explored once per earlier terminal state). This keeps
+// the product small; it exists so one --ledger run covers every INV/PRG the ledger promises. The coupling the
+// judge needs (pings arriving during a session, crashes) lives inside judge.mjs, whose arrivals stand
+// for mailbox deliveries (INV-007: delivered only after kitchen.db has the Trigger).
+// Trace conformance keeps using each part on its own.
 import slice1 from "./model.mjs";
 import mailbox from "./mailbox.mjs";
+import judge from "./judge.mjs";
 
-export function compose(a, b) {
+export function sequence(parts) {
+  const keys = Object.keys(parts);
+  const SEALED = "SEALED";
   const lift = (actions, key) =>
     Object.fromEntries(
       Object.entries(actions).map(([name, act]) => [
         key + "." + name,
-        { ...act, guard: (s) => act.guard(s[key]), step: (s) => ({ ...s, [key]: act.step(s[key]) }) },
+        {
+          ...act,
+          guard: (s) => s[key] !== SEALED && act.guard(s[key]),
+          step: (s) => ({ ...s, [key]: act.step(s[key]) }),
+        },
       ]),
     );
   const liftChecks = (checks, key) =>
-    Object.fromEntries(Object.entries(checks ?? {}).map(([id, c]) => [id, { ...c, check: (s) => c.check(s[key]) }]));
+    Object.fromEntries(
+      Object.entries(checks ?? {}).map(([id, c]) => [id, { ...c, check: (s) => s[key] === SEALED || c.check(s[key]) }]),
+    );
   const liftProgress = (progress, key) =>
     Object.fromEntries(
       Object.entries(progress ?? {}).map(([id, p]) => [
         id,
-        { ...p, pending: (s) => p.pending(s[key]), done: (s) => p.done(s[key]) },
+        { ...p, pending: (s) => s[key] !== SEALED && p.pending(s[key]), done: (s) => s[key] === SEALED || p.done(s[key]) },
       ]),
     );
+  const sealedBefore = (i) => (s) => keys.slice(0, i).every((k) => s[k] === SEALED);
+  const before = sealedBefore;
+  const seals = Object.fromEntries(
+    keys.slice(0, -1).map((k, i) => [
+      "seal." + k,
+      {
+        label: "part " + k + " is terminal; the next part starts",
+        guard: (s) => sealedBefore(i)(s) && s[k] !== SEALED && parts[k].terminal(s[k]),
+        step: (s) => ({ ...s, [k]: SEALED }),
+      },
+    ]),
+  );
   const after = (actions, ready) =>
     Object.fromEntries(Object.entries(actions).map(([n, act]) => [n, { ...act, guard: (s) => ready(s) && act.guard(s) }]));
   return {
     name: "waiter-board-map",
-    description: "Slice 1 board model, then the ticket 02 mailbox model once the board is terminal (independent state)",
-    bounds: { maxStates: 400000, maxDepth: 40, maxGraphStates: 200 },
-    init: () => ({ board: a.init(), mailbox: b.init() }),
-    actions: { ...lift(a.actions, "board"), ...after(lift(b.actions, "mailbox"), (s) => a.terminal(s.board)) },
-    invariants: { ...liftChecks(a.invariants, "board"), ...liftChecks(b.invariants, "mailbox") },
-    progress: { ...liftProgress(a.progress, "board"), ...liftProgress(b.progress, "mailbox") },
-    terminal: (s) => a.terminal(s.board) && b.terminal(s.mailbox),
-    stateLabel: (s) => a.stateLabel(s.board) + " | " + b.stateLabel(s.mailbox),
+    description: "Slice 1 board model, then the ticket 02 mailbox, then the ticket 03 judge, each once the one before is terminal",
+    bounds: { maxStates: 800000, maxDepth: 60, maxGraphStates: 200 },
+    init: () => Object.fromEntries(keys.map((k) => [k, parts[k].init()])),
+    actions: Object.assign({}, seals, ...keys.map((k, i) => after(lift(parts[k].actions, k), before(i)))),
+    invariants: Object.assign({}, ...keys.map((k) => liftChecks(parts[k].invariants, k))),
+    progress: Object.assign({}, ...keys.map((k) => liftProgress(parts[k].progress, k))),
+    terminal: (s) => keys.every((k) => s[k] === SEALED || parts[k].terminal(s[k])),
+    stateLabel: (s) => keys.map((k) => (s[k] === SEALED ? k + "=done" : parts[k].stateLabel(s[k]))).join(" | "),
   };
 }
 
-export default compose(slice1, mailbox);
+export const parts = { board: slice1, mailbox, judge };
+
+export default sequence(parts);
