@@ -10,6 +10,7 @@ export interface ChatServiceDeps {
   cards: ChatCardAccess;
   clock: Clock;
   ids: Ids;
+  onWaiterLetter?: () => void;
 }
 
 export type ListChatOutcome = { ok: true; entries: ChatEntry[] } | { ok: false; reason: "not-found" | "forbidden" };
@@ -23,12 +24,14 @@ export class ChatService {
   private readonly cards: ChatCardAccess;
   private readonly clock: Clock;
   private readonly ids: Ids;
+  private readonly onWaiterLetter: (() => void) | undefined;
 
   constructor(deps: ChatServiceDeps) {
     this.store = deps.store;
     this.cards = deps.cards;
     this.clock = deps.clock;
     this.ids = deps.ids;
+    this.onWaiterLetter = deps.onWaiterLetter;
   }
 
   private checkAccess(viewer: Viewer, cardId: CardId): "ok" | "not-found" | "forbidden" {
@@ -66,6 +69,7 @@ export class ChatService {
       mentionsWaiter: parseMentionsWaiter(input.text),
       createdAt: this.clock.now().toISOString(),
     });
+    if (entry.mentionsWaiter) this.onWaiterLetter?.();
     return { ok: true, entry };
   }
 }

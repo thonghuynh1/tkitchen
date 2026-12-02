@@ -1,0 +1,510 @@
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { SqliteCardStore } from "../../modules/cards/adapters.ts";
+import { isCardId } from "../../modules/cards/index.ts";
+import type { CardId } from "../../modules/cards/index.ts";
+import { SqliteChatStore } from "../../modules/chat/adapters.ts";
+import { ChatService, isChatEntryId } from "../../modules/chat/index.ts";
+import { userIdFromGithub } from "../../modules/identities/index.ts";
+import type { Viewer } from "../../modules/identities/index.ts";
+import { KitchenStore } from "../../modules/triggers/adapters.ts";
+import { Deliverer, waiterPingId } from "../../modules/waiter/index.ts";
+import { CrashError } from "../faults/crash.ts";
+import { FaultyKitchenInbox, SecondTxChatStore } from "../faults/kitchen-faults.ts";
+import { VirtualClock } from "../world/clock.ts";
+import { SeededIds, SeededRandom } from "../world/rng.ts";
+
+export type WaiterBrokenGuard = "random-id" | "second-tx" | "mark-first" | "no-wake";
+
+export interface WaiterViolation {
+  seed: number;
+  stepIndex: number;
+  invariantId: string;
+  action: string;
+  detail: string;
+}
+
+export interface WaiterModelState {
+  entries: number;
+  resends: number;
+  entry: string;
+  letter: string;
+  triggerRows: number;
+  boardUp: boolean;
+  awake: boolean;
+  inserted: boolean;
+  kitchenLocked: boolean;
+  crashes: number;
+  attempts: number;
+  retries: number;
+  locks: number;
+}
+
+export interface WaiterTraceStep {
+  action: string | null;
+  state: WaiterModelState;
+}
+
+export interface WaiterSeedRun {
+  seed: number;
+  violations: WaiterViolation[];
+  trace: WaiterTraceStep[];
+  delivered: boolean;
+}
+
+export const WAITER_SIM_ROOT = join(tmpdir(), "tkitchen-waiter-sim");
+
+const OWNER: Viewer = {
+  user: { id: userIdFromGithub(1), githubId: 1, login: "owner" },
+  isOwner: true,
+};
+const CARD_RAW = "card-waiter-sim1";
+
+function requireCardId(raw: string): CardId {
+  if (!isCardId(raw)) throw new Error("bad card id");
+  return raw;
+}
+
+interface LetterRow {
+  status: string;
+  attempts: number;
+}
+
+class WaiterWorld {
+  readonly dir: string;
+  private readonly boardPath: string;
+  private readonly kitchenPath: string;
+  private cardStore: SqliteCardStore | null = null;
+  private chatStore: SqliteChatStore | null = null;
+  private kitchen: KitchenStore | null = null;
+  private oracle: DatabaseSync | null = null;
+  private clock = new VirtualClock();
+  private faulty!: FaultyKitchenInbox;
+  private deliverer: Deliverer | null = null;
+  private chat: ChatService | null = null;
+  entryId: string | null = null;
+  crashes = 0;
+  locks = 0;
+
+  constructor(
+    readonly seed: number,
+    private readonly broken: WaiterBrokenGuard | null,
+  ) {
+    mkdirSync(WAITER_SIM_ROOT, { recursive: true });
+    this.dir = mkdtempSync(join(WAITER_SIM_ROOT, "seed-" + String(seed) + "-"));
+    this.boardPath = join(this.dir, "board.db");
+    this.kitchenPath = join(this.dir, "kitchen.db");
+    this.openStores();
+    this.seedCard();
+  }
+
+  private openStores(): void {
+    this.cardStore = new SqliteCardStore(this.boardPath);
+    this.chatStore = new SqliteChatStore(this.boardPath);
+    this.kitchen = new KitchenStore(this.kitchenPath);
+    this.oracle = new DatabaseSync(this.boardPath);
+    this.clock = new VirtualClock();
+    const kitchenRef = this.kitchen;
+    this.faulty = new FaultyKitchenInbox({
+      insertTrigger: (trigger) => kitchenRef.insertEvent(trigger),
+      hasTrigger: (key) => kitchenRef.hasEvent(key),
+    });
+    if (this.broken === "mark-first" && this.chatStore !== null) this.faulty.markFirstMailbox = this.chatStore;
+    this.deliverer = new Deliverer({
+      mailbox: this.chatStore,
+      inbox: this.faulty,
+      clock: this.clock,
+      scheduler: this.clock,
+      machine: "sim-machine",
+      backoffMs: [1000, 2000, 4000, 8000],
+      maxTries: 2,
+    });
+    const store =
+      this.broken === "second-tx"
+        ? new SecondTxChatStore(
+            this.chatStore,
+            this.boardPath,
+            new CrashError("simulated crash between entry and letter"),
+          )
+        : this.chatStore;
+    this.chat = new ChatService({
+      store,
+      cards: this.cardStore,
+      clock: this.clock,
+      ids: new SeededIds(),
+      onWaiterLetter: () => {
+        this.deliverer?.wake();
+      },
+    });
+  }
+
+  private seedCard(): void {
+    this.cardStore?.createCard({
+      id: requireCardId(CARD_RAW),
+      title: "Sim card",
+      column: "todo",
+      ownerId: OWNER.user.id,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      archivedAt: null,
+    });
+  }
+
+  private closeStores(): void {
+    this.oracle?.close();
+    this.kitchen?.close();
+    this.chatStore?.close();
+    this.cardStore?.close();
+    this.oracle = null;
+    this.kitchen = null;
+    this.chatStore = null;
+    this.cardStore = null;
+    this.deliverer = null;
+    this.chat = null;
+  }
+
+  crashRestart(wake: boolean): void {
+    const locked = this.faulty.locked;
+    this.closeStores();
+    this.crashes += 1;
+    this.openStores();
+    this.faulty.locked = locked;
+    if (this.broken === "mark-first" && this.chatStore !== null) this.faulty.markFirstMailbox = this.chatStore;
+    if (wake && this.broken !== "no-wake") this.deliverer?.wake();
+  }
+
+  setLocked(locked: boolean): void {
+    if (locked && !this.faulty.locked) this.locks += 1;
+    this.faulty.locked = locked;
+  }
+
+  get locked(): boolean {
+    return this.faulty.locked;
+  }
+
+  armCrashAfterInsert(): void {
+    this.faulty.crashAfterInsert = true;
+  }
+  armRandomId(): void {
+    this.faulty.randomId = true;
+    this.faulty.crashAfterInsert = true;
+  }
+  get crashPending(): boolean {
+    return this.faulty.crashed;
+  }
+  clearCrashPending(): void {
+    this.faulty.crashed = false;
+  }
+
+  postWaiter(): void {
+    if (this.chat === null) throw new Error("chat not open");
+    const outcome = this.chat.postEntry(OWNER, {
+      cardId: requireCardId(CARD_RAW),
+      text: "@waiter sim ping",
+      replyToId: null,
+    });
+    if (outcome.ok) this.entryId = outcome.entry.id;
+  }
+
+  wake(): void {
+    this.deliverer?.wake();
+  }
+
+  discoverEntryId(): void {
+    if (this.oracle === null || this.entryId !== null) return;
+    const row = this.oracle.prepare("SELECT id FROM messages ORDER BY seq ASC LIMIT 1").get();
+    const id = row?.["id"];
+    if (typeof id === "string") this.entryId = id;
+  }
+
+  postDirectForTrace(): void {
+    if (this.chatStore === null) throw new Error("chat store not open");
+    const rawId = "entry-trace-0001";
+    if (!isChatEntryId(rawId)) throw new Error("bad entry id");
+    const saved = this.chatStore.appendEntry({
+      id: rawId,
+      cardId: requireCardId(CARD_RAW),
+      replyToId: null,
+      authorId: OWNER.user.id,
+      authorLogin: "owner",
+      text: "@waiter sim ping",
+      mentionsWaiter: true,
+      createdAt: this.clock.now().toISOString(),
+    });
+    this.entryId = saved.id;
+  }
+
+  async pump(limit = 5): Promise<void> {
+    for (let i = 0; i < limit; i += 1) {
+      if (!this.clock.pumpOne()) return;
+      await new Promise<void>((resolve) => {
+        setImmediate(resolve);
+      });
+    }
+  }
+
+  advance(ms: number): void {
+    this.clock.advance(ms);
+  }
+
+  letterRow(): LetterRow | null {
+    if (this.oracle === null || this.entryId === null) return null;
+    const row = this.oracle
+      .prepare("SELECT status, attempts FROM waiter_delivery WHERE entry_id = ?")
+      .get(this.entryId);
+    if (row === undefined) return null;
+    const status = row["status"];
+    const attempts = row["attempts"];
+    return {
+      status: typeof status === "string" ? status : "?",
+      attempts: typeof attempts === "number" ? attempts : 0,
+    };
+  }
+
+  entryExists(): boolean {
+    if (this.oracle === null || this.entryId === null) return false;
+    return this.oracle.prepare("SELECT id FROM messages WHERE id = ?").get(this.entryId) !== undefined;
+  }
+
+  triggersForEntry(): number {
+    if (this.kitchen === null || this.entryId === null) return 0;
+    return this.kitchen.listTriggers({ source: "board" }).filter((t) => t.meta.entryId === this.entryId).length;
+  }
+
+  hasPing(): boolean {
+    if (this.kitchen === null || this.entryId === null) return false;
+    return this.kitchen.hasEvent(waiterPingId(requireCardId(CARD_RAW), this.entryId));
+  }
+
+  async drain(): Promise<void> {
+    this.setLocked(false);
+    for (let i = 0; i < 40; i += 1) {
+      this.wake();
+      await this.pump(5);
+      if (this.letterRow()?.status === "delivered") return;
+      this.advance(10_000);
+    }
+  }
+
+  cleanup(): void {
+    this.closeStores();
+    rmSync(this.dir, { recursive: true, force: true });
+  }
+}
+
+function checkOracles(
+  world: WaiterWorld,
+  seed: number,
+  stepIndex: number,
+  action: string,
+  violations: WaiterViolation[],
+): void {
+  const push = (invariant: string, detail: string): void => {
+    violations.push({ seed, stepIndex, invariantId: invariant, action, detail });
+  };
+  if (world.triggersForEntry() > 1) push("INV-005", "triggers for entry=" + String(world.triggersForEntry()));
+  if (world.entryExists() && world.letterRow() === null) push("INV-006", "saved entry has no waiter letter");
+  if (world.letterRow()?.status === "delivered" && !world.hasPing())
+    push("INV-007", "delivered letter has no kitchen Trigger");
+}
+
+export async function runWaiterSeed(seed: number): Promise<WaiterSeedRun> {
+  const world = new WaiterWorld(seed, null);
+  const violations: WaiterViolation[] = [];
+  let step = 0;
+  const check = (action: string): void => {
+    step += 1;
+    checkOracles(world, seed, step, action, violations);
+  };
+  try {
+    const rng = new SeededRandom(seed);
+    if (rng.next() < 0.5) {
+      world.setLocked(true);
+      check("kitchenLocks");
+    }
+    if (rng.next() < 0.4) world.armCrashAfterInsert();
+    world.postWaiter();
+    check("memberPostsWaiter");
+    if (world.crashPending) {
+      world.clearCrashPending();
+      world.crashRestart(true);
+      check("boardCrashes/boardStarts");
+    }
+    const steps = 8 + rng.nextInt(6);
+    for (let i = 0; i < steps; i += 1) {
+      const pick = rng.next();
+      if (pick < 0.3) {
+        world.setLocked(false);
+        check("kitchenUnlocks");
+      } else if (pick < 0.5) {
+        world.setLocked(true);
+        check("kitchenLocks");
+      } else if (pick < 0.7) {
+        world.crashRestart(true);
+        check("boardCrashes/boardStarts");
+      } else if (pick < 0.85) {
+        world.wake();
+        check("deliverAttempt");
+        if (world.crashPending) {
+          world.clearCrashPending();
+          world.crashRestart(true);
+          check("boardCrashes/boardStarts");
+        }
+      } else {
+        await world.pump(3);
+        check("schedulerPump");
+      }
+    }
+    await world.drain();
+    check("drain");
+    if (world.letterRow()?.status === "pending") {
+      violations.push({
+        seed,
+        stepIndex: step,
+        invariantId: "PRG-002",
+        action: "drain",
+        detail: "letter still pending after faults stopped and scheduler drained",
+      });
+    }
+    return { seed, violations, trace: [], delivered: world.letterRow()?.status === "delivered" };
+  } finally {
+    world.cleanup();
+  }
+}
+
+export async function runBrokenWaiterSeed(seed: number, broken: WaiterBrokenGuard): Promise<WaiterSeedRun> {
+  const world = new WaiterWorld(seed, broken);
+  const violations: WaiterViolation[] = [];
+  let step = 0;
+  const check = (action: string): void => {
+    step += 1;
+    checkOracles(world, seed, step, action, violations);
+  };
+  try {
+    if (broken === "random-id") {
+      world.armRandomId();
+      world.postWaiter();
+      check("memberPostsWaiter");
+      world.crashRestart(true);
+      check("boardCrashes/boardStarts");
+      await world.drain();
+      check("drain");
+    } else if (broken === "second-tx") {
+      try {
+        world.postWaiter();
+      } catch {
+        void 0;
+      }
+      world.discoverEntryId();
+      check("memberPostsWaiter");
+      world.crashRestart(false);
+      check("boardCrashes/boardStarts");
+    } else if (broken === "mark-first") {
+      world.postWaiter();
+      check("memberPostsWaiter");
+    } else {
+      world.setLocked(true);
+      world.postWaiter();
+      check("memberPostsWaiter");
+      world.crashRestart(true);
+      check("boardStarts-without-wake");
+      await world.pump(3);
+      world.advance(60_000);
+      if (world.letterRow()?.status === "pending") {
+        violations.push({
+          seed,
+          stepIndex: step,
+          invariantId: "PRG-002",
+          action: "no-wake",
+          detail: "letter still pending after restart without wake",
+        });
+      }
+      check("restartWithoutWake");
+    }
+    return { seed, violations, trace: [], delivered: world.letterRow()?.status === "delivered" };
+  } finally {
+    world.cleanup();
+  }
+}
+
+export async function runWaiterTraceScenario(): Promise<WaiterTraceStep[]> {
+  const world = new WaiterWorld(7, null);
+  const trace: WaiterTraceStep[] = [];
+  const state = (overrides: Partial<WaiterModelState>): WaiterModelState => {
+    const letter = world.letterRow();
+    return {
+      entries: world.entryExists() ? 1 : 0,
+      resends: 0,
+      entry: world.entryExists() ? "saved" : "none",
+      letter: letter === null ? "none" : letter.status,
+      triggerRows: world.triggersForEntry(),
+      boardUp: true,
+      awake: false,
+      inserted: false,
+      kitchenLocked: world.locked,
+      crashes: world.crashes,
+      attempts: letter?.attempts ?? 0,
+      retries: 0,
+      locks: world.locks,
+      ...overrides,
+    };
+  };
+  try {
+    trace.push({ action: null, state: state({}) });
+    world.setLocked(true);
+    trace.push({ action: "kitchenLocks", state: state({}) });
+    world.postDirectForTrace();
+    trace.push({ action: "memberPostsWaiter", state: state({ awake: true }) });
+    world.wake();
+    trace.push({ action: "deliverFails", state: state({ awake: true }) });
+    world.setLocked(false);
+    trace.push({ action: "kitchenUnlocks", state: state({ awake: true }) });
+    world.crashRestart(false);
+    trace.push({ action: "boardCrashes", state: { ...state({}), boardUp: false, awake: false } });
+    trace.push({ action: "boardStarts", state: state({ awake: true }) });
+    world.advance(2000);
+    world.wake();
+    trace.push({
+      action: "deliverInsert",
+      state: { ...state({ awake: true }), letter: "pending", inserted: true, triggerRows: 1 },
+    });
+    trace.push({ action: "deliverMark", state: state({ awake: false }) });
+    return trace;
+  } finally {
+    world.cleanup();
+  }
+}
+
+export function waiterSeedsFromEnv(defaultCount = 300): number[] {
+  const single = process.env["DST_SEED"];
+  if (single !== undefined && single.trim() !== "") {
+    const parsed = Number.parseInt(single.trim(), 10);
+    if (!Number.isFinite(parsed)) throw new Error("invalid DST_SEED: " + single);
+    return [parsed];
+  }
+  const rawCount = process.env["DST_SEEDS"];
+  const count = rawCount !== undefined && rawCount.trim() !== "" ? Number.parseInt(rawCount.trim(), 10) : defaultCount;
+  if (!Number.isFinite(count) || count <= 0) throw new Error("invalid DST_SEEDS: " + String(rawCount));
+  const seeds: number[] = [];
+  for (let i = 1; i <= count; i += 1) seeds.push(i);
+  return seeds;
+}
+
+export function writeWaiterTraceJsonl(filePath: string, trace: readonly WaiterTraceStep[]): void {
+  mkdirSync(dirname(filePath), { recursive: true });
+  writeFileSync(filePath, trace.map((s) => JSON.stringify(s)).join("\n") + "\n", "utf8");
+}
+
+export function waiterSimRootEmpty(): boolean {
+  if (!existsSync(WAITER_SIM_ROOT)) return true;
+  return readdirSync(WAITER_SIM_ROOT).length === 0;
+}
+
+export function formatWaiterFailure(run: WaiterSeedRun): string {
+  const lines = ["DST_SEED=" + String(run.seed) + " failed (" + String(run.violations.length) + " violations)"];
+  for (const v of run.violations)
+    lines.push("  step=" + String(v.stepIndex) + " [" + v.invariantId + "] " + v.action + ": " + v.detail);
+  return lines.join("\n");
+}

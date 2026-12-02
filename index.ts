@@ -71,6 +71,8 @@ export type {
   PostChatOutcome,
 } from "./modules/chat/index.ts";
 export { SqliteChatStore } from "./modules/chat/adapters.ts";
+export { Deliverer, waiterPing, waiterPingId } from "./modules/waiter/index.ts";
+export type { KitchenInbox, LetterStatus, WaiterLetter, WaiterMailbox } from "./modules/waiter/index.ts";
 export { formatSseFrame, InMemoryLiveHub } from "./modules/live/index.ts";
 export type { LiveFrameKind, LiveHandle, LiveHub } from "./modules/live/index.ts";
 export { parseCommand, USAGE } from "./modules/cli/index.ts";

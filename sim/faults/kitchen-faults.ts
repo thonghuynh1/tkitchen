@@ -1,0 +1,74 @@
+import { DatabaseSync } from "node:sqlite";
+import type { ChatEntry, ChatEntryId, ChatStore, NewChatEntry } from "../../modules/chat/index.ts";
+import type { CardId } from "../../modules/cards/index.ts";
+import type { BoardTrigger } from "../../modules/triggers/index.ts";
+import type { KitchenInbox, WaiterMailbox } from "../../modules/waiter/index.ts";
+import { CrashError } from "./crash.ts";
+
+export class FaultyKitchenInbox implements KitchenInbox {
+  locked = false;
+  crashAfterInsert = false;
+  randomId = false;
+  markFirstMailbox: WaiterMailbox | null = null;
+  crashed = false;
+  private insertCount = 0;
+
+  constructor(private readonly inner: KitchenInbox) {}
+
+  insertTrigger(trigger: BoardTrigger): void {
+    if (this.markFirstMailbox !== null) {
+      this.markFirstMailbox.markDelivered(trigger.meta.entryId, new Date());
+      throw new Error("simulated crash before kitchen insert");
+    }
+    if (this.locked) {
+      const error = new Error("database is locked");
+      Object.assign(error, { errcode: 5 });
+      throw error;
+    }
+    this.insertCount += 1;
+    const outgoing: BoardTrigger = this.randomId
+      ? { ...trigger, id: trigger.id + "-try-" + String(this.insertCount) }
+      : trigger;
+    this.inner.insertTrigger(outgoing);
+    if (this.crashAfterInsert) {
+      this.crashAfterInsert = false;
+      this.crashed = true;
+      throw new CrashError("simulated crash after kitchen write");
+    }
+  }
+
+  hasTrigger(key: string): boolean {
+    return this.inner.hasTrigger(key);
+  }
+}
+
+export class SecondTxChatStore implements ChatStore {
+  constructor(
+    private readonly inner: ChatStore,
+    private readonly dbPath: string,
+    private readonly crash: CrashError | null,
+  ) {}
+
+  getEntry(cardId: CardId, entryId: ChatEntryId): ChatEntry | null {
+    return this.inner.getEntry(cardId, entryId);
+  }
+
+  appendEntry(entry: NewChatEntry): ChatEntry {
+    if (!entry.mentionsWaiter) return this.inner.appendEntry(entry);
+    const saved = this.inner.appendEntry({ ...entry, mentionsWaiter: false });
+    if (this.crash !== null) throw this.crash;
+    const db = new DatabaseSync(this.dbPath);
+    try {
+      db.prepare(
+        "INSERT INTO waiter_delivery (entry_id, status, attempts, due_at, delivered_at) VALUES (?, 'pending', 0, ?, NULL)",
+      ).run(saved.id, saved.createdAt);
+    } finally {
+      db.close();
+    }
+    return saved;
+  }
+
+  listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
+    return this.inner.listEntriesAfter(cardId, afterSeq);
+  }
+}

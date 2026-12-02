@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatWaiterFailure,
+  runBrokenWaiterSeed,
+  runWaiterSeed,
+  runWaiterTraceScenario,
+  waiterSeedsFromEnv,
+  waiterSimRootEmpty,
+  writeWaiterTraceJsonl,
+} from "./runner/waiter-runner.ts";
+import type { WaiterBrokenGuard } from "./runner/waiter-runner.ts";
+
+describe("waiter DST", () => {
+  it("waiter DST holds INV-005..INV-007 and PRG-002 across crashes and lock bursts", async () => {
+    const traceOut = process.env["DST_TRACE_OUT"];
+    if (traceOut !== undefined && traceOut.trim() !== "") {
+      const trace = await runWaiterTraceScenario();
+      writeWaiterTraceJsonl(traceOut.trim(), trace);
+      expect(waiterSimRootEmpty()).toBe(true);
+      return;
+    }
+    const seeds = waiterSeedsFromEnv(300);
+    const failures: string[] = [];
+    let delivered = 0;
+    for (const seed of seeds) {
+      const run = await runWaiterSeed(seed);
+      if (run.delivered) delivered += 1;
+      if (run.violations.length > 0) failures.push(formatWaiterFailure(run));
+    }
+    process.stdout.write(
+      "waiter DST: seeds=" +
+        String(seeds.length) +
+        " delivered=" +
+        String(delivered) +
+        " violations=" +
+        String(failures.length) +
+        "\n",
+    );
+    expect(failures.join("\n")).toBe("");
+    expect(delivered).toBe(seeds.length);
+    expect(waiterSimRootEmpty()).toBe(true);
+  });
+
+  it("harness catches broken guards", async () => {
+    const guards: WaiterBrokenGuard[] = ["random-id", "second-tx", "mark-first", "no-wake"];
+    for (const guard of guards) {
+      let caught = false;
+      for (let seed = 1; seed <= 20 && !caught; seed += 1) {
+        const run = await runBrokenWaiterSeed(seed, guard);
+        if (run.violations.length > 0) caught = true;
+      }
+      expect(caught, "broken guard " + guard + " was not caught").toBe(true);
+    }
+    expect(waiterSimRootEmpty()).toBe(true);
+  });
+});

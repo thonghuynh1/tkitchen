@@ -6,12 +6,14 @@ import type { CardId } from "../../../cards/index.ts";
 import { isUserId } from "../../../identities/index.ts";
 import { isChatEntryId } from "../contract.ts";
 import type { ChatEntry, ChatEntryId, ChatStore, NewChatEntry } from "../contract.ts";
+import type { LetterStatus, WaiterLetter, WaiterMailbox } from "../../../waiter/index.ts";
 
 const BUSY_TIMEOUT_MS = 5000;
 
 const DDL = [
   "CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES cards(id), seq INTEGER NOT NULL, parent_id TEXT REFERENCES messages(id), author_id TEXT NOT NULL, author_login TEXT NOT NULL, text TEXT NOT NULL, mentions_waiter INTEGER NOT NULL CHECK (mentions_waiter IN (0, 1)), created_at TEXT NOT NULL, UNIQUE (card_id, seq))",
   "CREATE INDEX IF NOT EXISTS messages_card_seq ON messages(card_id, seq)",
+  "CREATE TABLE IF NOT EXISTS waiter_delivery (entry_id TEXT PRIMARY KEY REFERENCES messages(id), status TEXT NOT NULL CHECK (status IN ('pending','delivered','failed')), attempts INTEGER NOT NULL DEFAULT 0, due_at TEXT NOT NULL, delivered_at TEXT)",
 ];
 
 type Row = Record<string, unknown>;
@@ -62,7 +64,29 @@ function entryFromRow(row: Row): ChatEntry {
   };
 }
 
-export class SqliteChatStore implements ChatStore {
+function letterFromRow(row: Row): WaiterLetter {
+  const rawEntryId = textCol(row, "entry_id");
+  const rawCardId = textCol(row, "card_id");
+  const rawAuthorId = textCol(row, "author_id");
+  const rawStatus = textCol(row, "status");
+  if (!isCardId(rawCardId) || !isUserId(rawAuthorId)) throw new Error("stored waiter letter row is malformed");
+  let status: LetterStatus;
+  if (rawStatus === "pending" || rawStatus === "delivered" || rawStatus === "failed") status = rawStatus;
+  else throw new Error("stored waiter letter status is malformed");
+  return {
+    entryId: rawEntryId,
+    cardId: rawCardId,
+    seq: intCol(row, "seq"),
+    authorId: rawAuthorId,
+    text: textCol(row, "text"),
+    createdAt: textCol(row, "created_at"),
+    status,
+    attempts: intCol(row, "attempts"),
+    dueAt: textCol(row, "due_at"),
+  };
+}
+
+export class SqliteChatStore implements ChatStore, WaiterMailbox {
   private readonly db: DatabaseSync;
 
   constructor(dbPath: string) {
@@ -123,8 +147,40 @@ export class SqliteChatStore implements ChatStore {
           entry.mentionsWaiter ? 1 : 0,
           entry.createdAt,
         );
+      if (entry.mentionsWaiter) {
+        this.db
+          .prepare(
+            "INSERT INTO waiter_delivery (entry_id, status, attempts, due_at, delivered_at) VALUES (?, 'pending', 0, ?, NULL)",
+          )
+          .run(entry.id, entry.createdAt);
+      }
       return { ...entry, seq };
     });
+  }
+
+  dueLetters(now: Date): WaiterLetter[] {
+    const rows = this.db
+      .prepare(
+        "SELECT w.entry_id AS entry_id, m.card_id AS card_id, m.seq AS seq, m.author_id AS author_id, m.text AS text, m.created_at AS created_at, w.status AS status, w.attempts AS attempts, w.due_at AS due_at FROM waiter_delivery w JOIN messages m ON m.id = w.entry_id WHERE w.status = 'pending' AND w.due_at <= ? ORDER BY w.due_at ASC, m.seq ASC",
+      )
+      .all(now.toISOString());
+    return rows.map((row) => letterFromRow(row));
+  }
+
+  markDelivered(entryKey: string, at: Date): void {
+    this.db
+      .prepare("UPDATE waiter_delivery SET status = 'delivered', delivered_at = ? WHERE entry_id = ?")
+      .run(at.toISOString(), entryKey);
+  }
+
+  recordFailure(entryKey: string, attempts: number, dueAt: Date): void {
+    this.db
+      .prepare("UPDATE waiter_delivery SET attempts = ?, due_at = ? WHERE entry_id = ?")
+      .run(attempts, dueAt.toISOString(), entryKey);
+  }
+
+  markFailed(entryKey: string): void {
+    this.db.prepare("UPDATE waiter_delivery SET status = 'failed' WHERE entry_id = ?").run(entryKey);
   }
 
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {

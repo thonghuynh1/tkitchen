@@ -8,6 +8,7 @@ import {
   machineName,
   SystemClock,
   SystemIds,
+  SystemScheduler,
 } from "../../../platform/adapters.ts";
 import { runRounds, serve } from "../../../rounds/index.ts";
 import { FileLock } from "../../../lock/adapters.ts";
@@ -24,6 +25,7 @@ import { SqliteChatStore } from "../../../chat/adapters.ts";
 import { IdentityService, normalizeOwnerId } from "../../../identities/index.ts";
 import { LiveGitHubOAuth, SqliteIdentityStore } from "../../../identities/adapters.ts";
 import { InMemoryLiveHub } from "../../../live/index.ts";
+import { Deliverer } from "../../../waiter/index.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
 
 const EXIT_USAGE = 2;
@@ -130,19 +132,73 @@ function boardSignIn(): BoardSignIn {
   return { ok: true, identities, store };
 }
 
+interface BoardChat {
+  chatStore: SqliteChatStore;
+  kitchenStore: KitchenStore;
+  chat: ChatService;
+  deliverer: Deliverer;
+}
+
+function boardChat(boardDb: string, cardStore: SqliteCardStore): BoardChat {
+  const chatStore = new SqliteChatStore(boardDb);
+  const kitchenStore = new KitchenStore(storePath());
+  let deliverer: Deliverer | undefined;
+  const chat = new ChatService({
+    store: chatStore,
+    cards: cardStore,
+    clock: new SystemClock(),
+    ids: new SystemIds(),
+    onWaiterLetter: () => {
+      deliverer?.wake();
+    },
+  });
+  deliverer = new Deliverer({
+    mailbox: chatStore,
+    inbox: {
+      insertTrigger: (trigger) => kitchenStore.insertEvent(trigger),
+      hasTrigger: (key) => kitchenStore.hasEvent(key),
+    },
+    clock: new SystemClock(),
+    scheduler: new SystemScheduler(),
+    machine: machineName(),
+  });
+  return { chatStore, kitchenStore, chat, deliverer };
+}
+
+function boardPublicUrl(
+  publicUrlWord: string | undefined,
+): { ok: true; publicUrl: string | undefined } | { ok: false } {
+  const publicUrlEnv = envText("TKITCHEN_BOARD_PUBLIC_URL");
+  const publicUrl =
+    publicUrlWord ?? (publicUrlEnv === undefined ? undefined : (normalizePublicUrl(publicUrlEnv) ?? undefined));
+  if (publicUrlWord === undefined && publicUrlEnv !== undefined && publicUrl === undefined) return { ok: false };
+  return { ok: true, publicUrl };
+}
+
+async function waitForStopSignal(): Promise<void> {
+  await new Promise<void>((resolveStop) => {
+    const onSignal = (): void => {
+      process.off("SIGINT", onSignal);
+      process.off("SIGTERM", onSignal);
+      resolveStop();
+    };
+    process.on("SIGINT", onSignal);
+    process.on("SIGTERM", onSignal);
+  });
+}
+
 async function runBoard(port: number, host: string, publicUrlWord: string | undefined): Promise<number> {
   const webRoot = join(import.meta.dirname, "..", "..", "..", "..", "dist", "web");
   if (!existsSync(join(webRoot, "index.html"))) {
     console.error("board page not built: run npm run build:web first");
     return 1;
   }
-  const publicUrlEnv = envText("TKITCHEN_BOARD_PUBLIC_URL");
-  const publicUrl =
-    publicUrlWord ?? (publicUrlEnv === undefined ? undefined : (normalizePublicUrl(publicUrlEnv) ?? undefined));
-  if (publicUrlWord === undefined && publicUrlEnv !== undefined && publicUrl === undefined) {
+  const resolvedPublicUrl = boardPublicUrl(publicUrlWord);
+  if (!resolvedPublicUrl.ok) {
     console.error("TKITCHEN_BOARD_PUBLIC_URL needs an http or https URL");
     return EXIT_USAGE;
   }
+  const publicUrl = resolvedPublicUrl.publicUrl;
   const signIn = boardSignIn();
   if (!signIn.ok) {
     console.error(signIn.complaint);
@@ -154,11 +210,11 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
     cardStore === undefined
       ? undefined
       : new CardService({ store: cardStore, clock: new SystemClock(), ids: new SystemIds() });
-  const chatStore = cardStore === undefined ? undefined : new SqliteChatStore(boardDb);
-  const chat =
-    chatStore === undefined || cardStore === undefined
-      ? undefined
-      : new ChatService({ store: chatStore, cards: cardStore, clock: new SystemClock(), ids: new SystemIds() });
+  const boardChatParts = cardStore === undefined ? undefined : boardChat(boardDb, cardStore);
+  const chatStore = boardChatParts?.chatStore;
+  const kitchenStore = boardChatParts?.kitchenStore;
+  const deliverer = boardChatParts?.deliverer;
+  const chat = boardChatParts?.chat;
   const live = signIn.identities === undefined ? undefined : new InMemoryLiveHub();
   const board = await startBoardServer({
     port,
@@ -172,18 +228,12 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
   });
   console.log("board at " + board.url);
   if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
-  await new Promise<void>((resolveStop) => {
-    const onSignal = (): void => {
-      process.off("SIGINT", onSignal);
-      process.off("SIGTERM", onSignal);
-      resolveStop();
-    };
-    process.on("SIGINT", onSignal);
-    process.on("SIGTERM", onSignal);
-  });
+  deliverer?.wake();
+  await waitForStopSignal();
   await board.close();
   chatStore?.close();
   cardStore?.close();
+  kitchenStore?.close();
   signIn.store?.close();
   return 0;
 }
