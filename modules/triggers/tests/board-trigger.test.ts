@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -90,13 +90,13 @@ describe("board triggers in kitchen.db", () => {
   });
 
   it("two writer processes keep every distinct Trigger with its own seq", async () => {
-    const { path, store } = tempStore();
-    store.close();
+    const dir = mkdtempSync(join(tmpdir(), "tk-cold-"));
+    const path = join(dir, "kitchen.db");
     const script = pathJoin(dirname(fileURLToPath(import.meta.url)), "fixtures", "concurrent-writer.mjs");
     const perWriter = 40;
     const runWriter = (prefix: string): Promise<void> =>
       new Promise((resolveRun, rejectRun) => {
-        const child = spawn(process.execPath, [script, path, prefix, String(perWriter)], {
+        const child = spawn(process.execPath, [script, path, prefix, String(perWriter), dir], {
           stdio: ["ignore", "ignore", "pipe"],
         });
         let stderr = "";
@@ -109,9 +109,20 @@ describe("board triggers in kitchen.db", () => {
           else rejectRun(new Error("writer " + prefix + " exited " + String(code) + ": " + stderr));
         });
       });
-    await Promise.all([runWriter("board-a-"), runWriter("board-b-")]);
+    const writers = Promise.all([runWriter("board-a-"), runWriter("board-b-")]);
+    const ready = (prefix: string): boolean => existsSync(join(dir, "ready-" + prefix));
+    const deadline = Date.now() + 15000;
+    while (!ready("board-a-") || !ready("board-b-")) {
+      if (Date.now() > deadline) throw new Error("writers did not reach the start barrier");
+      await new Promise<void>((resolveWait) => {
+        setTimeout(resolveWait, 5);
+      });
+    }
+    writeFileSync(join(dir, "go"), "1");
+    await writers;
     const reopened = new KitchenStore(path);
     const all = reopened.listTriggers();
+    expect(reopened.userVersion()).toBe(1);
     expect(all).toHaveLength(perWriter * 2);
     expect(reopened.hasEvent("board-a-0")).toBe(true);
     expect(reopened.hasEvent("board-b-0")).toBe(true);

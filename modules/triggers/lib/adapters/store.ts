@@ -8,6 +8,15 @@ import type { BranchState } from "../../../branches/index.ts";
 import type { RoundStatus } from "../contract.ts";
 
 type Row = Record<string, unknown>;
+const BUSY_ERRCODE = 5;
+const INT32_BYTES = 4;
+const BUSY_WAIT_MS = 25;
+function isBusyError(e: unknown): boolean {
+  return typeof e === "object" && e !== null && "errcode" in e && e.errcode === BUSY_ERRCODE;
+}
+function waitBriefly(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), 0, 0, ms);
+}
 function rows(v: unknown): Row[] {
   return Array.isArray(v) ? v.filter((r): r is Row => typeof r === "object" && r !== null) : [];
 }
@@ -47,19 +56,31 @@ export class KitchenStore {
   constructor(dbPath: string) {
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
-    this.db.exec("PRAGMA journal_mode = WAL");
     this.db.exec("PRAGMA busy_timeout = 5000");
-    const verRows = rows(this.db.prepare("PRAGMA user_version").all());
-    const version = verRows.length > 0 ? intCol(verRows[0] ?? {}, "user_version") : 0;
-    if (version === 0) {
-      this.db.exec("BEGIN");
+    this.enableWal();
+    if (this.userVersion() === 0) {
+      this.db.exec("BEGIN IMMEDIATE");
       try {
-        for (const stmt of DDL) this.db.exec(stmt);
-        this.db.exec("PRAGMA user_version = 1");
+        if (this.userVersion() === 0) {
+          for (const stmt of DDL) this.db.exec(stmt);
+          this.db.exec("PRAGMA user_version = 1");
+        }
         this.db.exec("COMMIT");
       } catch (e) {
         this.db.exec("ROLLBACK");
         throw e;
+      }
+    }
+  }
+  private enableWal(): void {
+    const attempts = 200;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        this.db.exec("PRAGMA journal_mode = WAL");
+        return;
+      } catch (e) {
+        if (!isBusyError(e) || attempt >= attempts) throw e;
+        waitBriefly(BUSY_WAIT_MS);
       }
     }
   }
