@@ -3,6 +3,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { spawn } from "node:child_process";
+import { dirname, join as pathJoin } from "node:path";
+import { fileURLToPath } from "node:url";
 import { KitchenStore } from "../adapters.ts";
 import { baseMovedTrigger } from "../index.ts";
 import type { BoardTrigger } from "../index.ts";
@@ -85,6 +88,39 @@ describe("board triggers in kitchen.db", () => {
     badBoard.store.close();
     expect(path).toContain("kitchen.db");
   });
+
+  it("two writer processes keep every distinct Trigger with its own seq", async () => {
+    const { path, store } = tempStore();
+    store.close();
+    const script = pathJoin(dirname(fileURLToPath(import.meta.url)), "fixtures", "concurrent-writer.mjs");
+    const perWriter = 40;
+    const runWriter = (prefix: string): Promise<void> =>
+      new Promise((resolveRun, rejectRun) => {
+        const child = spawn(process.execPath, [script, path, prefix, String(perWriter)], {
+          stdio: ["ignore", "ignore", "pipe"],
+        });
+        let stderr = "";
+        child.stderr?.on("data", (chunk: Buffer) => {
+          stderr += chunk.toString();
+        });
+        child.once("error", rejectRun);
+        child.once("exit", (code) => {
+          if (code === 0) resolveRun();
+          else rejectRun(new Error("writer " + prefix + " exited " + String(code) + ": " + stderr));
+        });
+      });
+    await Promise.all([runWriter("board-a-"), runWriter("board-b-")]);
+    const reopened = new KitchenStore(path);
+    const all = reopened.listTriggers();
+    expect(all).toHaveLength(perWriter * 2);
+    expect(reopened.hasEvent("board-a-0")).toBe(true);
+    expect(reopened.hasEvent("board-b-0")).toBe(true);
+    const seqs = reopened.listEvents().map((r) => r["seq"]);
+    expect([...seqs].sort((a, b) => Number(a) - Number(b))).toEqual(
+      Array.from({ length: perWriter * 2 }, (_, i) => i + 1),
+    );
+    reopened.close();
+  }, 30000);
 
   it("kitchen store is WAL with busy timeout and hasEvent", () => {
     const { store } = tempStore();

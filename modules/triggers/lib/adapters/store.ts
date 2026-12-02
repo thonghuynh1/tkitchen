@@ -169,15 +169,12 @@ export class KitchenStore {
     this.insertEventRow(trigger);
   }
   private insertEventRow(trigger: Trigger): void {
-    const seqRows = rows(this.db.prepare("SELECT COALESCE(MAX(seq), 0) AS m FROM event").all());
-    const seq = (seqRows.length > 0 ? intCol(seqRows[0] ?? {}, "m") : 0) + 1;
     this.db
       .prepare(
-        "INSERT OR IGNORE INTO event (id, seq, source, threads, actor, human, addressed, at, text, channel, url, machine, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT OR IGNORE INTO event (id, seq, source, threads, actor, human, addressed, at, text, channel, url, machine, meta) VALUES (?, (SELECT COALESCE(MAX(seq), 0) + 1 FROM event), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
       .run(
         trigger.id,
-        seq,
         trigger.source,
         JSON.stringify(trigger.threads),
         trigger.actor,
