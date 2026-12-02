@@ -18,6 +18,7 @@ export interface WaiterLetter {
 
 export interface WaiterMailbox {
   dueLetters(now: Date): WaiterLetter[];
+  nextPendingDueAt(): Date | null;
   markDelivered(entryKey: string, at: Date): void;
   recordFailure(entryKey: string, attempts: number, dueAt: Date): void;
   markFailed(entryKey: string): void;

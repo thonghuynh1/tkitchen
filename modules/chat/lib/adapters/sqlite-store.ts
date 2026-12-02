@@ -167,6 +167,12 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
     return rows.map((row) => letterFromRow(row));
   }
 
+  nextPendingDueAt(): Date | null {
+    const row = this.db.prepare("SELECT MIN(due_at) AS next_due FROM waiter_delivery WHERE status = 'pending'").get();
+    const value = row?.["next_due"];
+    return typeof value === "string" ? new Date(value) : null;
+  }
+
   markDelivered(entryKey: string, at: Date): void {
     this.db
       .prepare("UPDATE waiter_delivery SET status = 'delivered', delivered_at = ? WHERE entry_id = ?")

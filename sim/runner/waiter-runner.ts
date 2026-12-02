@@ -281,8 +281,7 @@ class WaiterWorld {
   async drain(): Promise<void> {
     this.setLocked(false);
     for (let i = 0; i < 40; i += 1) {
-      this.wake();
-      await this.pump(5);
+      await this.pump(10);
       if (this.letterRow()?.status === "delivered") return;
       this.advance(10_000);
     }

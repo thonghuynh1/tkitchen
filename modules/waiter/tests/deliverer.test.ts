@@ -140,6 +140,63 @@ describe("waiter deliverer", () => {
     }
   });
 
+  it("schedules a not-yet-due letter on wake and delivers it when the timer fires", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "tkitchen-waiter-future-"));
+    const boardPath = join(dir, "board.db");
+    const kitchenPath = join(dir, "kitchen.db");
+    const cardStore = new SqliteCardStore(boardPath);
+    const chatStore = new SqliteChatStore(boardPath);
+    const kitchen = new KitchenStore(kitchenPath);
+    try {
+      const cardId = requireCardId("card-waiter-0003");
+      cardStore.createCard({
+        id: cardId,
+        title: "Card",
+        column: "todo",
+        ownerId: userIdFromGithub(1),
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        archivedAt: null,
+      });
+      const entry = chatStore.appendEntry({
+        id: requireEntryId("entry-waiter-0003"),
+        cardId,
+        replyToId: null,
+        authorId: userIdFromGithub(2),
+        authorLogin: "alice",
+        text: "@waiter later",
+        mentionsWaiter: true,
+        createdAt: "2026-01-01T00:01:00.000Z",
+      });
+      const startMs = Date.parse("2026-01-01T00:02:00.000Z");
+      chatStore.recordFailure(entry.id, 1, new Date(startMs + 5000));
+      const clock = new FixedClock(startMs);
+      const scheduler = new ManualScheduler();
+      const deliverer = new Deliverer({
+        mailbox: chatStore,
+        inbox: {
+          insertTrigger: (trigger) => kitchen.insertEvent(trigger),
+          hasTrigger: (key) => kitchen.hasEvent(key),
+        },
+        clock,
+        scheduler,
+        machine: "m",
+      });
+      deliverer.wake();
+      expect(kitchen.listTriggers({ source: "board" })).toHaveLength(0);
+      expect(scheduler.delays).toEqual([5000]);
+      clock.advance(5000);
+      await scheduler.pump();
+      expect(kitchen.listTriggers({ source: "board" })).toHaveLength(1);
+      expect(chatStore.dueLetters(new Date(Date.parse("2100-01-01T00:00:00.000Z")))).toHaveLength(0);
+    } finally {
+      kitchen.close();
+      chatStore.close();
+      cardStore.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("retries after a kitchen failure with backoff and then delivers", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tkitchen-waiter-retry-"));
     const boardPath = join(dir, "board.db");

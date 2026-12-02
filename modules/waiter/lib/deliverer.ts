@@ -34,6 +34,7 @@ export class Deliverer {
   private readonly onChange: ((letter: WaiterLetter, status: LetterStatus) => void) | undefined;
   private running = false;
   private again = false;
+  private armedForMs: number | null = null;
 
   constructor(deps: DelivererDeps) {
     this.mailbox = deps.mailbox;
@@ -56,9 +57,31 @@ export class Deliverer {
         this.again = false;
         this.runDue();
       } while (this.again);
+      this.scheduleNext();
     } finally {
       this.running = false;
     }
+  }
+
+  private scheduleNext(): void {
+    let next: Date | null;
+    try {
+      next = this.mailbox.nextPendingDueAt();
+    } catch {
+      return;
+    }
+    if (next === null) {
+      this.armedForMs = null;
+      return;
+    }
+    const dueMs = next.getTime();
+    if (this.armedForMs === dueMs) return;
+    this.armedForMs = dueMs;
+    const delay = Math.max(0, dueMs - this.clock.now().getTime());
+    void this.scheduler.sleep(delay).then(() => {
+      if (this.armedForMs === dueMs) this.armedForMs = null;
+      this.wake();
+    });
   }
 
   private runDue(): void {
@@ -80,9 +103,6 @@ export class Deliverer {
           return;
         }
         this.onChange?.({ ...letter, attempts, dueAt: dueAt.toISOString() }, "pending");
-        void this.scheduler.sleep(delay).then(() => {
-          this.wake();
-        });
       }
     }
   }

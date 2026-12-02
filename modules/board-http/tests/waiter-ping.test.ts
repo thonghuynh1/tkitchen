@@ -180,6 +180,75 @@ describe("waiter ping through the board", () => {
     expect(chatStore.dueLetters(new Date(Date.now() + 60_000))).toHaveLength(0);
   });
 
+  it("pending letter with a future retry deadline is delivered on board start without another wake", async () => {
+    const boardPath = join(home, "board.db");
+    const seedCards = new SqliteCardStore(boardPath);
+    const seedChat = new SqliteChatStore(boardPath);
+    let entryKey = "";
+    try {
+      const owner = userIdFromGithub(1);
+      const { isCardId } = await import("../../cards/index.ts");
+      const rawCard = "card-seeded-0002";
+      if (!isCardId(rawCard)) throw new Error("bad card id");
+      seedCards.createCard({
+        id: rawCard,
+        title: "Seeded future",
+        column: "todo",
+        ownerId: owner,
+        createdAt: "2026-01-01T00:00:00.000Z",
+        updatedAt: "2026-01-01T00:00:00.000Z",
+        archivedAt: null,
+      });
+      const { isChatEntryId } = await import("../../chat/index.ts");
+      const rawEntry = "entry-seeded-0002";
+      if (!isChatEntryId(rawEntry)) throw new Error("bad entry id");
+      const saved = seedChat.appendEntry({
+        id: rawEntry,
+        cardId: rawCard,
+        replyToId: null,
+        authorId: owner,
+        authorLogin: "owner",
+        text: "@waiter seeded future",
+        mentionsWaiter: true,
+        createdAt: "2026-01-01T00:01:00.000Z",
+      });
+      entryKey = saved.id;
+      seedChat.recordFailure(entryKey, 1, new Date(Date.now() + 250));
+    } finally {
+      seedChat.close();
+      seedCards.close();
+    }
+    expect(entryKey).not.toBe("");
+    expect(kitchenStore.listTriggers({ source: "board" })).toHaveLength(0);
+
+    const reopenedChat = new SqliteChatStore(boardPath);
+    try {
+      const starter = new Deliverer({
+        mailbox: reopenedChat,
+        inbox: {
+          insertTrigger: (trigger) => kitchenStore.insertEvent(trigger),
+          hasTrigger: (key) => kitchenStore.hasEvent(key),
+        },
+        clock: systemClock,
+        scheduler: systemScheduler,
+        machine: "board-test-machine",
+      });
+      starter.wake();
+      const deadline = Date.now() + 2000;
+      let boardTriggers = kitchenStore.listTriggers({ source: "board" });
+      while (boardTriggers.length === 0 && Date.now() < deadline) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 10);
+        });
+        boardTriggers = kitchenStore.listTriggers({ source: "board" });
+      }
+      expect(boardTriggers).toHaveLength(1);
+      expect(reopenedChat.dueLetters(new Date(Date.now() + 60_000))).toHaveLength(0);
+    } finally {
+      reopenedChat.close();
+    }
+  });
+
   it("pending letter is delivered on board start", async () => {
     const boardPath = join(home, "board.db");
     const seedCards = new SqliteCardStore(boardPath);
