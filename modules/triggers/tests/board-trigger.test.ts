@@ -133,6 +133,25 @@ describe("board triggers in kitchen.db", () => {
     reopened.close();
   }, 30000);
 
+  it("a prompt kitchen store fails a locked write at once while the default waits", () => {
+    const { path, store } = tempStore();
+    const prompt = new KitchenStore(path, { busyTimeoutMs: 0 });
+    expect(prompt.busyTimeout()).toBe(0);
+    const locker = new DatabaseSync(path);
+    locker.exec("BEGIN IMMEDIATE");
+    try {
+      const started = Date.now();
+      expect(() => prompt.insertEvent(boardTrigger())).toThrow();
+      expect(Date.now() - started).toBeLessThan(4000);
+      expect(prompt.hasEvent(boardTrigger().id)).toBe(false);
+    } finally {
+      locker.exec("ROLLBACK");
+      locker.close();
+      prompt.close();
+      store.close();
+    }
+  });
+
   it("kitchen store is WAL with busy timeout and hasEvent", () => {
     const { store } = tempStore();
     expect(store.journalMode()).toBe("wal");

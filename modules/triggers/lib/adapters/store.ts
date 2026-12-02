@@ -9,6 +9,7 @@ import type { RoundStatus } from "../contract.ts";
 
 type Row = Record<string, unknown>;
 const BUSY_ERRCODE = 5;
+const DEFAULT_BUSY_TIMEOUT_MS = 5000;
 const INT32_BYTES = 4;
 const BUSY_WAIT_MS = 25;
 function isBusyError(e: unknown): boolean {
@@ -53,10 +54,10 @@ const DDL = [
 
 export class KitchenStore {
   private db: DatabaseSync;
-  constructor(dbPath: string) {
+  constructor(dbPath: string, options?: { busyTimeoutMs?: number }) {
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
-    this.db.exec("PRAGMA busy_timeout = 5000");
+    this.db.exec("PRAGMA busy_timeout = " + String(options?.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS));
     this.enableWal();
     if (this.userVersion() === 0) {
       this.db.exec("BEGIN IMMEDIATE");

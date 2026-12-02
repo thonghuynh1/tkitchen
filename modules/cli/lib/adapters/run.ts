@@ -141,7 +141,7 @@ interface BoardChat {
 
 function boardChat(boardDb: string, cardStore: SqliteCardStore): BoardChat {
   const chatStore = new SqliteChatStore(boardDb);
-  const kitchenStore = new KitchenStore(storePath());
+  const kitchenStore = new KitchenStore(storePath(), { busyTimeoutMs: 0 });
   let deliverer: Deliverer | undefined;
   const chat = new ChatService({
     store: chatStore,

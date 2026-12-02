@@ -11,6 +11,7 @@ import { userIdFromGithub } from "../../modules/identities/index.ts";
 import type { Viewer } from "../../modules/identities/index.ts";
 import { KitchenStore } from "../../modules/triggers/adapters.ts";
 import { Deliverer, waiterPingId } from "../../modules/waiter/index.ts";
+import type { WaiterMailbox } from "../../modules/waiter/index.ts";
 import { CrashError } from "../faults/crash.ts";
 import { FaultyKitchenInbox, ignoreOrderSlip, SecondTxChatStore } from "../faults/kitchen-faults.ts";
 import { VirtualClock } from "../world/clock.ts";
@@ -53,11 +54,24 @@ export interface WaiterTraceStep {
   state: WaiterModelState;
 }
 
+export interface WaiterCoverage {
+  gaveUp: boolean;
+  retryDelivered: boolean;
+  crashInserted: boolean;
+}
+
+export interface LetterSnapshot {
+  status: string;
+  attempts: number;
+  triggerRows: number;
+}
+
 export interface WaiterSeedRun {
   seed: number;
   violations: WaiterViolation[];
   trace: WaiterTraceStep[];
   delivered: boolean;
+  coverage: WaiterCoverage;
 }
 
 export const WAITER_SIM_ROOT = join(tmpdir(), "tkitchen-waiter-sim");
@@ -96,10 +110,18 @@ class WaiterWorld {
   resends = 0;
   crashes = 0;
   locks = 0;
+  observedRequeue: LetterSnapshot | null = null;
+  observedInsert: LetterSnapshot | null = null;
+  observedMark: LetterSnapshot | null = null;
+  private retried = false;
+  private coverageGaveUp = false;
+  private coverageRetryDelivered = false;
+  private coverageCrashInserted = false;
 
   constructor(
     readonly seed: number,
     private readonly broken: WaiterBrokenGuard | null,
+    private readonly maxTries = 5,
   ) {
     mkdirSync(WAITER_SIM_ROOT, { recursive: true });
     this.dir = mkdtempSync(join(WAITER_SIM_ROOT, "seed-" + String(seed) + "-"));
@@ -122,14 +144,33 @@ class WaiterWorld {
     });
     if (this.broken === "mark-first" && this.chatStore !== null) this.faulty.markFirstMailbox = this.chatStore;
     if (this.broken === "skip-giveup-check") this.faulty.lieHasTrigger = true;
+    this.faulty.afterInsert = (): void => {
+      this.observedInsert = this.letterSnapshot();
+    };
+    const chatStoreRef = this.chatStore;
+    const tracingMailbox: WaiterMailbox = {
+      dueLetters: (now) => chatStoreRef.dueLetters(now),
+      nextPendingDueAt: () => chatStoreRef.nextPendingDueAt(),
+      markDelivered: (key, at) => chatStoreRef.markDelivered(key, at),
+      recordFailure: (key, attempts, dueAt) => chatStoreRef.recordFailure(key, attempts, dueAt),
+      markFailed: (key) => chatStoreRef.markFailed(key),
+      requeue: (key, now) => {
+        const outcome = chatStoreRef.requeue(key, now);
+        if (outcome === "requeued") this.observedRequeue = this.letterSnapshot();
+        return outcome;
+      },
+    };
     this.deliverer = new Deliverer({
-      mailbox: this.chatStore,
+      mailbox: tracingMailbox,
       inbox: this.faulty,
       clock: this.clock,
       scheduler: this.clock,
       machine: "sim-machine",
       backoffMs: [1000, 2000, 4000, 8000],
-      maxTries: 2,
+      maxTries: this.maxTries,
+      onChange: (_letter, status) => {
+        if (status === "delivered") this.observedMark = this.letterSnapshot();
+      },
     });
     const store =
       this.broken === "second-tx"
@@ -147,7 +188,7 @@ class WaiterWorld {
       onWaiterLetter: () => {
         this.deliverer?.wake();
       },
-      mailbox: this.chatStore,
+      mailbox: tracingMailbox,
     });
   }
 
@@ -247,7 +288,28 @@ class WaiterWorld {
 
   memberRetry(): void {
     if (this.chat === null || this.entryId === null) return;
-    this.chat.retryWaiter(OWNER, { cardId: requireCardId(CARD_RAW), entryId: this.entryId });
+    const outcome = this.chat.retryWaiter(OWNER, { cardId: requireCardId(CARD_RAW), entryId: this.entryId });
+    if (outcome.ok) this.retried = true;
+  }
+
+  letterSnapshot(): LetterSnapshot {
+    const row = this.letterRow();
+    return { status: row?.status ?? "none", attempts: row?.attempts ?? 0, triggerRows: this.triggersForSend() };
+  }
+
+  observeCoverage(): void {
+    const row = this.letterRow();
+    if (row?.status === "failed") this.coverageGaveUp = true;
+    if (this.retried && row?.status === "delivered") this.coverageRetryDelivered = true;
+    if (this.crashPending && this.hasPing()) this.coverageCrashInserted = true;
+  }
+
+  coverage(): WaiterCoverage {
+    return {
+      gaveUp: this.coverageGaveUp,
+      retryDelivered: this.coverageRetryDelivered,
+      crashInserted: this.coverageCrashInserted,
+    };
   }
 
   discoverEntryId(): void {
@@ -360,6 +422,7 @@ export async function runWaiterSeed(seed: number): Promise<WaiterSeedRun> {
   let step = 0;
   const check = (action: string): void => {
     step += 1;
+    world.observeCoverage();
     checkOracles(world, seed, step, action, violations);
   };
   try {
@@ -418,7 +481,13 @@ export async function runWaiterSeed(seed: number): Promise<WaiterSeedRun> {
         detail: "letter still pending after faults stopped and scheduler drained",
       });
     }
-    return { seed, violations, trace: [], delivered: world.letterRow()?.status === "delivered" };
+    return {
+      seed,
+      violations,
+      trace: [],
+      delivered: world.letterRow()?.status === "delivered",
+      coverage: world.coverage(),
+    };
   } finally {
     world.cleanup();
   }
@@ -430,6 +499,7 @@ export async function runBrokenWaiterSeed(seed: number, broken: WaiterBrokenGuar
   let step = 0;
   const check = (action: string): void => {
     step += 1;
+    world.observeCoverage();
     checkOracles(world, seed, step, action, violations);
   };
   try {
@@ -461,7 +531,7 @@ export async function runBrokenWaiterSeed(seed: number, broken: WaiterBrokenGuar
         check("boardCrashes/boardStarts");
       }
       world.setLocked(true);
-      for (let i = 0; i < 8 && world.letterRow()?.status !== "failed"; i += 1) {
+      for (let i = 0; i < 16 && world.letterRow()?.status !== "failed"; i += 1) {
         world.wake();
         await world.pump(3);
         world.advance(10_000);
@@ -496,14 +566,20 @@ export async function runBrokenWaiterSeed(seed: number, broken: WaiterBrokenGuar
       }
       check("restartWithoutWake");
     }
-    return { seed, violations, trace: [], delivered: world.letterRow()?.status === "delivered" };
+    return {
+      seed,
+      violations,
+      trace: [],
+      delivered: world.letterRow()?.status === "delivered",
+      coverage: world.coverage(),
+    };
   } finally {
     world.cleanup();
   }
 }
 
-export async function runWaiterTraceScenario(): Promise<WaiterTraceStep[]> {
-  const world = new WaiterWorld(7, null);
+export async function runWaiterTraceScenario(traceSeed = 7): Promise<WaiterTraceStep[]> {
+  const world = new WaiterWorld(traceSeed, null, 2);
   const trace: WaiterTraceStep[] = [];
   const state = (overrides: Partial<WaiterModelState>): WaiterModelState => {
     const letter = world.letterRow();
@@ -539,15 +615,40 @@ export async function runWaiterTraceScenario(): Promise<WaiterTraceStep[]> {
     world.setLocked(false);
     trace.push({ action: "kitchenUnlocks", state: state({}) });
     world.memberRetry();
+    const requeue = world.observedRequeue;
+    const insert = world.observedInsert;
+    const mark = world.observedMark;
+    if (requeue === null || insert === null || mark === null) throw new Error("trace boundaries were not observed");
     trace.push({
       action: "memberRetries",
-      state: { ...state({ awake: true }), letter: "pending", attempts: 0, retries: 1, triggerRows: 0 },
+      state: {
+        ...state({ awake: true }),
+        letter: requeue.status,
+        attempts: requeue.attempts,
+        retries: 1,
+        triggerRows: requeue.triggerRows,
+      },
     });
     trace.push({
       action: "deliverInsert",
-      state: { ...state({ awake: true }), letter: "pending", inserted: true, triggerRows: 1, retries: 1 },
+      state: {
+        ...state({ awake: true }),
+        letter: insert.status,
+        attempts: insert.attempts,
+        inserted: true,
+        triggerRows: insert.triggerRows,
+        retries: 1,
+      },
     });
-    trace.push({ action: "deliverMark", state: state({ awake: false, retries: 1 }) });
+    trace.push({
+      action: "deliverMark",
+      state: {
+        ...state({ awake: false, retries: 1 }),
+        letter: mark.status,
+        attempts: mark.attempts,
+        triggerRows: mark.triggerRows,
+      },
+    });
     return trace;
   } finally {
     world.cleanup();

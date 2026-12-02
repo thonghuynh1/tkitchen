@@ -100,7 +100,7 @@ beforeEach(async () => {
   identityStore = new SqliteIdentityStore(boardPath);
   cardStore = new SqliteCardStore(boardPath);
   chatStore = new SqliteChatStore(boardPath);
-  kitchenStore = new KitchenStore(join(home, "kitchen.db"));
+  kitchenStore = new KitchenStore(join(home, "kitchen.db"), { busyTimeoutMs: 0 });
   const identities = new IdentityService({
     store: identityStore,
     oauth: new FakeGitHub({

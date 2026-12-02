@@ -13,6 +13,7 @@ export class FaultyKitchenInbox implements KitchenInbox {
   markFirstMailbox: WaiterMailbox | null = null;
   crashed = false;
   lieHasTrigger = false;
+  afterInsert: (() => void) | null = null;
   private insertCount = 0;
 
   constructor(private readonly inner: KitchenInbox) {}
@@ -32,6 +33,7 @@ export class FaultyKitchenInbox implements KitchenInbox {
       ? { ...trigger, id: trigger.id + "-try-" + String(this.insertCount) }
       : trigger;
     this.inner.insertTrigger(outgoing);
+    this.afterInsert?.();
     if (this.crashAfterInsert) {
       this.crashAfterInsert = false;
       this.crashed = true;
