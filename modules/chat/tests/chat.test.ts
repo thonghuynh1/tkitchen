@@ -23,26 +23,29 @@ class MemoryChatStore implements ChatStore {
   readonly rows: (NewChatEntry & { seq: number })[] = [];
 
   getEntry(cardId: CardId, entryId: ChatEntryId): ChatEntry | null {
-    return this.rows.find((row) => row.cardId === cardId && row.id === entryId) ?? null;
+    const found = this.rows.find((row) => row.cardId === cardId && row.id === entryId);
+    return found === undefined ? null : { ...found, waiter: null };
   }
 
   getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null {
-    return (
-      this.rows.find((row) => row.cardId === cardId && row.authorId === authorId && row.orderSlip === orderSlip) ?? null
+    const found = this.rows.find(
+      (row) => row.cardId === cardId && row.authorId === authorId && row.orderSlip === orderSlip,
     );
+    return found === undefined ? null : { ...found, waiter: null };
   }
 
   appendEntry(entry: NewChatEntry): ChatEntry {
     const seq = this.rows.filter((row) => row.cardId === entry.cardId).length + 1;
     const saved = { ...entry, seq };
     this.rows.push(saved);
-    return saved;
+    return { ...saved, waiter: null };
   }
 
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
     return this.rows
       .filter((row) => row.cardId === cardId && row.seq > afterSeq)
-      .toSorted((left, right) => left.seq - right.seq);
+      .toSorted((left, right) => left.seq - right.seq)
+      .map((row) => ({ ...row, waiter: null }));
   }
 }
 

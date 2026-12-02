@@ -40,6 +40,13 @@ function intCol(row: Row, name: string): number {
   throw new Error("column " + name + " is not integer");
 }
 
+function waiterFromRow(row: Row): { status: LetterStatus } | null {
+  const rawStatus = row["waiter_status"];
+  if (rawStatus === null || rawStatus === undefined) return null;
+  if (rawStatus === "pending" || rawStatus === "delivered" || rawStatus === "failed") return { status: rawStatus };
+  throw new Error("stored waiter letter status is malformed");
+}
+
 function entryFromRow(row: Row): ChatEntry {
   const rawId = textCol(row, "id");
   const rawCardId = textCol(row, "card_id");
@@ -63,6 +70,7 @@ function entryFromRow(row: Row): ChatEntry {
     text: textCol(row, "text"),
     mentionsWaiter: intCol(row, "mentions_waiter") === 1,
     createdAt: textCol(row, "created_at"),
+    waiter: waiterFromRow(row),
   };
 }
 
@@ -132,7 +140,7 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
   getEntry(cardId: CardId, entryId: ChatEntryId): ChatEntry | null {
     const row = this.db
       .prepare(
-        "SELECT id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at FROM messages WHERE card_id = ? AND id = ?",
+        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.id = ?",
       )
       .get(cardId, entryId);
     if (row === undefined) return null;
@@ -142,7 +150,7 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
   getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null {
     const row = this.db
       .prepare(
-        "SELECT id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at FROM messages WHERE card_id = ? AND author_id = ? AND order_slip = ?",
+        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.author_id = ? AND m.order_slip = ?",
       )
       .get(cardId, authorId, orderSlip);
     return row === undefined ? null : entryFromRow(row);
@@ -157,7 +165,7 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
         const seq = seqRow === undefined ? 1 : intCol(seqRow, "next_seq");
         const saved = this.db
           .prepare(
-            "INSERT INTO messages (id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, order_slip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at",
+            "INSERT INTO messages (id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, order_slip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, NULL AS waiter_status",
           )
           .get(
             entry.id,
@@ -179,7 +187,9 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
             )
             .run(entry.id, entry.createdAt);
         }
-        return entryFromRow(saved);
+        const savedEntry = entryFromRow(saved);
+        if (entry.mentionsWaiter) savedEntry.waiter = { status: "pending" };
+        return savedEntry;
       });
     } catch (error) {
       if (
@@ -237,7 +247,7 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
     const rows = this.db
       .prepare(
-        "SELECT id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at FROM messages WHERE card_id = ? AND seq > ? ORDER BY seq ASC",
+        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.seq > ? ORDER BY m.seq ASC",
       )
       .all(cardId, afterSeq);
     return rows.map((row) => entryFromRow(row));

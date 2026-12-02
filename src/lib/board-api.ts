@@ -166,6 +166,26 @@ export async function fetchChatEntries(cardId: WebCardId, afterSeq = 0): Promise
   return { ok: true, data: parsed };
 }
 
+export async function retryWaiterPing(input: {
+  cardId: WebCardId;
+  entryId: WebChatEntryId;
+}): Promise<ApiOutcome<{ status: "sending" }>> {
+  const response = await fetch(
+    "/v1/cards/" +
+      encodeURIComponent(input.cardId) +
+      "/messages/" +
+      encodeURIComponent(input.entryId) +
+      "/waiter-retry",
+    { method: "POST", credentials: "same-origin" },
+  ).catch(() => null);
+  if (response === null) return { ok: false, status: 0, error: "Could not retry waiter ping" };
+  const raw = await readJsonSafe(response);
+  if (!response.ok || !isRecord(raw) || raw["ok"] !== true || raw["status"] !== "sending") {
+    return { ok: false, status: response.status, error: extractError(raw, "Could not retry waiter ping") };
+  }
+  return { ok: true, data: { status: "sending" } };
+}
+
 export async function postChatEntry(input: {
   cardId: WebCardId;
   text: string;

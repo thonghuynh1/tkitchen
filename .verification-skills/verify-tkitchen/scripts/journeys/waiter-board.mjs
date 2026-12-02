@@ -1,6 +1,7 @@
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -190,6 +191,22 @@ async function waitFor(pred, ms = 3000) {
   }
   return pred();
 }
+let slipCounter = 0;
+const slip = () => "journey-slip-" + String(++slipCounter).padStart(3, "0");
+function sqlKitchen(query, ...args) {
+  const db = new DatabaseSync(KITCHEN_DB, { readOnly: true });
+  try {
+    const rows = db.prepare(query).all(...args);
+    log("$ sql kitchen " + query + " " + JSON.stringify(args) + " / " + JSON.stringify(rows));
+    return rows;
+  } finally {
+    db.close();
+  }
+}
+const boardEventsFor = (cardId, entryId) => {
+  const id = createHash("sha256").update("board-waiter\0" + cardId + "\0" + entryId, "utf8").digest("hex");
+  return sqlKitchen("SELECT id, source, threads, actor, human, addressed FROM event WHERE id = ?", id);
+};
 const entryFrames = (s, cardId) =>
   s.events.filter((e) => e.kind === "message_created" && e.data.message.cardId === cardId);
 
@@ -521,7 +538,7 @@ async function scenario3() {
     aliceS.events.map((e) => e.kind),
   );
 
-  const m1 = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "hey @Waiter, check this" });
+  const m1 = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "hey @Waiter, check this", orderSlip: slip() });
   check(
     "S3 post -> 201, mentionsWaiter true for '@Waiter,'",
     m1.status === 201 && m1.json.message.mentionsWaiter === true,
@@ -540,11 +557,12 @@ async function scenario3() {
     bobS.events.map((e) => e.kind),
   );
 
-  const r1 = await call("alice", "POST", `/v1/cards/${card2}/messages`, { text: "reply", parentId: m1id });
+  const r1 = await call("alice", "POST", `/v1/cards/${card2}/messages`, { text: "reply", parentId: m1id, orderSlip: slip() });
   check("S3 reply attaches to parent", r1.status === 201 && r1.json.message.parentId === m1id, r1.json.message);
   const r2 = await call("owner", "POST", `/v1/cards/${card2}/messages`, {
     text: "reply to reply",
     parentId: r1.json.message.id,
+    orderSlip: slip(),
   });
   check(
     "S3 reply-to-reply flattens onto the top-level parent (D9)",
@@ -558,17 +576,18 @@ async function scenario3() {
   const badReplyTo = await call("owner", "POST", `/v1/cards/${card2}/messages`, {
     text: "x",
     parentId: "00000000-dead-beef-0000-000000000000",
+    orderSlip: slip(),
   });
   check(
     "S3 unknown parentId -> 400, nothing written",
     badReplyTo.status === 400 && sql(`SELECT COUNT(*) AS n FROM ${msgTable}`)[0].n === rowsBefore,
     { status: badReplyTo.status, countBefore },
   );
-  const emptyText = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "   " });
+  const emptyText = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "   ", orderSlip: slip() });
   check("S3 empty text -> 400", emptyText.status === 400, emptyText.status);
   const negatives = [];
   for (const text of ["alice@waiter.io", "see `@waiter` here", "@waiters please", "```\n@waiter\n```"]) {
-    const r = await call("alice", "POST", `/v1/cards/${card2}/messages`, { text });
+    const r = await call("alice", "POST", `/v1/cards/${card2}/messages`, { text, orderSlip: slip() });
     negatives.push([text, r.json?.message?.mentionsWaiter]);
   }
   check(
@@ -576,16 +595,20 @@ async function scenario3() {
     negatives.every(([, v]) => v === false),
     negatives,
   );
-  const colon = await call("alice", "POST", `/v1/cards/${card2}/messages`, { text: "@waiter: help" });
+  const colon = await call("alice", "POST", `/v1/cards/${card2}/messages`, { text: "@waiter: help", orderSlip: slip() });
   check("S3 '@waiter: help' -> mentionsWaiter true", colon.json?.message?.mentionsWaiter === true, colon.json?.message);
-  check("S3 kitchen.db not created by @waiter messages", !existsSync(KITCHEN_DB), existsSync(KITCHEN_DB));
+  check(
+    "S3 @waiter chat posts land as board pings in kitchen.db (slice 2)",
+    boardEventsFor(card2, m1id).length === 1 && boardEventsFor(card2, colon.json.message.id).length === 1,
+    sqlKitchen("SELECT COUNT(*) AS n FROM event WHERE source = 'board'")[0].n,
+  );
 
   await waitFor(() => entryFrames(aliceS, card2).some((e) => e.data.message.id === colon.json.message.id));
   const lastSeen = Math.max(...entryFrames(aliceS, card2).map((e) => e.data.message.seq));
   aliceS.close();
   await waitFor(() => aliceS.ended);
-  const g1 = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "while you were away 1" });
-  const g2 = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "while you were away 2" });
+  const g1 = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "while you were away 1", orderSlip: slip() });
+  const g2 = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "while you were away 2", orderSlip: slip() });
   const catchUp = await call("alice", "GET", `/v1/cards/${card2}/messages?after=${lastSeen}`);
   const seqs = catchUp.json.messages.map((m) => m.seq);
   check(
@@ -609,7 +632,7 @@ async function scenario3() {
   );
   check(
     "S3 bob (non-member) post -> 403",
-    (await call("bob", "POST", `/v1/cards/${card2}/messages`, { text: "hi" })).status === 403,
+    (await call("bob", "POST", `/v1/cards/${card2}/messages`, { text: "hi", orderSlip: slip() })).status === 403,
     "403",
   );
 
@@ -631,7 +654,7 @@ async function scenario3() {
   revokedToken = T;
   const aliceS2 = openStream("alice");
   await aliceS2.ready;
-  const post = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "after alice left" });
+  const post = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "after alice left", orderSlip: slip() });
   await sleep(300);
   check(
     "S3 post-removal message never reaches alice (INV-003)",
@@ -677,7 +700,7 @@ async function scenario3Revocation() {
   await call("alice", "POST", `/v1/invites/${T4}/redeem`);
   const cS = openStream("charlie");
   await cS.ready;
-  await call("owner", "POST", `/v1/cards/${card3}/messages`, { text: "before archive" });
+  await call("owner", "POST", `/v1/cards/${card3}/messages`, { text: "before archive", orderSlip: slip() });
   const del = await call("owner", "DELETE", `/v1/cards/${card3}`);
   check(
     "S3 archive -> charlie gets card_removed and stream ends",
@@ -698,7 +721,11 @@ async function scenario3Revocation() {
       (await call("charlie", "GET", `/v1/cards/${card3}/messages?after=0`)).status === 404,
     "404",
   );
-  check("S3 kitchen.db still absent", !existsSync(KITCHEN_DB), existsSync(KITCHEN_DB));
+  check(
+    "S3 kitchen.db board pings unchanged by plain archive chat",
+    sqlKitchen("SELECT COUNT(*) AS n FROM event WHERE source = 'board'")[0].n === 2,
+    sqlKitchen("SELECT COUNT(*) AS n FROM event WHERE source = 'board'")[0].n,
+  );
   for (const s of [ownerS, aliceS2, bobS]) s.close();
 }
 
@@ -724,7 +751,132 @@ async function restart() {
     (await call("alice", "POST", `/v1/invites/${revokedToken}/redeem`)).status === 410,
     "410",
   );
-  check("R kitchen.db never created", !existsSync(KITCHEN_DB), existsSync(KITCHEN_DB));
+  check(
+    "R kitchen.db board pings survive board restart",
+    sqlKitchen("SELECT COUNT(*) AS n FROM event WHERE source = 'board'")[0].n === 2,
+    sqlKitchen("SELECT COUNT(*) AS n FROM event WHERE source = 'board'")[0].n,
+  );
+}
+
+async function scenarioWaiter() {
+  log("\n=== Scenario W: waiter status label live, repeated POST, Retry, git-only readers ===");
+  const created = await call("owner", "POST", "/v1/cards", { title: "Waiter Card" });
+  const wCard = created.json.card.id;
+  const token = (await call("owner", "POST", `/v1/cards/${wCard}/invite`)).json.token;
+  await call("alice", "POST", `/v1/invites/${token}/redeem`);
+  const ownerS = openStream("owner");
+  await ownerS.ready;
+  const aliceS = openStream("alice");
+  await aliceS.ready;
+  const waiterFrames = (s, entryId) =>
+    s.events.filter((e) => e.kind === "waiter_status" && e.data.entryId === entryId).map((e) => e.data.status);
+  try {
+    const wSlip = "waiter-journey-slip-1";
+    const post = await call("owner", "POST", `/v1/cards/${wCard}/messages`, {
+      text: "@waiter can you look at this?",
+      orderSlip: wSlip,
+    });
+    const entryId = post.json?.message?.id;
+    check(
+      "W1 one ping: POST carries sending and exactly one board event with the ping id",
+      post.status === 201 &&
+        post.json.message.waiter?.status === "sending" &&
+        boardEventsFor(wCard, entryId).length === 1 &&
+        boardEventsFor(wCard, entryId)[0].actor === "github:42" &&
+        boardEventsFor(wCard, entryId)[0].threads === JSON.stringify(["board:" + wCard]),
+      post.json,
+    );
+    check(
+      "W1 one ping: members get waiter_status received live, stranger gets none",
+      (await waitFor(() => waiterFrames(aliceS, entryId).includes("received"))) &&
+        (await waitFor(() => waiterFrames(ownerS, entryId).includes("received"))),
+      waiterFrames(aliceS, entryId),
+    );
+    const catchUp = await call("alice", "GET", `/v1/cards/${wCard}/messages?after=0`);
+    const plain = await call("owner", "POST", `/v1/cards/${wCard}/messages`, {
+      text: "plain note",
+      orderSlip: slip(),
+    });
+    const catchUp2 = await call("alice", "GET", `/v1/cards/${wCard}/messages?after=0`);
+    check(
+      "W1 catch-up carries received and a plain message carries waiter null",
+      catchUp.json.messages.find((m) => m.id === entryId)?.waiter?.status === "received" &&
+        plain.json.message.waiter === null &&
+        catchUp2.json.messages.find((m) => m.id === plain.json.message.id)?.waiter === null,
+      catchUp2.json.messages.map((m) => m.waiter),
+    );
+
+    const beforeRepeat = sql("SELECT COUNT(*) AS n FROM messages WHERE card_id = ?", wCard)[0].n;
+    const repeat = await call("owner", "POST", `/v1/cards/${wCard}/messages`, {
+      text: "@waiter can you look at this?",
+      orderSlip: wSlip,
+    });
+    const missing = await call("owner", "POST", `/v1/cards/${wCard}/messages`, { text: "@waiter no slip" });
+    check(
+      "W2 repeated POST returns the first entry, one entry and one ping; missing slip writes nothing",
+      repeat.status === 200 &&
+        repeat.json.message.id === entryId &&
+        missing.status === 400 &&
+        sql("SELECT COUNT(*) AS n FROM messages WHERE card_id = ?", wCard)[0].n === beforeRepeat &&
+        boardEventsFor(wCard, entryId).length === 1,
+      { repeat: repeat.status, missing: missing.status, beforeRepeat },
+    );
+
+    const lockDb = new DatabaseSync(KITCHEN_DB);
+    lockDb.exec("BEGIN IMMEDIATE");
+    let lockedEntry = null;
+    try {
+      const lockedPost = await call("owner", "POST", `/v1/cards/${wCard}/messages`, {
+        text: "@waiter locked ping",
+        orderSlip: "waiter-journey-slip-2",
+      });
+      lockedEntry = lockedPost.json.message.id;
+      check(
+        "W3 locked ping shows not delivered after the give-up",
+        await waitFor(() => waiterFrames(aliceS, lockedEntry).includes("not_delivered"), 30_000),
+        waiterFrames(aliceS, lockedEntry),
+      );
+    } finally {
+      lockDb.exec("ROLLBACK");
+      lockDb.close();
+    }
+    const retry = await call("alice", "POST", `/v1/cards/${wCard}/messages/${lockedEntry}/waiter-retry`);
+    check(
+      "W3 Retry by a member: 202 sending, then received, still one ping",
+      retry.status === 202 &&
+        retry.json.status === "sending" &&
+        (await waitFor(() => {
+          const frames = waiterFrames(aliceS, lockedEntry);
+          const sendingAt = frames.lastIndexOf("sending");
+          return sendingAt !== -1 && frames.indexOf("received", sendingAt) !== -1;
+        })) &&
+        boardEventsFor(wCard, lockedEntry).length === 1,
+      { retry: retry.status, frames: waiterFrames(aliceS, lockedEntry) },
+    );
+    const retryDelivered = await call("alice", "POST", `/v1/cards/${wCard}/messages/${entryId}/waiter-retry`);
+    check("W3 Retry on a delivered ping -> 409", retryDelivered.status === 409, retryDelivered.status);
+
+    const cliEnv = { ...process.env, TKITCHEN_HOME: HOME };
+    const notices = spawnSync(process.execPath, [CLI, "notices", "--history", "--json"], {
+      cwd: REPO,
+      env: cliEnv,
+      encoding: "utf8",
+    });
+    const exported = spawnSync(process.execPath, [CLI, "export", "--json"], { cwd: REPO, env: cliEnv, encoding: "utf8" });
+    check(
+      "W5 git-only readers: notices history and export print no board ping",
+      notices.status === 0 &&
+        exported.status === 0 &&
+        String(notices.stdout).includes('"history":[]') &&
+        String(exported.stdout).includes('"events":0') &&
+        !String(exported.stdout).includes('"source":"board"') &&
+        !String(exported.stdout).includes("@waiter can you look"),
+      { notices: notices.status, exported: exported.status, stderr: String(notices.stderr + exported.stderr).slice(0, 200) },
+    );
+  } finally {
+    ownerS.close();
+    aliceS.close();
+  }
 }
 
 try {
@@ -737,6 +889,7 @@ try {
   await scenario3();
   await scenario3Revocation();
   await restart();
+  await scenarioWaiter();
 } catch (error) {
   check("journey ran to the end", false, String(error?.stack ?? error));
 } finally {

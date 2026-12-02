@@ -6,6 +6,8 @@ export function isWebChatEntryId(value: unknown): value is WebChatEntryId {
   return typeof value === "string" && CHAT_ENTRY_ID_PATTERN.test(value);
 }
 
+export type WebWaiterStatus = "sending" | "received" | "not_delivered";
+
 export interface WebChatEntry {
   id: WebChatEntryId;
   cardId: string;
@@ -16,10 +18,19 @@ export interface WebChatEntry {
   text: string;
   mentionsWaiter: boolean;
   createdAt: string;
+  waiter: { status: WebWaiterStatus } | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseWaiter(raw: unknown): { status: WebWaiterStatus } | null | undefined {
+  if (raw === null) return null;
+  if (!isRecord(raw)) return undefined;
+  const status = raw["status"];
+  if (status === "sending" || status === "received" || status === "not_delivered") return { status };
+  return undefined;
 }
 
 function parseReplyToId(raw: unknown): WebChatEntryId | null | undefined {
@@ -38,6 +49,7 @@ export function parseWebChatEntry(raw: unknown): WebChatEntry | null {
   const text = raw["text"];
   const mentionsWaiter = raw["mentionsWaiter"];
   const createdAt = raw["createdAt"];
+  const waiter = parseWaiter(raw["waiter"]);
   if (
     !isWebChatEntryId(id) ||
     typeof cardId !== "string" ||
@@ -48,11 +60,12 @@ export function parseWebChatEntry(raw: unknown): WebChatEntry | null {
     typeof authorLogin !== "string" ||
     typeof text !== "string" ||
     typeof mentionsWaiter !== "boolean" ||
-    typeof createdAt !== "string"
+    typeof createdAt !== "string" ||
+    waiter === undefined
   ) {
     return null;
   }
-  return { id, cardId, seq, replyToId, authorId, authorLogin, text, mentionsWaiter, createdAt };
+  return { id, cardId, seq, replyToId, authorId, authorLogin, text, mentionsWaiter, createdAt, waiter };
 }
 
 export function parseChatListResponse(raw: unknown): WebChatEntry[] | null {

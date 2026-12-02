@@ -17,6 +17,7 @@ import {
   moveCard,
   postChatEntry,
   postLogout,
+  retryWaiterPing,
   redeemInvite,
   removeCardMember,
 } from "@/lib/board-api";
@@ -35,7 +36,7 @@ import type { AppSession } from "@/lib/board-state";
 import { isCardMemberId, isWebCardId, parseWebCard } from "../modules/cards/web";
 import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../modules/cards/web";
 import { parseWebChatEntry } from "../modules/chat/web";
-import type { WebChatEntry, WebChatEntryId } from "../modules/chat/web";
+import type { WebChatEntry, WebChatEntryId, WebWaiterStatus } from "../modules/chat/web";
 import { LIVE_FRAME_KINDS, parseLiveFrame } from "../modules/live/web";
 import type { WebLiveFrame, WebLiveFrameKind } from "../modules/live/web";
 
@@ -59,6 +60,12 @@ export function App(): React.JSX.Element {
 
   const openCardIdRef = useRef<WebCardId | null>(null);
   openCardIdRef.current = openCardId;
+  const pendingWaiterRef = useRef(new Map<string, WebWaiterStatus>());
+
+  const applyPendingWaiter = useCallback((entry: WebChatEntry): WebChatEntry => {
+    const status = pendingWaiterRef.current.get(entry.cardId + ":" + entry.id);
+    return status === undefined ? entry : { ...entry, waiter: { status } };
+  }, []);
 
   const loadBoardCards = useCallback(async (): Promise<void> => {
     const outcome = await fetchCards();
@@ -141,53 +148,72 @@ export function App(): React.JSX.Element {
     };
   }, [loadBoardCards, loadCardChat]);
 
-  const applyLiveFrame = useCallback((frame: WebLiveFrame): void => {
-    switch (frame.kind) {
-      case "card_created": {
-        const parsedCard = parseWebCard(frame.rawCard);
-        if (parsedCard !== null) setCards((prev) => upsertCard(prev, parsedCard));
-        return;
-      }
-      case "card_moved": {
-        if (isWebCardId(frame.cardId)) {
-          const movedId = frame.cardId;
-          setCards((prev) => moveCardInList(prev, movedId, frame.column));
+  const applyLiveFrame = useCallback(
+    (frame: WebLiveFrame): void => {
+      switch (frame.kind) {
+        case "card_created": {
+          const parsedCard = parseWebCard(frame.rawCard);
+          if (parsedCard !== null) setCards((prev) => upsertCard(prev, parsedCard));
+          return;
         }
-        return;
-      }
-      case "message_created": {
-        const parsedEntry = parseWebChatEntry(frame.rawEntry);
-        if (parsedEntry === null) return;
-        setEntriesByCard((prev) => ({
-          ...prev,
-          [parsedEntry.cardId]: mergeChatEntries(prev[parsedEntry.cardId] ?? [], [parsedEntry]),
-        }));
-        setLoginByUserId((prev) => ({ ...prev, [parsedEntry.authorId]: parsedEntry.authorLogin }));
-        if (isWebCardId(parsedEntry.cardId) && isCardMemberId(parsedEntry.authorId)) {
-          const entryCardId = parsedEntry.cardId;
-          const entryMemberId = parsedEntry.authorId;
-          setCards((prev) => ensureCardMember(prev, entryCardId, entryMemberId, parsedEntry.authorLogin));
+        case "card_moved": {
+          if (isWebCardId(frame.cardId)) {
+            const movedId = frame.cardId;
+            setCards((prev) => moveCardInList(prev, movedId, frame.column));
+          }
+          return;
         }
-        return;
-      }
-      case "card_removed": {
-        if (!isWebCardId(frame.cardId)) return;
-        const removedId = frame.cardId;
-        setCards((prev) => removeCardFromList(prev, removedId));
-        setEntriesByCard((prev) => {
-          if (!(removedId in prev)) return prev;
-          const next = { ...prev };
-          delete next[removedId];
-          return next;
-        });
-        if (openCardIdRef.current === removedId) {
-          setOpenCardId(null);
-          setBoardNotice("This card was removed from your board and its chat has closed.");
+        case "waiter_status": {
+          pendingWaiterRef.current.set(frame.cardId + ":" + frame.entryId, frame.status);
+          setEntriesByCard((prev) => {
+            const entries = prev[frame.cardId];
+            if (entries === undefined) return prev;
+            if (!entries.some((entry) => entry.id === frame.entryId)) return prev;
+            return {
+              ...prev,
+              [frame.cardId]: entries.map((entry) =>
+                entry.id === frame.entryId ? { ...entry, waiter: { status: frame.status } } : entry,
+              ),
+            };
+          });
+          return;
         }
-        return;
+        case "message_created": {
+          const rawEntry = parseWebChatEntry(frame.rawEntry);
+          if (rawEntry === null) return;
+          const parsedEntry = applyPendingWaiter(rawEntry);
+          setEntriesByCard((prev) => ({
+            ...prev,
+            [parsedEntry.cardId]: mergeChatEntries(prev[parsedEntry.cardId] ?? [], [parsedEntry]),
+          }));
+          setLoginByUserId((prev) => ({ ...prev, [parsedEntry.authorId]: parsedEntry.authorLogin }));
+          if (isWebCardId(parsedEntry.cardId) && isCardMemberId(parsedEntry.authorId)) {
+            const entryCardId = parsedEntry.cardId;
+            const entryMemberId = parsedEntry.authorId;
+            setCards((prev) => ensureCardMember(prev, entryCardId, entryMemberId, parsedEntry.authorLogin));
+          }
+          return;
+        }
+        case "card_removed": {
+          if (!isWebCardId(frame.cardId)) return;
+          const removedId = frame.cardId;
+          setCards((prev) => removeCardFromList(prev, removedId));
+          setEntriesByCard((prev) => {
+            if (!(removedId in prev)) return prev;
+            const next = { ...prev };
+            delete next[removedId];
+            return next;
+          });
+          if (openCardIdRef.current === removedId) {
+            setOpenCardId(null);
+            setBoardNotice("This card was removed from your board and its chat has closed.");
+          }
+          return;
+        }
       }
-    }
-  }, []);
+    },
+    [applyPendingWaiter],
+  );
 
   useEffect(() => {
     if (session.kind !== "board") return;
@@ -321,9 +347,17 @@ export function App(): React.JSX.Element {
     }
     setEntriesByCard((prev) => ({
       ...prev,
-      [cardId]: mergeChatEntries(prev[cardId] ?? [], [outcome.data]),
+      [cardId]: mergeChatEntries(prev[cardId] ?? [], [applyPendingWaiter(outcome.data)]),
     }));
     return true;
+  }
+
+  async function onRetryWaiterPing(cardId: WebCardId, entryId: WebChatEntryId): Promise<void> {
+    const outcome = await retryWaiterPing({ cardId, entryId });
+    if (!outcome.ok) {
+      setChatError(outcome.error);
+      return;
+    }
   }
 
   async function onSignOut(): Promise<void> {
@@ -452,6 +486,7 @@ export function App(): React.JSX.Element {
             setOpenCardId(null);
           }}
           onPostEntry={onPostEntry}
+          onRetryWaiter={(entryId) => onRetryWaiterPing(openCard.id, entryId)}
         />
       ) : null}
 

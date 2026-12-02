@@ -3,14 +3,16 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { SqliteCardStore } from "../../modules/cards/adapters.ts";
-import { isCardId } from "../../modules/cards/index.ts";
+import { isCardId, isInviteToken } from "../../modules/cards/index.ts";
 import type { CardId } from "../../modules/cards/index.ts";
 import { SqliteChatStore } from "../../modules/chat/adapters.ts";
 import { ChatService, isChatEntryId } from "../../modules/chat/index.ts";
 import { userIdFromGithub } from "../../modules/identities/index.ts";
 import type { Viewer } from "../../modules/identities/index.ts";
 import { KitchenStore } from "../../modules/triggers/adapters.ts";
-import { Deliverer, waiterPingId } from "../../modules/waiter/index.ts";
+import { InMemoryLiveHub } from "../../modules/live/index.ts";
+import { Deliverer, waiterPingId, waiterWireStatus } from "../../modules/waiter/index.ts";
+import { SimStreamClient } from "../doubles/sim-board-stores.ts";
 import type { WaiterMailbox } from "../../modules/waiter/index.ts";
 import { CrashError } from "../faults/crash.ts";
 import { FaultyKitchenInbox, ignoreOrderSlip, SecondTxChatStore } from "../faults/kitchen-faults.ts";
@@ -23,7 +25,8 @@ export type WaiterBrokenGuard =
   | "mark-first"
   | "no-wake"
   | "ignore-slip"
-  | "skip-giveup-check";
+  | "skip-giveup-check"
+  | "drop-failed-frame";
 
 export interface WaiterViolation {
   seed: number;
@@ -80,6 +83,8 @@ const OWNER: Viewer = {
   user: { id: userIdFromGithub(1), githubId: 1, login: "owner" },
   isOwner: true,
 };
+const ALICE_ID = userIdFromGithub(2);
+const STRANGER_ID = userIdFromGithub(99);
 const CARD_RAW = "card-waiter-sim1";
 const ORDER_SLIP = "waiter-sim-send";
 
@@ -113,6 +118,10 @@ class WaiterWorld {
   observedRequeue: LetterSnapshot | null = null;
   observedInsert: LetterSnapshot | null = null;
   observedMark: LetterSnapshot | null = null;
+  readonly liveHub = new InMemoryLiveHub();
+  readonly memberClient = new SimStreamClient();
+  readonly removedClient = new SimStreamClient();
+  readonly strangerClient = new SimStreamClient();
   private retried = false;
   private coverageGaveUp = false;
   private coverageRetryDelivered = false;
@@ -129,6 +138,37 @@ class WaiterWorld {
     this.kitchenPath = join(this.dir, "kitchen.db");
     this.openStores();
     this.seedCard();
+    this.registerStreams();
+  }
+
+  private registerStreams(): void {
+    const cardId = requireCardId(CARD_RAW);
+    const tokenRaw = "waitersiminvitetoken123";
+    if (!isInviteToken(tokenRaw)) throw new Error("bad invite token");
+    this.cardStore?.createInvite({
+      token: tokenRaw,
+      cardId,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      revokedAt: null,
+    });
+    this.cardStore?.redeemInvite(tokenRaw, ALICE_ID, "2026-01-01T00:01:00.000Z");
+    for (const [userId, client] of [
+      [OWNER.user.id, this.memberClient],
+      [ALICE_ID, this.removedClient],
+      [STRANGER_ID, this.strangerClient],
+    ] as const) {
+      client.attachUnregister(this.liveHub.register(userId, client));
+    }
+    this.cardStore?.removeMemberAndRevokeInvite(cardId, ALICE_ID, "2026-01-01T00:02:00.000Z");
+    this.liveHub.revokeCardAccess(cardId, [ALICE_ID]);
+  }
+
+  broadcastWaiterStatus(entryKey: string, cardKey: CardId, wireStatus: string): void {
+    this.liveHub.broadcast(this.cardStore?.listMemberIds(cardKey) ?? [], "waiter_status", {
+      cardId: cardKey,
+      entryId: entryKey,
+      status: wireStatus,
+    });
   }
 
   private openStores(): void {
@@ -168,8 +208,11 @@ class WaiterWorld {
       machine: "sim-machine",
       backoffMs: [1000, 2000, 4000, 8000],
       maxTries: this.maxTries,
-      onChange: (_letter, status) => {
+      onChange: (letter, status) => {
         if (status === "delivered") this.observedMark = this.letterSnapshot();
+        if (status !== "delivered" && status !== "failed") return;
+        if (this.broken === "drop-failed-frame" && status === "failed") return;
+        this.broadcastWaiterStatus(letter.entryId, letter.cardId, waiterWireStatus(status));
       },
     });
     const store =
@@ -258,7 +301,20 @@ class WaiterWorld {
       replyToId: null,
       orderSlip: ORDER_SLIP,
     });
-    if (outcome.ok) this.entryId ??= outcome.entry.id;
+    if (outcome.ok) {
+      this.entryId ??= outcome.entry.id;
+      if (!outcome.repeated) {
+        const fresh = this.chatStore?.getEntry(outcome.entry.cardId, outcome.entry.id) ?? outcome.entry;
+        this.liveHub.broadcast(this.cardStore?.listMemberIds(outcome.entry.cardId) ?? [], "message_created", {
+          message: {
+            id: fresh.id,
+            cardId: fresh.cardId,
+            seq: fresh.seq,
+            waiter: fresh.waiter === null ? null : { status: waiterWireStatus(fresh.waiter.status) },
+          },
+        });
+      }
+    }
   }
 
   browserResendsPost(): void {
@@ -288,7 +344,10 @@ class WaiterWorld {
 
   memberRetry(): void {
     if (this.chat === null || this.entryId === null) return;
-    const outcome = this.chat.retryWaiter(OWNER, { cardId: requireCardId(CARD_RAW), entryId: this.entryId });
+    const entryKey = this.entryId;
+    const outcome = this.chat.retryWaiter(OWNER, { cardId: requireCardId(CARD_RAW), entryId: entryKey }, () => {
+      this.broadcastWaiterStatus(entryKey, requireCardId(CARD_RAW), "sending");
+    });
     if (outcome.ok) this.retried = true;
   }
 
@@ -389,7 +448,14 @@ class WaiterWorld {
     }
   }
 
+  lastMemberWaiterStatus(): string | null {
+    if (this.entryId === null) return null;
+    const seen = this.memberClient.waiterStatuses.filter((item) => item.entryId === this.entryId);
+    return seen[seen.length - 1]?.status ?? null;
+  }
+
   cleanup(): void {
+    this.liveHub.closeAll();
     this.closeStores();
     rmSync(this.dir, { recursive: true, force: true });
   }
@@ -414,6 +480,15 @@ function checkOracles(
   if (world.letterRow()?.status === "delivered" && !world.hasPing())
     push("INV-007", "delivered letter has no kitchen Trigger");
   if (world.letterRow()?.status === "failed" && world.hasPing()) push("INV-009", "failed letter has a kitchen Trigger");
+  const letterStatus = world.letterRow()?.status;
+  if (world.entryExists() && letterStatus !== undefined && letterStatus !== null) {
+    const expected =
+      letterStatus === "pending" ? "sending" : letterStatus === "delivered" ? "received" : "not_delivered";
+    const last = world.lastMemberWaiterStatus();
+    if (last !== expected) push("D25", "member last waiter status=" + String(last) + ", letter=" + expected);
+  }
+  if (world.removedClient.waiterStatuses.length > 0) push("INV-003", "removed member received waiter_status");
+  if (world.strangerClient.waiterStatuses.length > 0) push("INV-003", "stranger received waiter_status");
 }
 
 export async function runWaiterSeed(seed: number): Promise<WaiterSeedRun> {
@@ -537,6 +612,16 @@ export async function runBrokenWaiterSeed(seed: number, broken: WaiterBrokenGuar
         world.advance(10_000);
       }
       check("deliverFails-giveup-without-read");
+    } else if (broken === "drop-failed-frame") {
+      world.setLocked(true);
+      world.postWaiter();
+      check("memberPostsWaiter");
+      for (let i = 0; i < 16 && world.letterRow()?.status !== "failed"; i += 1) {
+        world.wake();
+        await world.pump(3);
+        world.advance(10_000);
+      }
+      check("deliverFails-frame-dropped");
     } else if (broken === "mark-first") {
       world.postWaiter();
       check("memberPostsWaiter");

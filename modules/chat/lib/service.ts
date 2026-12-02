@@ -40,7 +40,7 @@ export class ChatService {
     this.mailbox = deps.mailbox;
   }
 
-  retryWaiter(viewer: Viewer, input: { cardId: CardId; entryId: string }): RetryWaiterOutcome {
+  retryWaiter(viewer: Viewer, input: { cardId: CardId; entryId: string }, onRequeued?: () => void): RetryWaiterOutcome {
     const access = this.checkAccess(viewer, input.cardId);
     if (access !== "ok") return { ok: false, reason: access };
     if (this.mailbox === undefined || !isChatEntryId(input.entryId)) return { ok: false, reason: "not-retryable" };
@@ -48,6 +48,7 @@ export class ChatService {
     if (this.mailbox.requeue(input.entryId, this.clock.now()) !== "requeued") {
       return { ok: false, reason: "not-retryable" };
     }
+    onRequeued?.();
     this.onWaiterLetter?.();
     return { ok: true };
   }

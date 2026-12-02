@@ -12,7 +12,8 @@ import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
 import { InMemoryLiveHub } from "../../live/index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
-import { Deliverer, waiterPingId } from "../../waiter/index.ts";
+import { Deliverer, waiterPingId, waiterWireStatus } from "../../waiter/index.ts";
+import type { LetterStatus, WaiterLetter } from "../../waiter/index.ts";
 import { startBoardServer } from "../adapters.ts";
 import type { BoardServer } from "../index.ts";
 
@@ -52,6 +53,17 @@ let chatStore: SqliteChatStore;
 let kitchenStore: KitchenStore;
 let board: BoardServer;
 let deliverer: Deliverer;
+let liveHub: InMemoryLiveHub;
+let cardServiceRef: CardService;
+
+interface SseFrame {
+  kind: string;
+  data: Record<string, unknown>;
+}
+interface SseClient {
+  nextFrame(timeoutMs?: number): Promise<SseFrame | null>;
+  close(): Promise<void>;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -113,16 +125,30 @@ beforeEach(async () => {
     ownerId: userIdFromGithub(1),
   });
   const cards = new CardService({ store: cardStore, clock: fixedClock, ids: new CountingIds() });
-  deliverer = new Deliverer({
-    mailbox: chatStore,
-    inbox: {
-      insertTrigger: (trigger) => kitchenStore.insertEvent(trigger),
-      hasTrigger: (key) => kitchenStore.hasEvent(key),
-    },
-    clock: systemClock,
-    scheduler: systemScheduler,
-    machine: "board-test-machine",
-  });
+  cardServiceRef = cards;
+  liveHub = new InMemoryLiveHub();
+  const makeDeliverer = (backoffMs?: readonly number[]): Deliverer =>
+    new Deliverer({
+      mailbox: chatStore,
+      inbox: {
+        insertTrigger: (trigger) => kitchenStore.insertEvent(trigger),
+        hasTrigger: (key) => kitchenStore.hasEvent(key),
+      },
+      clock: systemClock,
+      scheduler: systemScheduler,
+      machine: "board-test-machine",
+      ...(backoffMs === undefined ? {} : { backoffMs }),
+      onChange: (letter: WaiterLetter, status: LetterStatus) => {
+        if (status !== "delivered" && status !== "failed") return;
+        liveHub.broadcast(cardServiceRef.listMemberIds(letter.cardId), "waiter_status", {
+          cardId: letter.cardId,
+          entryId: letter.entryId,
+          status: waiterWireStatus(status),
+        });
+      },
+    });
+  deliverer = makeDeliverer();
+  makeTestDeliverer = makeDeliverer;
   const chat = new ChatService({
     store: chatStore,
     cards: cardStore,
@@ -140,9 +166,86 @@ beforeEach(async () => {
     identities,
     cards,
     chat,
-    live: new InMemoryLiveHub(),
+    live: liveHub,
   });
 });
+
+let makeTestDeliverer: (backoffMs?: readonly number[]) => Deliverer;
+
+async function openSse(session: string): Promise<SseClient> {
+  const controller = new AbortController();
+  const res = await fetch(board.url + "/v1/stream", { headers: { cookie: session }, signal: controller.signal });
+  expect(res.status).toBe(200);
+  const body = res.body;
+  if (body === null) throw new Error("missing SSE body");
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const queued: SseFrame[] = [];
+  let finished = false;
+  async function pumpOnce(): Promise<void> {
+    const chunk = await reader.read();
+    if (chunk.done) {
+      finished = true;
+      return;
+    }
+    buffer += decoder.decode(chunk.value, { stream: true });
+    for (;;) {
+      const idx = buffer.indexOf("\n\n");
+      if (idx === -1) break;
+      const block = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      let kind = "";
+      const dataLines: string[] = [];
+      for (const line of block.split("\n")) {
+        if (line.startsWith("event:")) kind = line.slice("event:".length).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice("data:".length).trim());
+      }
+      if (kind === "" || dataLines.length === 0) continue;
+      const parsed: unknown = JSON.parse(dataLines.join("\n"));
+      if (isRecord(parsed)) queued.push({ kind, data: parsed });
+    }
+  }
+  return {
+    async nextFrame(timeoutMs = 3000): Promise<SseFrame | null> {
+      const deadline = Date.now() + timeoutMs;
+      while (queued.length === 0 && !finished) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) return null;
+        const outcome = await Promise.race([
+          pumpOnce().then(() => "pumped" as const),
+          new Promise<"timeout">((resolveRace) => {
+            setTimeout(() => {
+              resolveRace("timeout");
+            }, remaining);
+          }),
+        ]);
+        if (outcome === "timeout") return null;
+      }
+      return queued.shift() ?? null;
+    },
+    async close(): Promise<void> {
+      finished = true;
+      controller.abort();
+      await reader.cancel().catch(() => undefined);
+    },
+  };
+}
+
+async function waitForLetterStatus(
+  entryKey: string,
+  status: string,
+  readRow: (key: string) => Record<string, unknown> | undefined,
+): Promise<void> {
+  const deadline = Date.now() + 3000;
+  while (Date.now() < deadline) {
+    if (readRow(entryKey)?.["status"] === status) return;
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 10);
+    });
+  }
+  throw new Error("letter " + entryKey + " did not reach " + status);
+}
 
 afterEach(async () => {
   await board.close();
@@ -458,5 +561,73 @@ describe("waiter ping through the board", () => {
       headers: { cookie: ownerSession },
     });
     expect(getRes.status).toBe(405);
+  });
+
+  it("waiter_status frames reach current members only", async () => {
+    const ownerSession = await signIn("owner");
+    const aliceSession = await signIn("alice");
+    const bobSession = await signIn("bob");
+    const cardId = await sharedCard(ownerSession, aliceSession);
+    const aliceStream = await openSse(aliceSession);
+    const bobStream = await openSse(bobSession);
+    try {
+      const receivedId = await appendDirect(cardId, "entry-status-001", true, "status-slip-1");
+      deliverer.wake();
+      const receivedFrame = await aliceStream.nextFrame();
+      expect(receivedFrame).toEqual({
+        kind: "waiter_status",
+        data: { cardId, entryId: receivedId, status: "received" },
+      });
+      expect(await bobStream.nextFrame(200)).toBeNull();
+
+      deliverer = makeTestDeliverer([0, 0, 0, 0]);
+      const failedId = await appendDirect(cardId, "entry-status-002", true, "status-slip-2");
+      const lockDb = new DatabaseSync(join(home, "kitchen.db"));
+      lockDb.exec("BEGIN IMMEDIATE");
+      try {
+        deliverer.wake();
+        await waitForLetterStatus(failedId, "failed", letterRow);
+      } finally {
+        lockDb.exec("ROLLBACK");
+        lockDb.close();
+      }
+      const failedFrame = await aliceStream.nextFrame();
+      expect(failedFrame).toEqual({
+        kind: "waiter_status",
+        data: { cardId, entryId: failedId, status: "not_delivered" },
+      });
+      expect(await bobStream.nextFrame(200)).toBeNull();
+
+      const retryRes = await retry(aliceSession, cardId, failedId);
+      expect(retryRes.status).toBe(202);
+      const sendingFrame = await aliceStream.nextFrame();
+      expect(sendingFrame).toEqual({
+        kind: "waiter_status",
+        data: { cardId, entryId: failedId, status: "sending" },
+      });
+      const recoveredFrame = await aliceStream.nextFrame();
+      expect(recoveredFrame).toEqual({
+        kind: "waiter_status",
+        data: { cardId, entryId: failedId, status: "received" },
+      });
+      expect(letterRow(failedId)?.["status"]).toBe("delivered");
+      expect(await bobStream.nextFrame(200)).toBeNull();
+
+      const removeRes = await fetch(board.url + "/v1/cards/" + cardId + "/members/github:2", {
+        method: "DELETE",
+        headers: { cookie: ownerSession },
+      });
+      expect(removeRes.status).toBe(200);
+      const removedFrame = await aliceStream.nextFrame();
+      expect(removedFrame).toEqual({ kind: "card_removed", data: { cardId } });
+      const afterRemovalId = await appendDirect(cardId, "entry-status-003", true, "status-slip-3");
+      deliverer.wake();
+      expect(letterRow(afterRemovalId)?.["status"]).toBe("delivered");
+      expect(await aliceStream.nextFrame(300)).toBeNull();
+      expect(await bobStream.nextFrame(200)).toBeNull();
+    } finally {
+      await aliceStream.close();
+      await bobStream.close();
+    }
   });
 });

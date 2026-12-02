@@ -1,5 +1,6 @@
 import type { CardId } from "../../cards/index.ts";
 import type { UserId } from "../../identities/index.ts";
+import type { LetterStatus } from "../../waiter/index.ts";
 
 export type ChatEntryId = string & { readonly chatEntryIdBrand: "ChatEntryId" };
 
@@ -19,9 +20,10 @@ export interface ChatEntry {
   text: string;
   mentionsWaiter: boolean;
   createdAt: string;
+  waiter: { status: LetterStatus } | null;
 }
 
-export type NewChatEntry = Omit<ChatEntry, "seq"> & { orderSlip: string };
+export type NewChatEntry = Omit<ChatEntry, "seq" | "waiter"> & { orderSlip: string };
 
 export class OrderSlipConflict extends Error {}
 

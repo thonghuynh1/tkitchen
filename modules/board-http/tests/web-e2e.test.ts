@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,6 +14,9 @@ import { SqliteIdentityStore } from "../../identities/adapters.ts";
 import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
 import { InMemoryLiveHub } from "../../live/index.ts";
+import { KitchenStore } from "../../triggers/adapters.ts";
+import { Deliverer, waiterWireStatus } from "../../waiter/index.ts";
+import type { LetterStatus, WaiterLetter } from "../../waiter/index.ts";
 import { startBoardServer } from "../adapters.ts";
 import type { BoardServer } from "../index.ts";
 
@@ -374,6 +378,8 @@ let chatStore: SqliteChatStore;
 let liveHub: InMemoryLiveHub;
 let oauth: QueueOAuthPort;
 let board: BoardServer;
+let kitchenStore: KitchenStore;
+let deliverer: Deliverer;
 
 beforeAll(async () => {
   const viteBin = resolve(REPO_ROOT, "node_modules", "vite", "bin", "vite.js");
@@ -408,7 +414,40 @@ beforeEach(async () => {
     ownerId: userIdFromGithub(1),
   });
   const cards = new CardService({ store: cardStore, clock: fixedClock, ids: new CountingIds() });
-  const chat = new ChatService({ store: chatStore, cards: cardStore, clock: fixedClock, ids: new CountingIds() });
+  kitchenStore = new KitchenStore(join(home, "kitchen.db"), { busyTimeoutMs: 0 });
+  deliverer = new Deliverer({
+    mailbox: chatStore,
+    inbox: {
+      insertTrigger: (trigger) => kitchenStore.insertEvent(trigger),
+      hasTrigger: (key) => kitchenStore.hasEvent(key),
+    },
+    clock: { now: (): Date => new Date() },
+    scheduler: {
+      sleep: (ms: number): Promise<void> =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, ms);
+        }),
+    },
+    machine: "web-e2e-machine",
+    onChange: (letter: WaiterLetter, status: LetterStatus) => {
+      if (status !== "delivered" && status !== "failed") return;
+      liveHub.broadcast(cards.listMemberIds(letter.cardId), "waiter_status", {
+        cardId: letter.cardId,
+        entryId: letter.entryId,
+        status: waiterWireStatus(status),
+      });
+    },
+  });
+  const chat = new ChatService({
+    store: chatStore,
+    cards: cardStore,
+    clock: fixedClock,
+    ids: new CountingIds(),
+    onWaiterLetter: () => {
+      deliverer.wake();
+    },
+    mailbox: chatStore,
+  });
   board = await startBoardServer({
     port: 0,
     host: "127.0.0.1",
@@ -422,6 +461,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await board.close();
+  kitchenStore.close();
   chatStore.close();
   cardStore.close();
   identityStore.close();
@@ -546,6 +586,49 @@ describe("board web UI E2E", () => {
     expect(next).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     expect(next).not.toBe(first);
   }, 30_000);
+
+  it("waiter status label updates live and Retry recovers", async () => {
+    const ownerPage = await browser.newPage();
+    const alicePage = await browser.newPage();
+    oauth.setNextLogin("owner");
+    await ownerPage.navigate(board.url + "/");
+    await ownerPage.clickButtonByText("Sign in with GitHub");
+    await ownerPage.waitForText("New card");
+    await ownerPage.clickButtonByText("New card");
+    await ownerPage.focusAndType("#new-card-title", "Waiter Status Card");
+    await ownerPage.clickButtonByText("Create card");
+    await ownerPage.waitForText("Waiter Status Card");
+    await ownerPage.clickButtonByText("Copy invite link");
+    const inviteUrl = await ownerPage.waitFor(
+      "document.querySelector('[data-testid^=\"invite-url-\"]')?.textContent ?? ''",
+    );
+    await ownerPage.clickButtonByText("Chat");
+    await ownerPage.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') !== null");
+    oauth.setNextLogin("alice");
+    await alicePage.navigate(String(inviteUrl));
+    await alicePage.waitForText("Waiter Status Card");
+    await alicePage.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') !== null");
+
+    const lockDb = new DatabaseSync(join(home, "kitchen.db"));
+    lockDb.exec("BEGIN IMMEDIATE");
+    try {
+      await ownerPage.focusAndType('textarea[aria-label="Chat composer"]', "@waiter can you look at this?");
+      await ownerPage.clickButtonByText("Send");
+      await ownerPage.waitForText("@waiter can you look at this?");
+      await alicePage.waitForText("@waiter can you look at this?");
+      await ownerPage.waitForText("sending to waiter…");
+      await alicePage.waitForText("sending to waiter…");
+      await ownerPage.waitForText("not delivered", 25_000);
+      await alicePage.waitForText("not delivered", 25_000);
+    } finally {
+      lockDb.exec("ROLLBACK");
+      lockDb.close();
+    }
+    await alicePage.clickSelector('button[aria-label="Retry waiter ping"]');
+    await ownerPage.waitForText("✓ received", 10_000);
+    await alicePage.waitForText("✓ received", 10_000);
+    expect(kitchenStore.listTriggers({ source: "board" })).toHaveLength(1);
+  }, 60_000);
 
   it("close sharing and delete card update clients live and sign out returns to GitHub login", async () => {
     const ownerPage = await browser.newPage();

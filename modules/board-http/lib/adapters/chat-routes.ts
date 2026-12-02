@@ -4,6 +4,7 @@ import type { CardId, CardService } from "../../../cards/index.ts";
 import type { ChatEntry, ChatService } from "../../../chat/index.ts";
 import type { Viewer } from "../../../identities/index.ts";
 import type { LiveHub } from "../../../live/index.ts";
+import { waiterWireStatus } from "../../../waiter/index.ts";
 import { viewerFromRequest } from "./auth-routes.ts";
 import type { AuthContext } from "./auth-routes.ts";
 
@@ -68,6 +69,7 @@ function wireChatEntry(entry: ChatEntry): Record<string, unknown> {
     text: entry.text,
     mentionsWaiter: entry.mentionsWaiter,
     createdAt: entry.createdAt,
+    waiter: entry.waiter === null ? null : { status: waiterWireStatus(entry.waiter.status) },
   };
 }
 
@@ -216,7 +218,13 @@ export async function routeChat(
   }
   if (isWaiterRetryPath(url.pathname)) {
     const entrySegment = segments[4] ?? "";
-    const outcome = chat.retryWaiter(viewer, { cardId: cardSegment, entryId: entrySegment });
+    const outcome = chat.retryWaiter(viewer, { cardId: cardSegment, entryId: entrySegment }, () => {
+      live?.broadcast(cards.listMemberIds(cardSegment), "waiter_status", {
+        cardId: cardSegment,
+        entryId: entrySegment,
+        status: "sending",
+      });
+    });
     if (!outcome.ok) {
       if (outcome.reason === "forbidden") sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
       else if (outcome.reason === "not-found") sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });

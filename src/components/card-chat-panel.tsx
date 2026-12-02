@@ -21,15 +21,17 @@ export interface CardChatPanelProps {
     replyToId: WebChatEntryId | null,
     orderSlip: string,
   ) => Promise<boolean>;
+  readonly onRetryWaiter: (entryId: WebChatEntryId) => Promise<void>;
 }
 
 interface EntryRowProps {
   readonly entry: WebChatEntry;
   readonly isReply: boolean;
   readonly onReply: (entry: WebChatEntry) => void;
+  readonly onRetryWaiter: (entryId: WebChatEntryId) => Promise<void>;
 }
 
-function EntryRow({ entry, isReply, onReply }: EntryRowProps): React.JSX.Element {
+function EntryRow({ entry, isReply, onReply, onRetryWaiter }: EntryRowProps): React.JSX.Element {
   return (
     <div
       data-testid={"chat-entry-" + String(entry.seq)}
@@ -41,6 +43,27 @@ function EntryRow({ entry, isReply, onReply }: EntryRowProps): React.JSX.Element
           <span className="text-xs font-semibold">{entry.authorLogin}</span>
           <span className="text-[11px] text-muted-foreground">#{entry.seq}</span>
           {entry.mentionsWaiter ? <Badge variant="secondary">@waiter</Badge> : null}
+          {entry.waiter?.status === "sending" ? (
+            <span className="text-[11px] text-muted-foreground">sending to waiter…</span>
+          ) : null}
+          {entry.waiter?.status === "received" ? (
+            <span className="text-[11px] text-muted-foreground">✓ received</span>
+          ) : null}
+          {entry.waiter?.status === "not_delivered" ? (
+            <span className="flex items-center gap-1.5 text-[11px] text-destructive">
+              not delivered
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label="Retry waiter ping"
+                onClick={() => {
+                  void onRetryWaiter(entry.id);
+                }}
+              >
+                Retry
+              </Button>
+            </span>
+          ) : null}
         </div>
         <Button
           variant="ghost"
@@ -65,6 +88,7 @@ export function CardChatPanel({
   errorNotice,
   onClose,
   onPostEntry,
+  onRetryWaiter,
 }: CardChatPanelProps): React.JSX.Element {
   const [draft, setDraft] = useState("");
   const [mentionMatch, setMentionMatch] = useState<WaiterMentionMatch | null>(null);
@@ -144,9 +168,15 @@ export function CardChatPanel({
         ) : null}
         {threads.map(({ root, replies }) => (
           <div key={root.id} className="flex flex-col gap-1.5">
-            <EntryRow entry={root} isReply={false} onReply={setReplyingTo} />
+            <EntryRow entry={root} isReply={false} onReply={setReplyingTo} onRetryWaiter={onRetryWaiter} />
             {replies.map((reply) => (
-              <EntryRow key={reply.id} entry={reply} isReply={true} onReply={setReplyingTo} />
+              <EntryRow
+                key={reply.id}
+                entry={reply}
+                isReply={true}
+                onReply={setReplyingTo}
+                onRetryWaiter={onRetryWaiter}
+              />
             ))}
           </div>
         ))}

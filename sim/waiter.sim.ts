@@ -65,6 +65,7 @@ describe("waiter DST", () => {
       "no-wake",
       "ignore-slip",
       "skip-giveup-check",
+      "drop-failed-frame",
     ];
     for (const guard of guards) {
       let caught = false;
@@ -73,7 +74,8 @@ describe("waiter DST", () => {
         caught = run.violations.some(
           (violation) =>
             (guard !== "ignore-slip" || violation.invariantId === "INV-008") &&
-            (guard !== "skip-giveup-check" || violation.invariantId === "INV-009"),
+            (guard !== "skip-giveup-check" || violation.invariantId === "INV-009") &&
+            (guard !== "drop-failed-frame" || violation.invariantId === "D25"),
         );
       }
       expect(caught, "broken guard " + guard + " was not caught").toBe(true);

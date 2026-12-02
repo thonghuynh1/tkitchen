@@ -1,7 +1,7 @@
 import type { CardId } from "../../cards/index.ts";
 import type { SessionId, UserId } from "../../identities/index.ts";
 
-export type LiveFrameKind = "card_created" | "card_moved" | "message_created" | "card_removed";
+export type LiveFrameKind = "card_created" | "card_moved" | "message_created" | "card_removed" | "waiter_status";
 
 export interface LiveHandle {
   write(chunk: string): void;

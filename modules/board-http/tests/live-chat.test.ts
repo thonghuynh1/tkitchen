@@ -367,6 +367,34 @@ describe("board live chat and SSE", () => {
     expect(chatCounts()).toEqual([0, 0]);
   });
 
+  it("chat entries carry waiter status", async () => {
+    const owner = await signIn("owner");
+    const { cardId } = await createSharedCard(owner, []);
+    const postRes = await requestJson("/v1/cards/" + cardId + "/messages", {
+      method: "POST",
+      session: owner,
+      body: { orderSlip: "test-slip-waiter-status", text: "@waiter can you look at this?" },
+    });
+    expect(postRes.status).toBe(201);
+    const posted = recordProp(await readJson(postRes), "message");
+    expect(recordProp(posted, "waiter")).toEqual({ status: "sending" });
+    const entryId = stringProp(posted, "id");
+    const plainRes = await requestJson("/v1/cards/" + cardId + "/messages", {
+      method: "POST",
+      session: owner,
+      body: { orderSlip: "test-slip-waiter-plain", text: "plain note" },
+    });
+    expect(plainRes.status).toBe(201);
+    expect(recordProp(await readJson(plainRes), "message")["waiter"]).toBeNull();
+    chatStore.markDelivered(entryId, new Date());
+    const listRes = await requestJson("/v1/cards/" + cardId + "/messages?after=0", { session: owner });
+    expect(listRes.status).toBe(200);
+    const listed = arrayProp(await readJson(listRes), "messages");
+    expect(listed).toHaveLength(2);
+    expect(recordProp(listed[0]!, "waiter")).toEqual({ status: "received" });
+    expect(listed[1]?.["waiter"]).toBeNull();
+  });
+
   it("session expiry closes the board SSE stream without waiting for the next keepalive", async () => {
     await board.close();
     chatStore.close();

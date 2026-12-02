@@ -219,14 +219,14 @@ export class SimChatStore implements ChatStore {
     const entries = this.entriesByCard.get(cardId);
     if (entries === undefined) return null;
     const found = entries.find((entry) => entry.id === entryId);
-    return found === undefined ? null : { ...found };
+    return found === undefined ? null : { ...found, waiter: null };
   }
 
   getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null {
     const found = this.entriesByCard
       .get(cardId)
       ?.find((entry) => entry.authorId === authorId && entry.orderSlip === orderSlip);
-    return found === undefined ? null : { ...found };
+    return found === undefined ? null : { ...found, waiter: null };
   }
 
   appendEntry(entry: NewChatEntry): ChatEntry {
@@ -239,7 +239,7 @@ export class SimChatStore implements ChatStore {
       this.entriesByCard.set(entry.cardId, entries);
     }
     entries.push(stored);
-    return { ...stored };
+    return { ...stored, waiter: null };
   }
 
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
@@ -248,7 +248,7 @@ export class SimChatStore implements ChatStore {
     return entries
       .filter((entry) => entry.seq > afterSeq)
       .sort((left, right) => left.seq - right.seq)
-      .map((entry) => ({ ...entry }));
+      .map((entry) => ({ ...entry, waiter: null }));
   }
 }
 
@@ -260,6 +260,7 @@ export class SimStreamClient implements LiveHandle {
   open = true;
   readonly receivedSeqs: number[] = [];
   readonly removedCardIds: string[] = [];
+  readonly waiterStatuses: { entryId: string; status: string }[] = [];
   private buffer = "";
   private unregister: (() => void) | null = null;
 
@@ -318,6 +319,18 @@ export class SimStreamClient implements LiveHandle {
       const inner = parsed["message"];
       if (isRecord(inner) && typeof inner["seq"] === "number") {
         this.receivedSeqs.push(inner["seq"]);
+      }
+      if (isRecord(inner) && typeof inner["id"] === "string" && isRecord(inner["waiter"])) {
+        const status = inner["waiter"]["status"];
+        if (typeof status === "string") this.waiterStatuses.push({ entryId: inner["id"], status });
+      }
+      return;
+    }
+    if (frameKind === "waiter_status") {
+      const entryId = parsed["entryId"];
+      const status = parsed["status"];
+      if (typeof entryId === "string" && typeof status === "string") {
+        this.waiterStatuses.push({ entryId, status });
       }
       return;
     }

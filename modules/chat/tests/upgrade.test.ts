@@ -40,6 +40,7 @@ it("slice-1 board.db gains order_slip and waiter_delivery without losing rows", 
       authorId: owner.user.id,
       authorLogin: "owner",
       createdAt,
+      waiter: null,
     }));
     db.exec(
       "CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES cards(id), seq INTEGER NOT NULL, parent_id TEXT REFERENCES messages(id), author_id TEXT NOT NULL, author_login TEXT NOT NULL, text TEXT NOT NULL, mentions_waiter INTEGER NOT NULL CHECK (mentions_waiter IN (0, 1)), created_at TEXT NOT NULL, UNIQUE (card_id, seq))",

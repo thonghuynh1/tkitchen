@@ -25,7 +25,7 @@ import { SqliteChatStore } from "../../../chat/adapters.ts";
 import { IdentityService, normalizeOwnerId } from "../../../identities/index.ts";
 import { LiveGitHubOAuth, SqliteIdentityStore } from "../../../identities/adapters.ts";
 import { InMemoryLiveHub } from "../../../live/index.ts";
-import { Deliverer } from "../../../waiter/index.ts";
+import { Deliverer, waiterWireStatus } from "../../../waiter/index.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
 
 const EXIT_USAGE = 2;
@@ -139,7 +139,12 @@ interface BoardChat {
   deliverer: Deliverer;
 }
 
-function boardChat(boardDb: string, cardStore: SqliteCardStore): BoardChat {
+function boardChat(
+  boardDb: string,
+  cardStore: SqliteCardStore,
+  cards: CardService,
+  live: InMemoryLiveHub | undefined,
+): BoardChat {
   const chatStore = new SqliteChatStore(boardDb);
   const kitchenStore = new KitchenStore(storePath(), { busyTimeoutMs: 0 });
   let deliverer: Deliverer | undefined;
@@ -162,6 +167,14 @@ function boardChat(boardDb: string, cardStore: SqliteCardStore): BoardChat {
     clock: new SystemClock(),
     scheduler: new SystemScheduler(),
     machine: machineName(),
+    onChange: (letter, status) => {
+      if (status !== "delivered" && status !== "failed") return;
+      live?.broadcast(cards.listMemberIds(letter.cardId), "waiter_status", {
+        cardId: letter.cardId,
+        entryId: letter.entryId,
+        status: waiterWireStatus(status),
+      });
+    },
   });
   return { chatStore, kitchenStore, chat, deliverer };
 }
@@ -211,12 +224,13 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
     cardStore === undefined
       ? undefined
       : new CardService({ store: cardStore, clock: new SystemClock(), ids: new SystemIds() });
-  const boardChatParts = cardStore === undefined ? undefined : boardChat(boardDb, cardStore);
+  const live = signIn.identities === undefined ? undefined : new InMemoryLiveHub();
+  const boardChatParts =
+    cardStore === undefined || cards === undefined ? undefined : boardChat(boardDb, cardStore, cards, live);
   const chatStore = boardChatParts?.chatStore;
   const kitchenStore = boardChatParts?.kitchenStore;
   const deliverer = boardChatParts?.deliverer;
   const chat = boardChatParts?.chat;
-  const live = signIn.identities === undefined ? undefined : new InMemoryLiveHub();
   const board = await startBoardServer({
     port,
     host,
