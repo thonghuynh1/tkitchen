@@ -20,11 +20,13 @@ for test in "$probes"/p[1-5]-*.probe.test.ts; do
   printf '$ node node_modules/vitest/vitest.mjs run --config %s/vitest.probes.config.ts %s\n' "$probes" "$test" > "$log"
   if node node_modules/vitest/vitest.mjs run --config "$probes/vitest.probes.config.ts" "$test" >> "$log" 2>&1; then
     printf 'PASS %s\n' "$log"
-
   else
     rc=$?
-    printf 'FAIL %s (exit %s)
-' "$log" "$rc"
+    if grep -q 'AssertionError' "$log"; then
+      printf 'FAIL %s (exit %s)\n' "$log" "$rc"
+    else
+      printf 'ERROR %s (exit %s, no assertion reached: not proof)\n' "$log" "$rc"
+    fi
     status=1
   fi
 done

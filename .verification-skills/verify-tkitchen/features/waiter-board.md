@@ -71,5 +71,7 @@ Run: `node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mj
 
 - `board.db` lives beside `kitchen.db` under `TKITCHEN_HOME`; verify `kitchen.db` is never modified by board operations.
 - The board refuses to start without `dist/web`: run `npm run build:web` first.
-- On this Windows checkout `core.autocrlf=true` writes CRLF into the working tree and `npm run format:check` flags every file changed since Base. Run the gate in an LF worktree (`git -c core.autocrlf=false worktree add --detach <dir> HEAD` plus a junction to `node_modules`).
+- `.gitattributes` (`* text=auto eol=lf`) keeps the working tree LF even with `core.autocrlf=true`, so run `npm run verify` in the main checkout (it passed there at `38eac95`); no LF worktree is needed. If `format:check` flags line endings in a file checked out before `.gitattributes` landed, run `npx oxfmt <file>` on it.
+- Each waiter sim process makes its own temp root (`%TEMP%\tkitchen-waiter-sim-XXXXXX`) and removes it once empty, so W7 and a parallel DST sweep no longer collide.
+- The slice-2 probe runner prints `FAIL` only when a probe reached an assertion and it failed; any other non-zero exit (import error, crash, timeout) prints `ERROR` and proves nothing.
 - `board.sh` needs `curl`; on a machine where group policy blocks `curl.exe`, the journey's S1 page/asset check covers the same ground.

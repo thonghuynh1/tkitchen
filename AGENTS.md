@@ -8,7 +8,7 @@ tkitchen also hosts the waiter board (`.scratch/waiter-board/map.md`): a local k
 
 ## Code layout and checks
 
-Read `docs/MODULES.md` before adding or moving code: the module layout, its rules, and the checks that enforce them. `npm run verify` runs every check and must pass before each commit. Never loosen a check to make it pass: a change that `npm run lint:guard` flags needs the user's approval first, recorded as a `Lint-approved-by: <name>` trailer on that commit.
+Read `docs/MODULES.md` before adding or moving code: the module layout, its rules, and the checks that enforce them. Reviews also apply `CODING_STANDARDS.md`. `npm run verify` runs every check and must pass before each commit. Never loosen a check to make it pass: a change that `npm run lint:guard` flags needs the user's approval first, recorded as a `Lint-approved-by: <name>` trailer on that commit.
 
 ## Agent skills
 

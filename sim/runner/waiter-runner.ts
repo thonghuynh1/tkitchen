@@ -77,7 +77,12 @@ export interface WaiterSeedRun {
   coverage: WaiterCoverage;
 }
 
-export const WAITER_SIM_ROOT = join(tmpdir(), "tkitchen-waiter-sim");
+let simRoot: string | null = null;
+
+function waiterSimRoot(): string {
+  simRoot ??= mkdtempSync(join(tmpdir(), "tkitchen-waiter-sim-"));
+  return simRoot;
+}
 
 const OWNER: Viewer = {
   user: { id: userIdFromGithub(1), githubId: 1, login: "owner" },
@@ -132,8 +137,7 @@ class WaiterWorld {
     private readonly broken: WaiterBrokenGuard | null,
     private readonly maxTries = 5,
   ) {
-    mkdirSync(WAITER_SIM_ROOT, { recursive: true });
-    this.dir = mkdtempSync(join(WAITER_SIM_ROOT, "seed-" + String(seed) + "-"));
+    this.dir = mkdtempSync(join(waiterSimRoot(), "seed-" + String(seed) + "-"));
     this.boardPath = join(this.dir, "board.db");
     this.kitchenPath = join(this.dir, "kitchen.db");
     this.openStores();
@@ -765,8 +769,11 @@ export function writeWaiterTraceJsonl(filePath: string, trace: readonly WaiterTr
 }
 
 export function waiterSimRootEmpty(): boolean {
-  if (!existsSync(WAITER_SIM_ROOT)) return true;
-  return readdirSync(WAITER_SIM_ROOT).length === 0;
+  if (simRoot === null || !existsSync(simRoot)) return true;
+  if (readdirSync(simRoot).length !== 0) return false;
+  rmSync(simRoot, { recursive: true, force: true });
+  simRoot = null;
+  return true;
 }
 
 export function formatWaiterFailure(run: WaiterSeedRun): string {
