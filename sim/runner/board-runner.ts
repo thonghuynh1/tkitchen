@@ -424,7 +424,12 @@ export async function runBoardSeed(seed: number): Promise<BoardSeedRun> {
       lastInviteToken === null
         ? { ok: false as const, reason: "gone" as const }
         : cardService.redeemInvite(alice, { token: lastInviteToken });
-    const posted = chatService.postEntry(owner, { cardId, text: "After archive", replyToId: null });
+    const posted = chatService.postEntry(owner, {
+      cardId,
+      text: "After archive",
+      replyToId: null,
+      orderSlip: "post-after-archive",
+    });
     const listed = chatService.listEntries(owner, { cardId, afterSeq: 0 });
     if (moved.ok || invited.ok || redeemed.ok || posted.ok || listed.ok) {
       mutatedWhileArchived = true;
@@ -542,6 +547,7 @@ export async function runBoardSeed(seed: number): Promise<BoardSeedRun> {
         const outcome = chatService.postEntry(owner, {
           cardId,
           text: "Note " + String(nextSeq),
+          orderSlip: "board-post-" + String(nextSeq),
           replyToId: null,
         });
         if (!outcome.ok) throw new Error("ownerPostMessage failed: " + outcome.reason);

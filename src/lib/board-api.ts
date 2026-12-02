@@ -170,14 +170,16 @@ export async function postChatEntry(input: {
   cardId: WebCardId;
   text: string;
   replyToId: WebChatEntryId | null;
+  orderSlip: string;
 }): Promise<ApiOutcome<WebChatEntry>> {
-  const payload = input.replyToId === null ? { text: input.text } : { text: input.text, parentId: input.replyToId };
+  const payload = { text: input.text, parentId: input.replyToId, orderSlip: input.orderSlip };
   const response = await fetch("/v1/cards/" + encodeURIComponent(input.cardId) + "/messages", {
     method: "POST",
     credentials: "same-origin",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(payload),
-  });
+  }).catch(() => null);
+  if (response === null) return { ok: false, status: 0, error: "Could not send chat entry" };
   const raw = await readJsonSafe(response);
   const parsed = parseChatPostResponse(raw);
   if (!response.ok || parsed === null) {

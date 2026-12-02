@@ -162,7 +162,7 @@ describe("waiter ping through the board", () => {
     const postRes = await fetch(board.url + "/v1/cards/" + cardId + "/messages", {
       method: "POST",
       headers: { cookie: session, "content-type": "application/json" },
-      body: JSON.stringify({ text: "@waiter can you look at this?" }),
+      body: JSON.stringify({ text: "@waiter can you look at this?", orderSlip: "test-post-slip" }),
     });
     expect(postRes.status).toBe(201);
 
@@ -203,6 +203,7 @@ describe("waiter ping through the board", () => {
       const rawEntry = "entry-seeded-0002";
       if (!isChatEntryId(rawEntry)) throw new Error("bad entry id");
       const saved = seedChat.appendEntry({
+        orderSlip: "test-slip-1",
         id: rawEntry,
         cardId: rawCard,
         replyToId: null,
@@ -271,6 +272,7 @@ describe("waiter ping through the board", () => {
       const rawEntry = "entry-seeded-0001";
       if (!isChatEntryId(rawEntry)) throw new Error("bad entry id");
       seedChat.appendEntry({
+        orderSlip: "test-slip-2",
         id: rawEntry,
         cardId: rawCard,
         replyToId: null,

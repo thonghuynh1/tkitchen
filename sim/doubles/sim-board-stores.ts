@@ -212,7 +212,7 @@ export class SimCardStore implements CardStore {
 }
 
 export class SimChatStore implements ChatStore {
-  private readonly entriesByCard = new Map<CardId, ChatEntry[]>();
+  private readonly entriesByCard = new Map<CardId, (NewChatEntry & { seq: number })[]>();
   private readonly seqByCard = new Map<CardId, number>();
 
   getEntry(cardId: CardId, entryId: ChatEntryId): ChatEntry | null {
@@ -222,10 +222,17 @@ export class SimChatStore implements ChatStore {
     return found === undefined ? null : { ...found };
   }
 
+  getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null {
+    const found = this.entriesByCard
+      .get(cardId)
+      ?.find((entry) => entry.authorId === authorId && entry.orderSlip === orderSlip);
+    return found === undefined ? null : { ...found };
+  }
+
   appendEntry(entry: NewChatEntry): ChatEntry {
     const nextSeq = (this.seqByCard.get(entry.cardId) ?? 0) + 1;
     this.seqByCard.set(entry.cardId, nextSeq);
-    const stored: ChatEntry = { ...entry, seq: nextSeq };
+    const stored = { ...entry, seq: nextSeq };
     let entries = this.entriesByCard.get(entry.cardId);
     if (entries === undefined) {
       entries = [];

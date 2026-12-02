@@ -21,10 +21,13 @@ export interface ChatEntry {
   createdAt: string;
 }
 
-export type NewChatEntry = Omit<ChatEntry, "seq">;
+export type NewChatEntry = Omit<ChatEntry, "seq"> & { orderSlip: string };
+
+export class OrderSlipConflict extends Error {}
 
 export interface ChatStore {
   getEntry(cardId: CardId, entryId: ChatEntryId): ChatEntry | null;
+  getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null;
   appendEntry(entry: NewChatEntry): ChatEntry;
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[];
 }

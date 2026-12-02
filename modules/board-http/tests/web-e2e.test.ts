@@ -505,6 +505,48 @@ describe("board web UI E2E", () => {
     await alicePage.waitForText("This invite link is no longer valid");
   }, 30_000);
 
+  it("composer reuses its Order slip after a failed send", async () => {
+    const page = await browser.newPage();
+    await page.navigate(board.url + "/");
+    await page.clickButtonByText("Sign in with GitHub");
+    await page.clickButtonByText("New card");
+    await page.focusAndType("#new-card-title", "Retry Card");
+    await page.clickButtonByText("Create card");
+    await page.clickSelector('button[aria-label="Open chat for Retry Card"]');
+    await page.evaluate(`(() => {
+      const fetchOriginal = window.fetch.bind(window);
+      window.postedSlips = [];
+      window.fetch = async (url, options) => {
+        if (typeof url !== "string" || !url.endsWith("/messages") || options?.method !== "POST") {
+          return fetchOriginal(url, options);
+        }
+        window.postedSlips.push(JSON.parse(options.body).orderSlip);
+        const response = await fetchOriginal(url, options);
+        if (window.postedSlips.length === 1) throw new TypeError("response lost");
+        return response;
+      };
+    })()`);
+    const composer = 'textarea[aria-label="Chat composer"]';
+    await page.focusAndType(composer, "Send once");
+    await page.clickButtonByText("Send");
+    await page.waitFor("window.postedSlips.length === 1");
+    const first = await page.evaluate("window.postedSlips[0]");
+    expect(first).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    await page.waitForText("Could not send chat entry");
+    await page.clickButtonByText("Send");
+    await page.waitFor("document.querySelector(" + JSON.stringify(composer) + ")?.value === ''");
+    expect(await page.evaluate("window.postedSlips")).toEqual([first, first]);
+    expect(await page.evaluate('document.querySelectorAll("[data-entry-seq]").length')).toBe(1);
+    await page.waitForText("Send once");
+
+    await page.focusAndType(composer, "Next Send");
+    await page.clickButtonByText("Send");
+    await page.waitForText("Next Send");
+    const next = await page.evaluate("window.postedSlips[2]");
+    expect(next).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
+    expect(next).not.toBe(first);
+  }, 30_000);
+
   it("close sharing and delete card update clients live and sign out returns to GitHub login", async () => {
     const ownerPage = await browser.newPage();
     const alicePage = await browser.newPage();

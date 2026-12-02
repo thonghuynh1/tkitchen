@@ -1,8 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isCardId } from "../../../cards/index.ts";
 import type { CardId, CardService } from "../../../cards/index.ts";
-import { isChatEntryId } from "../../../chat/index.ts";
-import type { ChatEntry, ChatEntryId, ChatService } from "../../../chat/index.ts";
+import type { ChatEntry, ChatService } from "../../../chat/index.ts";
 import type { Viewer } from "../../../identities/index.ts";
 import type { LiveHub } from "../../../live/index.ts";
 import { viewerFromRequest } from "./auth-routes.ts";
@@ -12,6 +11,7 @@ const MAX_BODY_BYTES = 65_536;
 const SEGMENTS_CARD_CHAT = 4;
 const RADIX = 10;
 const DIGITS_ONLY = /^\d+$/;
+const ORDER_SLIP_PATTERN = /^[A-Za-z0-9_-]{8,64}$/;
 const STATUS_OK = 200;
 const STATUS_CREATED = 201;
 const STATUS_BAD_REQUEST = 400;
@@ -126,8 +126,22 @@ async function postChatReply(
   res: ServerResponse,
 ): Promise<void> {
   const parsed = await readJsonBody(req);
+  const access = chat.checkAccess(viewer, cardId);
+  if (access === "forbidden") {
+    sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
+    return;
+  }
+  if (access === "not-found") {
+    sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
+    return;
+  }
   if (!parsed.ok) {
     sendJson(res, parsed.status, { ok: false, error: parsed.error });
+    return;
+  }
+  const orderSlip = parsed.body["orderSlip"];
+  if (typeof orderSlip !== "string" || !ORDER_SLIP_PATTERN.test(orderSlip)) {
+    sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid orderSlip" });
     return;
   }
   const text = parsed.body["text"];
@@ -136,15 +150,11 @@ async function postChatReply(
     return;
   }
   const rawReplyTo = parsed.body["parentId"];
-  let replyToId: ChatEntryId | null = null;
-  if (rawReplyTo !== undefined && rawReplyTo !== null) {
-    if (typeof rawReplyTo !== "string" || !isChatEntryId(rawReplyTo)) {
-      sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid parentId" });
-      return;
-    }
-    replyToId = rawReplyTo;
+  if (rawReplyTo !== undefined && rawReplyTo !== null && typeof rawReplyTo !== "string") {
+    sendJson(res, STATUS_BAD_REQUEST, { ok: false, error: "invalid parentId" });
+    return;
   }
-  const outcome = chat.postEntry(viewer, { cardId, text, replyToId });
+  const outcome = chat.postEntry(viewer, { cardId, text, replyToId: rawReplyTo ?? null, orderSlip });
   if (!outcome.ok) {
     if (outcome.reason === "forbidden") sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
     else if (outcome.reason === "not-found") sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
@@ -154,8 +164,8 @@ async function postChatReply(
     return;
   }
   const wire = wireChatEntry(outcome.entry);
-  live?.broadcast(cards.listMemberIds(cardId), "message_created", { message: wire });
-  sendJson(res, STATUS_CREATED, { ok: true, message: wire });
+  if (!outcome.repeated) live?.broadcast(cards.listMemberIds(cardId), "message_created", { message: wire });
+  sendJson(res, outcome.repeated ? STATUS_OK : STATUS_CREATED, { ok: true, message: wire });
 }
 
 export async function routeChat(

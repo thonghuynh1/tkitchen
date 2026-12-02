@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteCardStore } from "../../cards/adapters.ts";
 import { CardService } from "../../cards/index.ts";
@@ -289,7 +290,83 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true });
 });
 
+function chatCounts(): unknown[] {
+  const db = new DatabaseSync(join(home, "board.db"), { readOnly: true });
+  try {
+    return [
+      db.prepare("SELECT count(*) AS total FROM messages").get()?.["total"],
+      db.prepare("SELECT count(*) AS total FROM waiter_delivery").get()?.["total"],
+    ];
+  } finally {
+    db.close();
+  }
+}
+
 describe("board live chat and SSE", () => {
+  it("same Order slip returns the saved entry without a second row, letter, or frame", async () => {
+    const owner = await signIn("owner");
+    const alice = await signIn("alice");
+    const { cardId } = await createSharedCard(owner, [alice]);
+    const streams = [await openSse(owner), await openSse(alice)];
+    try {
+      const path = "/v1/cards/" + cardId + "/messages";
+      const orderSlip = "abcdefgh";
+      const first = await requestJson(path, {
+        method: "POST",
+        session: owner,
+        body: { text: "@waiter original", orderSlip },
+      });
+      expect(first.status).toBe(201);
+      const firstBody = await readJson(first);
+      expect(recordProp(firstBody, "message")).not.toHaveProperty("orderSlip");
+      const repeat = await requestJson(path, {
+        method: "POST",
+        session: owner,
+        body: { text: "@waiter different", parentId: "bad", orderSlip },
+      });
+      expect(repeat.status).toBe(200);
+      expect(await readJson(repeat)).toEqual(firstBody);
+      expect(chatCounts()).toEqual([1, 1]);
+
+      const moved = await requestJson("/v1/cards/" + cardId + "/column", {
+        method: "PATCH",
+        session: owner,
+        body: { column: "doing" },
+      });
+      expect(moved.status).toBe(200);
+      for (const stream of streams) {
+        expect(await stream.nextFrame()).toEqual({ kind: "message_created", data: { message: firstBody["message"] } });
+        expect((await stream.nextFrame())?.kind).toBe("card_moved");
+      }
+    } finally {
+      await Promise.all(streams.map((stream) => stream.close()));
+    }
+  });
+
+  it("orderSlip is required and validated", async () => {
+    const owner = await signIn("owner");
+    const bob = await signIn("bob");
+    const { cardId } = await createSharedCard(owner, []);
+    const cardPath = "/v1/cards/" + cardId;
+    function post(session: string, slip: unknown): Promise<Response> {
+      return requestJson(cardPath + "/messages", {
+        method: "POST",
+        session,
+        body: { text: "@waiter hello", orderSlip: slip },
+      });
+    }
+    for (const slip of [undefined, 12345678, "short", "bad slip!", "a".repeat(65)]) {
+      const response = await post(owner, slip);
+      expect(response.status).toBe(400);
+      expect(await readJson(response)).toEqual({ ok: false, error: "invalid orderSlip" });
+      expect(chatCounts()).toEqual([0, 0]);
+    }
+    expect((await post(bob, "short")).status).toBe(403);
+    expect((await requestJson(cardPath, { method: "DELETE", session: owner })).ok).toBe(true);
+    expect((await post(owner, "short")).status).toBe(404);
+    expect(chatCounts()).toEqual([0, 0]);
+  });
+
   it("session expiry closes the board SSE stream without waiting for the next keepalive", async () => {
     await board.close();
     chatStore.close();
@@ -329,7 +406,7 @@ describe("board live chat and SSE", () => {
     const post1 = await requestJson("/v1/cards/" + cardId + "/messages", {
       method: "POST",
       session: ownerSession,
-      body: { text: "first live note" },
+      body: { orderSlip: "test-slip-1", text: "first live note" },
     });
     expect(post1.status).toBe(201);
     const post1Body = await readJson(post1);
@@ -348,7 +425,7 @@ describe("board live chat and SSE", () => {
     const post2 = await requestJson("/v1/cards/" + cardId + "/messages", {
       method: "POST",
       session: ownerSession,
-      body: { text: "second while disconnected", parentId: stringProp(firstWire, "id") },
+      body: { orderSlip: "test-slip-2", text: "second while disconnected", parentId: stringProp(firstWire, "id") },
     });
     expect(post2.status).toBe(201);
     const post2Body = await readJson(post2);
@@ -368,7 +445,7 @@ describe("board live chat and SSE", () => {
     const bobPost = await requestJson("/v1/cards/" + cardId + "/messages", {
       method: "POST",
       session: bobSession,
-      body: { text: "bob should fail" },
+      body: { orderSlip: "test-slip-3", text: "bob should fail" },
     });
     expect(bobPost.status).toBe(403);
 
@@ -417,7 +494,7 @@ describe("board live chat and SSE", () => {
     const postAfterRemove = await requestJson("/v1/cards/" + card1.cardId + "/messages", {
       method: "POST",
       session: ownerSession,
-      body: { text: "secret after removal" },
+      body: { orderSlip: "test-slip-4", text: "secret after removal" },
     });
     expect(postAfterRemove.status).toBe(201);
 
@@ -435,7 +512,7 @@ describe("board live chat and SSE", () => {
         await requestJson("/v1/cards/" + card1.cardId + "/messages", {
           method: "POST",
           session: aliceSession,
-          body: { text: "denied" },
+          body: { orderSlip: "test-slip-5", text: "denied" },
         })
       ).status,
     ).toBe(403);
@@ -449,7 +526,7 @@ describe("board live chat and SSE", () => {
     await requestJson("/v1/cards/" + card1.cardId + "/messages", {
       method: "POST",
       session: ownerSession,
-      body: { text: "secret after close sharing" },
+      body: { orderSlip: "test-slip-6", text: "secret after close sharing" },
     });
 
     const charlieFrames1 = await charlieStream1.drainUntilEnd();
@@ -484,7 +561,7 @@ describe("board live chat and SSE", () => {
     const postRes = await requestJson("/v1/cards/" + cardId + "/messages", {
       method: "POST",
       session: ownerSession,
-      body: { text: "hey @Waiter, persist this" },
+      body: { orderSlip: "test-slip-7", text: "hey @Waiter, persist this" },
     });
     expect(postRes.status).toBe(201);
     const posted = recordProp(await readJson(postRes), "message");
@@ -543,7 +620,7 @@ describe("board live chat and SSE", () => {
         await requestJson("/v1/cards/" + cardId + "/messages", {
           method: "POST",
           session: ownerSession,
-          body: { text: "   " },
+          body: { orderSlip: "test-slip-8", text: "   " },
         })
       ).status,
     ).toBe(400);
@@ -552,7 +629,7 @@ describe("board live chat and SSE", () => {
         await requestJson("/v1/cards/" + cardId + "/messages", {
           method: "POST",
           session: ownerSession,
-          body: { text: "bad ref", parentId: "00000000-0000-4000-8000-999999999999" },
+          body: { orderSlip: "test-slip-9", text: "bad ref", parentId: "00000000-0000-4000-8000-999999999999" },
         })
       ).status,
     ).toBe(400);
@@ -568,7 +645,7 @@ describe("board live chat and SSE", () => {
     const initialPost = await requestJson("/v1/cards/" + cardId + "/messages", {
       method: "POST",
       session: ownerSession,
-      body: { text: "before handover" },
+      body: { orderSlip: "test-slip-10", text: "before handover" },
     });
     expect(initialPost.status).toBe(201);
 
@@ -593,7 +670,7 @@ describe("board live chat and SSE", () => {
     const bobPost = await requestJson("/v1/cards/" + cardId + "/messages", {
       method: "POST",
       session: bobAsOwnerSession,
-      body: { text: "from replacement owner" },
+      body: { orderSlip: "test-slip-11", text: "from replacement owner" },
     });
     expect(bobPost.status).toBe(201);
     const bobPosted = recordProp(await readJson(bobPost), "message");
@@ -612,7 +689,7 @@ describe("board live chat and SSE", () => {
         await requestJson("/v1/cards/" + cardId + "/messages", {
           method: "POST",
           session: charlieNonMemberSession,
-          body: { text: "stranger blocked" },
+          body: { orderSlip: "test-slip-12", text: "stranger blocked" },
         })
       ).status,
     ).toBe(403);
@@ -631,7 +708,7 @@ describe("board live chat and SSE", () => {
         await requestJson("/v1/cards/" + cardId + "/messages", {
           method: "POST",
           session: bobAsOwnerSession,
-          body: { text: "archived blocked" },
+          body: { orderSlip: "test-slip-13", text: "archived blocked" },
         })
       ).status,
     ).toBe(404);

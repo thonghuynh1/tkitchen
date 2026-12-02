@@ -4,11 +4,13 @@ import { DatabaseSync } from "node:sqlite";
 import { isCardId } from "../../../cards/index.ts";
 import type { CardId } from "../../../cards/index.ts";
 import { isUserId } from "../../../identities/index.ts";
-import { isChatEntryId } from "../contract.ts";
+import type { UserId } from "../../../identities/index.ts";
+import { isChatEntryId, OrderSlipConflict } from "../contract.ts";
 import type { ChatEntry, ChatEntryId, ChatStore, NewChatEntry } from "../contract.ts";
 import type { LetterStatus, WaiterLetter, WaiterMailbox } from "../../../waiter/index.ts";
 
 const BUSY_TIMEOUT_MS = 5000;
+const SQLITE_CONSTRAINT_UNIQUE = 2067;
 
 const DDL = [
   "CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, card_id TEXT NOT NULL REFERENCES cards(id), seq INTEGER NOT NULL, parent_id TEXT REFERENCES messages(id), author_id TEXT NOT NULL, author_login TEXT NOT NULL, text TEXT NOT NULL, mentions_waiter INTEGER NOT NULL CHECK (mentions_waiter IN (0, 1)), created_at TEXT NOT NULL, UNIQUE (card_id, seq))",
@@ -97,6 +99,17 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
     this.db.exec("PRAGMA busy_timeout = " + String(BUSY_TIMEOUT_MS));
     this.runInTx(() => {
       for (const stmt of DDL) this.db.exec(stmt);
+      if (
+        !this.db
+          .prepare("PRAGMA table_info(messages)")
+          .all()
+          .some((column) => column["name"] === "order_slip")
+      ) {
+        this.db.exec("ALTER TABLE messages ADD COLUMN order_slip TEXT");
+      }
+      this.db.exec(
+        "CREATE UNIQUE INDEX IF NOT EXISTS messages_order_slip ON messages(card_id, author_id, order_slip) WHERE order_slip IS NOT NULL",
+      );
     });
   }
 
@@ -126,36 +139,59 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
     return entryFromRow(row);
   }
 
+  getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null {
+    const row = this.db
+      .prepare(
+        "SELECT id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at FROM messages WHERE card_id = ? AND author_id = ? AND order_slip = ?",
+      )
+      .get(cardId, authorId, orderSlip);
+    return row === undefined ? null : entryFromRow(row);
+  }
+
   appendEntry(entry: NewChatEntry): ChatEntry {
-    return this.runInTx(() => {
-      const seqRow = this.db
-        .prepare("SELECT COALESCE(MAX(seq), 0) + 1 AS next_seq FROM messages WHERE card_id = ?")
-        .get(entry.cardId);
-      const seq = seqRow === undefined ? 1 : intCol(seqRow, "next_seq");
-      this.db
-        .prepare(
-          "INSERT INTO messages (id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        )
-        .run(
-          entry.id,
-          entry.cardId,
-          seq,
-          entry.replyToId,
-          entry.authorId,
-          entry.authorLogin,
-          entry.text,
-          entry.mentionsWaiter ? 1 : 0,
-          entry.createdAt,
-        );
-      if (entry.mentionsWaiter) {
-        this.db
+    try {
+      return this.runInTx(() => {
+        const seqRow = this.db
+          .prepare("SELECT COALESCE(MAX(seq), 0) + 1 AS next_seq FROM messages WHERE card_id = ?")
+          .get(entry.cardId);
+        const seq = seqRow === undefined ? 1 : intCol(seqRow, "next_seq");
+        const saved = this.db
           .prepare(
-            "INSERT INTO waiter_delivery (entry_id, status, attempts, due_at, delivered_at) VALUES (?, 'pending', 0, ?, NULL)",
+            "INSERT INTO messages (id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, order_slip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at",
           )
-          .run(entry.id, entry.createdAt);
+          .get(
+            entry.id,
+            entry.cardId,
+            seq,
+            entry.replyToId,
+            entry.authorId,
+            entry.authorLogin,
+            entry.text,
+            entry.mentionsWaiter ? 1 : 0,
+            entry.createdAt,
+            entry.orderSlip,
+          );
+        if (saved === undefined) throw new Error("chat append did not return an entry");
+        if (entry.mentionsWaiter) {
+          this.db
+            .prepare(
+              "INSERT INTO waiter_delivery (entry_id, status, attempts, due_at, delivered_at) VALUES (?, 'pending', 0, ?, NULL)",
+            )
+            .run(entry.id, entry.createdAt);
+        }
+        return entryFromRow(saved);
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "errcode" in error &&
+        error.errcode === SQLITE_CONSTRAINT_UNIQUE &&
+        error.message === "UNIQUE constraint failed: messages.card_id, messages.author_id, messages.order_slip"
+      ) {
+        throw new OrderSlipConflict("Order slip already saved", { cause: error });
       }
-      return { ...entry, seq };
-    });
+      throw error;
+    }
   }
 
   dueLetters(now: Date): WaiterLetter[] {

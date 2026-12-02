@@ -15,7 +15,12 @@ export interface CardChatPanelProps {
   readonly loading: boolean;
   readonly errorNotice: string | null;
   readonly onClose: () => void;
-  readonly onPostEntry: (cardId: WebCardId, text: string, replyToId: WebChatEntryId | null) => Promise<boolean>;
+  readonly onPostEntry: (
+    cardId: WebCardId,
+    text: string,
+    replyToId: WebChatEntryId | null,
+    orderSlip: string,
+  ) => Promise<boolean>;
 }
 
 interface EntryRowProps {
@@ -65,11 +70,13 @@ export function CardChatPanel({
   const [mentionMatch, setMentionMatch] = useState<WaiterMentionMatch | null>(null);
   const [replyingTo, setReplyingTo] = useState<WebChatEntry | null>(null);
   const [sending, setSending] = useState(false);
+  const orderSlip = useRef<string | null>(null);
   const composerRef = useRef<HTMLTextAreaElement | null>(null);
 
   const threads = groupChatThreads(entries);
 
   function updateDraft(nextText: string, cursor: number): void {
+    if (nextText !== "") orderSlip.current ??= crypto.randomUUID();
     setDraft(nextText);
     setMentionMatch(findWaiterMentionMatch(nextText, cursor));
   }
@@ -88,11 +95,12 @@ export function CardChatPanel({
 
   async function submitDraft(): Promise<void> {
     const trimmed = draft.trim();
-    if (trimmed === "" || sending) return;
+    if (trimmed === "" || sending || orderSlip.current === null) return;
     setSending(true);
-    const ok = await onPostEntry(card.id, trimmed, replyingTo?.id ?? null);
+    const ok = await onPostEntry(card.id, trimmed, replyingTo?.id ?? null, orderSlip.current);
     setSending(false);
     if (ok) {
+      orderSlip.current = null;
       setDraft("");
       setMentionMatch(null);
       setReplyingTo(null);

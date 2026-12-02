@@ -56,6 +56,7 @@ describe("waiter letter in SqliteChatStore", () => {
         archivedAt: null,
       });
       const waiterEntry = chatStore.appendEntry({
+        orderSlip: "test-slip-1",
         id: requireEntryId("entry-letter-0001"),
         cardId,
         replyToId: null,
@@ -74,6 +75,7 @@ describe("waiter letter in SqliteChatStore", () => {
       expect(rows[0]?.["due_at"]).toBe("2026-01-01T00:01:00.000Z");
 
       chatStore.appendEntry({
+        orderSlip: "test-slip-2",
         id: requireEntryId("entry-letter-0002"),
         cardId,
         replyToId: null,
@@ -115,6 +117,7 @@ describe("waiter letter in SqliteChatStore", () => {
       );
       expect(() =>
         chatStore.appendEntry({
+          orderSlip: "test-slip-3",
           id: requireEntryId("entry-letter-0003"),
           cardId,
           replyToId: null,

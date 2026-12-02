@@ -12,11 +12,11 @@ import type { Viewer } from "../../modules/identities/index.ts";
 import { KitchenStore } from "../../modules/triggers/adapters.ts";
 import { Deliverer, waiterPingId } from "../../modules/waiter/index.ts";
 import { CrashError } from "../faults/crash.ts";
-import { FaultyKitchenInbox, SecondTxChatStore } from "../faults/kitchen-faults.ts";
+import { FaultyKitchenInbox, ignoreOrderSlip, SecondTxChatStore } from "../faults/kitchen-faults.ts";
 import { VirtualClock } from "../world/clock.ts";
 import { SeededIds, SeededRandom } from "../world/rng.ts";
 
-export type WaiterBrokenGuard = "random-id" | "second-tx" | "mark-first" | "no-wake";
+export type WaiterBrokenGuard = "random-id" | "second-tx" | "mark-first" | "no-wake" | "ignore-slip";
 
 export interface WaiterViolation {
   seed: number;
@@ -61,6 +61,7 @@ const OWNER: Viewer = {
   isOwner: true,
 };
 const CARD_RAW = "card-waiter-sim1";
+const ORDER_SLIP = "waiter-sim-send";
 
 function requireCardId(raw: string): CardId {
   if (!isCardId(raw)) throw new Error("bad card id");
@@ -80,11 +81,13 @@ class WaiterWorld {
   private chatStore: SqliteChatStore | null = null;
   private kitchen: KitchenStore | null = null;
   private oracle: DatabaseSync | null = null;
+  private readonly ids = new SeededIds();
   private clock = new VirtualClock();
   private faulty!: FaultyKitchenInbox;
   private deliverer: Deliverer | null = null;
   private chat: ChatService | null = null;
   entryId: string | null = null;
+  resends = 0;
   crashes = 0;
   locks = 0;
 
@@ -130,10 +133,10 @@ class WaiterWorld {
           )
         : this.chatStore;
     this.chat = new ChatService({
-      store,
+      store: this.broken === "ignore-slip" ? ignoreOrderSlip(store) : store,
       cards: this.cardStore,
       clock: this.clock,
-      ids: new SeededIds(),
+      ids: this.ids,
       onWaiterLetter: () => {
         this.deliverer?.wake();
       },
@@ -204,8 +207,30 @@ class WaiterWorld {
       cardId: requireCardId(CARD_RAW),
       text: "@waiter sim ping",
       replyToId: null,
+      orderSlip: ORDER_SLIP,
     });
-    if (outcome.ok) this.entryId = outcome.entry.id;
+    if (outcome.ok) this.entryId ??= outcome.entry.id;
+  }
+
+  browserResendsPost(): void {
+    this.resends += 1;
+    this.postWaiter();
+  }
+
+  entryCount(): number {
+    const count = this.oracle?.prepare("SELECT count(*) AS total FROM messages WHERE card_id = ?").get(CARD_RAW)?.[
+      "total"
+    ];
+    if (typeof count !== "number") throw new Error("message count unavailable");
+    return count;
+  }
+
+  orderSlipCount(): number {
+    const count = this.oracle
+      ?.prepare("SELECT count(*) AS total FROM messages WHERE card_id = ? AND author_id = ? AND order_slip = ?")
+      .get(CARD_RAW, OWNER.user.id, ORDER_SLIP)?.["total"];
+    if (typeof count !== "number") throw new Error("Order slip count unavailable");
+    return count;
   }
 
   wake(): void {
@@ -227,6 +252,7 @@ class WaiterWorld {
       id: rawId,
       cardId: requireCardId(CARD_RAW),
       replyToId: null,
+      orderSlip: ORDER_SLIP,
       authorId: OWNER.user.id,
       authorLogin: "owner",
       text: "@waiter sim ping",
@@ -268,9 +294,9 @@ class WaiterWorld {
     return this.oracle.prepare("SELECT id FROM messages WHERE id = ?").get(this.entryId) !== undefined;
   }
 
-  triggersForEntry(): number {
+  triggersForSend(): number {
     if (this.kitchen === null || this.entryId === null) return 0;
-    return this.kitchen.listTriggers({ source: "board" }).filter((t) => t.meta.entryId === this.entryId).length;
+    return this.kitchen.listTriggers({ source: "board" }).length;
   }
 
   hasPing(): boolean {
@@ -303,7 +329,11 @@ function checkOracles(
   const push = (invariant: string, detail: string): void => {
     violations.push({ seed, stepIndex, invariantId: invariant, action, detail });
   };
-  if (world.triggersForEntry() > 1) push("INV-005", "triggers for entry=" + String(world.triggersForEntry()));
+  const entries = world.entryCount();
+  const matching = world.orderSlipCount();
+  if (entries > 1 || matching > 1)
+    push("INV-008", "entries for one Send=" + String(entries) + ", matching slip=" + String(matching));
+  if (world.triggersForSend() > 1) push("INV-005", "triggers for one Send=" + String(world.triggersForSend()));
   if (world.entryExists() && world.letterRow() === null) push("INV-006", "saved entry has no waiter letter");
   if (world.letterRow()?.status === "delivered" && !world.hasPing())
     push("INV-007", "delivered letter has no kitchen Trigger");
@@ -351,6 +381,9 @@ export async function runWaiterSeed(seed: number): Promise<WaiterSeedRun> {
           world.crashRestart(true);
           check("boardCrashes/boardStarts");
         }
+      } else if (pick < 0.95) {
+        world.browserResendsPost();
+        check("browserResendsPost");
       } else {
         await world.pump(3);
         check("schedulerPump");
@@ -403,6 +436,13 @@ export async function runBrokenWaiterSeed(seed: number, broken: WaiterBrokenGuar
     } else if (broken === "mark-first") {
       world.postWaiter();
       check("memberPostsWaiter");
+    } else if (broken === "ignore-slip") {
+      world.postWaiter();
+      check("memberPostsWaiter");
+      world.browserResendsPost();
+      check("browserResendsPost");
+      world.browserResendsPost();
+      check("browserResendsPost");
     } else {
       world.setLocked(true);
       world.postWaiter();
@@ -434,11 +474,11 @@ export async function runWaiterTraceScenario(): Promise<WaiterTraceStep[]> {
   const state = (overrides: Partial<WaiterModelState>): WaiterModelState => {
     const letter = world.letterRow();
     return {
-      entries: world.entryExists() ? 1 : 0,
-      resends: 0,
+      entries: world.entryCount(),
+      resends: world.resends,
       entry: world.entryExists() ? "saved" : "none",
       letter: letter === null ? "none" : letter.status,
-      triggerRows: world.triggersForEntry(),
+      triggerRows: world.triggersForSend(),
       boardUp: true,
       awake: false,
       inserted: false,
@@ -456,6 +496,8 @@ export async function runWaiterTraceScenario(): Promise<WaiterTraceStep[]> {
     trace.push({ action: "kitchenLocks", state: state({}) });
     world.postDirectForTrace();
     trace.push({ action: "memberPostsWaiter", state: state({ awake: true }) });
+    world.browserResendsPost();
+    trace.push({ action: "browserResendsPost", state: state({ awake: true }) });
     world.wake();
     trace.push({ action: "deliverFails", state: state({ awake: true }) });
     world.setLocked(false);

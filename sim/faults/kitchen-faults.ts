@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import type { ChatEntry, ChatEntryId, ChatStore, NewChatEntry } from "../../modules/chat/index.ts";
 import type { CardId } from "../../modules/cards/index.ts";
+import type { UserId } from "../../modules/identities/index.ts";
 import type { BoardTrigger } from "../../modules/triggers/index.ts";
 import type { KitchenInbox, WaiterMailbox } from "../../modules/waiter/index.ts";
 import { CrashError } from "./crash.ts";
@@ -53,6 +54,10 @@ export class SecondTxChatStore implements ChatStore {
     return this.inner.getEntry(cardId, entryId);
   }
 
+  getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null {
+    return this.inner.getEntryByOrderSlip(cardId, authorId, orderSlip);
+  }
+
   appendEntry(entry: NewChatEntry): ChatEntry {
     if (!entry.mentionsWaiter) return this.inner.appendEntry(entry);
     const saved = this.inner.appendEntry({ ...entry, mentionsWaiter: false });
@@ -71,4 +76,13 @@ export class SecondTxChatStore implements ChatStore {
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
     return this.inner.listEntriesAfter(cardId, afterSeq);
   }
+}
+
+export function ignoreOrderSlip(inner: ChatStore): ChatStore {
+  return {
+    getEntry: (cardId, entryId) => inner.getEntry(cardId, entryId),
+    getEntryByOrderSlip: () => null,
+    appendEntry: (entry) => inner.appendEntry({ ...entry, orderSlip: entry.id }),
+    listEntriesAfter: (cardId, afterSeq) => inner.listEntriesAfter(cardId, afterSeq),
+  };
 }

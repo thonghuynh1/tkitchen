@@ -73,6 +73,7 @@ describe("waiter deliverer", () => {
         archivedAt: null,
       });
       const entry = chatStore.appendEntry({
+        orderSlip: "test-slip-1",
         id: requireEntryId("entry-waiter-0001"),
         cardId,
         replyToId: null,
@@ -159,6 +160,7 @@ describe("waiter deliverer", () => {
         archivedAt: null,
       });
       const entry = chatStore.appendEntry({
+        orderSlip: "test-slip-2",
         id: requireEntryId("entry-waiter-0003"),
         cardId,
         replyToId: null,
@@ -216,6 +218,7 @@ describe("waiter deliverer", () => {
         archivedAt: null,
       });
       chatStore.appendEntry({
+        orderSlip: "test-slip-3",
         id: requireEntryId("entry-waiter-0002"),
         cardId,
         replyToId: null,

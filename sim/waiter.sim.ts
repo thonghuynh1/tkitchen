@@ -11,7 +11,7 @@ import {
 import type { WaiterBrokenGuard } from "./runner/waiter-runner.ts";
 
 describe("waiter DST", () => {
-  it("waiter DST holds INV-005..INV-007 and PRG-002 across crashes and lock bursts", async () => {
+  it("waiter DST holds INV-005..INV-008 and PRG-002 across crashes and lock bursts", async () => {
     const traceOut = process.env["DST_TRACE_OUT"];
     if (traceOut !== undefined && traceOut.trim() !== "") {
       const trace = await runWaiterTraceScenario();
@@ -42,12 +42,12 @@ describe("waiter DST", () => {
   });
 
   it("harness catches broken guards", async () => {
-    const guards: WaiterBrokenGuard[] = ["random-id", "second-tx", "mark-first", "no-wake"];
+    const guards: WaiterBrokenGuard[] = ["random-id", "second-tx", "mark-first", "no-wake", "ignore-slip"];
     for (const guard of guards) {
       let caught = false;
       for (let seed = 1; seed <= 20 && !caught; seed += 1) {
         const run = await runBrokenWaiterSeed(seed, guard);
-        if (run.violations.length > 0) caught = true;
+        caught = run.violations.some((violation) => guard !== "ignore-slip" || violation.invariantId === "INV-008");
       }
       expect(caught, "broken guard " + guard + " was not caught").toBe(true);
     }

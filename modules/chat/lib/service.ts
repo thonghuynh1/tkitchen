@@ -1,7 +1,7 @@
 import type { CardId } from "../../cards/index.ts";
 import type { Viewer } from "../../identities/index.ts";
 import type { Clock, Ids } from "../../platform/index.ts";
-import { isChatEntryId } from "./contract.ts";
+import { isChatEntryId, OrderSlipConflict } from "./contract.ts";
 import type { ChatCardAccess, ChatEntry, ChatEntryId, ChatStore } from "./contract.ts";
 import { parseMentionsWaiter } from "./waiter-mention.ts";
 
@@ -16,7 +16,7 @@ export interface ChatServiceDeps {
 export type ListChatOutcome = { ok: true; entries: ChatEntry[] } | { ok: false; reason: "not-found" | "forbidden" };
 
 export type PostChatOutcome =
-  | { ok: true; entry: ChatEntry }
+  | { ok: true; entry: ChatEntry; repeated: boolean }
   | { ok: false; reason: "not-found" | "forbidden" | "empty-text" | "invalid-reply-target" };
 
 export class ChatService {
@@ -34,7 +34,7 @@ export class ChatService {
     this.onWaiterLetter = deps.onWaiterLetter;
   }
 
-  private checkAccess(viewer: Viewer, cardId: CardId): "ok" | "not-found" | "forbidden" {
+  checkAccess(viewer: Viewer, cardId: CardId): "ok" | "not-found" | "forbidden" {
     const card = this.cards.getCard(cardId);
     if (card === null || card.archivedAt !== null) return "not-found";
     if (!viewer.isOwner && !this.cards.isMember(cardId, viewer.user.id)) return "forbidden";
@@ -47,29 +47,46 @@ export class ChatService {
     return { ok: true, entries: this.store.listEntriesAfter(input.cardId, input.afterSeq) };
   }
 
-  postEntry(viewer: Viewer, input: { cardId: CardId; text: string; replyToId: ChatEntryId | null }): PostChatOutcome {
+  postEntry(
+    viewer: Viewer,
+    input: { cardId: CardId; text: string; replyToId: string | null; orderSlip: string },
+  ): PostChatOutcome {
     const access = this.checkAccess(viewer, input.cardId);
     if (access !== "ok") return { ok: false, reason: access };
+    const { cardId, orderSlip } = input;
+    const authorId = viewer.user.id;
+    const saved = this.store.getEntryByOrderSlip(cardId, authorId, orderSlip);
+    if (saved !== null) return { ok: true, entry: saved, repeated: true };
     if (input.text.trim() === "") return { ok: false, reason: "empty-text" };
     let resolvedReplyToId: ChatEntryId | null = null;
     if (input.replyToId !== null) {
+      if (!isChatEntryId(input.replyToId)) return { ok: false, reason: "invalid-reply-target" };
       const referenced = this.store.getEntry(input.cardId, input.replyToId);
       if (referenced === null) return { ok: false, reason: "invalid-reply-target" };
       resolvedReplyToId = referenced.replyToId ?? referenced.id;
     }
     const rawId = this.ids.next();
     if (!isChatEntryId(rawId)) throw new Error("chat entry id is not well formed");
-    const entry = this.store.appendEntry({
-      id: rawId,
-      cardId: input.cardId,
-      replyToId: resolvedReplyToId,
-      authorId: viewer.user.id,
-      authorLogin: viewer.user.login,
-      text: input.text,
-      mentionsWaiter: parseMentionsWaiter(input.text),
-      createdAt: this.clock.now().toISOString(),
-    });
+    let entry: ChatEntry;
+    try {
+      entry = this.store.appendEntry({
+        id: rawId,
+        cardId,
+        orderSlip,
+        replyToId: resolvedReplyToId,
+        authorId,
+        authorLogin: viewer.user.login,
+        text: input.text,
+        mentionsWaiter: parseMentionsWaiter(input.text),
+        createdAt: this.clock.now().toISOString(),
+      });
+    } catch (error) {
+      if (!(error instanceof OrderSlipConflict)) throw error;
+      const winner = this.store.getEntryByOrderSlip(cardId, authorId, orderSlip);
+      if (winner === null) throw error;
+      return { ok: true, entry: winner, repeated: true };
+    }
     if (entry.mentionsWaiter) this.onWaiterLetter?.();
-    return { ok: true, entry };
+    return { ok: true, entry, repeated: false };
   }
 }

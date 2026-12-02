@@ -301,9 +301,14 @@ export function App(): React.JSX.Element {
     if (openCardId === cardId) setOpenCardId(null);
   }
 
-  async function onPostEntry(cardId: WebCardId, text: string, replyToId: WebChatEntryId | null): Promise<boolean> {
+  async function onPostEntry(
+    cardId: WebCardId,
+    text: string,
+    replyToId: WebChatEntryId | null,
+    orderSlip: string,
+  ): Promise<boolean> {
     setChatError(null);
-    const outcome = await postChatEntry({ cardId, text, replyToId });
+    const outcome = await postChatEntry({ cardId, text, replyToId, orderSlip });
     if (!outcome.ok) {
       if (outcome.status === 403 || outcome.status === 404) {
         setCards((prev) => removeCardFromList(prev, cardId));

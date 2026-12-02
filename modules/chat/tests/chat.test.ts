@@ -20,15 +20,21 @@ class CountingIds {
 }
 
 class MemoryChatStore implements ChatStore {
-  readonly rows: ChatEntry[] = [];
+  readonly rows: (NewChatEntry & { seq: number })[] = [];
 
   getEntry(cardId: CardId, entryId: ChatEntryId): ChatEntry | null {
     return this.rows.find((row) => row.cardId === cardId && row.id === entryId) ?? null;
   }
 
+  getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null {
+    return (
+      this.rows.find((row) => row.cardId === cardId && row.authorId === authorId && row.orderSlip === orderSlip) ?? null
+    );
+  }
+
   appendEntry(entry: NewChatEntry): ChatEntry {
     const seq = this.rows.filter((row) => row.cardId === entry.cardId).length + 1;
-    const saved: ChatEntry = { ...entry, seq };
+    const saved = { ...entry, seq };
     this.rows.push(saved);
     return saved;
   }
@@ -84,7 +90,12 @@ describe("chat domain", () => {
     const store = new MemoryChatStore();
     const service = new ChatService({ store, cards, clock: fixedClock, ids: new CountingIds() });
 
-    const rootOutcome = service.postEntry(owner, { cardId, text: "Root topic", replyToId: null });
+    const rootOutcome = service.postEntry(owner, {
+      orderSlip: "test-slip-1",
+      cardId,
+      text: "Root topic",
+      replyToId: null,
+    });
     expect(rootOutcome.ok).toBe(true);
     if (!rootOutcome.ok) return;
     expect(rootOutcome.entry.seq).toBe(1);
@@ -92,6 +103,7 @@ describe("chat domain", () => {
     expect(rootOutcome.entry.mentionsWaiter).toBe(false);
 
     const firstReply = service.postEntry(alice, {
+      orderSlip: "test-slip-2",
       cardId,
       text: "hey @Waiter, check this",
       replyToId: rootOutcome.entry.id,
@@ -103,6 +115,7 @@ describe("chat domain", () => {
     expect(firstReply.entry.mentionsWaiter).toBe(true);
 
     const nestedReply = service.postEntry(owner, {
+      orderSlip: "test-slip-3",
       cardId,
       text: "Replying to Alice's reply",
       replyToId: firstReply.entry.id,
@@ -113,6 +126,7 @@ describe("chat domain", () => {
     expect(nestedReply.entry.replyToId).toBe(rootOutcome.entry.id);
 
     const missingReplyRef = service.postEntry(owner, {
+      orderSlip: "test-slip-4",
       cardId,
       text: "Bad reply",
       replyToId: requireEntryId("00000000-0000-4000-8000-999999999999"),
@@ -121,6 +135,7 @@ describe("chat domain", () => {
     expect(store.rows).toHaveLength(3);
 
     const crossCardReplyRef = service.postEntry(owner, {
+      orderSlip: "test-slip-5",
       cardId: otherCardId,
       text: "Cross-card reply",
       replyToId: rootOutcome.entry.id,
@@ -128,7 +143,7 @@ describe("chat domain", () => {
     expect(crossCardReplyRef).toEqual({ ok: false, reason: "invalid-reply-target" });
     expect(store.rows).toHaveLength(3);
 
-    const emptyText = service.postEntry(owner, { cardId, text: "   \n\t ", replyToId: null });
+    const emptyText = service.postEntry(owner, { orderSlip: "test-slip-6", cardId, text: "   \n\t ", replyToId: null });
     expect(emptyText).toEqual({ ok: false, reason: "empty-text" });
     expect(store.rows).toHaveLength(3);
 
@@ -137,6 +152,7 @@ describe("chat domain", () => {
     expect(replacementRead.ok).toBe(true);
     if (replacementRead.ok) expect(replacementRead.entries).toHaveLength(3);
     const replacementPost = service.postEntry(replacementOwner, {
+      orderSlip: "test-slip-7",
       cardId,
       text: "owner handover note",
       replyToId: null,
@@ -165,13 +181,24 @@ describe("chat domain", () => {
         ids: new CountingIds(),
       });
 
-      const bobPost = chatService.postEntry(bob, { cardId: created.card.id, text: "intruder", replyToId: null });
+      const bobPost = chatService.postEntry(bob, {
+        orderSlip: "test-slip-8",
+        cardId: created.card.id,
+        text: "intruder",
+        replyToId: null,
+      });
       expect(bobPost).toEqual({ ok: false, reason: "forbidden" });
       const bobList = chatService.listEntries(bob, { cardId: created.card.id, afterSeq: 0 });
       expect(bobList).toEqual({ ok: false, reason: "forbidden" });
 
-      const first = chatService.postEntry(owner, { cardId: created.card.id, text: "hello", replyToId: null });
+      const first = chatService.postEntry(owner, {
+        orderSlip: "test-slip-9",
+        cardId: created.card.id,
+        text: "hello",
+        replyToId: null,
+      });
       const second = chatService.postEntry(owner, {
+        orderSlip: "test-slip-10",
         cardId: created.card.id,
         text: "@waiter: check",
         replyToId: first.ok ? first.entry.id : null,
