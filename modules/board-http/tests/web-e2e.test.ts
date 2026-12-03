@@ -29,7 +29,11 @@ const WEB_ROOT = resolve(REPO_ROOT, "dist", "web");
 class QueueOAuthPort implements GitHubOAuthPort {
   private nextCode = "owner";
 
-  constructor(private readonly profiles: Record<string, GitHubProfile>) {}
+  private readonly profiles: Record<string, GitHubProfile>;
+
+  constructor(profiles: Record<string, GitHubProfile>) {
+    this.profiles = profiles;
+  }
 
   setNextLogin(code: string): void {
     this.nextCode = code;

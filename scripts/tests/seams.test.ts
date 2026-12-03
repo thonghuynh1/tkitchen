@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import config from "../../.dependency-cruiser.mjs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { cruise } from "dependency-cruiser";
@@ -11,12 +11,6 @@ interface Violation {
   from: string;
   to: string;
 }
-interface Config {
-  forbidden: unknown[];
-  options: Record<string, unknown>;
-}
-
-const config = createRequire(import.meta.url)("../../.dependency-cruiser.cjs") as Config;
 
 const CLEAN: Tree = {
   "modules/git/lib/contract.ts": "export interface GitRepo { fetch(): Promise<void>; }\n",
@@ -50,11 +44,12 @@ async function violations(extra: Tree): Promise<Violation[]> {
       writeFileSync(join(root, path), text);
     }
     const result = await cruise(["modules", "index.ts", "src", "sim", "deploy"], {
-      ...config.options,
+      parser: "swc",
+      tsPreCompilationDeps: true,
       baseDir: root,
       validate: true,
-      ruleSet: { forbidden: config.forbidden },
-    } as never);
+      ruleSet: { forbidden: config.forbidden ?? [] },
+    });
     const output = result.output as { summary: { violations: Violation[] } };
     return output.summary.violations;
   } finally {
@@ -78,12 +73,12 @@ describe("module seams", () => {
   it("the package entry importing a module's lib fails", async () => {
     expect(
       await rulesHit({ "index.ts": 'export { GitRepoImpl } from "./modules/git/lib/adapters/git-repo.ts";\n' }),
-    ).toContain("entry-points-only-from-outside");
+    ).toContain("entry-points-only-from-app");
   });
   it("a module's tests importing its own lib fail", async () => {
     expect(
       await rulesHit({ "modules/git/tests/x.test.ts": 'export { GitRepoImpl } from "../lib/adapters/git-repo.ts";\n' }),
-    ).toContain("module-tests-through-own-entry");
+    ).toContain("tests-through-entry-points");
   });
   it("production code importing its module's tests fails", async () => {
     expect(await rulesHit({ "modules/git/lib/x.ts": 'export { r } from "../tests/git.test.ts";\n' })).toContain(
@@ -115,7 +110,7 @@ describe("module seams", () => {
       await rulesHit({
         "modules/rounds/lib/x.test.ts": 'import { run } from "../index.ts";\nexport const t = run;\n',
       }),
-    ).toContain("tests-live-in-tests-folders");
+    ).toContain("tests-only-in-tests-folders");
   });
   it("a simulation file outside sim fails", async () => {
     expect(
@@ -139,7 +134,7 @@ describe("module seams", () => {
   });
   it("web code reaching a module index fails", async () => {
     expect(await rulesHit({ "src/bad.ts": 'export { type GitRepo } from "../modules/git/index.ts";\n' })).toContain(
-      "web-reaches-modules-through-web-entry-only",
+      "web-reaches-app-through-web-entries",
     );
   });
   it("radix outside components/ui fails", async () => {

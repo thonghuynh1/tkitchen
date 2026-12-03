@@ -5,7 +5,7 @@ import { GitHubForge } from "./github-forge.ts";
 
 export const FORGE_KINDS: readonly string[] = ["github", "none"];
 
-export class NoForge implements Forge {
+class NoForge implements Forge {
   async listOpenPullRequests(): Promise<PullRequest[]> {
     return [];
   }

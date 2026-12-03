@@ -4,12 +4,5 @@
   "tabWidth": 2,
   "useTabs": false,
   "sortImports": false,
-  "endOfLine": "lf",
-  "ignorePatterns": [
-    "package-lock.json",
-    "lint-baseline.json",
-    ".scratch/**",
-    ".verification-evidence/**",
-    ".verification-skills/**"
-  ]
+  "ignorePatterns": ["pnpm-lock.yaml", "lint/canary/**", ".scratch/**", ".verification-evidence/**", ".tstack/**"]
 }

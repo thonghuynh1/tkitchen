@@ -20,7 +20,11 @@ import { startBoardServer } from "../adapters.ts";
 import type { BoardServer, BoardServerOptions } from "../index.ts";
 
 class FakeGitHub implements GitHubOAuthPort {
-  constructor(private readonly profiles: Record<string, GitHubProfile>) {}
+  private readonly profiles: Record<string, GitHubProfile>;
+
+  constructor(profiles: Record<string, GitHubProfile>) {
+    this.profiles = profiles;
+  }
   authorizeUrl(input: { state: string; redirectUri: string }): string {
     const params = new URLSearchParams({ state: input.state, redirect_uri: input.redirectUri });
     return "https://github.test/authorize?" + params.toString();

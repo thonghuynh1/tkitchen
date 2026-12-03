@@ -11,7 +11,7 @@ export interface BranchState {
   since: string;
   lastEventId: string | null;
 }
-export function descendantsOf(branch: string, bases: Readonly<Record<string, string>>): Set<string> {
+function descendantsOf(branch: string, bases: Readonly<Record<string, string>>): Set<string> {
   const out = new Set<string>();
   let changed = true;
   while (changed) {

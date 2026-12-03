@@ -35,7 +35,7 @@ export function formatNotices(result: NoticesResult): string {
     .join("\n");
 }
 
-export interface HistoryEntry {
+interface HistoryEntry {
   event: GitTrigger;
   dispositions: NoticeDisposition[];
 }

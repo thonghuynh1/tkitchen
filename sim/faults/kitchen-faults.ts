@@ -16,7 +16,11 @@ export class FaultyKitchenInbox implements KitchenInbox {
   afterInsert: (() => void) | null = null;
   private insertCount = 0;
 
-  constructor(private readonly inner: KitchenInbox) {}
+  private readonly inner: KitchenInbox;
+
+  constructor(inner: KitchenInbox) {
+    this.inner = inner;
+  }
 
   insertTrigger(trigger: BoardTrigger): void {
     if (this.markFirstMailbox !== null) {
@@ -48,11 +52,15 @@ export class FaultyKitchenInbox implements KitchenInbox {
 }
 
 export class SecondTxChatStore implements ChatStore {
-  constructor(
-    private readonly inner: ChatStore,
-    private readonly dbPath: string,
-    private readonly crash: CrashError | null,
-  ) {}
+  private readonly inner: ChatStore;
+  private readonly dbPath: string;
+  private readonly crash: CrashError | null;
+
+  constructor(inner: ChatStore, dbPath: string, crash: CrashError | null) {
+    this.inner = inner;
+    this.dbPath = dbPath;
+    this.crash = crash;
+  }
 
   getEntry(cardId: CardId, entryId: ChatEntryId): ChatEntry | null {
     return this.inner.getEntry(cardId, entryId);

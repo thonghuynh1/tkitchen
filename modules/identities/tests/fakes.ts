@@ -2,7 +2,11 @@ import type { Clock, Ids } from "../../platform/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../index.ts";
 
 export class FixedClock implements Clock {
-  constructor(private current: number) {}
+  private current: number;
+
+  constructor(current: number) {
+    this.current = current;
+  }
   now(): Date {
     return new Date(this.current);
   }
@@ -21,7 +25,11 @@ export class CountingIds implements Ids {
 
 export class FakeGitHub implements GitHubOAuthPort {
   readonly exchanged: string[] = [];
-  constructor(private readonly profiles: Record<string, GitHubProfile>) {}
+  private readonly profiles: Record<string, GitHubProfile>;
+
+  constructor(profiles: Record<string, GitHubProfile>) {
+    this.profiles = profiles;
+  }
   authorizeUrl(input: { state: string; redirectUri: string }): string {
     return (
       "https://github.test/authorize?state=" + input.state + "&redirect_uri=" + encodeURIComponent(input.redirectUri)

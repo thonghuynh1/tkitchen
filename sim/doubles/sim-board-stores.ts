@@ -79,7 +79,11 @@ export class SimOAuthPort implements GitHubOAuthPort {
 }
 
 export class SimCardStore implements CardStore {
-  constructor(private readonly loginOf?: (userId: UserId) => string | null) {}
+  private readonly loginOf: ((userId: UserId) => string | null) | undefined;
+
+  constructor(loginOf?: (userId: UserId) => string | null) {
+    this.loginOf = loginOf;
+  }
 
   private readonly cards = new Map<CardId, Card>();
   private readonly membersByCard = new Map<CardId, Set<UserId>>();

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "index.ts!",
+    "modules/*/{index,adapters,web}.ts!",
+    "modules/cli/lib/adapters/main.ts!",
+    "deploy/host-board.ts!",
+    "scripts/*.{ts,mjs}!",
+    ".dependency-cruiser*.mjs!",
+    "lint/local.js!",
+    "src/main.tsx!"
+  ],
+  "project": ["index.ts!", "modules/**/*.ts!", "scripts/**/*.{ts,mjs}!", "deploy/**/*.ts!", "src/**/*.{ts,tsx}!"],
+  "ignoreFiles": ["modules/**/tests/**", "modules/testing/**", "scripts/tests/**", "src/tests/**"]
+}

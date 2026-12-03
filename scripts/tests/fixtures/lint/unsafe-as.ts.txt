@@ -1,3 +1,0 @@
-export function narrow(value: unknown): number {
-  return value as number;
-}

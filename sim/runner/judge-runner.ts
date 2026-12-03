@@ -237,11 +237,12 @@ export class JudgeWorld {
   markGate: Promise<void> | null = null;
   private markRelease: (() => void) | null = null;
 
-  constructor(
-    readonly seed: number,
-    private readonly broken: JudgeBrokenGuard | null = null,
-    crashLabel: string | null = null,
-  ) {
+  readonly seed: number;
+  private readonly broken: JudgeBrokenGuard | null;
+
+  constructor(seed: number, broken: JudgeBrokenGuard | null = null, crashLabel: string | null = null) {
+    this.seed = seed;
+    this.broken = broken;
     this.rng = new SeededRandom(seed);
     this.dir = mkdtempSync(join(judgeSimRoot(), "seed-" + String(seed) + "-"));
     this.boardPath = join(this.dir, "board.db");
