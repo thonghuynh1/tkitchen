@@ -50,6 +50,7 @@
         "max": 5000
       }
     ],
+    "local/no-unbounded-for": "error",
     "local/no-unsafe-as": "error",
     "local/no-overloads": "error",
     "local/no-pick-intersections": "error",
