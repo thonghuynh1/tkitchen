@@ -389,7 +389,7 @@ beforeAll(async () => {
     throw new Error("vite build failed: " + buildOutcome.stderr + "\n" + buildOutcome.stdout);
   }
   browser = await launchHeadlessBrowser();
-}, 30_000);
+}, 120_000);
 
 afterAll(async () => {
   await browser.close();
