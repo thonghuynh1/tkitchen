@@ -4,5 +4,5 @@
   "tabWidth": 2,
   "useTabs": false,
   "sortImports": false,
-  "ignorePatterns": ["pnpm-lock.yaml", "lint/canary/**", ".scratch/**", ".verification-evidence/**", ".tstack/**"]
+  "ignorePatterns": ["**/.*/**", "pnpm-lock.yaml", "lint/canary/**"]
 }

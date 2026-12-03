@@ -15,14 +15,7 @@
     "reportUnusedDisableDirectives": "error",
     "typeAware": true
   },
-  "ignorePatterns": [
-    "lint/canary/**",
-    "coverage/**",
-    ".scratch/**",
-    ".verification-evidence/**",
-    ".tstack/**",
-    "scripts/tests/fixtures/**"
-  ],
+  "ignorePatterns": ["**/.*/**", "lint/canary/**", "coverage/**", "scripts/tests/fixtures/**"],
   "rules": {
     "sort-imports": "off",
     "import/no-named-export": "off",
