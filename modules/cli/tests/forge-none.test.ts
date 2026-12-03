@@ -17,6 +17,8 @@ interface Rounds {
   lastError: string | null;
 }
 
+const SUCCESS = 0;
+const CONFIG_ERROR = 2;
 const saved = { fail: process.env["FAKE_GH_FAIL"], prs: process.env["FAKE_GH_PRS_FILE"] };
 afterEach(() => {
   if (saved.fail === undefined) delete process.env["FAKE_GH_FAIL"];
@@ -62,51 +64,60 @@ async function moveBases(work: string): Promise<void> {
   }
 }
 
+async function prRound(forge: string): Promise<Notice | undefined> {
+  const f = await makeFixture("tk-forge-pr-", forge);
+  const prs = join(f.root, "prs.json");
+  const prNumber = 1;
+  writeFileSync(
+    prs,
+    JSON.stringify([
+      {
+        number: prNumber,
+        headRefName: "B",
+        baseRefName: "main",
+        url: "https://example.invalid/pr/1",
+        author: { login: "t" },
+        isCrossRepository: false,
+      },
+    ]),
+  );
+  process.env["FAKE_GH_PRS_FILE"] = prs;
+  expect((await cli(f.home, "round", "--repo", "x")).code).toBe(SUCCESS);
+  await moveBases(f.work);
+  expect((await cli(f.home, "round", "--repo", "x")).code).toBe(SUCCESS);
+  const out = JSON.parse((await cli(f.home, "notices", "--json")).stdout) as { notices: Notice[] };
+  return out.notices.find((n) => n.branch === "B");
+}
+
 describe("forge none", () => {
   it("never runs gh: a failing gh still completes the Round", async () => {
     const f = await makeFixture("tk-forgenone-", "none");
     process.env["FAKE_GH_FAIL"] = "1";
-    expect((await cli(f.home, "round", "--repo", "x")).code).toBe(0);
+    expect((await cli(f.home, "round", "--repo", "x")).code).toBe(SUCCESS);
     await moveBases(f.work);
-    expect((await cli(f.home, "round", "--repo", "x")).code).toBe(0);
-    const out = JSON.parse((await cli(f.home, "notices", "--json")).stdout) as { rounds: Rounds[]; notices: Notice[] };
+    expect((await cli(f.home, "round", "--repo", "x")).code).toBe(SUCCESS);
+    const out = JSON.parse((await cli(f.home, "notices", "--json")).stdout) as {
+      rounds: Rounds[];
+      notices: Notice[];
+    };
     expect(out.rounds.find((r) => r.repo === "x")).toMatchObject({ lastError: null });
     expect(out.rounds.find((r) => r.repo === "x")?.lastCompleteAt).not.toBeNull();
     expect(out.notices.find((n) => n.branch === "B")).toMatchObject({ base: "C", evidence: "reflog" });
-  }, 60000);
+  }, 60_000);
 
-  async function prRound(forge: string): Promise<Notice | undefined> {
-    const f = await makeFixture("tk-forge-pr-", forge);
-    const prs = join(f.root, "prs.json");
-    writeFileSync(
-      prs,
-      JSON.stringify([
-        {
-          number: 1,
-          headRefName: "B",
-          baseRefName: "main",
-          url: "https://example.invalid/pr/1",
-          author: { login: "t" },
-          isCrossRepository: false,
-        },
-      ]),
-    );
-    process.env["FAKE_GH_PRS_FILE"] = prs;
-    expect((await cli(f.home, "round", "--repo", "x")).code).toBe(0);
-    await moveBases(f.work);
-    expect((await cli(f.home, "round", "--repo", "x")).code).toBe(0);
-    const out = JSON.parse((await cli(f.home, "notices", "--json")).stdout) as { notices: Notice[] };
-    return out.notices.find((n) => n.branch === "B");
-  }
   it("ignores open PRs and keeps the reflog base", async () => {
     expect(await prRound("none")).toMatchObject({ base: "C", evidence: "reflog" });
+  }, 60_000);
+
+  it("uses the PR base when GitHub is enabled", async () => {
+    expect.assertions(3);
     expect(await prRound("github")).toMatchObject({ base: "main", evidence: "pr" });
-  }, 60000);
+  }, 60_000);
 
   it("an unknown forge exits 2 naming repos[0].forge", async () => {
     const f = await makeFixture("tk-forgebad-", "gitlab");
     const r = await cli(f.home, "round", "--repo", "x");
-    expect(r.code).toBe(2);
+    expect(r.code).toBe(CONFIG_ERROR);
     expect(r.stderr).toContain("repos[0].forge");
-  }, 60000);
+  }, 60_000);
 });
