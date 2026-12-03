@@ -46,7 +46,7 @@ export interface PingAnswerRow { triggerId: string; cardId: string; entryId: str
 export interface JudgeSessionRow { id: string; cardId: string; status: "running" | "applied" | "failed"; movesJson: string | null; failure: string | null; sessionFile: string | null; tokens: number | null; startedAt: string; deadlineAt: string; endedAt: string | null; postResult: "posted" | "suppressed" | null; postedAt: string | null }
 ```
 
-Contract amendment (captain-approved at the fix-qa13 review, no lint change): `JudgeSessionRow.postResult` is named `postOutcome`, with values `"posted" | "suppressed" | null` unchanged. `design/context-terms` forbids "result" (a `CONTEXT.md` _Avoid_ word for Disposition), the same reasoning as issue 12's `JudgeResult` → `JudgeOutcome` rename; the SQL column stays `post_result`. Later issues (16, 19) must use `postOutcome`.
+Contract amendment (captain-approved in the Issue 13 repair round): the exported `JudgeSessionRow` field is `postOutcome: "posted" | "suppressed" | null`, not `postResult` as originally specified above. The SQLite column remains `post_result`; issues 16 and 19 use `postOutcome`. No lint rule or baseline changed.
 
 The new `KitchenStore` methods below each run as one `BEGIN IMMEDIATE` transaction, using the existing busy retry. `modules/judge/lib/contract.ts` declares `interface JudgeStore` with exactly these signatures. `triggers` never imports `judge`.
 
@@ -160,3 +160,13 @@ Index names, the private SQL helper layout (keep `store.ts` under 800 lines; a h
 ## Blocked by
 
 - Local: `12-probe-pi-sdk-and-bridge.md`. It creates `modules/judge/` (`lib/contract.ts`, `index.ts`, `adapters.ts`, `docs/MODULES.md` entry). Consumer: this issue adds `JudgeStore` to `modules/judge/lib/contract.ts`. Proof: `modules/judge/tests/judge-store.test.ts` imports `JudgeStore` from `modules/judge/index.ts` and passes a real `KitchenStore` where a `JudgeStore` is expected (a type check in the test).
+
+## Independent QA
+
+`verdict: fail` at `19bb6b0b9a27d44198bfceaaa29231e903e8f44d`. The full gate passed. Independent probes showed that one ping can persist two judge Dispositions, judge writes stop after the SQLite busy timeout without retry, and the exported row exposes `postOutcome` instead of the specified `postResult`.
+
+Evidence: `C:/Hackathon/tkitchen/.verification-evidence/issue-13-qa-19bb6b0/report.md`.
+
+Repair-round recheck: `verdict: pass` at `8bb9cc16e2c746699aa6ad7b3f60fa26f6ef6ee7`. The previous commit reproduced both runtime failures; the repaired commit refused duplicate and wrong-card Dispositions without writing and acquired the judge hold after the competing writer exceeded SQLite's busy timeout. The posting field matches the amended contract. The isolated CLI, standalone gate and mailbox regression checks passed.
+
+Evidence: `C:/Hackathon/tkitchen/.verification-evidence/issue-13-qa-8bb9cc1/report.md`.

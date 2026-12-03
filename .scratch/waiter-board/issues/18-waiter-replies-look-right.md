@@ -68,3 +68,11 @@ Label copy, icons, colours and badge variant. Keep the `aria-label` values below
 
 - Local: `14-waiter-reply-entries.md`. It provides waiter entries with `authorId: "waiter"` on the wire. Consumer: `EntryRow` badge. Proof: the badge AC uses a real published waiter entry.
 - Local: `15-waiter-label-reason-and-rev.md`. It provides the parsed `{ status, reason?, rev }` labels and frames. Consumer: `EntryRow` label. Proof: the label AC drives real `waiter_status` frames through the page's stream.
+
+## Comments
+
+QA review of `4f2ac7d`: **verdict: fail**. The browser criteria passed (12 independent checks, six label screenshots, and 10 checked-in Chromium tests). `npm run verify` failed its test stage twice, with the clean-tree test timing out on both runs. The issue 18 commit did not edit checker configuration; the incoming issue 14 commit `5865260` changed `.oxfmtrc.json` without an approval trailer. See [QA review and evidence](../../../.verification-evidence/issue-18-waiter-replies-look-right/qa18/review.md).
+
+QA re-review of `3cc549695e06637d3c0f6ff9ed05e0948f22a91c`: **verdict: fail**. Chromium passed all 11 independent assertions with six label screenshots, and all 10 checked-in web E2E tests passed using Chromium Headless Shell. The exact `npm run verify` failed twice at the test stage; both attempts hit the default browser's DevTools startup deadline, while the clean-tree test passed. Issue 18 and its repair changed no checker config. The inherited issue 14 formatter change still has no approval trailer. See [re-review and evidence](../../../.verification-evidence/issue-18-waiter-replies-look-right/qa18-recheck/review.md).
+
+QA round 2 at `c0b19fe798b1f79fe8be7ace2b1ac506224deb20`: **verdict: pass**. Fresh exact `npm run verify` passed (285 tests, 25 simulations, and the web build), and Chromium passed all 11 independent assertions with six fresh label screenshots. The repair changes test timing and teardown only. The inherited issue 14 formatter change still lacks a trailer and is noted separately. See [round 2 review and evidence](../../../.verification-evidence/issue-18-waiter-replies-look-right/qa18-round-2/review.md).

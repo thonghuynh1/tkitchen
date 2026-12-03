@@ -212,6 +212,16 @@ The drain loop flags, the file split inside `modules/judge/lib/` (`router.ts`, `
   - Run: `npm run verify`
   - Expected: it passes. `npm run seams` shows `judge` importing none of `chat`, `waiter`, `live`, `board-http`.
 
+## Independent QA
+
+Verdict: **fail** on `92c86ea3449474bd91e99902e2fd599af55d82ef`. The full repo gate, SQLite tracer, and bounded model checks passed. Independent probes found a stranded hold after ordinary session-start failure, a `not_answered` write after stop, a scheduler throw consuming a delivery attempt, and a prompt rendered out of sequence for reversed input. No source files were edited. See `C:/Hackathon/tkitchen/.verification-evidence/qa-16-92c86ea/verdict.md` for each criterion and the raw transcripts.
+
+Repair re-review verdict: **fail** on `173ac9466d79a71c681579974419c003fda26625`. All four previous findings passed on the repair. Two fresh SQLite probes failed: a transient `thinking` label-write error stranded a hold with no runner or live slot, and NotReady startup wrote `not_answered` for a ping on an archived card. The 300-seed sweep, seed-7 model replay, and seams passed. Both standalone `npm run verify` runs stopped at the web e2e browser-start timeout; the cause of that timeout was not established. See `C:/Hackathon/tkitchen/.verification-evidence/qa-16-173ac94/verdict.md` for criterion verdicts and command output.
+
+Next repair re-review verdict: **fail** on `ae42bf2925f22f2f829f2e824b3764a306a0e4a3`. The stranded-hold and archived NotReady answer probes now pass. Moving `thinking` before durable session creation introduced a regression: if `startSession` fails, the card shows `thinking` with no session, hold, or answer row until another wake. The prior commit kept the ping `received` in the same test. The isolated full `npm run verify` gate passed with system Chrome selected through `CHROME_PATH`. See `C:/Hackathon/tkitchen/.verification-evidence/qa-16-ae42bf2/verdict.md` for raw evidence.
+
+Latest repair re-review verdict: **fail** on `8deddf7d45b5bdf37de4e9de10ca47fa00e96a1e`. The prior single `startSession` failure now leaves the ping `received`. A two-ping batch still leaves one ping `thinking` after a real board.db write lock blocks the second projection and both cleanup writes. After the lock clears, there is no session, hold, answer row, or runner call until another wake. This batch failure also reproduces on the previous commit. The standalone full `npm run verify` passed. See `C:/Hackathon/tkitchen/.verification-evidence/qa-16-8deddf7/verdict.md`.
+
 ## Blocked by
 
 - Local: `13-judge-store-in-kitchen-db.md`. It provides `JudgeStore` on `KitchenStore`, `judge-rows.ts` and the `JudgeDisposition` type. Consumer: `JudgeRouter` deps `store`. Proof: `router.test.ts` builds the router on a real `KitchenStore` file and reads `ping_answer` and `disposition` back through SQL.

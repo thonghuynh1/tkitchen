@@ -105,3 +105,28 @@ Append a `## Slice 3 probe (issue 12)` section to `.scratch/waiter-board/ledger.
 ## Blocked by
 
 None - can start immediately. It runs on this machine with the user's Claude login present (A-001 confirmed).
+
+## Comments
+
+### Independent QA (2026-12-03)
+
+- verdict: fail
+- Reviewed commit: `96141ad96c389dc6b45a519640973d987c69f61c`.
+- The exact pins, import boundary, live decide-only Sonnet bridge, all three readiness states, ledger, approved resolver change and recorded rename passed. No alternate provider was tried.
+- `npm run verify` did not pass end to end. The first attempt passed 274 tests and 25 simulations but hit the 300-second command wrapper cutoff before the web build. A fresh attempt with a longer limit exited 1: `scripts/tests/seams.test.ts:70` exceeded its 5-second timeout and `modules/board-http/tests/web-e2e.test.ts:524` never saw the live chat message. The production `seams` command passed in both runs.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/issue-12-qa-96141ad/report.md`.
+
+### Engineer fix (2026-12-03, repair round 1)
+
+- Fix commit: `9c81f7eac48682302545b67fa6ba1e957d50004b` on top of `96141ad`. One line in `scripts/tests/seams.test.ts`: the clean-tree test now has a 30s budget instead of the 5s default. It is the first dependency-cruiser run in its file (414ms warm) and took 6635ms under parallel load. The assertion is unchanged. No lint config, checker, baseline, or product code changed.
+- Neither failing test was touched by issue 12. The board-http e2e failure was not reproduced in clean runs, so that file is unchanged.
+- `npm run verify` via `run-check --fresh --timeout 1200` passed twice with no other test run started by me: at `96141ad` and at `9c81f7e`, each 274/274 tests, 25/25 sims, seams clean (237 modules), web build passed.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/issue-12-fix-9c81f7e/report.md`. Ready for qa12 re-review.
+
+### Independent QA re-review (2026-12-03, repair round 1)
+
+- verdict: pass
+- Reviewed commit: `9c81f7eac48682302545b67fa6ba1e957d50004b`.
+- The exact pins and adapter-only imports passed. The fresh Sonnet bridge probe returned one valid `decide` on the three-entry fixture, exposed no other tools, and distinguished ready, login absent, and model unset without writing a session file. The committed ledger contains every requested observation and the recorded `JudgeOutcome` rename.
+- The dependency-cruiser diff contains only the approved resolver change. The aggregate `npm run verify` and all nine named gate checks replayed successfully at the reviewed commit, including 274 tests, 25 simulations, clean seams, and the web build. No source files were edited during re-review.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/issue-12-qa-9c81f7e/report.md`.
