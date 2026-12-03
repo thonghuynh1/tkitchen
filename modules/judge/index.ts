@@ -1,1 +1,1 @@
-export type { JudgeInput, JudgeMove, JudgeReadiness, JudgeOutcome, JudgeRunner } from "./lib/contract.ts";
+export type { JudgeInput, JudgeMove, JudgeReadiness, JudgeOutcome, JudgeRunner, JudgeStore } from "./lib/contract.ts";

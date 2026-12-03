@@ -4,7 +4,15 @@ import type { GitRepo } from "../../modules/git/index.ts";
 import type { Lock } from "../../modules/lock/index.ts";
 import { ProcessCrash } from "../../modules/platform/index.ts";
 import type { Scheduler } from "../../modules/platform/index.ts";
-import type { BoardTrigger, GitTrigger, Store, Trigger } from "../../modules/triggers/index.ts";
+import type {
+  BoardTrigger,
+  Disposition,
+  GitTrigger,
+  JudgeDisposition,
+  NoticeDisposition,
+  Store,
+  Trigger,
+} from "../../modules/triggers/index.ts";
 
 export class CrashError extends ProcessCrash {
   constructor(message: string) {
@@ -93,6 +101,16 @@ export class CrashInjector {
       if (filter === undefined) return inner.listTriggers();
       return filter.source === "git" ? inner.listTriggers({ source: "git" }) : inner.listTriggers({ source: "board" });
     }
+    function listDispositions(): Disposition[];
+    function listDispositions(filter: { consumer: "notice" }): NoticeDisposition[];
+    function listDispositions(filter: { consumer: "judge" }): JudgeDisposition[];
+    function listDispositions(filter?: { consumer: "notice" | "judge" }): Disposition[] {
+      crossing("store.listDispositions");
+      if (filter === undefined) return inner.listDispositions();
+      return filter.consumer === "notice"
+        ? inner.listDispositions({ consumer: "notice" })
+        : inner.listDispositions({ consumer: "judge" });
+    }
     return {
       getRepoHeads: (repo: string) => {
         this.crossing("store.getRepoHeads");
@@ -111,10 +129,8 @@ export class CrashInjector {
         return inner.listRoundStatus();
       },
       listTriggers,
-      listDispositions: () => {
-        this.crossing("store.listDispositions");
-        return inner.listDispositions();
-      },
+      listDispositions,
+
       applyRound: (input) => {
         this.crossing("store.applyRound");
         inner.applyRound(input);

@@ -3,12 +3,14 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import type { BoardTrigger, GitTrigger, Trigger } from "../trigger.ts";
 import { parseTriggerMeta } from "../trigger.ts";
-import type { Disposition } from "../disposition.ts";
+import type { Disposition, JudgeDisposition, NoticeDisposition } from "../disposition.ts";
+import type { JudgeSessionRow, PingAnswerRow } from "../judge-rows.ts";
 import type { BranchState } from "../../../branches/index.ts";
 import type { RoundStatus } from "../contract.ts";
 
 type Row = Record<string, unknown>;
 const BUSY_ERRCODE = 5;
+const JUDGE_SCHEMA_VERSION = 2;
 const DEFAULT_BUSY_TIMEOUT_MS = 5000;
 const INT32_BYTES = 4;
 const BUSY_WAIT_MS = 25;
@@ -52,6 +54,12 @@ const DDL = [
   "CREATE TABLE round_status (repo TEXT PRIMARY KEY, last_complete_at TEXT, last_error TEXT)",
 ];
 
+const JUDGE_DDL = [
+  "CREATE TABLE judge_hold (card_id TEXT PRIMARY KEY, token TEXT NOT NULL, started_at TEXT NOT NULL)",
+  "CREATE TABLE judge_session (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('running','applied','failed')), moves TEXT, failure TEXT, session_file TEXT, tokens INTEGER, started_at TEXT NOT NULL, deadline_at TEXT NOT NULL, ended_at TEXT, post_result TEXT CHECK (post_result IN ('posted','suppressed')), posted_at TEXT)",
+  "CREATE TABLE ping_answer (trigger_id TEXT PRIMARY KEY REFERENCES event(id), card_id TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('judging','judged','not_answered')), session_id TEXT, reason TEXT)",
+];
+
 export class KitchenStore {
   private db: DatabaseSync;
   constructor(dbPath: string, options?: { busyTimeoutMs?: number }) {
@@ -59,18 +67,47 @@ export class KitchenStore {
     this.db = new DatabaseSync(dbPath);
     this.db.exec("PRAGMA busy_timeout = " + String(options?.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS));
     this.enableWal();
-    if (this.userVersion() === 0) {
-      this.db.exec("BEGIN IMMEDIATE");
+    this.upgrade();
+  }
+  private upgrade(): void {
+    if (this.userVersion() >= JUDGE_SCHEMA_VERSION) return;
+    const attempts = 200;
+    for (let attempt = 1; ; attempt += 1) {
+      let began = false;
       try {
-        if (this.userVersion() === 0) {
+        this.db.exec("BEGIN IMMEDIATE");
+        began = true;
+        const version = this.userVersion();
+        if (version === 0) {
           for (const stmt of DDL) this.db.exec(stmt);
-          this.db.exec("PRAGMA user_version = 1");
+          for (const stmt of JUDGE_DDL) this.db.exec(stmt);
+          this.db.exec("PRAGMA user_version = 2");
+        } else if (version === 1) {
+          for (const stmt of JUDGE_DDL) this.db.exec(stmt);
+          this.db.exec("PRAGMA user_version = 2");
         }
         this.db.exec("COMMIT");
+        return;
       } catch (e) {
-        this.db.exec("ROLLBACK");
-        throw e;
+        if (began) {
+          try {
+            this.db.exec("ROLLBACK");
+          } catch {}
+        }
+        if (!isBusyError(e) || attempt >= attempts) throw e;
+        waitBriefly(BUSY_WAIT_MS);
       }
+    }
+  }
+  private inTx<T>(fn: () => T): T {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const value = fn();
+      this.db.exec("COMMIT");
+      return value;
+    } catch (e) {
+      this.db.exec("ROLLBACK");
+      throw e;
     }
   }
   private enableWal(): void {
@@ -171,20 +208,210 @@ export class KitchenStore {
       },
     );
   }
-  listDispositions(): Disposition[] {
-    return rows(this.db.prepare("SELECT * FROM disposition ORDER BY event_id, thread, consumer").all()).map((r) => ({
-      eventId: textCol(r, "event_id"),
-      thread: textCol(r, "thread"),
-      consumer: textCol(r, "consumer"),
-      filtered: intCol(r, "filtered") !== 0,
-      outcome: textCol(r, "outcome"),
-      outcomeEventId: textOrNull(r, "outcome_event_id"),
-      ruleId: textCol(r, "rule_id"),
-      policyVersion: intCol(r, "policy_version"),
-      handbacks: parseStringArray(textCol(r, "handbacks")),
-      at: textCol(r, "at"),
-      meta: parseDispositionMeta(textCol(r, "meta")),
-    }));
+  listDispositions(): Disposition[];
+  listDispositions(filter: { consumer: "notice" }): NoticeDisposition[];
+  listDispositions(filter: { consumer: "judge" }): JudgeDisposition[];
+  listDispositions(filter?: { consumer: "notice" | "judge" }): Disposition[] {
+    const found =
+      filter === undefined
+        ? rows(this.db.prepare("SELECT * FROM disposition ORDER BY event_id, thread, consumer").all())
+        : rows(
+            this.db
+              .prepare("SELECT * FROM disposition WHERE consumer = ? ORDER BY event_id, thread, consumer")
+              .all(filter.consumer),
+          );
+    return found.map(readDisposition);
+  }
+
+  takeHold(card: string, token: string, at: string): boolean {
+    return this.inTx(() => {
+      this.db
+        .prepare("INSERT OR IGNORE INTO judge_hold (card_id, token, started_at) VALUES (?, ?, ?)")
+        .run(card, token, at);
+      const holds = rows(this.db.prepare("SELECT token FROM judge_hold WHERE card_id = ?").all(card));
+      return holds.length > 0 && textCol(holds[0] ?? {}, "token") === token;
+    });
+  }
+  releaseHold(card: string, token: string): void {
+    this.inTx(() => {
+      this.db.prepare("DELETE FROM judge_hold WHERE card_id = ? AND token = ?").run(card, token);
+    });
+  }
+  startSession(input: {
+    id: string;
+    cardId: string;
+    triggerIds: string[];
+    startedAt: string;
+    deadlineAt: string;
+  }): void {
+    this.inTx(() => {
+      this.db
+        .prepare(
+          "INSERT INTO judge_session (id, card_id, status, started_at, deadline_at) VALUES (?, ?, 'running', ?, ?)",
+        )
+        .run(input.id, input.cardId, input.startedAt, input.deadlineAt);
+      const ins = this.db.prepare(
+        "INSERT INTO ping_answer (trigger_id, card_id, state, session_id, reason) VALUES (?, ?, 'judging', ?, NULL)",
+      );
+      for (const triggerId of input.triggerIds) ins.run(triggerId, input.cardId, input.id);
+    });
+  }
+  applyJudgment(input: {
+    sessionId: string;
+    token: string;
+    movesJson: string;
+    triggerIds: string[];
+    dispositions: JudgeDisposition[];
+    tokens: number | null;
+    sessionFile: string | null;
+    now: string;
+  }): "applied" | "refused" {
+    return this.inTx(() => {
+      const found = rows(this.db.prepare("SELECT * FROM judge_session WHERE id = ?").all(input.sessionId));
+      if (found.length === 0) return "refused";
+      const session = readJudgeSession(found[0] ?? {});
+      if (session.status !== "running") return "refused";
+      if (input.now > session.deadlineAt) return "refused";
+      const holds = rows(this.db.prepare("SELECT token FROM judge_hold WHERE card_id = ?").all(session.cardId));
+      if (holds.length === 0 || textCol(holds[0] ?? {}, "token") !== input.token) return "refused";
+      const judging = rows(
+        this.db
+          .prepare("SELECT trigger_id FROM ping_answer WHERE session_id = ? AND state = 'judging' ORDER BY trigger_id")
+          .all(input.sessionId),
+      ).map((r) => textCol(r, "trigger_id"));
+      const wanted = [...input.triggerIds].sort();
+      if (JSON.stringify(judging) !== JSON.stringify(wanted)) return "refused";
+      const covered = [...new Set(input.dispositions.map((d) => d.eventId))].sort();
+      if (JSON.stringify(covered) !== JSON.stringify(wanted)) return "refused";
+      this.db
+        .prepare(
+          "UPDATE judge_session SET status = 'applied', moves = ?, tokens = ?, session_file = ?, ended_at = ? WHERE id = ?",
+        )
+        .run(input.movesJson, input.tokens, input.sessionFile, input.now, input.sessionId);
+      const judge = this.db.prepare("UPDATE ping_answer SET state = 'judged' WHERE trigger_id = ? AND session_id = ?");
+      for (const triggerId of input.triggerIds) judge.run(triggerId, input.sessionId);
+      for (const d of input.dispositions) this.insertDisposition(d);
+      this.db.prepare("DELETE FROM judge_hold WHERE card_id = ? AND token = ?").run(session.cardId, input.token);
+      return "applied";
+    });
+  }
+  failSession(input: { sessionId: string; token: string; failure: string; reason: string; endedAt: string }): void {
+    this.inTx(() => {
+      const found = rows(this.db.prepare("SELECT * FROM judge_session WHERE id = ?").all(input.sessionId));
+      if (found.length === 0) return;
+      const session = readJudgeSession(found[0] ?? {});
+      if (session.status !== "running") return;
+      this.db
+        .prepare("UPDATE judge_session SET status = 'failed', failure = ?, ended_at = ? WHERE id = ?")
+        .run(input.failure, input.endedAt, input.sessionId);
+      this.db
+        .prepare("UPDATE ping_answer SET state = 'not_answered', reason = ? WHERE session_id = ? AND state = 'judging'")
+        .run(input.reason, input.sessionId);
+      this.db.prepare("DELETE FROM judge_hold WHERE card_id = ? AND token = ?").run(session.cardId, input.token);
+    });
+  }
+  markNotAnswered(input: { triggerIds: string[]; cardId: string; reason: string }): void {
+    this.inTx(() => {
+      const ins = this.db.prepare(
+        "INSERT OR IGNORE INTO ping_answer (trigger_id, card_id, state, session_id, reason) VALUES (?, ?, 'not_answered', NULL, ?)",
+      );
+      for (const triggerId of input.triggerIds) ins.run(triggerId, input.cardId, input.reason);
+    });
+  }
+  clearNotAnswered(trigger: string): boolean {
+    return this.inTx(() => {
+      const deleted = this.db
+        .prepare("DELETE FROM ping_answer WHERE trigger_id = ? AND state = 'not_answered'")
+        .run(trigger);
+      return Number(deleted.changes) === 1;
+    });
+  }
+  eligiblePings(): BoardTrigger[] {
+    const found = rows(
+      this.db
+        .prepare(
+          "SELECT event.* FROM event LEFT JOIN ping_answer ON ping_answer.trigger_id = event.id WHERE event.source = 'board' AND ping_answer.trigger_id IS NULL ORDER BY event.seq",
+        )
+        .all(),
+    );
+    const out: BoardTrigger[] = [];
+    for (const r of found) {
+      const trigger = readTrigger(r);
+      if (trigger.source === "board") out.push(trigger);
+    }
+    return out;
+  }
+  unpostedSessions(): JudgeSessionRow[] {
+    return rows(
+      this.db
+        .prepare("SELECT * FROM judge_session WHERE status = 'applied' AND post_result IS NULL ORDER BY started_at, id")
+        .all(),
+    ).map(readJudgeSession);
+  }
+  markPosted(session: string, posted: "posted" | "suppressed", at: string): void {
+    this.inTx(() => {
+      this.db.prepare("UPDATE judge_session SET post_result = ?, posted_at = ? WHERE id = ?").run(posted, at, session);
+    });
+  }
+  startsSince(card: string, since: string): number {
+    const found = rows(
+      this.db.prepare("SELECT COUNT(*) AS n FROM judge_session WHERE card_id = ? AND started_at >= ?").all(card, since),
+    );
+    return found.length > 0 ? intCol(found[0] ?? {}, "n") : 0;
+  }
+  pingAnswers(): PingAnswerRow[] {
+    const found = rows(
+      this.db
+        .prepare(
+          "SELECT ping_answer.*, event.meta AS event_meta, judge_session.post_result AS session_post_result FROM ping_answer JOIN event ON event.id = ping_answer.trigger_id LEFT JOIN judge_session ON judge_session.id = ping_answer.session_id ORDER BY event.seq",
+        )
+        .all(),
+    );
+    return found.map((r) => {
+      const state = textCol(r, "state");
+      if (state !== "judging" && state !== "judged" && state !== "not_answered")
+        throw new Error("bad ping_answer.state: " + state);
+      return {
+        triggerId: textCol(r, "trigger_id"),
+        cardId: textCol(r, "card_id"),
+        entryId: parseTriggerMeta("board", textCol(r, "event_meta")).entryId,
+        state,
+        sessionId: textOrNull(r, "session_id"),
+        reason: textOrNull(r, "reason"),
+        posted: textOrNull(r, "session_post_result") === "posted",
+      };
+    });
+  }
+  recoverAtStart(now: string): void {
+    this.inTx(() => {
+      this.db.exec("DELETE FROM judge_hold");
+      this.db
+        .prepare(
+          "DELETE FROM ping_answer WHERE state = 'judging' AND session_id IN (SELECT id FROM judge_session WHERE status = 'running')",
+        )
+        .run();
+      this.db
+        .prepare(
+          "UPDATE judge_session SET status = 'failed', failure = 'board restarted', ended_at = ? WHERE status = 'running'",
+        )
+        .run(now);
+    });
+  }
+  abandonRunning(sessionIds: string[], now: string): void {
+    this.inTx(() => {
+      for (const sessionId of sessionIds) {
+        const found = rows(
+          this.db.prepare("SELECT * FROM judge_session WHERE id = ? AND status = 'running'").all(sessionId),
+        );
+        if (found.length === 0) continue;
+        const session = readJudgeSession(found[0] ?? {});
+        this.db.prepare("DELETE FROM ping_answer WHERE state = 'judging' AND session_id = ?").run(sessionId);
+        this.db
+          .prepare("UPDATE judge_session SET status = 'failed', failure = 'board restarted', ended_at = ? WHERE id = ?")
+          .run(now, sessionId);
+        this.db.prepare("DELETE FROM judge_hold WHERE card_id = ?").run(session.cardId);
+      }
+    });
   }
 
   insertEvent(trigger: Trigger): void {
@@ -315,11 +542,70 @@ function parseRecord(text: string): Record<string, unknown> {
   Object.assign(out, v);
   return out;
 }
-function parseDispositionMeta(text: string): Disposition["meta"] {
+function parseDispositionMeta(consumer: string, text: string): Disposition["meta"] {
   const v = parseRecord(text);
-  const behindBy = v["behindBy"];
-  if (typeof behindBy !== "number") throw new Error("bad disposition meta");
-  return { behindBy };
+  if (consumer === "notice") {
+    const behindBy = v["behindBy"];
+    if (typeof behindBy !== "number") throw new Error("bad disposition meta");
+    return { behindBy };
+  }
+  if (consumer === "judge") {
+    const judgmentId = v["judgmentId"];
+    const tokens = v["tokens"];
+    const sessionFile = v["sessionFile"];
+    if (typeof judgmentId !== "string") throw new Error("bad disposition meta");
+    if (tokens !== null && typeof tokens !== "number") throw new Error("bad disposition meta");
+    if (sessionFile !== null && typeof sessionFile !== "string") throw new Error("bad disposition meta");
+    return { judgmentId, tokens, sessionFile };
+  }
+  throw new Error("bad disposition consumer");
+}
+function readDisposition(r: Row): Disposition {
+  const consumer = textCol(r, "consumer");
+  const fields = {
+    eventId: textCol(r, "event_id"),
+    thread: textCol(r, "thread"),
+    filtered: intCol(r, "filtered") !== 0,
+    outcomeEventId: textOrNull(r, "outcome_event_id"),
+    ruleId: textCol(r, "rule_id"),
+    policyVersion: intCol(r, "policy_version"),
+    handbacks: parseStringArray(textCol(r, "handbacks")),
+    at: textCol(r, "at"),
+  };
+  const meta = parseDispositionMeta(consumer, textCol(r, "meta"));
+  if (consumer === "notice") {
+    if (!("behindBy" in meta)) throw new Error("bad disposition meta");
+    return { ...fields, consumer, outcome: textCol(r, "outcome"), meta };
+  }
+  if (consumer === "judge") {
+    const outcome = textCol(r, "outcome");
+    if (outcome !== "replied" && outcome !== "escalated") throw new Error("bad disposition outcome");
+    if (!("judgmentId" in meta)) throw new Error("bad disposition meta");
+    return { ...fields, consumer, outcome, meta };
+  }
+  throw new Error("bad disposition consumer");
+}
+function readJudgeSession(r: Row): JudgeSessionRow {
+  const status = textCol(r, "status");
+  if (status !== "running" && status !== "applied" && status !== "failed")
+    throw new Error("bad judge_session.status: " + status);
+  const postOutcome = textOrNull(r, "post_result");
+  if (postOutcome !== null && postOutcome !== "posted" && postOutcome !== "suppressed")
+    throw new Error("bad judge_session.post_result: " + postOutcome);
+  return {
+    id: textCol(r, "id"),
+    cardId: textCol(r, "card_id"),
+    status,
+    movesJson: textOrNull(r, "moves"),
+    failure: textOrNull(r, "failure"),
+    sessionFile: textOrNull(r, "session_file"),
+    tokens: intOrNull(r, "tokens"),
+    startedAt: textCol(r, "started_at"),
+    deadlineAt: textCol(r, "deadline_at"),
+    endedAt: textOrNull(r, "ended_at"),
+    postOutcome,
+    postedAt: textOrNull(r, "posted_at"),
+  };
 }
 function readBranchState(r: Row): BranchState {
   const status = textCol(r, "status");
