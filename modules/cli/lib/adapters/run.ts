@@ -29,7 +29,6 @@ import { LiveGitHubOAuth, SqliteIdentityStore } from "../../../identities/adapte
 import { InMemoryLiveHub } from "../../../live/index.ts";
 import { Deliverer, waiterLabelOf } from "../../../waiter/index.ts";
 import type { JudgeRouter, JudgeStore } from "../../../judge/index.ts";
-import { buildBoardJudge, judgeRunnerFromEnv, parseJudgeCaps } from "./board-judge.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
 
 const EXIT_USAGE = 2;
@@ -163,6 +162,7 @@ async function boardChat(
   live: InMemoryLiveHub | undefined,
   judge: BoardJudgeOptions,
 ): Promise<BoardChat> {
+  const { buildBoardJudge, judgeRunnerFromEnv, parseJudgeCaps } = await import("./board-judge.ts");
   const chatStore = new SqliteChatStore(boardDb);
   const kitchenStore = new KitchenStore(storePath(), { busyTimeoutMs: 0 });
   let deliverer: Deliverer | undefined;
