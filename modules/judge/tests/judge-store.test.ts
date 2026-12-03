@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { mkdtempSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { KitchenStore } from "../../triggers/adapters.ts";
 import type { BoardTrigger, JudgeDisposition } from "../../triggers/index.ts";
@@ -170,6 +172,94 @@ describe("judge store in kitchen.db", () => {
       expect(snapshot(w.path)).toBe(before);
       w.store.close();
     });
+  });
+
+  it("applyJudgment refuses duplicate or wrong-card dispositions and writes nothing", () => {
+    const batches: JudgeDisposition[][] = [
+      [judgeDisposition("board-1", "s1", T1), { ...judgeDisposition("board-1", "s1", T1), thread: "board:card-2" }],
+      [{ ...judgeDisposition("board-1", "s1", T1), thread: "board:card-2" }],
+    ];
+    for (const dispositions of batches) {
+      const w = makeWorld([boardTrigger("board-1", "entry-1", 1)]);
+      expect(w.judge.takeHold("card-1", "tok", T0)).toBe(true);
+      w.judge.startSession({
+        id: "s1",
+        cardId: "card-1",
+        triggerIds: ["board-1"],
+        startedAt: T0,
+        deadlineAt: DEADLINE,
+      });
+      const before = snapshot(w.path);
+      const outcome = w.judge.applyJudgment({
+        sessionId: "s1",
+        token: "tok",
+        movesJson: "[]",
+        triggerIds: ["board-1"],
+        dispositions,
+        tokens: 1,
+        sessionFile: null,
+        now: T1,
+      });
+      expect(outcome).toBe("refused");
+      expect(snapshot(w.path)).toBe(before);
+      w.store.close();
+    }
+  });
+
+  it("judge writes retry past the busy timeout while another process holds the lock", async () => {
+    const w = makeWorld([boardTrigger("board-1", "entry-1", 1)]);
+    const dir = dirname(w.path);
+    const script = join(
+      dirname(fileURLToPath(import.meta.url)),
+      "..",
+      "..",
+      "triggers",
+      "tests",
+      "fixtures",
+      "judge-lock-holder.mjs",
+    );
+    const child = spawn(process.execPath, [script, w.path, dir, "7500"], { stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr?.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    const exited = new Promise<number | null>((resolveExit) => {
+      child.once("exit", resolveExit);
+    });
+    const deadline = Date.now() + 15000;
+    while (!existsSync(join(dir, "lock-held"))) {
+      if (Date.now() > deadline) throw new Error("lock holder did not start: " + stderr);
+      await new Promise<void>((resolveWait) => {
+        setTimeout(resolveWait, 5);
+      });
+    }
+    expect(w.judge.takeHold("card-1", "tok", T0)).toBe(true);
+    expect(await exited).toBe(0);
+    w.store.close();
+  }, 30000);
+
+  it("unpostedSessions rows expose postOutcome", () => {
+    const w = makeWorld([boardTrigger("board-1", "entry-1", 1)]);
+    expect(w.judge.takeHold("card-1", "tok", T0)).toBe(true);
+    w.judge.startSession({ id: "s1", cardId: "card-1", triggerIds: ["board-1"], startedAt: T0, deadlineAt: DEADLINE });
+    expect(
+      w.judge.applyJudgment({
+        sessionId: "s1",
+        token: "tok",
+        movesJson: "[]",
+        triggerIds: ["board-1"],
+        dispositions: [judgeDisposition("board-1", "s1", T1)],
+        tokens: 1,
+        sessionFile: null,
+        now: T1,
+      }),
+    ).toBe("applied");
+    const rows = w.judge.unpostedSessions();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.postOutcome).toBeNull();
+    w.judge.markPosted("s1", "posted", T1);
+    expect(w.judge.unpostedSessions()).toHaveLength(0);
+    w.store.close();
   });
 
   it("failSession, markNotAnswered, recoverAtStart, abandonRunning", () => {

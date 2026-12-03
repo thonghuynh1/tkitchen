@@ -100,14 +100,24 @@ export class KitchenStore {
     }
   }
   private inTx<T>(fn: () => T): T {
-    this.db.exec("BEGIN IMMEDIATE");
-    try {
-      const value = fn();
-      this.db.exec("COMMIT");
-      return value;
-    } catch (e) {
-      this.db.exec("ROLLBACK");
-      throw e;
+    const attempts = 200;
+    for (let attempt = 1; ; attempt += 1) {
+      let began = false;
+      try {
+        this.db.exec("BEGIN IMMEDIATE");
+        began = true;
+        const value = fn();
+        this.db.exec("COMMIT");
+        return value;
+      } catch (e) {
+        if (began) {
+          try {
+            this.db.exec("ROLLBACK");
+          } catch {}
+        }
+        if (!isBusyError(e) || attempt >= attempts) throw e;
+        waitBriefly(BUSY_WAIT_MS);
+      }
     }
   }
   private enableWal(): void {
@@ -283,6 +293,8 @@ export class KitchenStore {
       if (JSON.stringify(judging) !== JSON.stringify(wanted)) return "refused";
       const covered = [...new Set(input.dispositions.map((d) => d.eventId))].sort();
       if (JSON.stringify(covered) !== JSON.stringify(wanted)) return "refused";
+      if (input.dispositions.length !== wanted.length) return "refused";
+      if (input.dispositions.some((d) => d.thread !== "board:" + session.cardId)) return "refused";
       this.db
         .prepare(
           "UPDATE judge_session SET status = 'applied', moves = ?, tokens = ?, session_file = ?, ended_at = ? WHERE id = ?",
@@ -589,9 +601,9 @@ function readJudgeSession(r: Row): JudgeSessionRow {
   const status = textCol(r, "status");
   if (status !== "running" && status !== "applied" && status !== "failed")
     throw new Error("bad judge_session.status: " + status);
-  const postOutcome = textOrNull(r, "post_result");
-  if (postOutcome !== null && postOutcome !== "posted" && postOutcome !== "suppressed")
-    throw new Error("bad judge_session.post_result: " + postOutcome);
+  const postedState = textOrNull(r, "post_result");
+  if (postedState !== null && postedState !== "posted" && postedState !== "suppressed")
+    throw new Error("bad judge_session.post_result: " + postedState);
   return {
     id: textCol(r, "id"),
     cardId: textCol(r, "card_id"),
@@ -603,7 +615,7 @@ function readJudgeSession(r: Row): JudgeSessionRow {
     startedAt: textCol(r, "started_at"),
     deadlineAt: textCol(r, "deadline_at"),
     endedAt: textOrNull(r, "ended_at"),
-    postOutcome,
+    postOutcome: postedState,
     postedAt: textOrNull(r, "posted_at"),
   };
 }
