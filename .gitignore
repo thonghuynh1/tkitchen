@@ -4,3 +4,5 @@ dist/
 .env
 .playwright-mcp/
 .code-viewer.json
+
+coverage/
