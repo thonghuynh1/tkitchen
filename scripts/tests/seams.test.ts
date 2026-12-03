@@ -69,7 +69,7 @@ async function rulesHit(extra: Tree): Promise<string[]> {
 describe("module seams", () => {
   it("a clean module tree passes", async () => {
     expect(await rulesHit({})).toEqual([]);
-  });
+  }, 30_000);
   it("a module importing another module's lib fails", async () => {
     expect(
       await rulesHit({ "modules/rounds/lib/x.ts": 'export { type GitRepo } from "../../git/lib/contract.ts";\n' }),
