@@ -4,9 +4,109 @@ import { describe, expect, it } from "vitest";
 import { ProcessCrash } from "../../platform/index.ts";
 import type { Scheduler } from "../../platform/index.ts";
 import type { BoardTrigger } from "../../triggers/index.ts";
+import type { JudgeLabels, JudgeRunner, JudgeStore } from "../index.ts";
 import { JudgeRouter, waiterReplyId } from "../index.ts";
-import type { JudgeRunner, JudgeStore } from "../index.ts";
 import { closeWorld, makeWorld, postPing, sessionCount, T0 } from "./router-world.ts";
+
+const TEST_TIMEOUT_MS = 10_000;
+const FLUSH_TURNS = 20;
+const WAIT_TURNS = 10;
+const FIRST_RETRY_MS = 1000;
+const SECOND_RETRY_MS = 2000;
+const BUSY_ERRCODE = 5;
+const NO_FAILURES_LEFT = 0;
+const ONE_FAILURE = 1;
+const NO_DELAY_MS = 0;
+const NO_CALLS: readonly number[] = [];
+const ONE_PING_CALL: readonly number[] = [1];
+const TWO_PING_CALL: readonly number[] = [2];
+const NO_SESSIONS = 0;
+const ONE_SESSION = 1;
+const TWO_SESSIONS = 2;
+const TWO_SINGLE_CALLS: readonly number[] = [1, 1];
+
+async function flushTurns(): Promise<void> {
+  for (let turn = 0; turn < FLUSH_TURNS; turn += 1) {
+    await Promise.resolve();
+  }
+}
+
+async function waitForRunnerCall(calls: readonly number[]): Promise<void> {
+  for (let turn = 0; turn < WAIT_TURNS && calls.length === NO_CALLS.length; turn += 1) {
+    await Promise.resolve();
+  }
+}
+
+function makeFlakyStartStore(store: JudgeStore): JudgeStore {
+  let throwsLeft = ONE_FAILURE;
+  function startSession(input: Readonly<Parameters<JudgeStore["startSession"]>[0]>): void {
+    if (throwsLeft > NO_FAILURES_LEFT) {
+      throwsLeft -= ONE_FAILURE;
+      throw new Error("start failed");
+    }
+    store.startSession(input);
+  }
+  return new Proxy(store, {
+    get(held: JudgeStore, key: string | symbol): unknown {
+      if (key === "startSession") {
+        return startSession;
+      }
+      const value: unknown = Reflect.get(held, key, held);
+      if (typeof value === "function") {
+        return value.bind(held);
+      }
+      return value;
+    },
+  });
+}
+
+function makeFlakyScheduler(): Scheduler {
+  let throwsLeft = ONE_FAILURE;
+  return {
+    sleep: (ms: number): Promise<void> => {
+      if (throwsLeft > NO_FAILURES_LEFT) {
+        throwsLeft -= ONE_FAILURE;
+        throw new Error("scheduler down");
+      }
+      if (ms === NO_DELAY_MS) {
+        return Promise.resolve();
+      }
+      return new Promise<void>(() => {});
+    },
+  };
+}
+
+type LabelWrite = (
+  entryKey: string,
+  answer: "thinking" | "replied" | "not_answered" | null,
+  reason: string | null,
+) => void;
+
+function makeBusyLabels(isLocked: () => boolean, blockedEntry: () => string, write: LabelWrite): JudgeLabels {
+  return {
+    setAnswer: (...args: Readonly<Parameters<JudgeLabels["setAnswer"]>>): void => {
+      const [, entryKey, answer, reason] = args;
+      if (isLocked() && (entryKey === blockedEntry() || answer === null)) {
+        throw Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY", errcode: BUSY_ERRCODE });
+      }
+      write(entryKey, answer, reason);
+    },
+  };
+}
+
+function makeFlakyThinkingLabels(write: LabelWrite): JudgeLabels {
+  let throwsLeft = ONE_FAILURE;
+  return {
+    setAnswer: (...args: Readonly<Parameters<JudgeLabels["setAnswer"]>>): void => {
+      const [, entryKey, answer, reason] = args;
+      if (answer === "thinking" && throwsLeft > NO_FAILURES_LEFT) {
+        throwsLeft -= ONE_FAILURE;
+        throw Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" });
+      }
+      write(entryKey, answer, reason);
+    },
+  };
+}
 
 describe("JudgeRouter", () => {
   it("answers one ping end to end", async () => {
@@ -18,7 +118,7 @@ describe("JudgeRouter", () => {
       world.router.notify();
       await Promise.resolve();
       await Promise.resolve();
-      for (let i = 0; i < 10 && world.runner.calls.length === 0; i += 1) await Promise.resolve();
+      await waitForRunnerCall(world.runner.calls);
       expect(world.chatStore.waiterLabel(pingId)?.status).toBe("thinking");
       world.runner.releaseRun();
       await world.router.idle();
@@ -68,17 +168,17 @@ describe("JudgeRouter", () => {
       world.runner.holdRun();
       postPing(world, "@waiter first");
       world.router.notify();
-      for (let i = 0; i < 10 && world.runner.calls.length === 0; i += 1) await Promise.resolve();
+      await waitForRunnerCall(world.runner.calls);
       const second = postPing(world, "@waiter second");
       world.router.notify();
       expect(world.chatStore.waiterLabel(second)?.status).toBe("received");
       world.runner.releaseRun();
       await world.router.idle();
-      expect(sessionCount(world)).toBe(2);
-      expect(world.runner.calls).toEqual([1, 1]);
+      expect(sessionCount(world)).toBe(TWO_SESSIONS);
+      expect(world.runner.calls).toStrictEqual(TWO_SINGLE_CALLS);
       expect(
         world.chatStore.listEntriesAfter(world.cardId, 0).filter((entry) => entry.authorId === "waiter"),
-      ).toHaveLength(2);
+      ).toHaveLength(TWO_SESSIONS);
     } finally {
       closeWorld(world);
     }
@@ -157,17 +257,7 @@ describe("JudgeRouter", () => {
   it("sync scheduler failure does not throw from notify and does not stick", async () => {
     const world = makeWorld();
     try {
-      let throwsLeft = 1;
-      const scheduler: Scheduler = {
-        sleep: (ms): Promise<void> => {
-          if (throwsLeft > 0) {
-            throwsLeft -= 1;
-            throw new Error("scheduler down");
-          }
-          return ms === 0 ? Promise.resolve() : new Promise<void>(() => {});
-        },
-      };
-      const router = world.makeRouter({ scheduler });
+      const router = world.makeRouter({ scheduler: makeFlakyScheduler() });
       await router.start();
       const pingId = postPing(world, "@waiter hello");
       expect(() => router.notify()).not.toThrow();
@@ -181,125 +271,109 @@ describe("JudgeRouter", () => {
     }
   });
 
-  it("ordinary startSession failure releases the hold and retries on next notify", async () => {
-    const world = makeWorld();
-    try {
-      let throwsLeft = 1;
-      const store: JudgeStore = new Proxy(world.judge, {
-        get: (held, key) => {
-          if (key === "startSession") {
-            return (input: Parameters<JudgeStore["startSession"]>[0]): void => {
-              if (throwsLeft > 0) {
-                throwsLeft -= 1;
-                throw new Error("start failed");
-              }
-              held.startSession(input);
-            };
-          }
-          const value: unknown = Reflect.get(held, key, held);
-          return typeof value === "function" ? value.bind(held) : value;
-        },
-      });
-      const router = world.makeRouter({ store });
-      await router.start();
-      const pingId = postPing(world, "@waiter hello");
-      router.notify();
-      await router.idle();
-      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
-      const holds = new DatabaseSync(join(world.dir, "kitchen.db"), { readOnly: true });
+  it(
+    "ordinary startSession failure releases the hold and retries on next notify",
+    async (): Promise<void> => {
+      const world = makeWorld();
       try {
-        expect(holds.prepare("SELECT COUNT(*) AS n FROM judge_hold").get()?.["n"]).toBe(0);
+        const router = world.makeRouter({ store: makeFlakyStartStore(world.judge) });
+        await router.start();
+        const pingId = postPing(world, "@waiter hello");
+        router.notify();
+        await router.idle();
+        expect(world.chatStore.waiterLabel(pingId)).toMatchObject({ status: "received" });
+        const holds = new DatabaseSync(join(world.dir, "kitchen.db"), { readOnly: true });
+        try {
+          expect(holds.prepare("SELECT COUNT(*) AS n FROM judge_hold").get()).toMatchObject({ n: NO_SESSIONS });
+        } finally {
+          holds.close();
+        }
+        router.notify();
+        await router.idle();
+        expect(world.chatStore.waiterLabel(pingId)).toMatchObject({ status: "replied" });
+        expect(sessionCount(world)).toBe(ONE_SESSION);
       } finally {
-        holds.close();
+        closeWorld(world);
       }
-      router.notify();
-      await router.idle();
-      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
-      expect(sessionCount(world)).toBe(1);
-    } finally {
-      closeWorld(world);
-    }
-  });
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it("one startSession failure is retried without another notify", async () => {
-    const world = makeWorld();
-    try {
-      let throwsLeft = 1;
-      const store: JudgeStore = new Proxy(world.judge, {
-        get: (held, key) => {
-          if (key === "startSession") {
-            return (input: Parameters<JudgeStore["startSession"]>[0]): void => {
-              if (throwsLeft > 0) {
-                throwsLeft -= 1;
-                throw new Error("start failed");
-              }
-              held.startSession(input);
-            };
-          }
-          const value: unknown = Reflect.get(held, key, held);
-          return typeof value === "function" ? value.bind(held) : value;
-        },
-      });
-      const router = world.makeRouter({ store });
-      await router.start();
-      const pingId = postPing(world, "@waiter hello");
-      router.notify();
-      await router.idle();
-      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
-      expect(world.runner.calls).toEqual([]);
-      world.clock.advance(1000);
-      world.clock.fireTimers();
-      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
-      await router.idle();
-      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
-      expect(world.runner.calls).toEqual([1]);
-      expect(sessionCount(world)).toBe(1);
-    } finally {
-      closeWorld(world);
-    }
-  });
+  it(
+    "one startSession failure is retried without another notify",
+    async (): Promise<void> => {
+      const world = makeWorld();
+      try {
+        const router = world.makeRouter({ store: makeFlakyStartStore(world.judge) });
+        await router.start();
+        const pingId = postPing(world, "@waiter hello");
+        router.notify();
+        await router.idle();
+        expect(world.chatStore.waiterLabel(pingId)).toMatchObject({ status: "received" });
+        expect(world.runner.calls).toStrictEqual(NO_CALLS);
+        world.clock.advance(FIRST_RETRY_MS);
+        world.clock.fireTimers();
+        await flushTurns();
+        await router.idle();
+        expect(world.chatStore.waiterLabel(pingId)).toMatchObject({ status: "replied" });
+        expect(world.runner.calls).toStrictEqual(ONE_PING_CALL);
+        expect(sessionCount(world)).toBe(ONE_SESSION);
+      } finally {
+        closeWorld(world);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
 
-  it("busy compensation writes recover after the lock clears", async () => {
-    const world = makeWorld();
-    try {
-      let locked = true;
-      let secondId = "";
-      const router = world.makeRouter({
-        labels: {
-          setAnswer: (card, entry, answer, reason) => {
-            void card;
-            if (locked && (entry === secondId || answer === null)) {
-              throw Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY", errcode: 5 });
-            }
-            world.chatStore.setAnswer(entry, answer, reason);
-          },
-        },
-      });
-      await router.start();
-      const firstId = postPing(world, "@waiter first");
-      secondId = postPing(world, "@waiter second");
-      router.notify();
-      await router.idle();
-      expect(world.chatStore.waiterLabel(firstId)?.status).toBe("thinking");
-      expect(world.runner.calls).toEqual([]);
-      expect(sessionCount(world)).toBe(0);
-      locked = false;
-      world.clock.advance(1000);
-      world.clock.fireTimers();
-      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
-      await router.idle();
-      world.clock.advance(2000);
-      world.clock.fireTimers();
-      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
-      await router.idle();
-      expect(world.chatStore.waiterLabel(firstId)?.status).toBe("replied");
-      expect(world.chatStore.waiterLabel(secondId)?.status).toBe("replied");
-      expect(world.runner.calls).toEqual([2]);
-      expect(sessionCount(world)).toBe(1);
-    } finally {
-      closeWorld(world);
-    }
-  });
+  it(
+    "busy compensation writes recover after the lock clears",
+    async (): Promise<void> => {
+      const world = makeWorld();
+      try {
+        let locked = true;
+        let secondId = "";
+        const router = world.makeRouter({
+          labels: makeBusyLabels(
+            (): boolean => locked,
+            (): string => secondId,
+            (entryKey, answer, reason): void => {
+              world.chatStore.setAnswer(entryKey, answer, reason);
+            },
+          ),
+        });
+        await router.start();
+        const firstId = postPing(world, "@waiter first");
+        secondId = postPing(world, "@waiter second");
+        router.notify();
+        await router.idle();
+        expect(world.chatStore.waiterLabel(firstId)).toMatchObject({ status: "thinking" });
+        expect({ calls: world.runner.calls, sessions: sessionCount(world) }).toStrictEqual({
+          calls: NO_CALLS,
+          sessions: NO_SESSIONS,
+        });
+        locked = false;
+        world.clock.advance(FIRST_RETRY_MS);
+        world.clock.fireTimers();
+        await flushTurns();
+        await router.idle();
+        world.clock.advance(SECOND_RETRY_MS);
+        world.clock.fireTimers();
+        await flushTurns();
+        await router.idle();
+        expect([world.chatStore.waiterLabel(firstId), world.chatStore.waiterLabel(secondId)]).toMatchObject([
+          { status: "replied" },
+          { status: "replied" },
+        ]);
+        expect({ calls: world.runner.calls, sessions: sessionCount(world) }).toStrictEqual({
+          calls: TWO_PING_CALL,
+          sessions: ONE_SESSION,
+        });
+      } finally {
+        closeWorld(world);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
 
   it("stop after readiness resolves does not mark pings not_answered", async () => {
     const world = makeWorld();
@@ -331,36 +405,32 @@ describe("JudgeRouter", () => {
     }
   });
 
-  it("one failed thinking label write leaves the ping eligible for the next notify", async () => {
-    const world = makeWorld();
-    try {
-      let throwsLeft = 1;
-      const router = world.makeRouter({
-        labels: {
-          setAnswer: (card, entry, answer, reason) => {
-            void card;
-            if (answer === "thinking" && throwsLeft > 0) {
-              throwsLeft -= 1;
-              throw Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" });
-            }
-            world.chatStore.setAnswer(entry, answer, reason);
-          },
-        },
-      });
-      await router.start();
-      const pingId = postPing(world, "@waiter hello");
-      router.notify();
-      await router.idle();
-      expect(sessionCount(world)).toBe(0);
-      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
-      router.notify();
-      await router.idle();
-      expect(sessionCount(world)).toBe(1);
-      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
-    } finally {
-      closeWorld(world);
-    }
-  });
+  it(
+    "one failed thinking label write leaves the ping eligible for the next notify",
+    async (): Promise<void> => {
+      const world = makeWorld();
+      try {
+        const router = world.makeRouter({
+          labels: makeFlakyThinkingLabels((entryKey, answer, reason): void => {
+            world.chatStore.setAnswer(entryKey, answer, reason);
+          }),
+        });
+        await router.start();
+        const pingId = postPing(world, "@waiter hello");
+        router.notify();
+        await router.idle();
+        expect(sessionCount(world)).toBe(NO_SESSIONS);
+        expect(world.chatStore.waiterLabel(pingId)).toMatchObject({ status: "received" });
+        router.notify();
+        await router.idle();
+        expect(sessionCount(world)).toBe(ONE_SESSION);
+        expect(world.chatStore.waiterLabel(pingId)).toMatchObject({ status: "replied" });
+      } finally {
+        closeWorld(world);
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
 
   it("not ready at start leaves pings on archived cards untouched", async () => {
     const world = makeWorld();

@@ -63,37 +63,63 @@ const ABORT_GRACE_MS = 10_000;
 const SHUTDOWN_GRACE_MS = 5_000;
 const HOUR_MS = 3_600_000;
 const BUSY_ERRCODE = 5;
+const NO_DELAY_MS = 0;
+const NO_ATTEMPTS = 0;
+const NEXT_ATTEMPT = 1;
 
 function isProcessCrash(error: unknown): boolean {
   return error instanceof ProcessCrash;
 }
 
-function isBusyError(error: unknown): boolean {
-  if (typeof error === "object" && error !== null) {
-    if ("errcode" in error && error.errcode === BUSY_ERRCODE) return true;
-    if ("code" in error && error.code === "SQLITE_BUSY") return true;
+function hasBusyErrcode(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
   }
-  return (
-    error instanceof Error && (error.message.includes("SQLITE_BUSY") || error.message.includes("database is locked"))
-  );
+  return "errcode" in error && error.errcode === BUSY_ERRCODE;
+}
+
+function hasBusyCode(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  return "code" in error && error.code === "SQLITE_BUSY";
+}
+
+function hasBusyText(error: unknown): boolean {
+  if (error instanceof Error) {
+    return error.message.includes("SQLITE_BUSY") || error.message.includes("database is locked");
+  }
+  return false;
+}
+
+function isBusyError(error: unknown): boolean {
+  return hasBusyErrcode(error) || hasBusyCode(error) || hasBusyText(error);
 }
 
 function parseMoves(json: string | null): JudgeMove[] | null {
-  if (json === null) return null;
+  if (json === null) {
+    return null;
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(json);
   } catch {
     return null;
   }
-  if (!Array.isArray(parsed)) return null;
+  if (!Array.isArray(parsed)) {
+    return null;
+  }
   const moves: JudgeMove[] = [];
   for (const item of parsed) {
-    if (typeof item !== "object" || item === null) return null;
+    if (typeof item !== "object" || item === null) {
+      return null;
+    }
     const record: Record<string, unknown> = {};
     Object.assign(record, item);
-    const to = record["to"];
-    if (typeof to !== "number") return null;
+    const { to } = record;
+    if (typeof to !== "number") {
+      return null;
+    }
     if (record["kind"] === "reply" && typeof record["text"] === "string") {
       moves.push({ kind: "reply", to, text: record["text"] });
     } else if (record["kind"] === "escalate" && typeof record["reason"] === "string") {
@@ -259,28 +285,28 @@ export class JudgeRouter {
   }
 
   private scheduleDrain(): void {
-    if (this.drainScheduled || this.stopped) return;
-    this.drainScheduled = true;
-    const generation = this.generation;
-    let sleeping: Promise<void>;
-    try {
-      sleeping = this.deps.scheduler.sleep(0);
-    } catch (error) {
-      this.drainScheduled = false;
-      this.noteError(error);
+    if (this.drainScheduled || this.stopped) {
       return;
     }
-    const task = sleeping
-      .then(async () => {
-        if (this.stopped || generation !== this.generation) return;
+    this.drainScheduled = true;
+    const generation = this.generation;
+    this.track(this.drainAfterDelay(generation));
+  }
+
+  private async drainAfterDelay(generation: number): Promise<void> {
+    try {
+      await this.deps.scheduler.sleep(NO_DELAY_MS);
+      if (this.stopped || generation !== this.generation) {
+        return;
+      }
+      this.drainScheduled = false;
+      await this.drain();
+    } catch (error) {
+      if (generation === this.generation) {
         this.drainScheduled = false;
-        await this.drain();
-      })
-      .catch((error: unknown) => {
-        if (generation === this.generation) this.drainScheduled = false;
-        this.noteError(error);
-      });
-    this.track(task);
+      }
+      this.noteError(error);
+    }
   }
 
   private noteError(error: unknown): void {
@@ -421,7 +447,10 @@ export class JudgeRouter {
       if (!this.deps.store.takeHold(cardKey, token, startedAt)) continue;
       const deadlineAt = new Date(now.getTime() + this.deps.caps.timeoutMs).toISOString();
       try {
-        this.writeThinking(cardKey, pings);
+        this.writeThinking(
+          cardKey,
+          pings.map((ping) => ping.meta.entryId),
+        );
         this.deps.store.startSession({
           id: token,
           cardId: cardKey,
@@ -462,20 +491,24 @@ export class JudgeRouter {
       } catch (error) {
         this.noteError(error);
       }
-      session.task = this.settle(session, built.prompt).catch((error: unknown) => this.noteError(error));
+      session.task = this.settle(session, built.prompt).catch((error: unknown) => {
+        this.noteError(error);
+      });
       this.track(slotIdle);
     }
   }
 
-  private writeThinking(cardKey: string, pings: BoardTrigger[]): void {
-    for (const ping of pings) {
-      this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
+  private writeThinking(cardKey: string, entryKeys: readonly string[]): void {
+    for (const entryKey of entryKeys) {
+      this.deps.labels.setAnswer(cardKey, entryKey, "thinking", null);
     }
   }
 
   private abandonStart(cardKey: string, pings: BoardTrigger[], token: string): void {
     if (this.tryAbandonStart(cardKey, pings, token)) {
-      this.scheduleStartRetry(cardKey, () => this.notify());
+      this.scheduleStartRetry(cardKey, () => {
+        this.notify();
+      });
       return;
     }
     this.scheduleStartRetry(cardKey, () => {
@@ -488,29 +521,51 @@ export class JudgeRouter {
     });
   }
 
-  private tryAbandonStart(cardKey: string, pings: BoardTrigger[], token: string): boolean {
+  private resetPingLabel(cardKey: string, entryKey: string): boolean {
+    let busy = false;
+    try {
+      this.deps.labels.setAnswer(cardKey, entryKey, null, null);
+    } catch (error) {
+      if (isProcessCrash(error)) {
+        throw error;
+      }
+      if (isBusyError(error)) {
+        busy = true;
+      }
+    }
+    return busy;
+  }
+
+  private releaseStartHold(cardKey: string, token: string): boolean {
     let busy = false;
     try {
       this.deps.store.releaseHold(cardKey, token);
     } catch (error) {
-      if (isProcessCrash(error)) throw error;
-      if (isBusyError(error)) busy = true;
-      else throw error;
+      if (isProcessCrash(error)) {
+        throw error;
+      }
+      if (isBusyError(error)) {
+        busy = true;
+      } else {
+        throw error;
+      }
     }
+    return busy;
+  }
+
+  private tryAbandonStart(cardKey: string, pings: BoardTrigger[], token: string): boolean {
+    let busy = this.releaseStartHold(cardKey, token);
     for (const ping of pings) {
-      try {
-        this.deps.labels.setAnswer(cardKey, ping.meta.entryId, null, null);
-      } catch (error) {
-        if (isProcessCrash(error)) throw error;
-        if (isBusyError(error)) busy = true;
+      if (this.resetPingLabel(cardKey, ping.meta.entryId)) {
+        busy = true;
       }
     }
     return !busy;
   }
 
   private scheduleStartRetry(cardKey: string, action: () => void): void {
-    const attempt = this.startRetryAttempts.get(cardKey) ?? 0;
-    this.startRetryAttempts.set(cardKey, attempt + 1);
+    const attempt = this.startRetryAttempts.get(cardKey) ?? NO_ATTEMPTS;
+    this.startRetryAttempts.set(cardKey, attempt + NEXT_ATTEMPT);
     const delay = REPLY_DELAYS_MS[attempt] ?? REPLY_STEADY_DELAY_MS;
     const generation = this.generation;
     let sleeping: Promise<void>;
