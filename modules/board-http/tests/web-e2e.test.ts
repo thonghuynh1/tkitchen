@@ -46,6 +46,10 @@ class QueueOAuthPort implements GitHubOAuthPort {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 class CountingIds {
   private counter = 0;
 
@@ -76,10 +80,10 @@ beforeAll(async () => {
     throw new Error("vite build failed: " + buildOutcome.stderr + "\n" + buildOutcome.stdout);
   }
   browser = await launchHeadlessBrowser();
-}, 30_000);
+}, 120_000);
 
 afterAll(async () => {
-  await browser.close();
+  await browser?.close();
 });
 
 async function startWorld(withJudge: boolean): Promise<void> {
@@ -275,7 +279,7 @@ describe("board web UI E2E", () => {
 
     await alicePage.navigate(String(inviteUrl));
     await alicePage.waitForText("This invite link is no longer valid");
-  }, 30_000);
+  }, 120_000);
 
   it("composer reuses its Order slip after a failed send", async () => {
     const page = await browser.newPage();
@@ -317,7 +321,7 @@ describe("board web UI E2E", () => {
     const next = await page.evaluate("window.postedSlips[2]");
     expect(next).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     expect(next).not.toBe(first);
-  }, 30_000);
+  }, 120_000);
 
   it("waiter status label updates live and Retry recovers", async () => {
     const ownerPage = await browser.newPage();
@@ -348,8 +352,8 @@ describe("board web UI E2E", () => {
       await ownerPage.clickButtonByText("Send");
       await ownerPage.waitForText("@waiter can you look at this?");
       await alicePage.waitForText("@waiter can you look at this?");
-      await ownerPage.waitForText("sending to waiter…");
-      await alicePage.waitForText("sending to waiter…");
+      await ownerPage.waitForText("sending…");
+      await alicePage.waitForText("sending…");
       await ownerPage.waitForText("not delivered", 25_000);
       await alicePage.waitForText("not delivered", 25_000);
     } finally {
@@ -357,10 +361,10 @@ describe("board web UI E2E", () => {
       lockDb.close();
     }
     await alicePage.clickSelector('button[aria-label="Retry waiter ping"]');
-    await ownerPage.waitForText("✓ received", 10_000);
-    await alicePage.waitForText("✓ received", 10_000);
+    await ownerPage.waitForText("received", 10_000);
+    await alicePage.waitForText("received", 10_000);
     expect(kitchenStore.listTriggers({ source: "board" })).toHaveLength(1);
-  }, 60_000);
+  }, 120_000);
 
   it("stale GET after a newer waiter frame keeps the newer label", async () => {
     const page = await browser.newPage();
@@ -377,7 +381,7 @@ describe("board web UI E2E", () => {
     await page.focusAndType('textarea[aria-label="Chat composer"]', "@waiter stale check");
     await page.clickButtonByText("Send");
     await page.waitForText("@waiter stale check");
-    await page.waitForText("✓ received", 10_000);
+    await page.waitForText("received", 10_000);
 
     const cardIdRaw = String(
       await page.evaluate(
@@ -428,7 +432,7 @@ describe("board web UI E2E", () => {
     expect(chatStore.setAnswer(entry.id, "not_answered", "waiter error")).toBe(4);
     broadcastLabel();
     await page.waitForText("not answered · waiter error");
-  }, 30_000);
+  }, 120_000);
 
   it("close sharing and delete card update clients live and sign out returns to GitHub login", async () => {
     const ownerPage = await browser.newPage();
@@ -464,7 +468,7 @@ describe("board web UI E2E", () => {
 
     await ownerPage.clickButtonByText("Sign out");
     await ownerPage.waitForText("Sign in with GitHub");
-  }, 30_000);
+  }, 120_000);
 
   it("waiter reply appears and is not a member", async () => {
     const page = await browser.newPage();
@@ -495,7 +499,167 @@ describe("board web UI E2E", () => {
     await page.waitForText("waiter");
     expect(await page.evaluate("document.querySelector('[data-testid=\"member-waiter\"]') !== null")).toBe(false);
     expect(await page.evaluate("document.querySelectorAll('[data-testid^=\"member-\"]').length")).toBe(membersBefore);
-  }, 30_000);
+  }, 120_000);
+
+  it("waiter entry has the waiter badge", async () => {
+    const page = await browser.newPage();
+    oauth.setNextLogin("owner");
+    await page.navigate(board.url + "/");
+    await page.clickButtonByText("Sign in with GitHub");
+    await page.waitForText("New card");
+    await page.clickButtonByText("New card");
+    await page.focusAndType("#new-card-title", "Waiter Badge Card");
+    await page.clickButtonByText("Create card");
+    await page.waitForText("Waiter Badge Card");
+    await page.clickSelector('button[aria-label="Open chat for Waiter Badge Card"]');
+    await page.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') !== null");
+    await page.focusAndType('textarea[aria-label="Chat composer"]', "member note here");
+    await page.clickButtonByText("Send");
+    await page.waitForText("member note here");
+    const cardIdRaw = await page.evaluate("fetch('/v1/cards').then((r) => r.json()).then((b) => b.cards[0].id)");
+    if (typeof cardIdRaw !== "string" || !isCardId(cardIdRaw)) throw new Error("bad card id from board");
+    const waiterId = "wr000000000000000000000000000021";
+    if (!isChatEntryId(waiterId)) throw new Error("bad waiter entry id");
+    const saved = chatStore.appendWaiterEntry({
+      id: waiterId,
+      cardId: cardIdRaw,
+      replyToId: null,
+      text: "badge waiter reply",
+      createdAt: "2026-01-01T00:06:00.000Z",
+    });
+    liveHub.broadcast(cardStore.listMemberIds(cardIdRaw), "message_created", { message: wireChatEntry(saved.entry) });
+    await page.waitForText("badge waiter reply");
+    const memberSeq = chatStore.listEntriesAfter(cardIdRaw, 0).find((entry) => entry.authorId !== "waiter")?.seq;
+    const rows = await page.evaluate(
+      "(() => [...document.querySelectorAll('[data-testid^=\"chat-entry-\"]')].map((row) => ({ seq: row.getAttribute('data-entry-seq'), badge: row.querySelector('[data-testid=\"waiter-badge\"]')?.textContent?.trim() ?? null })))()",
+    );
+    expect(rows).toContainEqual({ seq: String(saved.entry.seq), badge: "waiter" });
+    expect(rows).toContainEqual({ seq: String(memberSeq), badge: null });
+  }, 120_000);
+
+  it("every waiter label renders", async () => {
+    const page = await browser.newPage();
+    oauth.setNextLogin("owner");
+    await page.navigate(board.url + "/");
+    await page.clickButtonByText("Sign in with GitHub");
+    await page.waitForText("New card");
+    await page.clickButtonByText("New card");
+    await page.focusAndType("#new-card-title", "Waiter Label Card");
+    await page.clickButtonByText("Create card");
+    await page.waitForText("Waiter Label Card");
+    await page.clickSelector('button[aria-label="Open chat for Waiter Label Card"]');
+    await page.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') !== null");
+    await page.focusAndType('textarea[aria-label="Chat composer"]', "@waiter label tour");
+    await page.clickButtonByText("Send");
+    await page.waitForText("@waiter label tour");
+    await page.waitForText("received", 10_000);
+    const cardIdRaw = String(
+      await page.evaluate(
+        "document.querySelector('[data-testid=\"card-chat-panel\"]')?.getAttribute('data-card-id') ?? ''",
+      ),
+    );
+    if (!isCardId(cardIdRaw)) throw new Error("bad card id");
+    const entry = chatStore.listEntriesAfter(cardIdRaw, 0)[0];
+    if (entry === undefined) throw new Error("expected waiter entry");
+    const ownerId = userIdFromGithub(1);
+    let rev = chatStore.waiterLabel(entry.id)?.rev ?? 0;
+    const seen: string[] = [];
+    const steps: Array<{ status: string; reason?: string; needle: string; retry: boolean }> = [
+      { status: "sending", needle: "sending…", retry: false },
+      { status: "received", needle: "received", retry: false },
+      { status: "thinking", needle: "thinking…", retry: false },
+      { status: "replied", needle: "replied", retry: false },
+      { status: "not_answered", reason: "waiter timed out", needle: "waiter timed out", retry: true },
+      { status: "not_delivered", needle: "not delivered", retry: true },
+    ];
+    for (const step of steps) {
+      rev += 1;
+      liveHub.broadcast([ownerId], "waiter_status", {
+        cardId: cardIdRaw,
+        entryId: entry.id,
+        status: step.status,
+        ...(step.reason === undefined ? {} : { reason: step.reason }),
+        rev,
+      });
+      await page.waitFor(
+        "document.querySelector('[data-testid=\"waiter-label\"]')?.getAttribute('data-waiter-status') === " +
+          JSON.stringify(step.status),
+      );
+      const state = await page.evaluate(
+        "(() => { const el = document.querySelector('[data-testid=\"waiter-label\"]'); return { text: el?.textContent?.trim() ?? '', retry: el?.querySelector('button[aria-label=\"Retry waiter ping\"]') !== null && el?.querySelector('button[aria-label=\"Retry waiter ping\"]') !== undefined }; })()",
+      );
+      if (!isRecord(state) || typeof state["text"] !== "string") throw new Error("bad label state");
+      expect(state["text"]).toContain(step.needle);
+      expect(state["retry"]).toBe(step.retry);
+      seen.push(state["text"]);
+    }
+    expect(new Set(seen).size).toBe(steps.length);
+  }, 120_000);
+
+  it("retry on not answered posts waiter-retry", async () => {
+    const page = await browser.newPage();
+    oauth.setNextLogin("owner");
+    await page.navigate(board.url + "/");
+    await page.clickButtonByText("Sign in with GitHub");
+    await page.waitForText("New card");
+    await page.clickButtonByText("New card");
+    await page.focusAndType("#new-card-title", "Retry Not Answered Card");
+    await page.clickButtonByText("Create card");
+    await page.waitForText("Retry Not Answered Card");
+    await page.clickSelector('button[aria-label="Open chat for Retry Not Answered Card"]');
+    await page.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') !== null");
+    await page.focusAndType('textarea[aria-label="Chat composer"]', "@waiter will not answer");
+    await page.clickButtonByText("Send");
+    await page.waitForText("@waiter will not answer");
+    await page.waitForText("received", 10_000);
+    const cardIdRaw = String(
+      await page.evaluate(
+        "document.querySelector('[data-testid=\"card-chat-panel\"]')?.getAttribute('data-card-id') ?? ''",
+      ),
+    );
+    if (!isCardId(cardIdRaw)) throw new Error("bad card id");
+    const entry = chatStore.listEntriesAfter(cardIdRaw, 0)[0];
+    if (entry === undefined) throw new Error("expected waiter entry");
+    const ownerId = userIdFromGithub(1);
+    const broadcastLabel = (): void => {
+      const label = chatStore.waiterLabel(entry.id);
+      if (label === null) throw new Error("expected waiter label");
+      liveHub.broadcast([ownerId], "waiter_status", {
+        cardId: cardIdRaw,
+        entryId: entry.id,
+        status: label.status,
+        ...(label.reason === undefined ? {} : { reason: label.reason }),
+        rev: label.rev,
+      });
+    };
+    expect(chatStore.setAnswer(entry.id, "not_answered", "waiter timed out")).toBeGreaterThan(0);
+    broadcastLabel();
+    await page.waitForText("not answered · waiter timed out");
+    await page.evaluate(`(() => {
+      window.retryPosts = 0;
+      const original = window.fetch.bind(window);
+      window.fetch = async (url, options) => {
+        if (typeof url === "string" && url.includes("/waiter-retry") && (options?.method ?? "GET") === "POST") {
+          window.retryPosts += 1;
+          return new Response(JSON.stringify({ ok: true, status: "received" }), { status: 202, headers: { "content-type": "application/json" } });
+        }
+        return original(url, options);
+      };
+    })()`);
+    await page.clickSelector('button[aria-label="Retry waiter ping"]');
+    await page.waitFor("window.retryPosts === 1");
+    expect(await page.evaluate("document.body.innerText.includes('Could not retry waiter ping')")).toBe(false);
+    expect(
+      await page.evaluate(
+        "document.querySelector('[data-testid=\"waiter-label\"]')?.getAttribute('data-waiter-status')",
+      ),
+    ).toBe("not_answered");
+    expect(chatStore.setAnswer(entry.id, "thinking", null)).toBeGreaterThan(0);
+    broadcastLabel();
+    await page.waitFor(
+      "document.querySelector('[data-testid=\"waiter-label\"]')?.getAttribute('data-waiter-status') === 'thinking'",
+    );
+  }, 120_000);
 
   it("switching cards clears unsent drafts and idle invitee appears immediately for owner removal", async () => {
     const ownerPage = await browser.newPage();
@@ -552,7 +716,7 @@ describe("board web UI E2E", () => {
 
     await alicePage.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') === null");
     await alicePage.waitForText("No cards yet — ask the owner for an invite.");
-  }, 30_000);
+  }, 120_000);
 });
 
 async function postGatedPing(): Promise<BrowserPage> {

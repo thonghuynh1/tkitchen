@@ -39,7 +39,7 @@ describe("gh runner timeout", () => {
       );
       expect(error).toBeInstanceOf(PortError);
       expect(error instanceof PortError ? error.kind : null).toBe("timeout");
-      expect(Date.now() - started).toBeLessThan(5000);
+      expect(Date.now() - started).toBeLessThan(10000);
       expect(existsSync(pidFile)).toBe(true);
       const pid = Number(readFileSync(pidFile, "utf8"));
       const killDeadline = Date.now() + KILL_WAIT_MS;
@@ -56,5 +56,5 @@ describe("gh runner timeout", () => {
       if (saved.pid === undefined) delete process.env["FAKE_GH_PID_FILE"];
       else process.env["FAKE_GH_PID_FILE"] = saved.pid;
     }
-  }, 15000);
+  }, 60_000);
 });

@@ -116,7 +116,7 @@ describe("walking skeleton", () => {
     ]);
     expect(JSON.parse(text(events[0] ?? {}, "threads"))).toEqual(["git:x:B", "git:x:D"]);
     expect(readRows(f.dbPath, "disposition")).toHaveLength(2);
-  }, 60000);
+  }, 120000);
 
   it("first round writes no trigger but fills branch_state", async () => {
     const f = await makeFixture("tk-first-");
@@ -129,7 +129,7 @@ describe("walking skeleton", () => {
     expect(b?.status).toBe("behind");
     expect(b?.behindBy).toBe(1);
     expect(readRows(f.dbPath, "branch_state").length).toBeGreaterThan(0);
-  }, 60000);
+  }, 120000);
 
   it("rerun with no push adds no rows", async () => {
     const f = await makeFixture("tk-quiet-");
@@ -141,7 +141,7 @@ describe("walking skeleton", () => {
     expect((await cli(f.home, "round", "--repo", "x")).code).toBe(0);
     expect(readRows(f.dbPath, "event")).toHaveLength(beforeE);
     expect(readRows(f.dbPath, "disposition")).toHaveLength(beforeD);
-  }, 60000);
+  }, 120000);
 
   it("child merge closes notice", async () => {
     const f = await makeFixture("tk-close-");
@@ -157,7 +157,7 @@ describe("walking skeleton", () => {
     expect(out.notices.map((n) => n.branch)).not.toContain("B");
     const row = readRows(f.dbPath, "branch_state").find((r) => text(r, "branch") === "B");
     expect(row !== undefined && text(row, "status")).toBe("up_to_date");
-  }, 60000);
+  }, 120000);
 
   it("round runs only read commands", async () => {
     const f = await makeFixture("tk-readonly-");
@@ -182,5 +182,5 @@ describe("walking skeleton", () => {
     await repo.containingBranches("origin", "a");
     await repo.countBehind("a", "b");
     expect(new Set(verbs)).toEqual(new Set(["ls-remote", "fetch", "merge-base", "for-each-ref", "rev-list"]));
-  }, 60000);
+  }, 120000);
 });

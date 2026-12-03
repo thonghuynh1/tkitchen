@@ -169,7 +169,7 @@ export async function fetchChatEntries(cardId: WebCardId, afterSeq = 0): Promise
 export async function retryWaiterPing(input: {
   cardId: WebCardId;
   entryId: WebChatEntryId;
-}): Promise<ApiOutcome<{ status: "sending" }>> {
+}): Promise<ApiOutcome<{ status: "sending" | "received" }>> {
   const response = await fetch(
     "/v1/cards/" +
       encodeURIComponent(input.cardId) +
@@ -180,10 +180,11 @@ export async function retryWaiterPing(input: {
   ).catch(() => null);
   if (response === null) return { ok: false, status: 0, error: "Could not retry waiter ping" };
   const raw = await readJsonSafe(response);
-  if (!response.ok || !isRecord(raw) || raw["ok"] !== true || raw["status"] !== "sending") {
+  const status = isRecord(raw) ? raw["status"] : undefined;
+  if (!response.ok || !isRecord(raw) || raw["ok"] !== true || (status !== "sending" && status !== "received")) {
     return { ok: false, status: response.status, error: extractError(raw, "Could not retry waiter ping") };
   }
-  return { ok: true, data: { status: "sending" } };
+  return { ok: true, data: { status } };
 }
 
 export async function postChatEntry(input: {
