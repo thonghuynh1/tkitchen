@@ -67,6 +67,10 @@ class MemoryChatStore implements ChatStore {
     return { entry: { ...saved, waiter: null }, inserted: true };
   }
 
+  waiterLabel(_entryKey: string): ChatEntry["waiter"] {
+    return null;
+  }
+
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
     return this.rows
       .filter((row) => row.cardId === cardId && row.seq > afterSeq)

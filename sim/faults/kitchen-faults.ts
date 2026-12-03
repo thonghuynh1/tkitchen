@@ -87,6 +87,10 @@ export class SecondTxChatStore implements ChatStore {
     return this.inner.appendWaiterEntry(input);
   }
 
+  waiterLabel(entryKey: string): ChatEntry["waiter"] {
+    return this.inner.waiterLabel(entryKey);
+  }
+
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
     return this.inner.listEntriesAfter(cardId, afterSeq);
   }
@@ -98,6 +102,7 @@ export function ignoreOrderSlip(inner: ChatStore): ChatStore {
     getEntryByOrderSlip: () => null,
     appendEntry: (entry) => inner.appendEntry({ ...entry, orderSlip: entry.id }),
     appendWaiterEntry: (input) => inner.appendWaiterEntry(input),
+    waiterLabel: (entryKey) => inner.waiterLabel(entryKey),
     listEntriesAfter: (cardId, afterSeq) => inner.listEntriesAfter(cardId, afterSeq),
   };
 }

@@ -16,7 +16,7 @@ import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
 import { InMemoryLiveHub } from "../../live/index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
-import { Deliverer, waiterWireStatus } from "../../waiter/index.ts";
+import { Deliverer, waiterLabelOf } from "../../waiter/index.ts";
 import type { LetterStatus, WaiterLetter } from "../../waiter/index.ts";
 import { startBoardServer } from "../adapters.ts";
 import type { BoardServer } from "../index.ts";
@@ -432,10 +432,13 @@ beforeEach(async () => {
     machine: "web-e2e-machine",
     onChange: (letter: WaiterLetter, status: LetterStatus) => {
       if (status !== "delivered" && status !== "failed") return;
+      const label = chatStore.waiterLabel(letter.entryId) ?? waiterLabelOf(status, null, null, 0);
       liveHub.broadcast(cards.listMemberIds(letter.cardId), "waiter_status", {
         cardId: letter.cardId,
         entryId: letter.entryId,
-        status: waiterWireStatus(status),
+        status: label.status,
+        ...(label.reason === undefined ? {} : { reason: label.reason }),
+        rev: label.rev,
       });
     },
   });
@@ -634,6 +637,74 @@ describe("board web UI E2E", () => {
     await alicePage.waitForText("✓ received", 10_000);
     expect(kitchenStore.listTriggers({ source: "board" })).toHaveLength(1);
   }, 60_000);
+
+  it("stale GET after a newer waiter frame keeps the newer label", async () => {
+    const page = await browser.newPage();
+    oauth.setNextLogin("owner");
+    await page.navigate(board.url + "/");
+    await page.clickButtonByText("Sign in with GitHub");
+    await page.waitForText("New card");
+    await page.clickButtonByText("New card");
+    await page.focusAndType("#new-card-title", "Stale Label Card");
+    await page.clickButtonByText("Create card");
+    await page.waitForText("Stale Label Card");
+    await page.clickSelector('button[aria-label="Open chat for Stale Label Card"]');
+    await page.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') !== null");
+    await page.focusAndType('textarea[aria-label="Chat composer"]', "@waiter stale check");
+    await page.clickButtonByText("Send");
+    await page.waitForText("@waiter stale check");
+    await page.waitForText("✓ received", 10_000);
+
+    const cardIdRaw = String(
+      await page.evaluate(
+        "document.querySelector('[data-testid=\"card-chat-panel\"]')?.getAttribute('data-card-id') ?? ''",
+      ),
+    );
+    if (!isCardId(cardIdRaw)) throw new Error("bad card id");
+    const entry = chatStore.listEntriesAfter(cardIdRaw, 0)[0];
+    if (entry === undefined) throw new Error("expected waiter entry");
+    const ownerId = userIdFromGithub(1);
+    const broadcastLabel = (): void => {
+      const label = chatStore.waiterLabel(entry.id);
+      if (label === null) throw new Error("expected waiter label");
+      liveHub.broadcast([ownerId], "waiter_status", {
+        cardId: cardIdRaw,
+        entryId: entry.id,
+        status: label.status,
+        ...(label.reason === undefined ? {} : { reason: label.reason }),
+        rev: label.rev,
+      });
+    };
+
+    expect(chatStore.setAnswer(entry.id, "thinking", null)).toBe(2);
+    broadcastLabel();
+    await page.waitForText("thinking…");
+    expect(chatStore.setAnswer(entry.id, "replied", null)).toBe(3);
+    broadcastLabel();
+    await page.waitForText("replied");
+
+    await page.evaluate(`(() => {
+      const original = window.fetch.bind(window);
+      window.fetch = async (url, options) => {
+        const response = await original(url, options);
+        if (typeof url !== "string" || !url.includes("/messages") || (options?.method ?? "GET") !== "GET") return response;
+        const body = await response.clone().json();
+        for (const message of body.messages ?? []) {
+          if (message.waiter) message.waiter = { status: "thinking", rev: 2 };
+        }
+        return new Response(JSON.stringify(body), { status: response.status, headers: { "content-type": "application/json" } });
+      };
+    })()`);
+    await page.clickSelector('button[aria-label="Close chat"]');
+    await page.clickSelector('button[aria-label="Open chat for Stale Label Card"]');
+    await page.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') !== null");
+    await page.waitForText("replied");
+    expect(await page.evaluate("document.body.innerText.includes('thinking…')")).toBe(false);
+
+    expect(chatStore.setAnswer(entry.id, "not_answered", "waiter error")).toBe(4);
+    broadcastLabel();
+    await page.waitForText("not answered · waiter error");
+  }, 30_000);
 
   it("close sharing and delete card update clients live and sign out returns to GitHub login", async () => {
     const ownerPage = await browser.newPage();

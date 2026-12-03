@@ -382,7 +382,7 @@ describe("board live chat and SSE", () => {
     });
     expect(postRes.status).toBe(201);
     const posted = recordProp(await readJson(postRes), "message");
-    expect(recordProp(posted, "waiter")).toEqual({ status: "sending" });
+    expect(recordProp(posted, "waiter")).toEqual({ status: "sending", rev: 0 });
     const entryId = stringProp(posted, "id");
     const plainRes = await requestJson("/v1/cards/" + cardId + "/messages", {
       method: "POST",
@@ -396,7 +396,7 @@ describe("board live chat and SSE", () => {
     expect(listRes.status).toBe(200);
     const listed = arrayProp(await readJson(listRes), "messages");
     expect(listed).toHaveLength(2);
-    expect(recordProp(listed[0]!, "waiter")).toEqual({ status: "received" });
+    expect(recordProp(listed[0]!, "waiter")).toEqual({ status: "received", rev: 1 });
     expect(listed[1]?.["waiter"]).toBeNull();
   });
 

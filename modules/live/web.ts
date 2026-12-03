@@ -16,7 +16,9 @@ export type WebLiveFrame =
       kind: "waiter_status";
       cardId: string;
       entryId: string;
-      status: "sending" | "received" | "not_delivered";
+      status: "sending" | "received" | "thinking" | "replied" | "not_answered" | "not_delivered";
+      reason?: string;
+      rev: number;
     };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -27,8 +29,32 @@ function isColumn(value: unknown): value is "todo" | "doing" | "done" {
   return value === "todo" || value === "doing" || value === "done";
 }
 
-function isWaiterStatus(value: unknown): value is "sending" | "received" | "not_delivered" {
-  return value === "sending" || value === "received" || value === "not_delivered";
+function isWaiterStatus(
+  value: unknown,
+): value is "sending" | "received" | "thinking" | "replied" | "not_answered" | "not_delivered" {
+  return (
+    value === "sending" ||
+    value === "received" ||
+    value === "thinking" ||
+    value === "replied" ||
+    value === "not_answered" ||
+    value === "not_delivered"
+  );
+}
+
+function parseWaiterStatusFrame(parsed: Record<string, unknown>): WebLiveFrame | null {
+  const cardId = parsed["cardId"];
+  const entryId = parsed["entryId"];
+  const status = parsed["status"];
+  const rev = parsed["rev"];
+  const reason = parsed["reason"];
+  if (typeof cardId !== "string" || typeof entryId !== "string" || !isWaiterStatus(status)) return null;
+  if (typeof rev !== "number" || !Number.isInteger(rev) || rev < 0) return null;
+  if (reason !== undefined && typeof reason !== "string") return null;
+  if (status === "not_answered" && typeof reason === "string") {
+    return { kind: "waiter_status", cardId, entryId, status, reason, rev };
+  }
+  return { kind: "waiter_status", cardId, entryId, status, rev };
 }
 
 export function parseLiveFrame(kind: WebLiveFrameKind, rawJson: string): WebLiveFrame | null {
@@ -55,12 +81,7 @@ export function parseLiveFrame(kind: WebLiveFrameKind, rawJson: string): WebLive
       if (typeof cardId !== "string") return null;
       return { kind: "card_removed", cardId };
     }
-    case "waiter_status": {
-      const cardId = parsed["cardId"];
-      const entryId = parsed["entryId"];
-      const status = parsed["status"];
-      if (typeof cardId !== "string" || typeof entryId !== "string" || !isWaiterStatus(status)) return null;
-      return { kind: "waiter_status", cardId, entryId, status };
-    }
+    case "waiter_status":
+      return parseWaiterStatusFrame(parsed);
   }
 }

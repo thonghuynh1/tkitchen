@@ -3,7 +3,7 @@ import type { Viewer } from "../../identities/index.ts";
 import type { Clock, Ids } from "../../platform/index.ts";
 import { isChatEntryId, OrderSlipConflict } from "./contract.ts";
 import type { ChatCardAccess, ChatEntry, ChatEntryId, ChatStore } from "./contract.ts";
-import type { WaiterMailbox } from "../../waiter/index.ts";
+import type { WaiterLabel, WaiterMailbox } from "../../waiter/index.ts";
 import { parseMentionsWaiter } from "./waiter-mention.ts";
 
 export interface ChatServiceDeps {
@@ -44,7 +44,11 @@ export class ChatService {
     this.mailbox = deps.mailbox;
   }
 
-  retryWaiter(viewer: Viewer, input: { cardId: CardId; entryId: string }, onRequeued?: () => void): RetryWaiterOutcome {
+  retryWaiter(
+    viewer: Viewer,
+    input: { cardId: CardId; entryId: string },
+    onRequeued?: (label: WaiterLabel | null) => void,
+  ): RetryWaiterOutcome {
     const access = this.checkAccess(viewer, input.cardId);
     if (access !== "ok") return { ok: false, reason: access };
     if (this.mailbox === undefined || !isChatEntryId(input.entryId)) return { ok: false, reason: "not-retryable" };
@@ -52,7 +56,7 @@ export class ChatService {
     if (this.mailbox.requeue(input.entryId, this.clock.now()) !== "requeued") {
       return { ok: false, reason: "not-retryable" };
     }
-    onRequeued?.();
+    onRequeued?.(this.store.waiterLabel(input.entryId));
     this.onWaiterLetter?.();
     return { ok: true };
   }

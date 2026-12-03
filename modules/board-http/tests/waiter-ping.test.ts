@@ -12,7 +12,7 @@ import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
 import { InMemoryLiveHub } from "../../live/index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
-import { Deliverer, waiterPingId, waiterWireStatus } from "../../waiter/index.ts";
+import { Deliverer, waiterLabelOf, waiterPingId } from "../../waiter/index.ts";
 import type { LetterStatus, WaiterLetter } from "../../waiter/index.ts";
 import { startBoardServer } from "../adapters.ts";
 import type { BoardServer } from "../index.ts";
@@ -140,10 +140,13 @@ beforeEach(async () => {
       ...(backoffMs === undefined ? {} : { backoffMs }),
       onChange: (letter: WaiterLetter, status: LetterStatus) => {
         if (status !== "delivered" && status !== "failed") return;
+        const label = chatStore.waiterLabel(letter.entryId) ?? waiterLabelOf(status, null, null, 0);
         liveHub.broadcast(cardServiceRef.listMemberIds(letter.cardId), "waiter_status", {
           cardId: letter.cardId,
           entryId: letter.entryId,
-          status: waiterWireStatus(status),
+          status: label.status,
+          ...(label.reason === undefined ? {} : { reason: label.reason }),
+          rev: label.rev,
         });
       },
     });
@@ -576,7 +579,7 @@ describe("waiter ping through the board", () => {
       const receivedFrame = await aliceStream.nextFrame();
       expect(receivedFrame).toEqual({
         kind: "waiter_status",
-        data: { cardId, entryId: receivedId, status: "received" },
+        data: { cardId, entryId: receivedId, status: "received", rev: 1 },
       });
       expect(await bobStream.nextFrame(200)).toBeNull();
 
@@ -594,7 +597,7 @@ describe("waiter ping through the board", () => {
       const failedFrame = await aliceStream.nextFrame();
       expect(failedFrame).toEqual({
         kind: "waiter_status",
-        data: { cardId, entryId: failedId, status: "not_delivered" },
+        data: { cardId, entryId: failedId, status: "not_delivered", rev: 6 },
       });
       expect(await bobStream.nextFrame(200)).toBeNull();
 
@@ -603,12 +606,12 @@ describe("waiter ping through the board", () => {
       const sendingFrame = await aliceStream.nextFrame();
       expect(sendingFrame).toEqual({
         kind: "waiter_status",
-        data: { cardId, entryId: failedId, status: "sending" },
+        data: { cardId, entryId: failedId, status: "sending", rev: 7 },
       });
       const recoveredFrame = await aliceStream.nextFrame();
       expect(recoveredFrame).toEqual({
         kind: "waiter_status",
-        data: { cardId, entryId: failedId, status: "received" },
+        data: { cardId, entryId: failedId, status: "received", rev: 8 },
       });
       expect(letterRow(failedId)?.["status"]).toBe("delivered");
       expect(await bobStream.nextFrame(200)).toBeNull();

@@ -11,7 +11,8 @@ import { userIdFromGithub } from "../../modules/identities/index.ts";
 import type { Viewer } from "../../modules/identities/index.ts";
 import { KitchenStore } from "../../modules/triggers/adapters.ts";
 import { InMemoryLiveHub } from "../../modules/live/index.ts";
-import { Deliverer, waiterPingId, waiterWireStatus } from "../../modules/waiter/index.ts";
+import { Deliverer, waiterLabelOf, waiterPingId } from "../../modules/waiter/index.ts";
+import type { WaiterLabel } from "../../modules/waiter/index.ts";
 import { SimStreamClient } from "../doubles/sim-board-stores.ts";
 import type { WaiterMailbox } from "../../modules/waiter/index.ts";
 import { CrashError } from "../faults/crash.ts";
@@ -167,11 +168,13 @@ class WaiterWorld {
     this.liveHub.revokeCardAccess(cardId, [ALICE_ID]);
   }
 
-  broadcastWaiterStatus(entryKey: string, cardKey: CardId, wireStatus: string): void {
+  broadcastWaiterStatus(entryKey: string, cardKey: CardId, label: WaiterLabel): void {
     this.liveHub.broadcast(this.cardStore?.listMemberIds(cardKey) ?? [], "waiter_status", {
       cardId: cardKey,
       entryId: entryKey,
-      status: wireStatus,
+      status: label.status,
+      ...(label.reason === undefined ? {} : { reason: label.reason }),
+      rev: label.rev,
     });
   }
 
@@ -216,7 +219,8 @@ class WaiterWorld {
         if (status === "delivered") this.observedMark = this.letterSnapshot();
         if (status !== "delivered" && status !== "failed") return;
         if (this.broken === "drop-failed-frame" && status === "failed") return;
-        this.broadcastWaiterStatus(letter.entryId, letter.cardId, waiterWireStatus(status));
+        const label = this.chatStore?.waiterLabel(letter.entryId) ?? waiterLabelOf(status, null, null, 0);
+        this.broadcastWaiterStatus(letter.entryId, letter.cardId, label);
       },
     });
     const store =
@@ -313,7 +317,7 @@ class WaiterWorld {
             id: entry.id,
             cardId: entry.cardId,
             seq: entry.seq,
-            waiter: entry.waiter === null ? null : { status: waiterWireStatus(entry.waiter.status) },
+            waiter: entry.waiter,
           },
         });
       },
@@ -349,8 +353,8 @@ class WaiterWorld {
   memberRetry(): void {
     if (this.chat === null || this.entryId === null) return;
     const entryKey = this.entryId;
-    const outcome = this.chat.retryWaiter(OWNER, { cardId: requireCardId(CARD_RAW), entryId: entryKey }, () => {
-      this.broadcastWaiterStatus(entryKey, requireCardId(CARD_RAW), "sending");
+    const outcome = this.chat.retryWaiter(OWNER, { cardId: requireCardId(CARD_RAW), entryId: entryKey }, (label) => {
+      if (label !== null) this.broadcastWaiterStatus(entryKey, requireCardId(CARD_RAW), label);
     });
     if (outcome.ok) this.retried = true;
   }

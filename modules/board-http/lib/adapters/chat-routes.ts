@@ -208,11 +208,14 @@ export async function routeChat(
   }
   if (isWaiterRetryPath(url.pathname)) {
     const entrySegment = segments[4] ?? "";
-    const outcome = chat.retryWaiter(viewer, { cardId: cardSegment, entryId: entrySegment }, () => {
+    const outcome = chat.retryWaiter(viewer, { cardId: cardSegment, entryId: entrySegment }, (label) => {
+      if (label === null) return;
       live?.broadcast(cards.listMemberIds(cardSegment), "waiter_status", {
         cardId: cardSegment,
         entryId: entrySegment,
-        status: "sending",
+        status: label.status,
+        ...(label.reason === undefined ? {} : { reason: label.reason }),
+        rev: label.rev,
       });
     });
     if (!outcome.ok) {

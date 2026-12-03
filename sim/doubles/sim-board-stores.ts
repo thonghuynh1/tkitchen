@@ -8,6 +8,8 @@ import type {
   InviteToken,
 } from "../../modules/cards/index.ts";
 import type { ChatEntry, ChatEntryId, ChatStore, NewChatEntry } from "../../modules/chat/index.ts";
+import { waiterLabelOf } from "../../modules/waiter/index.ts";
+import type { WaiterLabel } from "../../modules/waiter/index.ts";
 import type {
   GitHubOAuthPort,
   GitHubProfile,
@@ -211,35 +213,41 @@ export class SimCardStore implements CardStore {
   }
 }
 
+type SimStoredEntry = NewChatEntry & { seq: number; waiter: WaiterLabel | null };
+
 export class SimChatStore implements ChatStore {
-  private readonly entriesByCard = new Map<CardId, (NewChatEntry & { seq: number })[]>();
+  private readonly entriesByCard = new Map<CardId, SimStoredEntry[]>();
   private readonly seqByCard = new Map<CardId, number>();
 
   getEntry(cardId: CardId, entryId: ChatEntryId): ChatEntry | null {
     const entries = this.entriesByCard.get(cardId);
     if (entries === undefined) return null;
     const found = entries.find((entry) => entry.id === entryId);
-    return found === undefined ? null : { ...found, waiter: null };
+    return found === undefined ? null : { ...found };
   }
 
   getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null {
     const found = this.entriesByCard
       .get(cardId)
       ?.find((entry) => entry.authorId === authorId && entry.orderSlip === orderSlip);
-    return found === undefined ? null : { ...found, waiter: null };
+    return found === undefined ? null : { ...found };
   }
 
   appendEntry(entry: NewChatEntry): ChatEntry {
     const nextSeq = (this.seqByCard.get(entry.cardId) ?? 0) + 1;
     this.seqByCard.set(entry.cardId, nextSeq);
-    const stored = { ...entry, seq: nextSeq };
+    const stored: SimStoredEntry = {
+      ...entry,
+      seq: nextSeq,
+      waiter: entry.mentionsWaiter ? waiterLabelOf("pending", null, null, 0) : null,
+    };
     let entries = this.entriesByCard.get(entry.cardId);
     if (entries === undefined) {
       entries = [];
       this.entriesByCard.set(entry.cardId, entries);
     }
     entries.push(stored);
-    return { ...stored, waiter: null };
+    return { ...stored };
   }
 
   appendWaiterEntry(input: {
@@ -251,11 +259,11 @@ export class SimChatStore implements ChatStore {
   }): { entry: ChatEntry; inserted: boolean } {
     for (const entries of this.entriesByCard.values()) {
       const existing = entries.find((entry) => entry.id === input.id);
-      if (existing !== undefined) return { entry: { ...existing, waiter: null }, inserted: false };
+      if (existing !== undefined) return { entry: { ...existing }, inserted: false };
     }
     const nextSeq = (this.seqByCard.get(input.cardId) ?? 0) + 1;
     this.seqByCard.set(input.cardId, nextSeq);
-    const stored: NewChatEntry & { seq: number } = {
+    const stored: SimStoredEntry = {
       id: input.id,
       cardId: input.cardId,
       replyToId: input.replyToId,
@@ -266,6 +274,7 @@ export class SimChatStore implements ChatStore {
       createdAt: input.createdAt,
       orderSlip: "",
       seq: nextSeq,
+      waiter: null,
     };
     let entries = this.entriesByCard.get(input.cardId);
     if (entries === undefined) {
@@ -273,7 +282,15 @@ export class SimChatStore implements ChatStore {
       this.entriesByCard.set(input.cardId, entries);
     }
     entries.push(stored);
-    return { entry: { ...stored, waiter: null }, inserted: true };
+    return { entry: { ...stored }, inserted: true };
+  }
+
+  waiterLabel(entryKey: string): WaiterLabel | null {
+    for (const entries of this.entriesByCard.values()) {
+      const found = entries.find((entry) => entry.id === entryKey);
+      if (found !== undefined) return found.waiter;
+    }
+    return null;
   }
 
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
@@ -282,7 +299,7 @@ export class SimChatStore implements ChatStore {
     return entries
       .filter((entry) => entry.seq > afterSeq)
       .sort((left, right) => left.seq - right.seq)
-      .map((entry) => ({ ...entry, waiter: null }));
+      .map((entry) => ({ ...entry }));
   }
 }
 

@@ -26,7 +26,7 @@ import { SqliteChatStore } from "../../../chat/adapters.ts";
 import { IdentityService, normalizeOwnerId } from "../../../identities/index.ts";
 import { LiveGitHubOAuth, SqliteIdentityStore } from "../../../identities/adapters.ts";
 import { InMemoryLiveHub } from "../../../live/index.ts";
-import { Deliverer, waiterWireStatus } from "../../../waiter/index.ts";
+import { Deliverer, waiterLabelOf } from "../../../waiter/index.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
 
 const EXIT_USAGE = 2;
@@ -170,10 +170,13 @@ function boardChat(
     machine: machineName(),
     onChange: (letter, status) => {
       if (status !== "delivered" && status !== "failed") return;
+      const label = chatStore.waiterLabel(letter.entryId) ?? waiterLabelOf(status, null, null, 0);
       live?.broadcast(cards.listMemberIds(letter.cardId), "waiter_status", {
         cardId: letter.cardId,
         entryId: letter.entryId,
-        status: waiterWireStatus(status),
+        status: label.status,
+        ...(label.reason === undefined ? {} : { reason: label.reason }),
+        rev: label.rev,
       });
     },
   });

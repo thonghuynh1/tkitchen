@@ -1,7 +1,7 @@
 import type { CardId } from "../../cards/index.ts";
 import { isUserId } from "../../identities/index.ts";
 import type { UserId } from "../../identities/index.ts";
-import type { LetterStatus } from "../../waiter/index.ts";
+import type { WaiterLabel } from "../../waiter/index.ts";
 
 export type ChatEntryId = string & { readonly chatEntryIdBrand: "ChatEntryId" };
 
@@ -27,7 +27,7 @@ export interface ChatEntry {
   text: string;
   mentionsWaiter: boolean;
   createdAt: string;
-  waiter: { status: LetterStatus } | null;
+  waiter: WaiterLabel | null;
 }
 
 export type NewChatEntry = Omit<ChatEntry, "seq" | "waiter"> & { orderSlip: string };
@@ -46,6 +46,7 @@ export interface ChatStore {
     createdAt: string;
   }): { entry: ChatEntry; inserted: boolean };
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[];
+  waiterLabel(entryKey: string): WaiterLabel | null;
 }
 
 export interface ChatCardAccess {
