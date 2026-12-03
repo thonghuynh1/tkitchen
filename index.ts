@@ -75,6 +75,8 @@ export { Deliverer, waiterPing, waiterPingId } from "./modules/waiter/index.ts";
 export type { KitchenInbox, LetterStatus, WaiterLetter, WaiterMailbox } from "./modules/waiter/index.ts";
 export { formatSseFrame, InMemoryLiveHub } from "./modules/live/index.ts";
 export type { LiveFrameKind, LiveHandle, LiveHub } from "./modules/live/index.ts";
+export type { JudgeInput, JudgeMove, JudgeReadiness, JudgeOutcome, JudgeRunner } from "./modules/judge/index.ts";
+export { PiJudgeRunner } from "./modules/judge/adapters.ts";
 export { parseCommand, USAGE } from "./modules/cli/index.ts";
 export type { Command, ParsedCommand } from "./modules/cli/index.ts";
 export { runCli } from "./modules/cli/adapters.ts";

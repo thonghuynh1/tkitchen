@@ -220,6 +220,20 @@ export function buildPublishChatEntry(cards: CardService, live: InMemoryLiveHub)
 }
 
 async function runBoard(port: number, host: string, publicUrlWord: string | undefined): Promise<number> {
+  const lock = new FileLock(undefined, "board.lock");
+  if ((await lock.acquire()) === "held") {
+    const pid = await lock.holderPid();
+    console.error(pid === null ? "board already running" : "board already running (pid " + pid + ")");
+    return 1;
+  }
+  try {
+    return await runBoardLocked(port, host, publicUrlWord);
+  } finally {
+    await lock.release();
+  }
+}
+
+async function runBoardLocked(port: number, host: string, publicUrlWord: string | undefined): Promise<number> {
   const webRoot = join(import.meta.dirname, "..", "..", "..", "..", "dist", "web");
   if (!existsSync(join(webRoot, "index.html"))) {
     console.error("board page not built: run npm run build:web first");
@@ -243,6 +257,7 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
       ? undefined
       : new CardService({ store: cardStore, clock: new SystemClock(), ids: new SystemIds() });
   const live = signIn.identities === undefined ? undefined : new InMemoryLiveHub();
+  const judgeStore = new KitchenStore(storePath());
   const boardChatParts =
     cardStore === undefined || cards === undefined ? undefined : boardChat(boardDb, cardStore, cards, live);
   const chatStore = boardChatParts?.chatStore;
@@ -270,6 +285,7 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
   chatStore?.close();
   cardStore?.close();
   kitchenStore?.close();
+  judgeStore.close();
   signIn.store?.close();
   return 0;
 }

@@ -1,5 +1,5 @@
 import type { BranchState } from "../../branches/index.ts";
-import type { Disposition } from "./disposition.ts";
+import type { Disposition, JudgeDisposition, NoticeDisposition } from "./disposition.ts";
 import type { BoardTrigger, GitTrigger, Trigger } from "./trigger.ts";
 
 export interface RoundStatus {
@@ -16,6 +16,9 @@ export interface Store {
   listTriggers(filter: { source: "git" }): GitTrigger[];
   listTriggers(filter: { source: "board" }): BoardTrigger[];
   listDispositions(): Disposition[];
+  listDispositions(filter: { consumer: "notice" }): NoticeDisposition[];
+  listDispositions(filter: { consumer: "judge" }): JudgeDisposition[];
+  listDispositions(filter?: { consumer: "notice" | "judge" }): Disposition[];
   applyRound(input: {
     repo: string;
     events: Trigger[];

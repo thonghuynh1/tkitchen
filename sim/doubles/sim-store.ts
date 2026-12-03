@@ -3,6 +3,8 @@ import type {
   GitTrigger,
   Store,
   Disposition,
+  JudgeDisposition,
+  NoticeDisposition,
   Trigger,
   RoundStatus,
 } from "../../modules/triggers/index.ts";
@@ -47,8 +49,14 @@ export class SimStore implements Store {
   rowsAfter(seq: number): { seq: number; trigger: GitTrigger }[] {
     return this.inner.exportRowsAfter(seq);
   }
-  listDispositions(): Disposition[] {
-    return this.inner.listDispositions();
+  listDispositions(): Disposition[];
+  listDispositions(filter: { consumer: "notice" }): NoticeDisposition[];
+  listDispositions(filter: { consumer: "judge" }): JudgeDisposition[];
+  listDispositions(filter?: { consumer: "notice" | "judge" }): Disposition[] {
+    if (filter === undefined) return this.inner.listDispositions();
+    return filter.consumer === "notice"
+      ? this.inner.listDispositions({ consumer: "notice" })
+      : this.inner.listDispositions({ consumer: "judge" });
   }
   applyRound(input: {
     repo: string;
