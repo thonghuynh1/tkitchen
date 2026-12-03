@@ -43,4 +43,22 @@ describe("buildJudgePrompt", () => {
     });
     expect(long.ok).toBe(false);
   });
+
+  it("orders entries and pings by seq even when input is reversed", () => {
+    const entries = [line(2), line(1)];
+    const built = buildJudgePrompt({
+      guide: "GUIDE-TEXT",
+      card: "card-1",
+      entries,
+      pings: [line(2), line(1)],
+      owner: "alice",
+      contextWindow: 1_000_000,
+    });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+    const order = [...built.prompt.matchAll(/<untrusted-data seq="(\d+)"/g)].map((match) => Number(match[1]));
+    expect(order).toEqual([1, 2]);
+    expect(built.prompt.indexOf("- ping seq 1")).toBeLessThan(built.prompt.indexOf("- ping seq 2"));
+    expect(entries.map((entry) => entry.seq)).toEqual([2, 1]);
+  });
 });

@@ -250,8 +250,15 @@ export class JudgeRouter {
     if (this.drainScheduled || this.stopped) return;
     this.drainScheduled = true;
     const generation = this.generation;
-    const task = this.deps.scheduler
-      .sleep(0)
+    let sleeping: Promise<void>;
+    try {
+      sleeping = this.deps.scheduler.sleep(0);
+    } catch (error) {
+      this.drainScheduled = false;
+      this.noteError(error);
+      return;
+    }
+    const task = sleeping
       .then(async () => {
         if (this.stopped || generation !== this.generation) return;
         this.drainScheduled = false;
@@ -317,6 +324,7 @@ export class JudgeRouter {
       byCard.set(ping.meta.cardId, group);
     }
     for (const [cardKey, group] of byCard) {
+      if (!this.deps.cards.isLive(cardKey)) continue;
       this.deps.store.markNotAnswered({
         triggerIds: group.map((ping) => ping.id),
         cardId: cardKey,
@@ -400,15 +408,18 @@ export class JudgeRouter {
       const startedAt = now.toISOString();
       if (!this.deps.store.takeHold(cardKey, token, startedAt)) continue;
       const deadlineAt = new Date(now.getTime() + this.deps.caps.timeoutMs).toISOString();
-      this.deps.store.startSession({
-        id: token,
-        cardId: cardKey,
-        triggerIds: pings.map((ping) => ping.id),
-        startedAt,
-        deadlineAt,
-      });
-      for (const ping of pings) {
-        this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
+      try {
+        this.writeThinking(cardKey, pings);
+        this.deps.store.startSession({
+          id: token,
+          cardId: cardKey,
+          triggerIds: pings.map((ping) => ping.id),
+          startedAt,
+          deadlineAt,
+        });
+      } catch (error) {
+        if (!isProcessCrash(error)) this.abandonStart(cardKey, pings, token);
+        throw error;
       }
       const linesBySeq = new Map<number, JudgeChatEntry>();
       for (const line of pingLines) linesBySeq.set(line.seq, line);
@@ -428,14 +439,35 @@ export class JudgeRouter {
         markIdle,
       };
       this.live.set(token, session);
-      this.deps.scheduler
-        .sleep(this.deps.caps.timeoutMs)
-        .then(() => {
-          this.abortSession(session, "deadline");
-        })
-        .catch((error: unknown) => this.noteError(error));
+      try {
+        this.deps.scheduler
+          .sleep(this.deps.caps.timeoutMs)
+          .then(() => {
+            this.abortSession(session, "deadline");
+          })
+          .catch((error: unknown) => this.noteError(error));
+      } catch (error) {
+        this.noteError(error);
+      }
       session.task = this.settle(session, built.prompt).catch((error: unknown) => this.noteError(error));
       this.track(slotIdle);
+    }
+  }
+
+  private writeThinking(cardKey: string, pings: BoardTrigger[]): void {
+    for (const ping of pings) {
+      this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
+    }
+  }
+
+  private abandonStart(cardKey: string, pings: BoardTrigger[], token: string): void {
+    this.deps.store.releaseHold(cardKey, token);
+    for (const ping of pings) {
+      try {
+        this.deps.labels.setAnswer(cardKey, ping.meta.entryId, null, null);
+      } catch (error) {
+        if (isProcessCrash(error)) throw error;
+      }
     }
   }
 
@@ -577,8 +609,14 @@ export class JudgeRouter {
       this.replyAttempts.set(sessionKey, attempts);
       const delay = REPLY_DELAYS_MS[attempts - 1] ?? REPLY_STEADY_DELAY_MS;
       const generation = this.generation;
-      const task = this.deps.scheduler
-        .sleep(delay)
+      let sleeping: Promise<void>;
+      try {
+        sleeping = this.deps.scheduler.sleep(delay);
+      } catch (sleepError) {
+        this.noteError(sleepError);
+        return;
+      }
+      const task = sleeping
         .then(async () => {
           if (this.stopped || generation !== this.generation) return;
           await this.postReplies(sessionKey, cardKey, moves, linesBySeq);

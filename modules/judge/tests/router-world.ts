@@ -15,7 +15,7 @@ import { waiterPing, waiterPingId } from "../../waiter/index.ts";
 import { JudgeRouter } from "../index.ts";
 import type { JudgeMove, JudgeOutcome, JudgeRunner, JudgeStore } from "../index.ts";
 
-const T0 = "2026-01-01T00:00:00.000Z";
+export const T0 = "2026-01-01T00:00:00.000Z";
 
 function requireCardId(raw: string): CardId {
   if (!isCardId(raw)) throw new Error("bad card id");
@@ -98,6 +98,7 @@ export interface World {
   clock: TestClock;
   runner: ScriptedRunner;
   router: JudgeRouter;
+  makeRouter: (overrides?: Partial<ConstructorParameters<typeof JudgeRouter>[0]>) => JudgeRouter;
   cardId: CardId;
   logs: string[];
   ownerLogin: string | null;
@@ -150,55 +151,58 @@ export function makeWorld(ownerLogin: string | null = "alice"): World {
     postBusy: false,
     beforePost: (): void => undefined,
   };
-  const router = new JudgeRouter({
-    store: kitchen,
-    pingIdFor: (card, entry) => waiterPingId(requireCardId(card), entry),
-    runner,
-    labels: {
-      setAnswer: (card, entry, answer, reason) => {
-        void card;
-        chatStore.setAnswer(entry, answer, reason);
+  const makeRouter = (overrides: Partial<ConstructorParameters<typeof JudgeRouter>[0]> = {}): JudgeRouter =>
+    new JudgeRouter({
+      store: kitchen,
+      pingIdFor: (card, entry) => waiterPingId(requireCardId(card), entry),
+      runner,
+      labels: {
+        setAnswer: (card, entry, answer, reason) => {
+          void card;
+          chatStore.setAnswer(entry, answer, reason);
+        },
       },
-    },
-    replies: {
-      post: (input) => {
-        world.beforePost();
-        if (world.postBusy) throw new Error("SQLITE_BUSY");
-        const outcome = chat.postWaiterEntry({
-          id: requireEntryId(input.id),
-          cardId: requireCardId(input.cardId),
-          replyToId: input.replyToId === null ? null : requireEntryId(input.replyToId),
-          text: input.text,
-        });
-        return outcome.ok ? "posted" : "archived";
+      replies: {
+        post: (input) => {
+          world.beforePost();
+          if (world.postBusy) throw new Error("SQLITE_BUSY");
+          const outcome = chat.postWaiterEntry({
+            id: requireEntryId(input.id),
+            cardId: requireCardId(input.cardId),
+            replyToId: input.replyToId === null ? null : requireEntryId(input.replyToId),
+            text: input.text,
+          });
+          return outcome.ok ? "posted" : "archived";
+        },
       },
-    },
-    cards: {
-      isLive: (card) => {
-        const found = cardStore.getCard(requireCardId(card));
-        return found !== null && found.archivedAt === null;
+      cards: {
+        isLive: (card) => {
+          const found = cardStore.getCard(requireCardId(card));
+          return found !== null && found.archivedAt === null;
+        },
       },
-    },
-    chat: {
-      lines: (card) =>
-        chatStore.listEntriesAfter(requireCardId(card), 0).map((entry) => ({
-          entryId: entry.id,
-          seq: entry.seq,
-          authorLogin: entry.authorLogin,
-          at: entry.createdAt,
-          replyToId: entry.replyToId,
-          text: entry.text,
-        })),
-    },
-    owner: { login: () => base.ownerLogin },
-    clock,
-    scheduler: clock,
-    ids,
-    caps: { maxParallel: 1, maxPerHour: 10, timeoutMs: 300_000 },
-    guide: "Judge guide.",
-    log: (text) => logs.push(text),
-  });
-  const world: World = { ...base, router };
+      chat: {
+        lines: (card) =>
+          chatStore.listEntriesAfter(requireCardId(card), 0).map((entry) => ({
+            entryId: entry.id,
+            seq: entry.seq,
+            authorLogin: entry.authorLogin,
+            at: entry.createdAt,
+            replyToId: entry.replyToId,
+            text: entry.text,
+          })),
+      },
+      owner: { login: () => base.ownerLogin },
+      clock,
+      scheduler: clock,
+      ids,
+      caps: { maxParallel: 1, maxPerHour: 10, timeoutMs: 300_000 },
+      guide: "Judge guide.",
+      log: (text) => logs.push(text),
+      ...overrides,
+    });
+  const router = makeRouter();
+  const world: World = { ...base, router, makeRouter };
   return world;
 }
 

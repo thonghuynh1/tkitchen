@@ -1,9 +1,12 @@
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ProcessCrash } from "../../platform/index.ts";
+import type { Scheduler } from "../../platform/index.ts";
 import type { BoardTrigger } from "../../triggers/index.ts";
 import { JudgeRouter, waiterReplyId } from "../index.ts";
-import type { JudgeStore } from "../index.ts";
-import { closeWorld, makeWorld, postPing, sessionCount } from "./router-world.ts";
+import type { JudgeRunner, JudgeStore } from "../index.ts";
+import { closeWorld, makeWorld, postPing, sessionCount, T0 } from "./router-world.ts";
 
 describe("JudgeRouter", () => {
   it("answers one ping end to end", async () => {
@@ -145,6 +148,149 @@ describe("JudgeRouter", () => {
       expect(world.logs).toContain("waiter: no judge on this host (TKITCHEN_JUDGE_MODEL is not set)");
       expect(world.judge.pingAnswers()).toMatchObject([{ state: "not_answered", reason: "no waiter on this host" }]);
       expect(world.chatStore.waiterLabel(pingId)?.status).toBe("not_answered");
+      expect(sessionCount(world)).toBe(0);
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("sync scheduler failure does not throw from notify and does not stick", async () => {
+    const world = makeWorld();
+    try {
+      let throwsLeft = 1;
+      const scheduler: Scheduler = {
+        sleep: (ms): Promise<void> => {
+          if (throwsLeft > 0) {
+            throwsLeft -= 1;
+            throw new Error("scheduler down");
+          }
+          return ms === 0 ? Promise.resolve() : new Promise<void>(() => {});
+        },
+      };
+      const router = world.makeRouter({ scheduler });
+      await router.start();
+      const pingId = postPing(world, "@waiter hello");
+      expect(() => router.notify()).not.toThrow();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).not.toBe("replied");
+      router.notify();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("ordinary startSession failure releases the hold and retries on next notify", async () => {
+    const world = makeWorld();
+    try {
+      let throwsLeft = 1;
+      const store: JudgeStore = new Proxy(world.judge, {
+        get: (held, key) => {
+          if (key === "startSession") {
+            return (input: Parameters<JudgeStore["startSession"]>[0]): void => {
+              if (throwsLeft > 0) {
+                throwsLeft -= 1;
+                throw new Error("start failed");
+              }
+              held.startSession(input);
+            };
+          }
+          const value: unknown = Reflect.get(held, key, held);
+          return typeof value === "function" ? value.bind(held) : value;
+        },
+      });
+      const router = world.makeRouter({ store });
+      await router.start();
+      const pingId = postPing(world, "@waiter hello");
+      router.notify();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
+      const holds = new DatabaseSync(join(world.dir, "kitchen.db"), { readOnly: true });
+      try {
+        expect(holds.prepare("SELECT COUNT(*) AS n FROM judge_hold").get()?.["n"]).toBe(0);
+      } finally {
+        holds.close();
+      }
+      router.notify();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
+      expect(sessionCount(world)).toBe(1);
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("stop after readiness resolves does not mark pings not_answered", async () => {
+    const world = makeWorld();
+    try {
+      const resolvers: (() => void)[] = [];
+      const gate = new Promise<void>((resolve) => {
+        resolvers.push(resolve);
+      });
+      const runner: JudgeRunner = {
+        check: async () => {
+          await gate;
+          return { ready: false, reason: "no judge" };
+        },
+        run: world.runner.run.bind(world.runner),
+      };
+      const router = world.makeRouter({ runner });
+      const starting = router.start();
+      const pingId = postPing(world, "@waiter hello");
+      router.notify();
+      await Promise.resolve();
+      await router.stop();
+      resolvers[0]?.();
+      await starting;
+      await router.idle();
+      expect(world.judge.pingAnswers()).toHaveLength(0);
+      expect(world.chatStore.waiterLabel(pingId)?.status).not.toBe("not_answered");
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("one failed thinking label write leaves the ping eligible for the next notify", async () => {
+    const world = makeWorld();
+    try {
+      let throwsLeft = 1;
+      const router = world.makeRouter({
+        labels: {
+          setAnswer: (card, entry, answer, reason) => {
+            void card;
+            if (answer === "thinking" && throwsLeft > 0) {
+              throwsLeft -= 1;
+              throw Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" });
+            }
+            world.chatStore.setAnswer(entry, answer, reason);
+          },
+        },
+      });
+      await router.start();
+      const pingId = postPing(world, "@waiter hello");
+      router.notify();
+      await router.idle();
+      expect(sessionCount(world)).toBe(0);
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
+      router.notify();
+      await router.idle();
+      expect(sessionCount(world)).toBe(1);
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("not ready at start leaves pings on archived cards untouched", async () => {
+    const world = makeWorld();
+    try {
+      world.runner.readiness = { ready: false, reason: "TKITCHEN_JUDGE_MODEL is not set" };
+      const pingId = postPing(world, "@waiter hello");
+      world.cardStore.archiveCard(world.cardId, T0);
+      await world.router.start();
+      expect(world.judge.pingAnswers()).toHaveLength(0);
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
       expect(sessionCount(world)).toBe(0);
     } finally {
       closeWorld(world);

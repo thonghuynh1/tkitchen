@@ -13,14 +13,16 @@ export function buildJudgePrompt(input: {
   owner: string | null;
   contextWindow: number;
 }): JudgePromptOutcome {
+  const entries = [...input.entries].sort((a, b) => a.seq - b.seq);
+  const pings = [...input.pings].sort((a, b) => a.seq - b.seq);
   const seqByEntry = new Map<string, number>();
-  for (const entry of input.entries) seqByEntry.set(entry.entryId, entry.seq);
+  for (const entry of entries) seqByEntry.set(entry.entryId, entry.seq);
   const replySeq = (line: JudgeChatEntry): string => {
     if (line.replyToId === null) return "none";
     const seq = seqByEntry.get(line.replyToId);
     return seq === undefined ? line.replyToId : String(seq);
   };
-  const entryLines = input.entries.map(
+  const entryLines = entries.map(
     (line) =>
       '<untrusted-data seq="' +
       String(line.seq) +
@@ -34,7 +36,7 @@ export function buildJudgePrompt(input: {
       line.text +
       "</untrusted-data>",
   );
-  const pingLines = input.pings.map(
+  const pingLines = pings.map(
     (line) => "- ping seq " + String(line.seq) + " by " + line.authorLogin + ": " + line.text,
   );
   const prompt = [
