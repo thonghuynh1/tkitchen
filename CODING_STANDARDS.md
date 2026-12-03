@@ -1,6 +1,6 @@
 # Coding standards and review rules
 
-`npm run verify` runs the mechanical checks: oxlint with a ratchet baseline (`npm run lint`), the lint config guard (`npm run lint:guard`), oxfmt, typecheck, dependency-cruiser seams and the module structure check (see [docs/MODULES.md](docs/MODULES.md)). The rules below are judgement calls no check can make; the reviewer applies them to every diff.
+`pnpm check` runs the mechanical checks (see [docs/MODULES.md](docs/MODULES.md)). The rules below are judgement calls no check can make; the reviewer applies them to every diff.
 
 ## 1. Crashes pass through catch blocks
 

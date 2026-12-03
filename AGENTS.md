@@ -8,7 +8,12 @@ tkitchen also hosts the waiter board (`.scratch/waiter-board/map.md`): a local k
 
 ## Code layout and checks
 
-Read `docs/MODULES.md` before adding or moving code: the module layout, its rules, and the checks that enforce them. Reviews also apply `CODING_STANDARDS.md`. `npm run verify` runs every check and must pass before each commit. Lefthook (`lefthook.yml`) runs the static checks on commit and `npm run verify` on push; never bypass it with `--no-verify`. Never loosen a check to make it pass: a change that `npm run lint:guard` flags needs the user's approval first, recorded as a `Lint-approved-by: <name>` trailer on that commit.
+- Read [docs/MODULES.md](docs/MODULES.md) before adding or moving code; it describes our module layout and seams. Reviews also apply [CODING_STANDARDS.md](CODING_STANDARDS.md).
+- `pnpm check` runs the full local gate, one step at a time: lint, types, seams, structure, knip, format, canaries, tests, sim, web. Its last line is its verdict: `RESULT: PASS` or `RESULT: FAIL (<failed steps>)`. `pnpm check --job=<step>` runs one. Run it once before you finish; it must exit 0.
+- Commit through Lefthook, never with `--no-verify`. The pre-commit hook fixes formatting on staged files and checks lint, types and seams. It uses the ratchet instead of `oxlint --fix`, so it does not rewrite existing lint debt. Fix those by hand ([ADR 0007](docs/adr/0007-the-pre-commit-hook-formats.md)). The hook refuses a partially staged file: stage or revert the whole file.
+- Never loosen a lint rule, a seam rule, a `tsconfig.json` flag or a test to get the check green. Fix the code. Every lint category is an error ([ADR 0006](docs/adr/0006-every-lint-category-is-an-error.md)); a rule is turned off only for a contradiction or a false positive, with its reason in [docs/lint-opt-outs.md](docs/lint-opt-outs.md), in the same commit. An inline `oxlint-disable`, `@ts-expect-error`, `oxfmt-ignore` or `prettier-ignore` passes only when [lint/allowed-directives.json](lint/allowed-directives.json) lists it for that file with a reason.
+- Each guard has a canary in `lint/canary/`: a planted violation that `pnpm canaries` expects its guard to report ([ADR 0008](docs/adr/0008-every-guard-has-a-canary.md)). A new local rule in `lint/rules/` needs its canary at `lint/canary/modules/canary/lib/<rule>.ts`; `scripts/canaries.ts` finds it by the rule's name.
+- `pnpm lint` refuses any increase in violations per file and rule against [lint/baseline.json](lint/baseline.json). Regenerate the baseline with `pnpm lint:baseline` when paying down existing debt; do not raise allowances to make a check pass. Record the user's approval for a check configuration change with a `Lint-approved-by: <name>` commit trailer.
 
 ## Agent skills
 

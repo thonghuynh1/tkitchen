@@ -2,7 +2,7 @@
 # Feature: board. tkitchen board serves the page and /v1/health on one port.
 . "$(dirname "$0")/lib.sh"
 start_world board
-[ -f dist/web/index.html ] || npm run build:web >/dev/null 2>&1
+[ -f dist/web/index.html ] || pnpm build:web >/dev/null 2>&1
 check "board page is built" "$([ -f dist/web/index.html ] && echo yes || echo no)" "yes"
 PID=$(vt board-start)
 URL=""

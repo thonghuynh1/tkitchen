@@ -30,49 +30,30 @@ Modules today: platform (Clock, Scheduler, Random, Ids, machine name, kitchen ho
 - **No clock or randomness outside adapters.** Outside `lib/adapters/`, code does not call `Date.now()`, `new Date()` with no arguments, `setTimeout`, `setInterval`, `Math.random()` or `randomUUID()`; it uses the Clock, Scheduler, Random and Ids contracts from platform. Browser code under `src/` follows the same rule; its only exemption is `src/lib/adapters/` (ids and timers in `browser-env.ts`), plus its `*.test.*` files.
 - **800 lines per file** under `modules/`. Split an over-budget file along its seams.
 - **No cycles, no undeclared or unresolvable imports.**
-- **Tests live in tests folders.** A module's tests sit in its `tests/`, the checker suites in `scripts/tests/`, the deploy test beside the installer in `deploy/`; simulation files sit in `sim/`. Production code never imports the testing module.
-- **Browser code stays out of Node.** Files under `src/` and any module `web.ts` import no Node built-in. Web code reaches a module only through its `web.ts`, never its `index.ts` or `adapters.ts`. `@radix-ui/*` is imported only from `src/components/ui/` (the shadcn components).
+- **Tests live in tests folders.** A module's tests sit in its `tests/`, the browser tests in `src/tests/`, the checker suites in `scripts/tests/`, the deploy test beside the installer in `deploy/`; simulation files sit in `sim/`. Production code never imports the testing module.
+- **Browser code stays out of Node.** Nothing outside `src/` imports it. Files under `src/` and any module `web.ts` import no Node built-in. Web code reaches a module only through its `web.ts`, never its `index.ts` or `adapters.ts`. `@radix-ui/*` is imported only from `src/components/ui/` (the shadcn components).
 
 ## Checks
 
-`npm run verify` runs all of them, in this order.
+Run `pnpm check` from the repo root. To run just one step, use `pnpm check --job=<step>`.
 
-| Check                | Command                        | Enforces                                                                                                                                                                                                       |
-| -------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Format               | `npm run format:check`         | `oxfmt --check .` with `.oxfmtrc.json` (width 120, 2 spaces, no import sorting; `.scratch`, the evidence folder, `package-lock.json` and `lint-baseline.json` are ignored). `npm run format` rewrites in place |
-| Lint ratchet         | `npm run lint`                 | oxlint over the repo; no file may gain violations of any rule beyond `lint-baseline.json`                                                                                                                      |
-| Lint config guard    | `npm run lint:guard`           | no loosening of the checks without the user's `Lint-approved-by:` trailer                                                                                                                                      |
-| Types                | `npm run typecheck`            | `tsgo --noEmit` for the Node program and, with `tsconfig.web.json`, for `src/`                                                                                                                                 |
-| Web build            | `npm run build:web`            | `vite build` into `dist/web`                                                                                                                                                                                   |
-| Seams                | `npm run seams`                | dependency-cruiser, `.dependency-cruiser.cjs`: the entries, pure lib, pure index, cycle and import rules, one named rule each                                                                                  |
-| Environment and size | `npm run verify:structure`     | `scripts/check-module-structure.mjs`: the clock rule and the 800-line budget                                                                                                                                   |
-| Tests                | `npm test`, `npm run test:sim` | each module's tests in its own `tests/`, the checker suites in `scripts/tests/`, the deploy test; the Round simulation                                                                                         |
+| Step        | Enforces                                                                                                          |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `lint`      | Type-aware Oxlint (`oxlint-tsgolint`), with `lint/baseline.json` tracking existing diagnostics per file and rule. |
+| `types`     | TypeScript 7 checks the Node and browser projects (`tsconfig.json` and `src/tsconfig.json`).                      |
+| `seams`     | Dependency-cruiser (`.dependency-cruiser.mjs`) enforces module boundaries, purity and import rules.               |
+| `structure` | `scripts/check-module-structure.mjs` checks clock/random use and the 800-line budget.                             |
+| `knip`      | Finds unused production files, dependencies and internal exports; module entry files are intentional surfaces.    |
+| `format`    | Oxfmt checks the repository (120 columns, two spaces, no import sorting).                                         |
+| `canaries`  | Runs the guards against planted violations in `lint/canary/`. The normal checks skip these fixtures.              |
+| `tests`     | Vitest runs unit, integration, checker and local lint rule tests with coverage.                                   |
+| `sim`       | Vitest runs the deterministic simulations.                                                                        |
+| `web`       | Vite builds the browser app into `dist/web`.                                                                      |
 
-Each rule has a failing fixture in `scripts/tests/`: `seams.test.ts`, `structure.test.ts`, `lint.test.ts`, `ratchet.test.ts`, `guard.test.ts`.
+The pre-commit hook refuses partially staged files, checks lint against the ratchet for code changes, formats staged files, and checks types and seams. `pnpm lint:raw` lists individual lint diagnostics; `pnpm lint:baseline` regenerates the counts. Don’t raise them to make the check pass. See [lint opt-outs](lint-opt-outs.md) for the reasons behind the lint configuration.
 
-### Lint ratchet
-
-`scripts/lint-ratchet.ts` counts oxlint diagnostics per file and rule and compares them with `lint-baseline.json`. A count above the baseline fails, printing each diagnostic in that bucket as `file:line rule message`. A count below it passes with a note to tighten the baseline. `npm run lint:baseline` rewrites the baseline from a whole-repo run. The ratchet also reads the baseline and `.oxlintrc.json` at the merge base with `origin/main` and refuses a raised count for a rule that was already on there, so a new rule may start with existing violations, and after that the count only goes down. A file that git sees as renamed since the merge base keeps the baseline of its old path, so a pure move is not a raise; a raise at the new path still refuses.
-
-### Lint config guard
-
-`scripts/lint-config-guard.ts` reads every commit since the merge base, plus the working tree, and flags changes that loosen the checks: a rule lowered, removed or newly off, changed rule options, an override that turns a rule off for new files, an added ignore pattern, a removed plugin, any change to `.dependency-cruiser.cjs`, a new entry in `docs/lint-opt-outs.md`, an edit to an existing checker script, and a changed check script in `package.json`. A flagged change passes only when its commit carries `Lint-approved-by: <name>`, written after the user approved that change. Every rule that is off or loosened today is listed in `docs/lint-opt-outs.md` with its reason.
-
-### Design rules
-
-`scripts/oxlint/design-rules.js` holds four rules, written for tkitchen from one-line descriptions ([ADR 0002](adr/0002-borrow-cookout-patterns-not-code.md)):
-
-- `design/context-terms`: a declared name may not use a word that a `CONTEXT.md` term lists under `_Avoid_`; the message names the term to use. It reads `CONTEXT.md` itself, so a new `_Avoid_` entry is enforced at once.
-- `design/no-unsafe-as`: no `as` cast, except `as const` and a cast to a type parameter in scope. Narrow with a type guard instead.
-- `design/no-pass-through`: no file whose only content re-exports one other file. Module `index.ts` and `adapters.ts` are exempt.
-- `design/branded-ids`: an exported `*Id` type alias, or a parameter named `id` or `*Id`, may not be a bare `string` or `number`.
-
-All four apply to every file, tests included. Their violations on 2026-11-26 sit in `lint-baseline.json`.
+`local/context-terms` applies the [domain glossary](../CONTEXT.md) in code. When a declaration uses an `_Avoid_` word or phrase, the rule reports the preferred domain term. It lives in `lint/rules/context-terms.js` and has a rule test and canary.
 
 ## Adding a module
 
 Create `modules/<name>/` with `lib/contract.ts`, `lib/`, `index.ts`, and `adapters.ts` plus `lib/adapters/` if it needs Node. Export it from the root `index.ts`. Wire its adapters in `modules/cli/lib/adapters/run.ts`. Put its unit tests in its own `tests/`. Add a term to `CONTEXT.md` when it names a new concept.
-
-## Lint backend
-
-`npm run lint` runs oxlint with type-aware rules (`typeAware: true` in `.oxlintrc.json`). The type-aware backend is the `tsrs` package (typescript-go based, `0.25.0-ts7.1.0-beta`, copied from tstack at `bfa26c76`): with `typeAware` on and no backend installed, oxlint 1.94 fails with `Failed to find type-aware linter executable. You may need to add the tsrs or oxlint-tsgolint package to your project?`, and tstack's `package.json` carries both `oxlint ^1.94.0` and that exact `tsrs` version while its `node_modules` contains no `oxlint-tsgolint` package. tkitchen copies that arrangement, so `tsrs` is a devDependency alongside `oxlint`. The floating-promise fixture in `scripts/tests/lint.test.ts` proves the type-aware rules are active, because that rule cannot fire without type information.

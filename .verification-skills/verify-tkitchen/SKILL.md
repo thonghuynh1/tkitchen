@@ -9,7 +9,7 @@ tkitchen is a Node CLI (`modules/cli/lib/adapters/main.ts`, no build step). A us
 
 ## Launch
 
-From the repo root, once per checkout: `npm ci`. Node >= 22.19 with no flags.
+From the repo root, once per checkout: `pnpm install --frozen-lockfile`. Node >= 22.19 with no flags.
 
 Each drive builds its own world with the helper `node .verification-skills/verify-tkitchen/scripts/vt.mjs`:
 
