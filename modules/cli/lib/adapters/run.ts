@@ -24,9 +24,12 @@ import { ChatService, wireChatEntry } from "../../../chat/index.ts";
 import type { ChatEntry } from "../../../chat/index.ts";
 import { SqliteChatStore } from "../../../chat/adapters.ts";
 import { IdentityService, normalizeOwnerId } from "../../../identities/index.ts";
+import type { UserId } from "../../../identities/index.ts";
 import { LiveGitHubOAuth, SqliteIdentityStore } from "../../../identities/adapters.ts";
 import { InMemoryLiveHub } from "../../../live/index.ts";
 import { Deliverer, waiterLabelOf } from "../../../waiter/index.ts";
+import type { JudgeRouter, JudgeStore } from "../../../judge/index.ts";
+import { buildBoardJudge, judgeRunnerFromEnv, parseJudgeCaps } from "./board-judge.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
 
 const EXIT_USAGE = 2;
@@ -103,7 +106,12 @@ function envText(name: string): string | undefined {
 }
 
 type BoardSignIn =
-  | { ok: true; identities: IdentityService | undefined; store: SqliteIdentityStore | undefined }
+  | {
+      ok: true;
+      identities: IdentityService | undefined;
+      store: SqliteIdentityStore | undefined;
+      ownerId: UserId | null;
+    }
   | { ok: false; complaint: string };
 
 function boardSignIn(): BoardSignIn {
@@ -111,7 +119,7 @@ function boardSignIn(): BoardSignIn {
   const clientSecret = envText("TKITCHEN_GITHUB_CLIENT_SECRET");
   if (clientId === undefined && clientSecret === undefined) {
     console.error("sign-in is off: set TKITCHEN_GITHUB_CLIENT_ID and TKITCHEN_GITHUB_CLIENT_SECRET to turn it on");
-    return { ok: true, identities: undefined, store: undefined };
+    return { ok: true, identities: undefined, store: undefined, ownerId: null };
   }
   if (clientId === undefined || clientSecret === undefined) {
     return { ok: false, complaint: "TKITCHEN_GITHUB_CLIENT_ID and TKITCHEN_GITHUB_CLIENT_SECRET must be set together" };
@@ -130,7 +138,7 @@ function boardSignIn(): BoardSignIn {
     ids: new SystemIds(),
     ownerId,
   });
-  return { ok: true, identities, store };
+  return { ok: true, identities, store, ownerId };
 }
 
 interface BoardChat {
@@ -138,14 +146,23 @@ interface BoardChat {
   kitchenStore: KitchenStore;
   chat: ChatService;
   deliverer: Deliverer;
+  router: JudgeRouter;
+  publishChatEntry: ((entry: ChatEntry) => void) | undefined;
 }
 
-function boardChat(
+interface BoardJudgeOptions {
+  store: JudgeStore;
+  ownerLogin: () => string | null;
+  log: (message: string) => void;
+}
+
+async function boardChat(
   boardDb: string,
   cardStore: SqliteCardStore,
   cards: CardService,
   live: InMemoryLiveHub | undefined,
-): BoardChat {
+  judge: BoardJudgeOptions,
+): Promise<BoardChat> {
   const chatStore = new SqliteChatStore(boardDb);
   const kitchenStore = new KitchenStore(storePath(), { busyTimeoutMs: 0 });
   let deliverer: Deliverer | undefined;
@@ -159,6 +176,18 @@ function boardChat(
     },
     mailbox: chatStore,
   });
+  const publishChatEntry = live === undefined ? undefined : buildPublishChatEntry(cards, live);
+  const router = buildBoardJudge({
+    ...judge,
+    runner: judgeRunnerFromEnv(process.env),
+    caps: parseJudgeCaps(process.env, judge.log),
+    chat,
+    chatStore,
+    cardStore,
+    cards,
+    live,
+    publishChatEntry,
+  });
   deliverer = new Deliverer({
     mailbox: chatStore,
     inbox: {
@@ -171,16 +200,18 @@ function boardChat(
     onChange: (letter, status) => {
       if (status !== "delivered" && status !== "failed") return;
       const label = chatStore.waiterLabel(letter.entryId) ?? waiterLabelOf(status, null, null, 0);
-      live?.broadcast(cards.listMemberIds(letter.cardId), "waiter_status", {
-        cardId: letter.cardId,
-        entryId: letter.entryId,
-        status: label.status,
-        ...(label.reason === undefined ? {} : { reason: label.reason }),
-        rev: label.rev,
-      });
+      try {
+        live?.broadcast(cards.listMemberIds(letter.cardId), "waiter_status", {
+          cardId: letter.cardId,
+          entryId: letter.entryId,
+          ...label,
+        });
+      } finally {
+        if (status === "delivered") router.notify();
+      }
     },
   });
-  return { chatStore, kitchenStore, chat, deliverer };
+  return { chatStore, kitchenStore, chat, deliverer, router, publishChatEntry };
 }
 
 function boardPublicUrl(
@@ -193,24 +224,18 @@ function boardPublicUrl(
   return { ok: true, publicUrl };
 }
 
-async function waitForStopSignal(): Promise<void> {
-  await new Promise<void>((resolveStop) => {
-    const onSignal = (): void => {
+function boardStopSignal(): { stopped: Promise<void>; dispose: () => void } {
+  let dispose = (): void => undefined;
+  const stopped = new Promise<void>((resolve) => {
+    const onSignal = (): void => resolve();
+    dispose = (): void => {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
-      resolveStop();
     };
     process.on("SIGINT", onSignal);
     process.on("SIGTERM", onSignal);
   });
-}
-
-function boardPublishChatEntry(
-  cards: CardService | undefined,
-  live: InMemoryLiveHub | undefined,
-): ((entry: ChatEntry) => void) | undefined {
-  if (cards === undefined || live === undefined) return undefined;
-  return buildPublishChatEntry(cards, live);
+  return { stopped, dispose };
 }
 
 export function buildPublishChatEntry(cards: CardService, live: InMemoryLiveHub): (entry: ChatEntry) => void {
@@ -258,13 +283,16 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
       : new CardService({ store: cardStore, clock: new SystemClock(), ids: new SystemIds() });
   const live = signIn.identities === undefined ? undefined : new InMemoryLiveHub();
   const judgeStore = new KitchenStore(storePath());
+  const log = (text: string): void => console.log(text);
   const boardChatParts =
-    cardStore === undefined || cards === undefined ? undefined : boardChat(boardDb, cardStore, cards, live);
-  const chatStore = boardChatParts?.chatStore;
-  const kitchenStore = boardChatParts?.kitchenStore;
-  const deliverer = boardChatParts?.deliverer;
-  const chat = boardChatParts?.chat;
-  const publishChatEntry = boardPublishChatEntry(cards, live);
+    cardStore === undefined || cards === undefined
+      ? undefined
+      : await boardChat(boardDb, cardStore, cards, live, {
+          store: judgeStore,
+          ownerLogin: () => (signIn.ownerId === null ? null : (signIn.store?.getUser(signIn.ownerId)?.login ?? null)),
+          log,
+        });
+  const { chatStore, kitchenStore, deliverer, chat, router, publishChatEntry } = boardChatParts ?? {};
   const board = await startBoardServer({
     port,
     host,
@@ -276,17 +304,28 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
     live,
     publishChatEntry,
   });
-  console.log("board at " + board.url);
-  if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
-  deliverer?.wake();
-  await waitForStopSignal();
-  deliverer?.stop();
-  await board.close();
-  chatStore?.close();
-  cardStore?.close();
-  kitchenStore?.close();
-  judgeStore.close();
-  signIn.store?.close();
+  const stop = boardStopSignal();
+  try {
+    deliverer?.wake();
+    await router?.start();
+    console.log("board at " + board.url);
+    if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
+    await stop.stopped;
+  } finally {
+    stop.dispose();
+    try {
+      await router?.stop();
+      deliverer?.stop();
+      await router?.idle();
+    } finally {
+      await board.close();
+      chatStore?.close();
+      cardStore?.close();
+      kitchenStore?.close();
+      judgeStore.close();
+      signIn.store?.close();
+    }
+  }
   return 0;
 }
 

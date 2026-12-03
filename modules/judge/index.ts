@@ -19,3 +19,5 @@ export type { JudgePromptOutcome } from "./lib/prompt.ts";
 export { waiterReplyId } from "./lib/reply-id.ts";
 export { JudgeRouter } from "./lib/router.ts";
 export type { JudgeRouterDeps } from "./lib/router.ts";
+
+export { NotReadyJudgeRunner } from "./lib/not-ready.ts";
