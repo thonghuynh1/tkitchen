@@ -247,6 +247,7 @@ export class JudgeRouter {
       byCard.set(ping.meta.cardId, group);
     }
     for (const [cardKey, group] of byCard) {
+      if (!this.deps.cards.isLive(cardKey)) continue;
       this.deps.store.markNotAnswered({
         triggerIds: group.map((ping) => ping.id),
         cardId: cardKey,
@@ -328,6 +329,7 @@ export class JudgeRouter {
       const token = this.deps.ids.next();
       const startedAt = now.toISOString();
       if (!this.deps.store.takeHold(cardKey, token, startedAt)) continue;
+      this.writeThinking(cardKey, pings, token);
       const deadlineAt = new Date(now.getTime() + this.deps.caps.timeoutMs).toISOString();
       try {
         this.deps.store.startSession({
@@ -341,9 +343,6 @@ export class JudgeRouter {
         if (!isProcessCrash(error)) this.deps.store.releaseHold(cardKey, token);
         throw error;
       }
-      for (const ping of pings) {
-        this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
-      }
       const linesBySeq = new Map<number, JudgeChatEntry>();
       for (const line of pingLines) linesBySeq.set(line.seq, line);
       const session: LiveSession = { sessionKey: token, cardKey, token, pings, linesBySeq };
@@ -351,6 +350,17 @@ export class JudgeRouter {
       const controller = new AbortController();
       const task = this.settle(session, built.prompt, controller.signal);
       this.track(task);
+    }
+  }
+
+  private writeThinking(cardKey: string, pings: BoardTrigger[], token: string): void {
+    try {
+      for (const ping of pings) {
+        this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
+      }
+    } catch (error) {
+      if (!isProcessCrash(error)) this.deps.store.releaseHold(cardKey, token);
+      throw error;
     }
   }
 

@@ -477,6 +477,52 @@ describe("JudgeRouter", () => {
     }
   });
 
+  it("one failed thinking label write leaves the ping eligible for the next notify", async () => {
+    const world = makeWorld();
+    try {
+      let throwsLeft = 1;
+      const router = world.makeRouter({
+        labels: {
+          setAnswer: (card, entry, answer, reason) => {
+            void card;
+            if (answer === "thinking" && throwsLeft > 0) {
+              throwsLeft -= 1;
+              throw Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY" });
+            }
+            world.chatStore.setAnswer(entry, answer, reason);
+          },
+        },
+      });
+      await router.start();
+      const pingId = postPing(world, "@waiter hello");
+      router.notify();
+      await router.idle();
+      expect(sessionCount(world)).toBe(0);
+      expect(world.chatStore.waiterLabel(pingId)?.status).not.toBe("replied");
+      router.notify();
+      await router.idle();
+      expect(sessionCount(world)).toBe(1);
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("not ready at start leaves pings on archived cards untouched", async () => {
+    const world = makeWorld();
+    try {
+      world.runner.readiness = { ready: false, reason: "TKITCHEN_JUDGE_MODEL is not set" };
+      const pingId = postPing(world, "@waiter hello");
+      world.cardStore.archiveCard(world.cardId, T0);
+      await world.router.start();
+      expect(world.judge.pingAnswers()).toHaveLength(0);
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
+      expect(sessionCount(world)).toBe(0);
+    } finally {
+      closeWorld(world);
+    }
+  });
+
   it("per-card start cap", async () => {
     const world = makeWorld();
     try {
