@@ -51,3 +51,43 @@ export interface JudgeRunner {
   check(): Promise<JudgeReadiness>;
   run(input: JudgeInput, control: { signal: AbortSignal }): Promise<JudgeOutcome>;
 }
+
+export interface JudgeLabels {
+  setAnswer(
+    cardKey: string,
+    entryKey: string,
+    answer: "thinking" | "replied" | "not_answered" | null,
+    reason: string | null,
+  ): void;
+}
+
+export interface JudgeReplies {
+  post(input: { id: string; cardId: string; replyToId: string | null; text: string }): "posted" | "archived";
+}
+
+export interface JudgeCards {
+  isLive(cardKey: string): boolean;
+}
+
+export interface JudgeChatEntry {
+  entryId: string;
+  seq: number;
+  authorLogin: string;
+  at: string;
+  replyToId: string | null;
+  text: string;
+}
+
+export interface JudgeChat {
+  lines(cardKey: string): JudgeChatEntry[];
+}
+
+export interface JudgeOwner {
+  login(): string | null;
+}
+
+export interface JudgeCaps {
+  maxParallel: number;
+  maxPerHour: number;
+  timeoutMs: number;
+}

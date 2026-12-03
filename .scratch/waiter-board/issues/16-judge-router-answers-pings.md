@@ -137,7 +137,7 @@ The drain loop flags, the file split inside `modules/judge/lib/` (`router.ts`, `
 
 ## Acceptance criteria
 
-- [ ] Moves validation follows D45 and D32
+- [x] Moves validation follows D45 and D32
   - Run: `npx vitest run modules/judge/tests/`
   - Test: `planned` → `moves.test.ts` → `validateMoves needs one move per ping`
   - Expected: for pings `[4, 7]`:
@@ -148,48 +148,48 @@ The drain loop flags, the file split inside `modules/judge/lib/` (`router.ts`, `
     - `[reply 4, reply 7 with "   " text]` → error;
     - 8001 characters → error.
   - Fails when: a batch answer that covers one ping passes.
-- [ ] The prompt is in fixed order, holds the whole chat, and the too-long rule triggers
+- [x] The prompt is in fixed order, holds the whole chat, and the too-long rule triggers
   - Test: `planned` → `prompt.test.ts` → `buildJudgePrompt order and too-long`
   - Expected:
     - The guide comes first, then `none yet`, then every chat line in seq order with login/`waiter`, time, reply-to and text, each inside the untrusted-data wrapper, then the pings and the moves.
     - A 120-line chat keeps all 120 lines.
     - A chat whose chars / 4 > `contextWindow - 20000` returns the too-long result, not a truncated prompt.
   - Fails when: any line is dropped or reordered.
-- [ ] Tracer: one ping → `thinking` → one reply under it → `replied` (real SQLite, scripted judge)
+- [x] Tracer: one ping → `thinking` → one reply under it → `replied` (real SQLite, scripted judge)
   - Test: `planned` → `router.test.ts` → `answers one ping end to end`
   - Expected:
     - `@waiter what is next?` is delivered, and `router.notify()` runs.
     - Then `waiter_delivery.answer` reads `thinking` while the scripted run is pending.
     - After it settles: one waiter entry with id `waiterReplyId(session, 0)` under the ping, text = the scripted reply; one `judge` Disposition with `outcome: "replied"`; `post_result = 'posted'`; and the label is `replied` with a higher rev.
   - Fails when: `replied` is set before the post, or the reply is not under the ping.
-- [ ] Escalate posts to the Host owner
+- [x] Escalate posts to the Host owner
   - Test: `planned` → `router.test.ts` → `escalate tags the owner, or says Host owner`
   - Expected: with the owner login `alice`, the reply text is `@alice <reason>` and the Disposition outcome is `escalated`. With `owner.login()` null, it is `Host owner: <reason>`.
   - Fails when: the owner is not tagged, or the outcome stays `replied`.
-- [ ] Pings arriving mid-session are batched into the next session, one answer each
+- [x] Pings arriving mid-session are batched into the next session, one answer each
   - Test: `planned` → `router.test.ts` → `second ping waits for the hold, then is judged once`
   - Expected: ping A's session is running when ping B arrives. B stays `received` until A's session ends, then one new session judges B alone. A and B each have exactly one waiter reply, and 2 `judge_session` rows exist.
   - Fails when: B starts a second session on the card while A's runs, or A is judged twice.
-- [ ] `notify()` never throws into the Deliverer
+- [x] `notify()` never throws into the Deliverer
   - Test: `planned` → `router.test.ts` → `notify swallows judge failures but not crashes`
   - Expected:
     - With a `JudgeStore` whose `eligiblePings` throws an `Error`, `notify()` returns, and the Deliverer's letter still ends `delivered`.
     - With a `ProcessCrash` thrown from the same place, the crash reaches the sim's crash handler (`CODING_STANDARDS.md` §1).
   - Fails when: a judge error marks the letter failed, or a `ProcessCrash` is swallowed.
-- [ ] No judge on this host: start marks eligible pings `not answered · no waiter on this host`
+- [x] No judge on this host: start marks eligible pings `not answered · no waiter on this host`
   - Test: `planned` → `router.test.ts` → `not ready at start`
   - Expected: with a runner whose `check()` returns `{ ready: false, reason: "TKITCHEN_JUDGE_MODEL is not set" }`, `start()` logs `waiter: no judge on this host (TKITCHEN_JUDGE_MODEL is not set)`. Each eligible ping gets `ping_answer` `not_answered` with `no waiter on this host` and the matching label. No `judge_session` row is written.
   - Fails when: a session starts without a ready check, or pings stay `received`.
-- [ ] Cap at start: the 11th start in an hour on one card goes not answered
+- [x] Cap at start: the 11th start in an hour on one card goes not answered
   - Test: `planned` → `router.test.ts` → `per-card start cap`
   - Expected: with `maxPerHour = 10` and 10 `judge_session` rows started within the last hour on card C, a new ping on C gets `not_answered` `waiter limit reached, try later` and no new session row. A ping on card D is judged.
   - Fails when: the cap counts rejections or other cards.
-- [ ] DST: crash and busy seeds hold INV-010, INV-011, INV-012, INV-013, INV-014 and PRG-003 on real SQLite
+- [x] DST: crash and busy seeds hold INV-010, INV-011, INV-012, INV-013, INV-014 and PRG-003 on real SQLite
   - Run: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/judge.sim.ts`
   - Test: `planned` → `sim/judge.sim.ts` → `judge DST holds INV-010..014 and PRG-003 across crashes and busy posts`
   - Expected: 300 seeds, 0 violations. Coverage counters show each of the five crash points hit at least once, at least one busy burst on the outbox, and at least one mid-session ping.
   - Fails when: any oracle breaks on any seed (replay with `DST_SEED=<n>`).
-- [ ] DST catches each guard being broken (anti-vacuity, from `model/judge-mutants.mjs`)
+- [x] DST catches each guard being broken (anti-vacuity, from `model/judge-mutants.mjs`)
   - Run: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/judge.sim.ts`
   - Test: `planned` → `sim/judge.sim.ts` → `harness catches broken judge guards`
   - Expected: with a test-only switch each, every break fails within the 300 seeds:
@@ -200,15 +200,15 @@ The drain loop flags, the file split inside `modules/judge/lib/` (`router.ts`, `
     - (e) project `replied` at commit, before the post → INV-014;
     - (f) start-up keeps `judging` rows → PRG-003.
   - Fails when: a broken guard passes every seed.
-- [ ] DST cleans up after itself
+- [x] DST cleans up after itself
   - Run: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/judge.sim.ts`
   - Expected: afterwards, `join(tmpdir(), "tkitchen-judge-sim")` is empty or absent. That includes after the anti-vacuity seeds that fail on purpose.
   - Fails when: any temp folder, `-wal` or `-shm` file is left behind.
-- [ ] The DST trace conforms to the design model
+- [x] The DST trace conforms to the design model
   - Run: `DST_SEED=7 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-judge.jsonl npx vitest run --config vitest.sim.config.ts sim/judge.sim.ts`, then `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/judge.mjs --trace .scratch/waiter-board/model/dst-trace-judge.jsonl`
   - Expected: exit 0. Every step is a legal `judge.mjs` transition and holds every INV.
   - Fails when: the code takes a step the model forbids.
-- [ ] The repo gate stays green
+- [x] The repo gate stays green
   - Run: `npm run verify`
   - Expected: it passes. `npm run seams` shows `judge` importing none of `chat`, `waiter`, `live`, `board-http`.
 
