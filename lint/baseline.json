@@ -21,7 +21,7 @@
   ".verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs::eslint(id-length)": 71,
   ".verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs::eslint(init-declarations)": 1,
   ".verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs::eslint(max-lines)": 1,
-  ".verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs::eslint(max-lines-per-function)": 5,
+  ".verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs::eslint(max-lines-per-function)": 6,
   ".verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs::eslint(max-params)": 1,
   ".verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs::eslint(max-statements)": 11,
   ".verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mjs::eslint(no-await-in-loop)": 5,

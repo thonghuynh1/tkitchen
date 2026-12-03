@@ -207,7 +207,9 @@ function sqlKitchen(query, ...args) {
   }
 }
 const boardEventsFor = (cardId, entryId) => {
-  const id = createHash("sha256").update("board-waiter\0" + cardId + "\0" + entryId, "utf8").digest("hex");
+  const id = createHash("sha256")
+    .update("board-waiter\0" + cardId + "\0" + entryId, "utf8")
+    .digest("hex");
   return sqlKitchen("SELECT id, source, threads, actor, human, addressed FROM event WHERE id = ?", id);
 };
 const entryFrames = (s, cardId) =>
@@ -552,7 +554,10 @@ async function scenario3() {
     aliceS.events.map((e) => e.kind),
   );
 
-  const m1 = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "hey @Waiter, check this", orderSlip: slip() });
+  const m1 = await call("owner", "POST", `/v1/cards/${card2}/messages`, {
+    text: "hey @Waiter, check this",
+    orderSlip: slip(),
+  });
   check(
     "S3 post -> 201, mentionsWaiter true for '@Waiter,'",
     m1.status === 201 && m1.json.message.mentionsWaiter === true,
@@ -571,7 +576,11 @@ async function scenario3() {
     bobS.events.map((e) => e.kind),
   );
 
-  const r1 = await call("alice", "POST", `/v1/cards/${card2}/messages`, { text: "reply", parentId: m1id, orderSlip: slip() });
+  const r1 = await call("alice", "POST", `/v1/cards/${card2}/messages`, {
+    text: "reply",
+    parentId: m1id,
+    orderSlip: slip(),
+  });
   check("S3 reply attaches to parent", r1.status === 201 && r1.json.message.parentId === m1id, r1.json.message);
   const r2 = await call("owner", "POST", `/v1/cards/${card2}/messages`, {
     text: "reply to reply",
@@ -609,7 +618,10 @@ async function scenario3() {
     negatives.every(([, v]) => v === false),
     negatives,
   );
-  const colon = await call("alice", "POST", `/v1/cards/${card2}/messages`, { text: "@waiter: help", orderSlip: slip() });
+  const colon = await call("alice", "POST", `/v1/cards/${card2}/messages`, {
+    text: "@waiter: help",
+    orderSlip: slip(),
+  });
   check("S3 '@waiter: help' -> mentionsWaiter true", colon.json?.message?.mentionsWaiter === true, colon.json?.message);
   check(
     "S3 @waiter chat posts land as board pings in kitchen.db (slice 2)",
@@ -621,8 +633,14 @@ async function scenario3() {
   const lastSeen = Math.max(...entryFrames(aliceS, card2).map((e) => e.data.message.seq));
   aliceS.close();
   await waitFor(() => aliceS.ended);
-  const g1 = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "while you were away 1", orderSlip: slip() });
-  const g2 = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "while you were away 2", orderSlip: slip() });
+  const g1 = await call("owner", "POST", `/v1/cards/${card2}/messages`, {
+    text: "while you were away 1",
+    orderSlip: slip(),
+  });
+  const g2 = await call("owner", "POST", `/v1/cards/${card2}/messages`, {
+    text: "while you were away 2",
+    orderSlip: slip(),
+  });
   const catchUp = await call("alice", "GET", `/v1/cards/${card2}/messages?after=${lastSeen}`);
   const seqs = catchUp.json.messages.map((m) => m.seq);
   check(
@@ -668,7 +686,10 @@ async function scenario3() {
   revokedToken = T;
   const aliceS2 = openStream("alice");
   await aliceS2.ready;
-  const post = await call("owner", "POST", `/v1/cards/${card2}/messages`, { text: "after alice left", orderSlip: slip() });
+  const post = await call("owner", "POST", `/v1/cards/${card2}/messages`, {
+    text: "after alice left",
+    orderSlip: slip(),
+  });
   await sleep(300);
   check(
     "S3 post-removal message never reaches alice (INV-003)",
@@ -1062,12 +1083,16 @@ async function scenarioW6() {
 async function scenarioW7() {
   log("\n=== Scenario W7: waiter DST sweep, sim root cleanup, model trace ===");
   const vitestEntry = join(REPO, "node_modules", "vitest", "vitest.mjs");
-  const sweep = spawnSync(process.execPath, [vitestEntry, "run", "--config", "vitest.sim.config.ts", "sim/waiter.sim.ts"], {
-    cwd: REPO,
-    env: { ...process.env, DST_SEEDS: "300" },
-    encoding: "utf8",
-    timeout: 300_000,
-  });
+  const sweep = spawnSync(
+    process.execPath,
+    [vitestEntry, "run", "--config", "vitest.sim.config.ts", "sim/waiter.sim.ts"],
+    {
+      cwd: REPO,
+      env: { ...process.env, DST_SEEDS: "300" },
+      encoding: "utf8",
+      timeout: 300_000,
+    },
+  );
   const sweepOut = String(sweep.stdout ?? "") + String(sweep.stderr ?? "");
   log("$ DST_SEEDS=300 waiter sim\n" + sweepOut.slice(-2000));
   check(
@@ -1076,12 +1101,16 @@ async function scenarioW7() {
     sweepOut.match(/waiter DST:.*/)?.[0] ?? sweep.status,
   );
   const tracePath = join(R, "dst-trace-waiter.jsonl");
-  const traceRun = spawnSync(process.execPath, [vitestEntry, "run", "--config", "vitest.sim.config.ts", "sim/waiter.sim.ts"], {
-    cwd: REPO,
-    env: { ...process.env, DST_SEED: "11", DST_TRACE_OUT: tracePath },
-    encoding: "utf8",
-    timeout: 300_000,
-  });
+  const traceRun = spawnSync(
+    process.execPath,
+    [vitestEntry, "run", "--config", "vitest.sim.config.ts", "sim/waiter.sim.ts"],
+    {
+      cwd: REPO,
+      env: { ...process.env, DST_SEED: "11", DST_TRACE_OUT: tracePath },
+      encoding: "utf8",
+      timeout: 300_000,
+    },
+  );
   const formalCli = [
     "C:/Hackathon/hackathon-grill-me/dist/formal/cli.js",
     "F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js",
@@ -1089,11 +1118,15 @@ async function scenarioW7() {
   const conformance =
     formalCli === undefined
       ? { status: 1, stdout: "", stderr: "formal cli not found" }
-      : spawnSync(process.execPath, [formalCli, join(REPO, ".scratch/waiter-board/model/mailbox.mjs"), "--trace", tracePath], {
-          cwd: REPO,
-          encoding: "utf8",
-          timeout: 120_000,
-        });
+      : spawnSync(
+          process.execPath,
+          [formalCli, join(REPO, ".scratch/waiter-board/model/mailbox.mjs"), "--trace", tracePath],
+          {
+            cwd: REPO,
+            encoding: "utf8",
+            timeout: 120_000,
+          },
+        );
   check(
     "W7 DST trace conforms to the mailbox model",
     traceRun.status === 0 &&
