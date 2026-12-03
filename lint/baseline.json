@@ -3046,6 +3046,7 @@
   "src/components/card-item.tsx::eslint(no-undefined)": 1,
   "src/components/card-item.tsx::eslint(no-void)": 5,
   "src/components/card-item.tsx::eslint(prefer-template)": 5,
+  "src/components/card-item.tsx::local(no-boolean-flags)": 1,
   "src/components/card-item.tsx::local(sort-imports)": 3,
   "src/components/card-item.tsx::oxc(no-optional-chaining)": 1,
   "src/components/card-item.tsx::unicorn(no-negated-condition)": 1,

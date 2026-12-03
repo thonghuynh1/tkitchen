@@ -34,6 +34,7 @@
     "vitest/prefer-to-be-truthy": "off",
     "unicorn/no-null": "off",
     "vitest/require-top-level-describe": "off",
+    "local/no-boolean-flags": "error",
     "local/no-comments": "error",
     "local/allowed-directives": [
       "error",
