@@ -159,8 +159,8 @@ export class FileLock implements Lock {
   private readonly takeoverPath: string;
   private readonly takeoverPublishPath: string;
   private readonly pid: number;
-  constructor(home?: string) {
-    this.path = join(home ?? kitchenHome(), "kitchen.lock");
+  constructor(home?: string, fileName = "kitchen.lock") {
+    this.path = join(home ?? kitchenHome(), fileName);
     this.pid = process.pid;
     this.claimPath = this.path + ".claim-" + this.pid;
     this.publishPath = this.path + ".publish-" + this.pid;
