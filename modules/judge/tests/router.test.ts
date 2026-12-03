@@ -221,6 +221,86 @@ describe("JudgeRouter", () => {
     }
   });
 
+  it("one startSession failure is retried without another notify", async () => {
+    const world = makeWorld();
+    try {
+      let throwsLeft = 1;
+      const store: JudgeStore = new Proxy(world.judge, {
+        get: (held, key) => {
+          if (key === "startSession") {
+            return (input: Parameters<JudgeStore["startSession"]>[0]): void => {
+              if (throwsLeft > 0) {
+                throwsLeft -= 1;
+                throw new Error("start failed");
+              }
+              held.startSession(input);
+            };
+          }
+          const value: unknown = Reflect.get(held, key, held);
+          return typeof value === "function" ? value.bind(held) : value;
+        },
+      });
+      const router = world.makeRouter({ store });
+      await router.start();
+      const pingId = postPing(world, "@waiter hello");
+      router.notify();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
+      expect(world.runner.calls).toEqual([]);
+      world.clock.advance(1000);
+      world.clock.fireTimers();
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
+      expect(world.runner.calls).toEqual([1]);
+      expect(sessionCount(world)).toBe(1);
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("busy compensation writes recover after the lock clears", async () => {
+    const world = makeWorld();
+    try {
+      let locked = true;
+      let secondId = "";
+      const router = world.makeRouter({
+        labels: {
+          setAnswer: (card, entry, answer, reason) => {
+            void card;
+            if (locked && (entry === secondId || answer === null)) {
+              throw Object.assign(new Error("database is locked"), { code: "SQLITE_BUSY", errcode: 5 });
+            }
+            world.chatStore.setAnswer(entry, answer, reason);
+          },
+        },
+      });
+      await router.start();
+      const firstId = postPing(world, "@waiter first");
+      secondId = postPing(world, "@waiter second");
+      router.notify();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(firstId)?.status).toBe("thinking");
+      expect(world.runner.calls).toEqual([]);
+      expect(sessionCount(world)).toBe(0);
+      locked = false;
+      world.clock.advance(1000);
+      world.clock.fireTimers();
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      await router.idle();
+      world.clock.advance(2000);
+      world.clock.fireTimers();
+      for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(firstId)?.status).toBe("replied");
+      expect(world.chatStore.waiterLabel(secondId)?.status).toBe("replied");
+      expect(world.runner.calls).toEqual([2]);
+      expect(sessionCount(world)).toBe(1);
+    } finally {
+      closeWorld(world);
+    }
+  });
+
   it("stop after readiness resolves does not mark pings not_answered", async () => {
     const world = makeWorld();
     try {

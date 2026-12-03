@@ -62,9 +62,20 @@ const REPLY_STEADY_DELAY_MS = 30_000;
 const ABORT_GRACE_MS = 10_000;
 const SHUTDOWN_GRACE_MS = 5_000;
 const HOUR_MS = 3_600_000;
+const BUSY_ERRCODE = 5;
 
 function isProcessCrash(error: unknown): boolean {
   return error instanceof ProcessCrash;
+}
+
+function isBusyError(error: unknown): boolean {
+  if (typeof error === "object" && error !== null) {
+    if ("errcode" in error && error.errcode === BUSY_ERRCODE) return true;
+    if ("code" in error && error.code === "SQLITE_BUSY") return true;
+  }
+  return (
+    error instanceof Error && (error.message.includes("SQLITE_BUSY") || error.message.includes("database is locked"))
+  );
 }
 
 function parseMoves(json: string | null): JudgeMove[] | null {
@@ -99,6 +110,7 @@ export class JudgeRouter {
   private readonly live = new Map<string, LiveSession>();
   private readonly pending = new Set<Promise<void>>();
   private readonly replyAttempts = new Map<string, number>();
+  private readonly startRetryAttempts = new Map<string, number>();
   private readiness: JudgeReadiness | null = null;
   private drainScheduled = false;
   private draining = false;
@@ -421,6 +433,7 @@ export class JudgeRouter {
         if (!isProcessCrash(error)) this.abandonStart(cardKey, pings, token);
         throw error;
       }
+      this.startRetryAttempts.delete(cardKey);
       const linesBySeq = new Map<number, JudgeChatEntry>();
       for (const line of pingLines) linesBySeq.set(line.seq, line);
       let markIdle: () => void = () => undefined;
@@ -461,14 +474,58 @@ export class JudgeRouter {
   }
 
   private abandonStart(cardKey: string, pings: BoardTrigger[], token: string): void {
-    this.deps.store.releaseHold(cardKey, token);
+    if (this.tryAbandonStart(cardKey, pings, token)) {
+      this.scheduleStartRetry(cardKey, () => this.notify());
+      return;
+    }
+    this.scheduleStartRetry(cardKey, () => {
+      try {
+        this.abandonStart(cardKey, pings, token);
+      } catch (error) {
+        this.noteError(error);
+        if (isProcessCrash(error)) throw error;
+      }
+    });
+  }
+
+  private tryAbandonStart(cardKey: string, pings: BoardTrigger[], token: string): boolean {
+    let busy = false;
+    try {
+      this.deps.store.releaseHold(cardKey, token);
+    } catch (error) {
+      if (isProcessCrash(error)) throw error;
+      if (isBusyError(error)) busy = true;
+      else throw error;
+    }
     for (const ping of pings) {
       try {
         this.deps.labels.setAnswer(cardKey, ping.meta.entryId, null, null);
       } catch (error) {
         if (isProcessCrash(error)) throw error;
+        if (isBusyError(error)) busy = true;
       }
     }
+    return !busy;
+  }
+
+  private scheduleStartRetry(cardKey: string, action: () => void): void {
+    const attempt = this.startRetryAttempts.get(cardKey) ?? 0;
+    this.startRetryAttempts.set(cardKey, attempt + 1);
+    const delay = REPLY_DELAYS_MS[attempt] ?? REPLY_STEADY_DELAY_MS;
+    const generation = this.generation;
+    let sleeping: Promise<void>;
+    try {
+      sleeping = this.deps.scheduler.sleep(delay);
+    } catch (error) {
+      this.noteError(error);
+      return;
+    }
+    sleeping
+      .then(() => {
+        if (this.stopped || generation !== this.generation) return;
+        action();
+      })
+      .catch((error: unknown) => this.noteError(error));
   }
 
   private async settle(session: LiveSession, prompt: string): Promise<void> {
