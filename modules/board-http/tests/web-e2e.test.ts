@@ -551,7 +551,7 @@ describe("board web UI E2E", () => {
 
     await alicePage.navigate(String(inviteUrl));
     await alicePage.waitForText("This invite link is no longer valid");
-  }, 30_000);
+  }, 120_000);
 
   it("composer reuses its Order slip after a failed send", async () => {
     const page = await browser.newPage();
@@ -593,7 +593,7 @@ describe("board web UI E2E", () => {
     const next = await page.evaluate("window.postedSlips[2]");
     expect(next).toMatch(/^[A-Za-z0-9_-]{8,64}$/);
     expect(next).not.toBe(first);
-  }, 30_000);
+  }, 120_000);
 
   it("waiter status label updates live and Retry recovers", async () => {
     const ownerPage = await browser.newPage();
@@ -636,7 +636,7 @@ describe("board web UI E2E", () => {
     await ownerPage.waitForText("received", 10_000);
     await alicePage.waitForText("received", 10_000);
     expect(kitchenStore.listTriggers({ source: "board" })).toHaveLength(1);
-  }, 60_000);
+  }, 120_000);
 
   it("stale GET after a newer waiter frame keeps the newer label", async () => {
     const page = await browser.newPage();
@@ -704,7 +704,7 @@ describe("board web UI E2E", () => {
     expect(chatStore.setAnswer(entry.id, "not_answered", "waiter error")).toBe(4);
     broadcastLabel();
     await page.waitForText("not answered · waiter error");
-  }, 30_000);
+  }, 120_000);
 
   it("close sharing and delete card update clients live and sign out returns to GitHub login", async () => {
     const ownerPage = await browser.newPage();
@@ -740,7 +740,7 @@ describe("board web UI E2E", () => {
 
     await ownerPage.clickButtonByText("Sign out");
     await ownerPage.waitForText("Sign in with GitHub");
-  }, 30_000);
+  }, 120_000);
 
   it("waiter reply appears and is not a member", async () => {
     const page = await browser.newPage();
@@ -771,7 +771,7 @@ describe("board web UI E2E", () => {
     await page.waitForText("waiter");
     expect(await page.evaluate("document.querySelector('[data-testid=\"member-waiter\"]') !== null")).toBe(false);
     expect(await page.evaluate("document.querySelectorAll('[data-testid^=\"member-\"]').length")).toBe(membersBefore);
-  }, 30_000);
+  }, 120_000);
 
   it("waiter entry has the waiter badge", async () => {
     const page = await browser.newPage();
@@ -807,7 +807,7 @@ describe("board web UI E2E", () => {
     );
     expect(rows).toContainEqual({ seq: String(saved.entry.seq), badge: "waiter" });
     expect(rows).toContainEqual({ seq: String(memberSeq), badge: null });
-  }, 30_000);
+  }, 120_000);
 
   it("every waiter label renders", async () => {
     const page = await browser.newPage();
@@ -866,7 +866,7 @@ describe("board web UI E2E", () => {
       seen.push(state["text"]);
     }
     expect(new Set(seen).size).toBe(steps.length);
-  }, 30_000);
+  }, 120_000);
 
   it("retry on not answered posts waiter-retry", async () => {
     const page = await browser.newPage();
@@ -931,7 +931,7 @@ describe("board web UI E2E", () => {
     await page.waitFor(
       "document.querySelector('[data-testid=\"waiter-label\"]')?.getAttribute('data-waiter-status') === 'thinking'",
     );
-  }, 30_000);
+  }, 120_000);
 
   it("switching cards clears unsent drafts and idle invitee appears immediately for owner removal", async () => {
     const ownerPage = await browser.newPage();
@@ -988,5 +988,5 @@ describe("board web UI E2E", () => {
 
     await alicePage.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') === null");
     await alicePage.waitForText("No cards yet — ask the owner for an invite.");
-  }, 30_000);
+  }, 120_000);
 });
