@@ -67,6 +67,12 @@ const config = {
       to: { path: `^${MODULES}/`, pathNot: WEB_ENTRY },
     },
     {
+      from: { path: `^${MODULES}/`, pathNot: [NODE_SIDE, TESTS, TESTING] },
+      name: "modules-import-no-npm",
+      severity: "error",
+      to: { dependencyTypes: ["npm"], dependencyTypesNot: ["type-only"] },
+    },
+    {
       from: {},
       name: "no-undeclared-dependencies",
       severity: "error",

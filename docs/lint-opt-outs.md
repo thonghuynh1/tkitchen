@@ -39,4 +39,5 @@ Every Oxlint category is `"error"` in `.oxlintrc.json` ([ADR 0006](adr/0006-ever
 
 ## On in some files
 
+- `no-restricted-globals` (global `fetch`) applies to pure module code only. Adapter entries and implementations own platform I/O; module tests and shared test helpers may exercise it. See [ADR 0001](adr/0001-vertical-modules.md).
 - `local/no-pass-through`, in `modules/*/index.ts`: an entry point that only forwards another module is an extra hop with no behaviour. Elsewhere a file of re-exports is not an entry point.

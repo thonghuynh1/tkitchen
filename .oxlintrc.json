@@ -182,6 +182,30 @@
       }
     },
     {
+      "files": ["**/modules/**"],
+      "excludeFiles": [
+        "**/modules/*/adapters.ts",
+        "**/modules/*/lib/adapters/**",
+        "**/modules/*/tests/**",
+        "**/modules/testing/**"
+      ],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "checkGlobalObject": true,
+            "globalObjects": ["global"],
+            "globals": [
+              {
+                "name": "fetch",
+                "message": "Modules don't do I/O. Take a function parameter or contract and supply the real fetch from an adapter."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["modules/board-http/lib/adapters/server.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",

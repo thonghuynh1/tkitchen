@@ -7,6 +7,7 @@ interface Canary {
 }
 
 const ROOT = "lint/canary";
+const SEAMS = `${ROOT}/seams`;
 const MODULE = `${ROOT}/modules/canary`;
 const LINT_REPORT = String.raw`^(?<file>[^:]+):\d+:\d+: .* \[\w+\/(?<code>[^\]]+)\]$`;
 const TSC_REPORT = String.raw`^(?<file>\S+)\(\d+,\d+\): error (?<code>TS\d+):`;
@@ -18,6 +19,7 @@ const NATIVE_RULES: readonly (readonly [string, string])[] = [
   ["typescript(ban-ts-comment)", "ban-ts-comment"],
   ["eslint(complexity)", "complexity"],
   ["eslint(no-magic-numbers)", "no-magic-numbers"],
+  ["eslint(no-restricted-globals)", "no-restricted-globals"],
   ["typescript(no-floating-promises)", "no-floating-promises"],
   ["typescript(no-unsafe-type-assertion)", "no-unsafe-type-assertion"],
   ["typescript(no-explicit-any)", "no-explicit-any"],
@@ -45,32 +47,33 @@ const lintCanaries: readonly Canary[] = [
 ];
 const tscCanaries: readonly Canary[] = [{ code: "TS2322", file: `${ROOT}/tsc/unchecked-index.ts` }];
 const seamCanaries: readonly Canary[] = [
-  { code: "entry-points-only-from-app", file: `${ROOT}/seams/deep-import.ts` },
-  { code: "no-circular", file: `${ROOT}/seams/loop-a.ts` },
-  { code: "testing-only-from-tests", file: `${ROOT}/seams/uses-testing.ts` },
-  { code: "tests-only-in-tests-folders", file: `${ROOT}/seams/stray.test.ts` },
-  { code: "web-is-private", file: `${ROOT}/seams/imports-web.ts` },
-  { code: "web-never-imports-node", file: `${ROOT}/seams/src/uses-node.ts` },
-  { code: "web-reaches-app-through-web-entries", file: `${ROOT}/seams/src/reaches-app.ts` },
+  { code: "modules-import-no-npm", file: `${SEAMS}/modules/canary/imports-npm.ts` },
+  { code: "entry-points-only-from-app", file: `${SEAMS}/deep-import.ts` },
+  { code: "no-circular", file: `${SEAMS}/loop-a.ts` },
+  { code: "testing-only-from-tests", file: `${SEAMS}/uses-testing.ts` },
+  { code: "tests-only-in-tests-folders", file: `${SEAMS}/stray.test.ts` },
+  { code: "web-is-private", file: `${SEAMS}/imports-web.ts` },
+  { code: "web-never-imports-node", file: `${SEAMS}/src/uses-node.ts` },
+  { code: "web-reaches-app-through-web-entries", file: `${SEAMS}/src/reaches-app.ts` },
 ];
 
 function key(code: string, file: string): string {
   return `${code} ${file.replaceAll("\\", "/")}`;
 }
 
-function reported(line: string, pattern: Readonly<RegExp>): readonly string[] {
+function reported(line: string, pattern: Readonly<RegExp>, prefix: string): readonly string[] {
   const match = pattern.exec(line.trimEnd());
   if (match === null) {
     return [];
   }
   const { code = "", file = "" } = match.groups ?? {};
-  return [key(code, file)];
+  return [key(code, `${prefix}${file}`)];
 }
 
-function caught(command: string, report: string): readonly string[] {
+function caught(command: string, report: string, prefix = ""): readonly string[] {
   const run = spawnSync(`pnpm exec ${command}`, { encoding: "utf8", shell: true });
   const pattern = new RegExp(report, "u");
-  return `${run.stdout}${run.stderr}`.split("\n").flatMap((line) => reported(line, pattern));
+  return `${run.stdout}${run.stderr}`.split("\n").flatMap((line) => reported(line, pattern, prefix));
 }
 
 function escaped(canaries: readonly Canary[], seen: readonly string[]): readonly Canary[] {
@@ -80,10 +83,14 @@ function escaped(canaries: readonly Canary[], seen: readonly string[]): readonly
 const missed = [
   ...escaped(lintCanaries, caught(`oxlint -c ${ROOT}/.oxlintrc.json --format=unix ${ROOT}/modules`, LINT_REPORT)),
   ...escaped(tscCanaries, caught(`tsc -p ${ROOT}/tsc/tsconfig.json --noEmit --pretty false`, TSC_REPORT)),
-  ...escaped(
-    seamCanaries,
-    caught(`depcruise ${ROOT}/seams --config .dependency-cruiser.mjs --output-type err`, SEAMS_REPORT),
-  ),
+  ...escaped(seamCanaries, [
+    ...caught(`depcruise ${SEAMS} --config .dependency-cruiser.mjs --output-type err`, SEAMS_REPORT),
+    ...caught(
+      `depcruise modules --config ${SEAMS}/.dependency-cruiser.mjs --output-type err`,
+      SEAMS_REPORT,
+      `${SEAMS}/`,
+    ),
+  ]),
 ];
 for (const canary of missed) {
   console.error(`canaries: no ${canary.code} for the planted violation in ${canary.file}`);
