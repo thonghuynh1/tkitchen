@@ -432,6 +432,7 @@ describe("JudgeRouter", () => {
       const pingId = postPing(world, "@waiter hello");
       router.notify();
       await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
       const holds = new DatabaseSync(join(world.dir, "kitchen.db"), { readOnly: true });
       try {
         expect(holds.prepare("SELECT COUNT(*) AS n FROM judge_hold").get()?.["n"]).toBe(0);
@@ -498,7 +499,7 @@ describe("JudgeRouter", () => {
       router.notify();
       await router.idle();
       expect(sessionCount(world)).toBe(0);
-      expect(world.chatStore.waiterLabel(pingId)?.status).not.toBe("replied");
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("received");
       router.notify();
       await router.idle();
       expect(sessionCount(world)).toBe(1);

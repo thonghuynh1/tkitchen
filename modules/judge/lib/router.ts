@@ -329,9 +329,9 @@ export class JudgeRouter {
       const token = this.deps.ids.next();
       const startedAt = now.toISOString();
       if (!this.deps.store.takeHold(cardKey, token, startedAt)) continue;
-      this.writeThinking(cardKey, pings, token);
       const deadlineAt = new Date(now.getTime() + this.deps.caps.timeoutMs).toISOString();
       try {
+        this.writeThinking(cardKey, pings);
         this.deps.store.startSession({
           id: token,
           cardId: cardKey,
@@ -340,7 +340,7 @@ export class JudgeRouter {
           deadlineAt,
         });
       } catch (error) {
-        if (!isProcessCrash(error)) this.deps.store.releaseHold(cardKey, token);
+        if (!isProcessCrash(error)) this.abandonStart(cardKey, pings, token);
         throw error;
       }
       const linesBySeq = new Map<number, JudgeChatEntry>();
@@ -353,14 +353,20 @@ export class JudgeRouter {
     }
   }
 
-  private writeThinking(cardKey: string, pings: BoardTrigger[], token: string): void {
-    try {
-      for (const ping of pings) {
-        this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
+  private writeThinking(cardKey: string, pings: BoardTrigger[]): void {
+    for (const ping of pings) {
+      this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
+    }
+  }
+
+  private abandonStart(cardKey: string, pings: BoardTrigger[], token: string): void {
+    this.deps.store.releaseHold(cardKey, token);
+    for (const ping of pings) {
+      try {
+        this.deps.labels.setAnswer(cardKey, ping.meta.entryId, null, null);
+      } catch (error) {
+        if (isProcessCrash(error)) throw error;
       }
-    } catch (error) {
-      if (!isProcessCrash(error)) this.deps.store.releaseHold(cardKey, token);
-      throw error;
     }
   }
 
