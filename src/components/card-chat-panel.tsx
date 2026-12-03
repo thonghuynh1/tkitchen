@@ -50,6 +50,27 @@ function EntryRow({ entry, isReply, onReply, onRetryWaiter }: EntryRowProps): Re
           {entry.waiter?.status === "received" ? (
             <span className="text-[11px] text-muted-foreground">✓ received</span>
           ) : null}
+          {entry.waiter?.status === "thinking" ? (
+            <span className="text-[11px] text-muted-foreground">thinking…</span>
+          ) : null}
+          {entry.waiter?.status === "replied" ? (
+            <span className="text-[11px] text-muted-foreground">replied</span>
+          ) : null}
+          {entry.waiter?.status === "not_answered" ? (
+            <span className="flex items-center gap-1.5 text-[11px] text-destructive">
+              not answered{entry.waiter.reason === undefined ? "" : " · " + entry.waiter.reason}
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label="Retry waiter ping"
+                onClick={() => {
+                  void onRetryWaiter(entry.id);
+                }}
+              >
+                Retry
+              </Button>
+            </span>
+          ) : null}
           {entry.waiter?.status === "not_delivered" ? (
             <span className="flex items-center gap-1.5 text-[11px] text-destructive">
               not delivered

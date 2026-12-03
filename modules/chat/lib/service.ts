@@ -3,7 +3,7 @@ import type { Viewer } from "../../identities/index.ts";
 import type { Clock, Ids } from "../../platform/index.ts";
 import { isChatEntryId, OrderSlipConflict } from "./contract.ts";
 import type { ChatCardAccess, ChatEntry, ChatEntryId, ChatStore } from "./contract.ts";
-import type { WaiterMailbox } from "../../waiter/index.ts";
+import type { WaiterLabel, WaiterMailbox } from "../../waiter/index.ts";
 import { parseMentionsWaiter } from "./waiter-mention.ts";
 
 export interface ChatServiceDeps {
@@ -18,6 +18,10 @@ export interface ChatServiceDeps {
 export type ListChatOutcome = { ok: true; entries: ChatEntry[] } | { ok: false; reason: "not-found" | "forbidden" };
 
 export type RetryWaiterOutcome = { ok: true } | { ok: false; reason: "not-found" | "forbidden" | "not-retryable" };
+
+export type PostWaiterOutcome =
+  | { ok: true; entry: ChatEntry; inserted: boolean }
+  | { ok: false; reason: "not-found" | "archived" | "invalid-reply-target" };
 
 export type PostChatOutcome =
   | { ok: true; entry: ChatEntry; repeated: boolean }
@@ -40,7 +44,11 @@ export class ChatService {
     this.mailbox = deps.mailbox;
   }
 
-  retryWaiter(viewer: Viewer, input: { cardId: CardId; entryId: string }, onRequeued?: () => void): RetryWaiterOutcome {
+  retryWaiter(
+    viewer: Viewer,
+    input: { cardId: CardId; entryId: string },
+    onRequeued?: (label: WaiterLabel | null) => void,
+  ): RetryWaiterOutcome {
     const access = this.checkAccess(viewer, input.cardId);
     if (access !== "ok") return { ok: false, reason: access };
     if (this.mailbox === undefined || !isChatEntryId(input.entryId)) return { ok: false, reason: "not-retryable" };
@@ -48,7 +56,7 @@ export class ChatService {
     if (this.mailbox.requeue(input.entryId, this.clock.now()) !== "requeued") {
       return { ok: false, reason: "not-retryable" };
     }
-    onRequeued?.();
+    onRequeued?.(this.store.waiterLabel(input.entryId));
     this.onWaiterLetter?.();
     return { ok: true };
   }
@@ -60,10 +68,39 @@ export class ChatService {
     return "ok";
   }
 
+  hasEntry(viewer: Viewer, cardId: CardId, entryId: ChatEntryId): boolean {
+    return this.checkAccess(viewer, cardId) === "ok" && this.store.getEntry(cardId, entryId) !== null;
+  }
+
   listEntries(viewer: Viewer, input: { cardId: CardId; afterSeq: number }): ListChatOutcome {
     const access = this.checkAccess(viewer, input.cardId);
     if (access !== "ok") return { ok: false, reason: access };
     return { ok: true, entries: this.store.listEntriesAfter(input.cardId, input.afterSeq) };
+  }
+
+  postWaiterEntry(input: {
+    id: ChatEntryId;
+    cardId: CardId;
+    replyToId: ChatEntryId | null;
+    text: string;
+  }): PostWaiterOutcome {
+    const card = this.cards.getCard(input.cardId);
+    if (card === null) return { ok: false, reason: "not-found" };
+    if (card.archivedAt !== null) return { ok: false, reason: "archived" };
+    let resolvedReplyToId: ChatEntryId | null = null;
+    if (input.replyToId !== null) {
+      const referenced = this.store.getEntry(input.cardId, input.replyToId);
+      if (referenced === null) return { ok: false, reason: "invalid-reply-target" };
+      resolvedReplyToId = referenced.replyToId ?? referenced.id;
+    }
+    const saved = this.store.appendWaiterEntry({
+      id: input.id,
+      cardId: input.cardId,
+      replyToId: resolvedReplyToId,
+      text: input.text,
+      createdAt: this.clock.now().toISOString(),
+    });
+    return { ok: true, entry: saved.entry, inserted: saved.inserted };
   }
 
   repeatedEntry(viewer: Viewer, input: { cardId: CardId; orderSlip: string }): ChatEntry | null {

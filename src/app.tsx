@@ -36,7 +36,7 @@ import type { AppSession } from "@/lib/board-state";
 import { isCardMemberId, isWebCardId, parseWebCard } from "../modules/cards/web";
 import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../modules/cards/web";
 import { parseWebChatEntry } from "../modules/chat/web";
-import type { WebChatEntry, WebChatEntryId, WebWaiterStatus } from "../modules/chat/web";
+import type { WebChatEntry, WebChatEntryId, WebWaiterLabel } from "../modules/chat/web";
 import { LIVE_FRAME_KINDS, parseLiveFrame } from "../modules/live/web";
 import type { WebLiveFrame, WebLiveFrameKind } from "../modules/live/web";
 
@@ -60,11 +60,13 @@ export function App(): React.JSX.Element {
 
   const openCardIdRef = useRef<WebCardId | null>(null);
   openCardIdRef.current = openCardId;
-  const pendingWaiterRef = useRef(new Map<string, WebWaiterStatus>());
+  const pendingWaiterRef = useRef(new Map<string, WebWaiterLabel>());
 
   const applyPendingWaiter = useCallback((entry: WebChatEntry): WebChatEntry => {
-    const status = pendingWaiterRef.current.get(entry.cardId + ":" + entry.id);
-    return status === undefined ? entry : { ...entry, waiter: { status } };
+    const pending = pendingWaiterRef.current.get(entry.cardId + ":" + entry.id);
+    if (pending === undefined) return entry;
+    if (entry.waiter !== null && pending.rev <= entry.waiter.rev) return entry;
+    return { ...entry, waiter: pending };
   }, []);
 
   const loadBoardCards = useCallback(async (): Promise<void> => {
@@ -101,7 +103,10 @@ export function App(): React.JSX.Element {
     }));
     setLoginByUserId((prev) => {
       const next = { ...prev };
-      for (const entry of outcome.data) next[entry.authorId] = entry.authorLogin;
+      for (const entry of outcome.data) {
+        if (entry.authorId === "waiter") continue;
+        next[entry.authorId] = entry.authorLogin;
+      }
       return next;
     });
   }, []);
@@ -164,16 +169,26 @@ export function App(): React.JSX.Element {
           return;
         }
         case "waiter_status": {
-          pendingWaiterRef.current.set(frame.cardId + ":" + frame.entryId, frame.status);
+          const label: WebWaiterLabel =
+            frame.reason === undefined
+              ? { status: frame.status, rev: frame.rev }
+              : { status: frame.status, reason: frame.reason, rev: frame.rev };
+          const pendingKey = frame.cardId + ":" + frame.entryId;
+          const knownPending = pendingWaiterRef.current.get(pendingKey);
+          if (knownPending === undefined || label.rev > knownPending.rev) {
+            pendingWaiterRef.current.set(pendingKey, label);
+          }
           setEntriesByCard((prev) => {
             const entries = prev[frame.cardId];
             if (entries === undefined) return prev;
             if (!entries.some((entry) => entry.id === frame.entryId)) return prev;
             return {
               ...prev,
-              [frame.cardId]: entries.map((entry) =>
-                entry.id === frame.entryId ? { ...entry, waiter: { status: frame.status } } : entry,
-              ),
+              [frame.cardId]: entries.map((entry) => {
+                if (entry.id !== frame.entryId) return entry;
+                if (entry.waiter !== null && label.rev <= entry.waiter.rev) return entry;
+                return { ...entry, waiter: label };
+              }),
             };
           });
           return;
@@ -186,7 +201,9 @@ export function App(): React.JSX.Element {
             ...prev,
             [parsedEntry.cardId]: mergeChatEntries(prev[parsedEntry.cardId] ?? [], [parsedEntry]),
           }));
-          setLoginByUserId((prev) => ({ ...prev, [parsedEntry.authorId]: parsedEntry.authorLogin }));
+          if (parsedEntry.authorId !== "waiter") {
+            setLoginByUserId((prev) => ({ ...prev, [parsedEntry.authorId]: parsedEntry.authorLogin }));
+          }
           if (isWebCardId(parsedEntry.cardId) && isCardMemberId(parsedEntry.authorId)) {
             const entryCardId = parsedEntry.cardId;
             const entryMemberId = parsedEntry.authorId;

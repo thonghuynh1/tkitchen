@@ -121,6 +121,6 @@ module.exports = {
     exclude: { path: "^scripts/tests/fixtures/" },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },
-    enhancedResolveOptions: { extensions: [".ts", ".tsx", ".mjs", ".js", ".cjs"] },
+    enhancedResolveOptions: { extensions: [".ts", ".tsx", ".mjs", ".js", ".cjs"], mainFields: ["module", "main"] },
   },
 };

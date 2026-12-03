@@ -5,9 +5,10 @@ import { isCardId } from "../../../cards/index.ts";
 import type { CardId } from "../../../cards/index.ts";
 import { isUserId } from "../../../identities/index.ts";
 import type { UserId } from "../../../identities/index.ts";
-import { isChatEntryId, OrderSlipConflict } from "../contract.ts";
+import { isChatAuthorId, isChatEntryId, OrderSlipConflict } from "../contract.ts";
 import type { ChatEntry, ChatEntryId, ChatStore, NewChatEntry } from "../contract.ts";
-import type { LetterStatus, WaiterLetter, WaiterMailbox } from "../../../waiter/index.ts";
+import { waiterLabelOf } from "../../../waiter/index.ts";
+import type { LetterStatus, WaiterAnswer, WaiterLabel, WaiterLetter, WaiterMailbox } from "../../../waiter/index.ts";
 
 const BUSY_TIMEOUT_MS = 5000;
 const SQLITE_CONSTRAINT_UNIQUE = 2067;
@@ -40,11 +41,22 @@ function intCol(row: Row, name: string): number {
   throw new Error("column " + name + " is not integer");
 }
 
-function waiterFromRow(row: Row): { status: LetterStatus } | null {
+function waiterFromRow(row: Row): WaiterLabel | null {
   const rawStatus = row["waiter_status"];
   if (rawStatus === null || rawStatus === undefined) return null;
-  if (rawStatus === "pending" || rawStatus === "delivered" || rawStatus === "failed") return { status: rawStatus };
-  throw new Error("stored waiter letter status is malformed");
+  if (rawStatus !== "pending" && rawStatus !== "delivered" && rawStatus !== "failed") {
+    throw new Error("stored waiter letter status is malformed");
+  }
+  const rawAnswer = row["waiter_answer"];
+  let answer: WaiterAnswer | null = null;
+  if (rawAnswer !== null && rawAnswer !== undefined) {
+    if (rawAnswer === "thinking" || rawAnswer === "replied" || rawAnswer === "not_answered") answer = rawAnswer;
+    else throw new Error("stored waiter answer is malformed");
+  }
+  const reason = nullableTextCol(row, "waiter_answer_reason");
+  const rawRev = row["waiter_rev"];
+  const rev = rawRev === null || rawRev === undefined ? 0 : intCol(row, "waiter_rev");
+  return waiterLabelOf(rawStatus, answer, reason, rev);
 }
 
 function entryFromRow(row: Row): ChatEntry {
@@ -52,7 +64,7 @@ function entryFromRow(row: Row): ChatEntry {
   const rawCardId = textCol(row, "card_id");
   const rawReplyTo = nullableTextCol(row, "parent_id");
   const rawAuthorId = textCol(row, "author_id");
-  if (!isChatEntryId(rawId) || !isCardId(rawCardId) || !isUserId(rawAuthorId)) {
+  if (!isChatEntryId(rawId) || !isCardId(rawCardId) || !isChatAuthorId(rawAuthorId)) {
     throw new Error("stored chat row is malformed");
   }
   let replyToId: ChatEntryId | null = null;
@@ -118,6 +130,23 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
       this.db.exec(
         "CREATE UNIQUE INDEX IF NOT EXISTS messages_order_slip ON messages(card_id, author_id, order_slip) WHERE order_slip IS NOT NULL",
       );
+      const waiterColumns = new Set(
+        this.db
+          .prepare("PRAGMA table_info(waiter_delivery)")
+          .all()
+          .map((column) => column["name"]),
+      );
+      if (!waiterColumns.has("answer")) {
+        this.db.exec(
+          "ALTER TABLE waiter_delivery ADD COLUMN answer TEXT CHECK (answer IN ('thinking','replied','not_answered'))",
+        );
+      }
+      if (!waiterColumns.has("answer_reason")) {
+        this.db.exec("ALTER TABLE waiter_delivery ADD COLUMN answer_reason TEXT");
+      }
+      if (!waiterColumns.has("waiter_rev")) {
+        this.db.exec("ALTER TABLE waiter_delivery ADD COLUMN waiter_rev INTEGER NOT NULL DEFAULT 0");
+      }
     });
   }
 
@@ -140,7 +169,7 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
   getEntry(cardId: CardId, entryId: ChatEntryId): ChatEntry | null {
     const row = this.db
       .prepare(
-        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.id = ?",
+        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status, w.answer AS waiter_answer, w.answer_reason AS waiter_answer_reason, w.waiter_rev AS waiter_rev FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.id = ?",
       )
       .get(cardId, entryId);
     if (row === undefined) return null;
@@ -150,7 +179,7 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
   getEntryByOrderSlip(cardId: CardId, authorId: UserId, orderSlip: string): ChatEntry | null {
     const row = this.db
       .prepare(
-        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.author_id = ? AND m.order_slip = ?",
+        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status, w.answer AS waiter_answer, w.answer_reason AS waiter_answer_reason, w.waiter_rev AS waiter_rev FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.author_id = ? AND m.order_slip = ?",
       )
       .get(cardId, authorId, orderSlip);
     return row === undefined ? null : entryFromRow(row);
@@ -165,7 +194,7 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
         const seq = seqRow === undefined ? 1 : intCol(seqRow, "next_seq");
         const saved = this.db
           .prepare(
-            "INSERT INTO messages (id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, order_slip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, NULL AS waiter_status",
+            "INSERT INTO messages (id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, order_slip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, NULL AS waiter_status, NULL AS waiter_answer, NULL AS waiter_answer_reason, NULL AS waiter_rev",
           )
           .get(
             entry.id,
@@ -188,7 +217,7 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
             .run(entry.id, entry.createdAt);
         }
         const savedEntry = entryFromRow(saved);
-        if (entry.mentionsWaiter) savedEntry.waiter = { status: "pending" };
+        if (entry.mentionsWaiter) savedEntry.waiter = waiterLabelOf("pending", null, null, 0);
         return savedEntry;
       });
     } catch (error) {
@@ -202,6 +231,33 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
       }
       throw error;
     }
+  }
+
+  appendWaiterEntry(input: {
+    id: ChatEntryId;
+    cardId: CardId;
+    replyToId: ChatEntryId | null;
+    text: string;
+    createdAt: string;
+  }): { entry: ChatEntry; inserted: boolean } {
+    return this.runInTx(() => {
+      const seqRow = this.db
+        .prepare("SELECT COALESCE(MAX(seq), 0) + 1 AS next_seq FROM messages WHERE card_id = ?")
+        .get(input.cardId);
+      const seq = seqRow === undefined ? 1 : intCol(seqRow, "next_seq");
+      const writeOutcome = this.db
+        .prepare(
+          "INSERT OR IGNORE INTO messages (id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, order_slip) VALUES (?, ?, ?, ?, 'waiter', 'waiter', ?, 0, ?, NULL)",
+        )
+        .run(input.id, input.cardId, seq, input.replyToId, input.text, input.createdAt);
+      const row = this.db
+        .prepare(
+          "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status, w.answer AS waiter_answer, w.answer_reason AS waiter_answer_reason, w.waiter_rev AS waiter_rev FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.id = ?",
+        )
+        .get(input.id);
+      if (row === undefined) throw new Error("waiter entry was not saved");
+      return { entry: entryFromRow(row), inserted: writeOutcome.changes === 1 };
+    });
   }
 
   dueLetters(now: Date): WaiterLetter[] {
@@ -221,33 +277,56 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
 
   markDelivered(entryKey: string, at: Date): void {
     this.db
-      .prepare("UPDATE waiter_delivery SET status = 'delivered', delivered_at = ? WHERE entry_id = ?")
+      .prepare(
+        "UPDATE waiter_delivery SET status = 'delivered', delivered_at = ?, waiter_rev = waiter_rev + 1 WHERE entry_id = ?",
+      )
       .run(at.toISOString(), entryKey);
   }
 
   recordFailure(entryKey: string, attempts: number, dueAt: Date): void {
     this.db
-      .prepare("UPDATE waiter_delivery SET attempts = ?, due_at = ? WHERE entry_id = ?")
+      .prepare("UPDATE waiter_delivery SET attempts = ?, due_at = ?, waiter_rev = waiter_rev + 1 WHERE entry_id = ?")
       .run(attempts, dueAt.toISOString(), entryKey);
   }
 
   requeue(entryKey: string, now: Date): "requeued" | "not-retryable" {
     const update = this.db
       .prepare(
-        "UPDATE waiter_delivery SET status = 'pending', attempts = 0, due_at = ? WHERE entry_id = ? AND status = 'failed'",
+        "UPDATE waiter_delivery SET status = 'pending', attempts = 0, due_at = ?, waiter_rev = waiter_rev + 1 WHERE entry_id = ? AND status = 'failed'",
       )
       .run(now.toISOString(), entryKey);
     return update.changes === 1 ? "requeued" : "not-retryable";
   }
 
   markFailed(entryKey: string): void {
-    this.db.prepare("UPDATE waiter_delivery SET status = 'failed' WHERE entry_id = ?").run(entryKey);
+    this.db
+      .prepare("UPDATE waiter_delivery SET status = 'failed', waiter_rev = waiter_rev + 1 WHERE entry_id = ?")
+      .run(entryKey);
+  }
+
+  setAnswer(entryKey: string, answer: "thinking" | "replied" | "not_answered" | null, reason: string | null): number {
+    const storedReason = answer === "not_answered" ? reason : null;
+    const row = this.db
+      .prepare(
+        "UPDATE waiter_delivery SET answer = ?, answer_reason = ?, waiter_rev = waiter_rev + 1 WHERE entry_id = ? RETURNING waiter_rev",
+      )
+      .get(answer, storedReason, entryKey);
+    return row === undefined ? 0 : intCol(row, "waiter_rev");
+  }
+
+  waiterLabel(entryKey: string): WaiterLabel | null {
+    const row = this.db
+      .prepare(
+        "SELECT status AS waiter_status, answer AS waiter_answer, answer_reason AS waiter_answer_reason, waiter_rev AS waiter_rev FROM waiter_delivery WHERE entry_id = ?",
+      )
+      .get(entryKey);
+    return row === undefined ? null : waiterFromRow(row);
   }
 
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
     const rows = this.db
       .prepare(
-        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.seq > ? ORDER BY m.seq ASC",
+        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status, w.answer AS waiter_answer, w.answer_reason AS waiter_answer_reason, w.waiter_rev AS waiter_rev FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.seq > ? ORDER BY m.seq ASC",
       )
       .all(cardId, afterSeq);
     return rows.map((row) => entryFromRow(row));

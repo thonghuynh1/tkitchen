@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteCardStore } from "../../cards/adapters.ts";
 import { CardService } from "../../cards/index.ts";
 import { SqliteChatStore } from "../../chat/adapters.ts";
-import { ChatService } from "../../chat/index.ts";
+import { ChatService, wireChatEntry } from "../../chat/index.ts";
+import type { ChatEntry } from "../../chat/index.ts";
 import { SqliteIdentityStore } from "../../identities/adapters.ts";
 import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
@@ -245,6 +246,9 @@ async function startStack(
     clock: fixedClock,
     ids: new CountingIds(idStart),
   });
+  const publishChatEntry = (entry: ChatEntry): void => {
+    liveHub.broadcast(cards.listMemberIds(entry.cardId), "message_created", { message: wireChatEntry(entry) });
+  };
   board = await startBoardServer({
     port: 0,
     host: "127.0.0.1",
@@ -254,6 +258,7 @@ async function startStack(
     cards,
     chat,
     live: liveHub,
+    publishChatEntry,
   });
 }
 
@@ -377,7 +382,7 @@ describe("board live chat and SSE", () => {
     });
     expect(postRes.status).toBe(201);
     const posted = recordProp(await readJson(postRes), "message");
-    expect(recordProp(posted, "waiter")).toEqual({ status: "sending" });
+    expect(recordProp(posted, "waiter")).toEqual({ status: "sending", rev: 0 });
     const entryId = stringProp(posted, "id");
     const plainRes = await requestJson("/v1/cards/" + cardId + "/messages", {
       method: "POST",
@@ -391,7 +396,7 @@ describe("board live chat and SSE", () => {
     expect(listRes.status).toBe(200);
     const listed = arrayProp(await readJson(listRes), "messages");
     expect(listed).toHaveLength(2);
-    expect(recordProp(listed[0]!, "waiter")).toEqual({ status: "received" });
+    expect(recordProp(listed[0]!, "waiter")).toEqual({ status: "received", rev: 1 });
     expect(listed[1]?.["waiter"]).toBeNull();
   });
 

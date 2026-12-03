@@ -46,6 +46,8 @@ export interface PingAnswerRow { triggerId: string; cardId: string; entryId: str
 export interface JudgeSessionRow { id: string; cardId: string; status: "running" | "applied" | "failed"; movesJson: string | null; failure: string | null; sessionFile: string | null; tokens: number | null; startedAt: string; deadlineAt: string; endedAt: string | null; postResult: "posted" | "suppressed" | null; postedAt: string | null }
 ```
 
+Contract amendment (captain-approved at the fix-qa13 review, no lint change): `JudgeSessionRow.postResult` is named `postOutcome`, with values `"posted" | "suppressed" | null` unchanged. `design/context-terms` forbids "result" (a `CONTEXT.md` _Avoid_ word for Disposition), the same reasoning as issue 12's `JudgeResult` → `JudgeOutcome` rename; the SQL column stays `post_result`. Later issues (16, 19) must use `postOutcome`.
+
 The new `KitchenStore` methods below each run as one `BEGIN IMMEDIATE` transaction, using the existing busy retry. `modules/judge/lib/contract.ts` declares `interface JudgeStore` with exactly these signatures. `triggers` never imports `judge`.
 
 - `takeHold(cardId, token, at): boolean`: `INSERT OR IGNORE`. Returns true when `token` now holds the card.

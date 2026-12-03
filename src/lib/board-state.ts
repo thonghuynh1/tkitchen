@@ -1,6 +1,6 @@
-import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../../modules/cards/web";
-import type { WebChatEntry } from "../../modules/chat/web";
-import type { MeUser } from "../../modules/identities/web";
+import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../../modules/cards/web.ts";
+import type { WebChatEntry } from "../../modules/chat/web.ts";
+import type { MeUser } from "../../modules/identities/web.ts";
 
 export type AppSession =
   | { kind: "loading" }
@@ -114,8 +114,14 @@ export function mergeChatEntries(existing: readonly WebChatEntry[], incoming: re
   for (const entry of existing) byId.set(entry.id, entry);
   for (const entry of incoming) {
     const known = byId.get(entry.id);
-    const keepReceived = known?.waiter?.status === "received" && entry.waiter?.status !== "received";
-    byId.set(entry.id, keepReceived ? { ...entry, waiter: known.waiter } : entry);
+    const knownWaiter = known?.waiter ?? null;
+    if (knownWaiter !== null && entry.waiter === null) {
+      byId.set(entry.id, { ...entry, waiter: knownWaiter });
+    } else if (knownWaiter !== null && entry.waiter !== null && entry.waiter.rev <= knownWaiter.rev) {
+      byId.set(entry.id, { ...entry, waiter: knownWaiter });
+    } else {
+      byId.set(entry.id, entry);
+    }
   }
   return [...byId.values()].sort((left, right) => left.seq - right.seq);
 }

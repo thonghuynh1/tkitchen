@@ -72,12 +72,12 @@ Label copy and test names.
 
 ## Acceptance criteria
 
-- [ ] A slice-2 `board.db` gains the three columns in place and keeps its letters
+- [x] A slice-2 `board.db` gains the three columns in place and keeps its letters
   - Run: `npx vitest run modules/chat/tests/`
   - Test: `planned` → `waiter-label.test.ts` → `upgrades a slice-2 board.db in place`
   - Expected: a fixture made with today's DDL (one `delivered` letter, one `failed`) opens with `answer`, `answer_reason`, `waiter_rev` present. Both letters keep their status, and `waiterLabel` gives `received` rev 0 and `not_delivered` rev 0.
   - Fails when: the columns are only added to a fresh file, or rows change.
-- [ ] Every letter and answer change raises `waiter_rev`; the answer wins over the letter status
+- [x] Every letter and answer change raises `waiter_rev`; the answer wins over the letter status
   - Test: `planned` → `waiter-label.test.ts` → `rev rises on every change and never resets`
   - Expected: post `@waiter` → rev 0 `sending`. Then:
     - `markDelivered` → 1 `received`;
@@ -88,26 +88,26 @@ Label copy and test names.
 
     Reopening the store keeps rev 5.
   - Fails when: any step keeps the same rev, or rev resets on reopen or on clear.
-- [ ] Every wire carries `{ status, reason?, rev }`
+- [x] Every wire carries `{ status, reason?, rev }`
   - Run: `npx vitest run modules/board-http/tests/`
   - Test: `planned` → `waiter-label-wire.test.ts` → `POST, GET, message_created and waiter_status carry the label`
   - Expected: POST `@waiter` returns `waiter: { status: "sending", rev: 0 }`. After delivery, the stream frame is `waiter_status { status: "received", rev: 1 }`, and GET `?after=0` shows the same. After `setAnswer("not_answered", "waiter error")` plus a broadcast, the frame has `reason: "waiter error"`, `rev: 2`.
   - Fails when: any wire lacks `rev`, or a frame's rev differs from the stored one.
-- [ ] A stale GET cannot undo a newer frame (browser)
+- [x] A stale GET cannot undo a newer frame (browser)
   - Run: `npx vitest run modules/board-http/tests/web-e2e.test.ts`
   - Test: existing `web-e2e.test.ts` → add `stale GET after a newer waiter frame keeps the newer label`
   - Expected: the page shows `replied` after a rev 3 frame. A delayed GET response carrying the same entry at rev 2 `thinking` leaves the label `replied`. A rev 4 `not_answered` frame then shows `not answered · <reason>`.
   - Fails when: the browser keeps the last-arrived label, or the old `keepReceived` rule decides.
-- [ ] Unit: the merge rule
+- [x] Unit: the merge rule
   - Run: `npx vitest run src/`
   - Test: `planned` → `src/lib/board-state.test.ts` → `mergeChatEntries keeps the higher waiter rev`
   - Expected: merging (rev 3 `replied`) with an incoming (rev 2 `thinking`) keeps `replied`; with an incoming rev 4 it takes the new one; at equal rev it keeps the current one.
   - Fails when: equal or lower rev replaces the current label.
-- [ ] Slice 2 DST still holds
+- [x] Slice 2 DST still holds
   - Run: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts`
   - Expected: 300 seeds, 0 violations, and the sim temp root is empty.
   - Fails when: the rev changes alter delivery behaviour.
-- [ ] The repo gate stays green
+- [x] The repo gate stays green
   - Run: `npm run verify`
   - Expected: it passes.
 

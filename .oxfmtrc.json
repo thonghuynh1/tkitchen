@@ -4,6 +4,7 @@
   "tabWidth": 2,
   "useTabs": false,
   "sortImports": false,
+  "endOfLine": "lf",
   "ignorePatterns": [
     "package-lock.json",
     "lint-baseline.json",

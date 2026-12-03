@@ -24,12 +24,14 @@
     "prepare": "lefthook install"
   },
   "dependencies": {
+    "@earendil-works/pi-coding-agent": "1.7.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.80.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwind-merge": "^3.7.1"
+    "tailwind-merge": "^3.7.1",
+    "typebox": "1.3.27"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

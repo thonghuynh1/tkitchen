@@ -6,7 +6,13 @@ export function isWebChatEntryId(value: unknown): value is WebChatEntryId {
   return typeof value === "string" && CHAT_ENTRY_ID_PATTERN.test(value);
 }
 
-export type WebWaiterStatus = "sending" | "received" | "not_delivered";
+export type WebWaiterStatus = "sending" | "received" | "thinking" | "replied" | "not_answered" | "not_delivered";
+
+export interface WebWaiterLabel {
+  status: WebWaiterStatus;
+  reason?: string;
+  rev: number;
+}
 
 export interface WebChatEntry {
   id: WebChatEntryId;
@@ -18,19 +24,33 @@ export interface WebChatEntry {
   text: string;
   mentionsWaiter: boolean;
   createdAt: string;
-  waiter: { status: WebWaiterStatus } | null;
+  waiter: WebWaiterLabel | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function parseWaiter(raw: unknown): { status: WebWaiterStatus } | null | undefined {
+function parseWaiter(raw: unknown): WebWaiterLabel | null | undefined {
   if (raw === null) return null;
   if (!isRecord(raw)) return undefined;
   const status = raw["status"];
-  if (status === "sending" || status === "received" || status === "not_delivered") return { status };
-  return undefined;
+  if (
+    status !== "sending" &&
+    status !== "received" &&
+    status !== "thinking" &&
+    status !== "replied" &&
+    status !== "not_answered" &&
+    status !== "not_delivered"
+  ) {
+    return undefined;
+  }
+  const rev = raw["rev"];
+  if (typeof rev !== "number" || !Number.isInteger(rev) || rev < 0) return undefined;
+  const reason = raw["reason"];
+  if (reason !== undefined && typeof reason !== "string") return undefined;
+  if (status === "not_answered" && typeof reason === "string") return { status, reason, rev };
+  return { status, rev };
 }
 
 function parseReplyToId(raw: unknown): WebChatEntryId | null | undefined {
