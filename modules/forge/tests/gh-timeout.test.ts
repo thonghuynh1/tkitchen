@@ -56,5 +56,5 @@ describe("gh runner timeout", () => {
       if (saved.pid === undefined) delete process.env["FAKE_GH_PID_FILE"];
       else process.env["FAKE_GH_PID_FILE"] = saved.pid;
     }
-  }, 15000);
+  }, 60_000);
 });

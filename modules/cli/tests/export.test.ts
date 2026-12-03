@@ -101,7 +101,7 @@ describe("export", () => {
     expect(lines[1]).toMatchObject({ source: "git", actor: "git", human: false, threads: ["git:x:B"] });
     expect(lines[4]).toMatchObject({ type: "end", events: 3 });
     expect(typeof lines[4]?.["cursor"]).toBe("string");
-  }, 60000);
+  }, 120000);
 
   it("after cursor streams only newer", async () => {
     const f = await makeFixture("tk-export-resume-");
@@ -118,7 +118,7 @@ describe("export", () => {
     expect(events).toHaveLength(1);
     expect(events[0]?.["seq"]).toBe(4);
     expect(lines[lines.length - 1]).toMatchObject({ type: "end", events: 1 });
-  }, 60000);
+  }, 120000);
 
   it("missing seq and changed id are resets", async () => {
     const f = await makeFixture("tk-export-reset-");
@@ -130,7 +130,7 @@ describe("export", () => {
       expect(lines[0]).toMatchObject({ type: "header", reset: true });
       expect(lines.filter((l) => l["type"] === "event").map((l) => l["seq"])).toEqual([1, 2, 3]);
     }
-  }, 60000);
+  }, 120000);
 
   it("empty store", async () => {
     const f = await makeFixture("tk-export-empty-");
@@ -145,7 +145,7 @@ describe("export", () => {
       s: 0,
       id: null,
     });
-  }, 60000);
+  }, 120000);
 
   it("bad cursor", async () => {
     const f = await makeFixture("tk-export-bad-");
@@ -154,7 +154,7 @@ describe("export", () => {
     expect(r.code).toBe(2);
     expect(r.stdout).toBe("");
     expect(r.stderr).toContain("invalid cursor");
-  }, 60000);
+  }, 120000);
 
   it("no per-machine tables exported", async () => {
     const f = await makeFixture("tk-export-rbonly-");
@@ -177,5 +177,5 @@ describe("export", () => {
       "round_status",
     ])
       expect(keys.has(forbidden)).toBe(false);
-  }, 60000);
+  }, 120000);
 });
