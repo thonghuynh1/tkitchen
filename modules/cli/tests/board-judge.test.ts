@@ -33,7 +33,7 @@ vi.mock("../../judge/adapters.ts", () => ({
 
 function scriptedRunner(gate = Promise.resolve()) {
   const check: JudgeRunner["check"] = () => Promise.resolve({ ready: true, model: "scripted", contextWindow: 100_000 });
-  const run = vi.fn(async ({ pingSeqs }: JudgeInput): Promise<JudgeOutcome> => {
+  const run = vi.fn(async ({ pingSeqs }: JudgeInput, _control: { signal: AbortSignal }): Promise<JudgeOutcome> => {
     await gate;
     return {
       ok: true,
@@ -242,7 +242,7 @@ it("judge caps from env", async () => {
   }
 });
 
-it("shutdown order", async () => {
+it("shutdown aborts before releasing the board lock and leaves the ping for restart", async () => {
   if (!existsSync(join("dist", "web", "index.html"))) {
     execFileSync(process.execPath, ["node_modules/vite/bin/vite.js", "build"], { stdio: "inherit" });
   }
@@ -273,11 +273,18 @@ it("shutdown order", async () => {
     stopSent = true;
     await new SystemScheduler().sleep(0);
     expect(existsSync(join(world.home, "board.lock"))).toBe(true);
+    expect(runner.run.mock.calls[0]?.[1].signal.aborted).toBe(true);
     release();
     await expect(board).resolves.toBe(0);
-    expect(world.chatStore.waiterLabel(entry.id)?.status).toBe("replied");
+    expect(world.store.pingAnswers()).toEqual([]);
+    expect(world.store.listDispositions({ consumer: "judge" })).toEqual([]);
     expect(error.mock.calls.flat().join("\n")).not.toContain("database is not open");
     expect(existsSync(join(world.home, "board.lock"))).toBe(false);
+    const restarted = world.build(scriptedRunner());
+    await restarted.start();
+    await restarted.idle();
+    expect(world.chatStore.waiterLabel(entry.id)?.status).toBe("replied");
+    await restarted.stop();
   } finally {
     release();
     if (!stopSent) process.emit("SIGTERM");

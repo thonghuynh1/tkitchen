@@ -68,6 +68,10 @@ export class ChatService {
     return "ok";
   }
 
+  hasEntry(viewer: Viewer, cardId: CardId, entryId: ChatEntryId): boolean {
+    return this.checkAccess(viewer, cardId) === "ok" && this.store.getEntry(cardId, entryId) !== null;
+  }
+
   listEntries(viewer: Viewer, input: { cardId: CardId; afterSeq: number }): ListChatOutcome {
     const access = this.checkAccess(viewer, input.cardId);
     if (access !== "ok") return { ok: false, reason: access };

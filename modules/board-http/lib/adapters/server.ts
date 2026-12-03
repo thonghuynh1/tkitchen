@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve, sep } from "node:path";
 import type { CardService } from "../../../cards/index.ts";
-import type { ChatEntry, ChatService } from "../../../chat/index.ts";
+import type { ChatService } from "../../../chat/index.ts";
 import type { LiveHub } from "../../../live/index.ts";
 import { contentTypeFor } from "../content-types.ts";
 import { isAuthPath, routeAuth } from "./auth-routes.ts";
@@ -46,7 +46,7 @@ async function respond(
   cards: CardService | null,
   chat: ChatService | null,
   live: LiveHub | null,
-  publishChatEntry: ((entry: ChatEntry) => void) | undefined,
+  options: BoardServerOptions,
   req: IncomingMessage,
   res: ServerResponse,
 ): Promise<void> {
@@ -60,11 +60,11 @@ async function respond(
     return;
   }
   if (isCardChatPath(url.pathname) || isWaiterRetryPath(url.pathname)) {
-    await routeChat(auth, cards, chat, live, publishChatEntry, req, res, url);
+    await routeChat(auth, cards, chat, live, options, req, res, url);
     return;
   }
   if (isCardsPath(url.pathname)) {
-    await routeCards(auth, cards, live, req, res, url);
+    await routeCards(auth, cards, live, options.onCardArchived, req, res, url);
     return;
   }
   if (req.method !== "GET") {
@@ -97,7 +97,7 @@ export function startBoardServer(options: BoardServerOptions): Promise<BoardServ
     });
   }
   const server = createServer((req, res) => {
-    respond(webRoot, auth, cards, chat, live, options.publishChatEntry, req, res).catch((error: unknown) => {
+    respond(webRoot, auth, cards, chat, live, options, req, res).catch((error: unknown) => {
       if (!res.headersSent) res.writeHead(STATUS_INTERNAL, { "content-type": "application/json" });
       res.end(JSON.stringify({ ok: false, error: error instanceof Error ? error.message : "request failed" }));
     });

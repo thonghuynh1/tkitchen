@@ -9,6 +9,7 @@ import { JudgeRouter, NotReadyJudgeRunner } from "../../../judge/index.ts";
 import type { JudgeCaps, JudgeRunner, JudgeStore } from "../../../judge/index.ts";
 import type { InMemoryLiveHub } from "../../../live/index.ts";
 import { BackgroundScheduler, SystemClock, SystemIds } from "../../../platform/adapters.ts";
+import { waiterPingId } from "../../../waiter/index.ts";
 
 const DEFAULT_MAX_PARALLEL = 1;
 const DEFAULT_MAX_PER_HOUR = 10;
@@ -69,6 +70,7 @@ function requireEntryId(raw: string): ChatEntryId {
 export function buildBoardJudge(deps: BoardJudgeDeps): JudgeRouter {
   return new JudgeRouter({
     store: deps.store,
+    pingIdFor: (card, entry) => waiterPingId(requireCardId(card), entry),
     runner: deps.runner,
     caps: deps.caps,
     guide: deps.guide ?? JUDGE_GUIDE,

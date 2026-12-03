@@ -6,16 +6,18 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteCardStore } from "../../cards/adapters.ts";
 import { CardService } from "../../cards/index.ts";
 import { SqliteChatStore } from "../../chat/adapters.ts";
-import { ChatService } from "../../chat/index.ts";
+import { ChatService, isChatEntryId } from "../../chat/index.ts";
 import { SqliteIdentityStore } from "../../identities/adapters.ts";
 import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
+import { JudgeRouter } from "../../judge/index.ts";
+import type { JudgeReadiness } from "../../judge/index.ts";
 import { InMemoryLiveHub } from "../../live/index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
-import { Deliverer, waiterLabelOf, waiterPingId } from "../../waiter/index.ts";
+import { Deliverer, waiterLabelOf, waiterPing, waiterPingId } from "../../waiter/index.ts";
 import type { LetterStatus, WaiterLetter } from "../../waiter/index.ts";
 import { startBoardServer } from "../adapters.ts";
-import type { BoardServer } from "../index.ts";
+import type { BoardServer, BoardServerOptions } from "../index.ts";
 
 class FakeGitHub implements GitHubOAuthPort {
   constructor(private readonly profiles: Record<string, GitHubProfile>) {}
@@ -52,6 +54,8 @@ let cardStore: SqliteCardStore;
 let chatStore: SqliteChatStore;
 let kitchenStore: KitchenStore;
 let board: BoardServer;
+let retryJudgePing: BoardServerOptions["retryJudgePing"];
+let onCardArchived: BoardServerOptions["onCardArchived"];
 let deliverer: Deliverer;
 let liveHub: InMemoryLiveHub;
 let cardServiceRef: CardService;
@@ -106,6 +110,8 @@ async function signIn(code: string): Promise<string> {
 }
 
 beforeEach(async () => {
+  retryJudgePing = undefined;
+  onCardArchived = undefined;
   home = await mkdtemp(join(tmpdir(), "tkitchen-board-waiter-"));
   await writeFile(join(home, "index.html"), "<h1>board page</h1>\n");
   const boardPath = join(home, "board.db");
@@ -170,6 +176,8 @@ beforeEach(async () => {
     cards,
     chat,
     live: liveHub,
+    retryJudgePing: (card, entry) => retryJudgePing?.(card, entry) ?? Promise.resolve("not-retryable"),
+    onCardArchived: (card) => onCardArchived?.(card),
   });
 });
 
@@ -564,6 +572,136 @@ describe("waiter ping through the board", () => {
       headers: { cookie: ownerSession },
     });
     expect(getRes.status).toBe(405);
+  });
+
+  it("waiter-retry handles not_answered, double-click, and NotReady re-check", async () => {
+    const owner = await signIn("owner");
+    const alice = await signIn("alice");
+    const card = await sharedCard(owner, alice);
+    const ping = await appendDirect(card, "entry-retry-judge", true, "retry-judge-slip");
+    const pending = await appendDirect(card, "entry-retry-send", true, "retry-send-slip");
+    const letter = chatStore.dueLetters(systemClock.now()).find((item) => item.entryId === ping);
+    if (letter === undefined) throw new Error("missing letter");
+    kitchenStore.insertEvent(waiterPing(letter, "board-test-machine"));
+    chatStore.markDelivered(letter.entryId, systemClock.now());
+    expect(await retry(alice, card, ping)).toMatchObject({ status: 409 });
+    expect(await retry(alice, card, pending)).toMatchObject({ status: 409 });
+
+    let readiness: JudgeReadiness = { ready: false, reason: "not configured" };
+    let checks = 0;
+    let runDrain: (() => void) | undefined;
+    let resolveRun: (() => void) | undefined;
+    const waiting = new Promise<void>((resolve) => {
+      resolveRun = resolve;
+    });
+    const router = new JudgeRouter({
+      store: kitchenStore,
+      runner: {
+        check: () => {
+          checks += 1;
+          return Promise.resolve(readiness);
+        },
+        run: async ({ pingSeqs }) => {
+          await waiting;
+          return {
+            ok: true,
+            moves: pingSeqs.map((to) => ({ kind: "reply", to, text: "answer" })),
+            tokens: null,
+            sessionFile: null,
+          };
+        },
+      },
+      pingIdFor: (_card, entry) => waiterPingId(letter.cardId, entry),
+      labels: {
+        setAnswer: (cardKey, entry, answer, reason) => {
+          chatStore.setAnswer(entry, answer, reason);
+          const label = chatStore.waiterLabel(entry);
+          if (label !== null)
+            liveHub.broadcast(cardServiceRef.listMemberIds(letter.cardId), "waiter_status", {
+              cardId: cardKey,
+              entryId: entry,
+              ...label,
+            });
+        },
+      },
+      replies: {
+        post: (reply) => {
+          if (!isChatEntryId(reply.id) || reply.replyToId === null || !isChatEntryId(reply.replyToId))
+            throw new Error("bad waiter reply ids");
+          chatStore.appendWaiterEntry({
+            id: reply.id,
+            cardId: letter.cardId,
+            replyToId: reply.replyToId,
+            text: reply.text,
+            createdAt: fixedClock.now().toISOString(),
+          });
+          return "posted";
+        },
+      },
+      cards: { isLive: () => true },
+      chat: {
+        lines: () =>
+          chatStore.listEntriesAfter(letter.cardId, 0).map((entry) => ({
+            entryId: entry.id,
+            seq: entry.seq,
+            authorLogin: entry.authorLogin,
+            at: entry.createdAt,
+            replyToId: entry.replyToId,
+            text: entry.text,
+          })),
+      },
+      owner: { login: () => "owner" },
+      clock: fixedClock,
+      scheduler: {
+        sleep: (ms) =>
+          new Promise((resolve) => {
+            if (ms === 0) runDrain = resolve;
+          }),
+      },
+      ids: new CountingIds(),
+      guide: "Answer the ping.",
+      caps: { maxParallel: 1, maxPerHour: 10, timeoutMs: 180_000 },
+    });
+    retryJudgePing = (cardKey, entry) => router.retry(cardKey, entry);
+    const archived: string[] = [];
+    onCardArchived = (cardKey) => archived.push(cardKey);
+    await router.start();
+    const rev = chatStore.waiterLabel(ping)?.rev ?? 0;
+    const stream = await openSse(alice);
+    try {
+      readiness = { ready: true, model: "scripted", contextWindow: 1_000_000 };
+      expect(await retry(alice, card, ping)).toEqual({ status: 202, body: { ok: true, status: "received" } });
+      expect(kitchenStore.pingAnswers()).toEqual([]);
+      expect(chatStore.listEntriesAfter(letter.cardId, 0)).toHaveLength(2);
+      expect(await stream.nextFrame()).toEqual({
+        kind: "waiter_status",
+        data: {
+          cardId: card,
+          entryId: ping,
+          status: "received",
+          rev: rev + 1,
+        },
+      });
+      expect(await retry(alice, card, ping)).toEqual({ status: 409, body: { ok: false, error: "not retryable" } });
+      runDrain?.();
+      expect((await stream.nextFrame())?.data["status"]).toBe("thinking");
+      expect(checks).toBe(2);
+      expect(await retry(alice, card, ping)).toMatchObject({ status: 409 });
+      resolveRun?.();
+      expect((await stream.nextFrame())?.data["status"]).toBe("replied");
+      expect(await retry(alice, card, ping)).toMatchObject({ status: 409 });
+      expect(kitchenStore.pingAnswers()).toMatchObject([{ entryId: ping, state: "judged" }]);
+      expect(chatStore.listEntriesAfter(letter.cardId, 0).filter((entry) => entry.authorId === "waiter")).toHaveLength(
+        1,
+      );
+      const archive = await fetch(board.url + "/v1/cards/" + card, { method: "DELETE", headers: { cookie: owner } });
+      expect(archive.status).toBe(200);
+      expect(archived).toEqual([card]);
+    } finally {
+      resolveRun?.();
+      await router.stop();
+      await stream.close();
+    }
   });
 
   it("waiter_status frames reach current members only", async () => {

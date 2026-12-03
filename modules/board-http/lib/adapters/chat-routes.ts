@@ -1,11 +1,12 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isCardId } from "../../../cards/index.ts";
 import type { CardId, CardService } from "../../../cards/index.ts";
-import { wireChatEntry } from "../../../chat/index.ts";
+import { isChatEntryId, wireChatEntry } from "../../../chat/index.ts";
 import type { ChatEntry, ChatService } from "../../../chat/index.ts";
 import type { Viewer } from "../../../identities/index.ts";
 import type { LiveHub } from "../../../live/index.ts";
 import { viewerFromRequest } from "./auth-routes.ts";
+import type { BoardServerOptions } from "../contract.ts";
 import type { AuthContext } from "./auth-routes.ts";
 
 const MAX_BODY_BYTES = 65_536;
@@ -173,12 +174,48 @@ async function postChatReply(
   sendJson(res, outcome.repeated ? STATUS_OK : STATUS_CREATED, { ok: true, message: wireChatEntry(outcome.entry) });
 }
 
+async function retryWaiterReply(
+  chat: ChatService,
+  cards: CardService,
+  live: LiveHub | null,
+  retryJudgePing: BoardServerOptions["retryJudgePing"],
+  viewer: Viewer,
+  cardKey: CardId,
+  entryKey: string,
+  res: ServerResponse,
+): Promise<void> {
+  const outcome = chat.retryWaiter(viewer, { cardId: cardKey, entryId: entryKey }, (label) => {
+    if (label === null) return;
+    live?.broadcast(cards.listMemberIds(cardKey), "waiter_status", {
+      cardId: cardKey,
+      entryId: entryKey,
+      status: label.status,
+      ...(label.reason === undefined ? {} : { reason: label.reason }),
+      rev: label.rev,
+    });
+  });
+  if (!outcome.ok) {
+    if (outcome.reason === "forbidden") sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
+    else if (outcome.reason === "not-found") sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
+    else if (
+      retryJudgePing !== undefined &&
+      isChatEntryId(entryKey) &&
+      chat.hasEntry(viewer, cardKey, entryKey) &&
+      (await retryJudgePing(cardKey, entryKey)) === "retried"
+    )
+      sendJson(res, STATUS_ACCEPTED, { ok: true, status: "received" });
+    else sendJson(res, STATUS_CONFLICT, { ok: false, error: "not retryable" });
+    return;
+  }
+  sendJson(res, STATUS_ACCEPTED, { ok: true, status: "sending" });
+}
+
 export async function routeChat(
   auth: AuthContext | null,
   cards: CardService | null,
   chat: ChatService | null,
   live: LiveHub | null,
-  publishChatEntry: ((entry: ChatEntry) => void) | undefined,
+  { publishChatEntry, retryJudgePing }: BoardServerOptions,
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
@@ -208,23 +245,7 @@ export async function routeChat(
   }
   if (isWaiterRetryPath(url.pathname)) {
     const entrySegment = segments[4] ?? "";
-    const outcome = chat.retryWaiter(viewer, { cardId: cardSegment, entryId: entrySegment }, (label) => {
-      if (label === null) return;
-      live?.broadcast(cards.listMemberIds(cardSegment), "waiter_status", {
-        cardId: cardSegment,
-        entryId: entrySegment,
-        status: label.status,
-        ...(label.reason === undefined ? {} : { reason: label.reason }),
-        rev: label.rev,
-      });
-    });
-    if (!outcome.ok) {
-      if (outcome.reason === "forbidden") sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
-      else if (outcome.reason === "not-found") sendJson(res, STATUS_NOT_FOUND, { ok: false, error: "card not found" });
-      else sendJson(res, STATUS_CONFLICT, { ok: false, error: "not retryable" });
-      return;
-    }
-    sendJson(res, STATUS_ACCEPTED, { ok: true, status: "sending" });
+    await retryWaiterReply(chat, cards, live, retryJudgePing, viewer, cardSegment, entrySegment, res);
     return;
   }
   if (req.method === "GET") {

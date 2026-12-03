@@ -119,7 +119,7 @@ Exact timer handle bookkeeping for the 10 s abort-dispose grace and 5 s shutdown
 
 ## Acceptance criteria
 
-- [ ] Deadline expiry fails the session, frees the card hold, holds the host slot until idle, and refuses late `decide` (INV-011, INV-015)
+- [x] Deadline expiry fails the session, frees the card hold, holds the host slot until idle, and refuses late `decide` (INV-011, INV-015)
   - Run: `npx vitest run modules/judge/tests/`
   - Test: `planned` → `router-faults.test.ts` → `deadline aborts, holds host slot until idle, and fences late decide`
   - Expected:
@@ -128,22 +128,22 @@ Exact timer handle bookkeeping for the 10 s abort-dispose grace and 5 s shutdown
     - If the aborted session attempts a late `applyJudgment`, it returns `"refused"` with no writes.
     - Once the aborted promise settles (or 10 s elapses), the second card's session starts.
   - Fails when: the host slot frees before the aborted run settles, or a late `decide` writes a Disposition.
-- [ ] `decide` arriving after `deadline_at` but before the timer fires is refused (INV-015)
+- [x] `decide` arriving after `deadline_at` but before the timer fires is refused (INV-015)
   - Test: `planned` → `router-faults.test.ts` → `applyJudgment refuses after deadline even before timer fires`
   - Expected: clock advances past `deadline_at` without firing the timer; the runner resolves with valid moves. `applyJudgment` returns `"refused"`, the session ends `failed` (`waiter timed out`), no reply is posted, and no Disposition is written.
   - Fails when: the router commits because the timer had not fired yet.
-- [ ] Model errors and `no-decide` mark pings `not answered` with the right reason
+- [x] Model errors and `no-decide` mark pings `not answered` with the right reason
   - Test: `planned` → `router-faults.test.ts` → `runner error and no-decide mark not_answered`
   - Expected: `{ ok: false, reason: "error" }` → `not_answered` (`waiter error`); `{ ok: false, reason: "no-decide" }` → `not_answered` (`waiter gave no answer`); no Disposition; hold released; next card drains.
   - Fails when: a failed run leaves `judging` rows or leaks the hold/slot.
-- [ ] Archiving a card skips pending pings, aborts a running session, and suppresses unposted replies (D48)
+- [x] Archiving a card skips pending pings, aborts a running session, and suppresses unposted replies (D48)
   - Test: `planned` → `router-faults.test.ts` → `archive before, during, and after judging`
   - Expected:
     - Pending ping on an archived card: router skips it (no session row, no label change).
     - Running session when `cardArchived(cardId)` fires: session marked `failed` (`card archived`), `signal.aborted` true, card hold released, host slot held until idle.
     - Committed session whose card is archived before outbox posts: `replies.post` returns `"archived"`, session ends `post_result = 'suppressed'`, no waiter entry in `board.db`.
   - Fails when: an archived card gets a waiter entry or starts a new session.
-- [ ] Retry route branches cleanly between `sending`, `received` and `409`, and re-checks readiness (D37, D44)
+- [x] Retry route branches cleanly between `sending`, `received` and `409`, and re-checks readiness (D37, D44)
   - Run: `npx vitest run modules/board-http/tests/waiter-ping.test.ts`
   - Test: existing `waiter-ping.test.ts` → add `waiter-retry handles not_answered, double-click, and NotReady re-check`
   - Expected:
@@ -153,16 +153,16 @@ Exact timer handle bookkeeping for the 10 s abort-dispose grace and 5 s shutdown
     - On `thinking`, `replied`, `received`, `sending`: `409`.
     - When `runner.check()` was NotReady and becomes Ready before Retry: Retry triggers `check()` again and the ping is judged.
   - Fails when: Retry creates a new Chat entry, returns `sending` for `not_answered`, or skips re-checking readiness.
-- [ ] Graceful `stop()` aborts running sessions, waits ≤ 5 s, and abandons unfinished ones (D39)
+- [x] Graceful `stop()` aborts running sessions, waits ≤ 5 s, and abandons unfinished ones (D39)
   - Test: `planned` → `router-faults.test.ts` → `stop aborts, waits up to 5 s, and abandons unfinished sessions`
   - Expected: with a session that ignores abort, `stop()` resolves at 5 s on the sim clock, calls `abandonRunning`, and deletes its `judging` row so the next `start()` judges the ping again.
   - Fails when: `stop()` hangs forever or leaves `judging` rows behind.
-- [ ] DST: full fault matrix holds INV-010..INV-015 and PRG-003 on real SQLite
+- [x] DST: full fault matrix holds INV-010..INV-015 and PRG-003 on real SQLite
   - Run: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/judge.sim.ts`
   - Test: `sim/judge.sim.ts` → extended suite covering all faults
   - Expected: 300 seeds, 0 violations; sim temp root empty afterwards. Coverage counters show hits for: error, no-decide, deadline expiry, deadline-before-timer, late decide after abort, cap reached + Retry inside window, archive before/during/after judging, NotReady → Ready Retry, and graceful stop.
   - Fails when: any oracle fails on any seed (replay with `DST_SEED=<n>`).
-- [ ] DST anti-vacuity catches the three new mutant guards from `model/judge-mutants.mjs`
+- [x] DST anti-vacuity catches the three new mutant guards from `model/judge-mutants.mjs`
   - Run: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/judge.sim.ts`
   - Test: `sim/judge.sim.ts` → `harness catches broken judge guards` (extended)
   - Expected: within the 300 seeds, each switch fails its invariant:
@@ -170,11 +170,11 @@ Exact timer handle bookkeeping for the 10 s abort-dispose grace and 5 s shutdown
     - (h) skip `now > deadline_at` check in `applyJudgment` → INV-015;
     - (i) apply a late decide from an aborted session without the fence → INV-015.
   - Fails when: any broken guard passes all 300 seeds.
-- [ ] Full DST trace (all `judge.mjs` actions) conforms to the design model
+- [x] Full DST trace (all `judge.mjs` actions) conforms to the design model
   - Run: `DST_SEED=7 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-judge.jsonl npx vitest run --config vitest.sim.config.ts sim/judge.sim.ts`, then `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/judge.mjs --trace .scratch/waiter-board/model/dst-trace-judge.jsonl`
   - Expected: exit 0; trace exercises failure/deadline/archive/retry steps in addition to issue 16's steps.
   - Fails when: any emitted step is rejected by `judge.mjs`.
-- [ ] The repo gate stays green
+- [x] The repo gate stays green
   - Run: `npm run verify`
   - Expected: it passes.
 

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -11,7 +11,14 @@ import type { ChatEntryId } from "../../modules/chat/index.ts";
 import { userIdFromGithub } from "../../modules/identities/index.ts";
 import type { Viewer } from "../../modules/identities/index.ts";
 import { JudgeRouter, waiterReplyId } from "../../modules/judge/index.ts";
-import type { JudgeMove, JudgeOutcome, JudgeRunner, JudgeStore } from "../../modules/judge/index.ts";
+import type {
+  JudgeInput,
+  JudgeMove,
+  JudgeOutcome,
+  JudgeReadiness,
+  JudgeRunner,
+  JudgeStore,
+} from "../../modules/judge/index.ts";
 import { ProcessCrash } from "../../modules/platform/index.ts";
 import { KitchenStore } from "../../modules/triggers/adapters.ts";
 import { Deliverer, waiterPingId } from "../../modules/waiter/index.ts";
@@ -25,7 +32,10 @@ export type JudgeBrokenGuard =
   | "fresh-ids"
   | "append-entry"
   | "replied-at-commit"
-  | "keep-judging";
+  | "keep-judging"
+  | "free-on-abort"
+  | "ignore-deadline"
+  | "apply-after-abort";
 
 export interface JudgeViolation {
   seed: number;
@@ -39,6 +49,7 @@ export interface JudgeCoverage {
   crashPoints: Record<string, number>;
   busyBursts: number;
   midSessionPings: number;
+  faults: Record<string, number>;
 }
 
 export interface JudgeModelState {
@@ -91,6 +102,8 @@ const CRASH_POINTS = [
   "after-reply-post",
   "before-mark-posted",
 ];
+const DEADLINE_MS = 300_000;
+const ABORT_GRACE_MS = 10_000;
 const CARD_RAW = "card-judge-sim-001";
 const OWNER: Viewer = { user: { id: userIdFromGithub(1), githubId: 1, login: "owner" }, isOwner: true };
 
@@ -134,10 +147,18 @@ class ScriptedJudgeRunner implements JudgeRunner {
   holdArmed = true;
   private releaseGate: (() => void) | null = null;
   private gate: Promise<void> | null = null;
-  check(): Promise<{ ready: true; model: string; contextWindow: number }> {
-    return Promise.resolve({ ready: true, model: "scripted", contextWindow: 1_000_000 });
+  ready = true;
+  checks = 0;
+  fault: "error" | "no-decide" | "aborted" | null = null;
+  readonly activeRuns = new Map<string, { card: string; signal: AbortSignal }>();
+  check(): Promise<JudgeReadiness> {
+    this.checks += 1;
+    return Promise.resolve(
+      this.ready ? { ready: true, model: "scripted", contextWindow: 1_000_000 } : { ready: false, reason: "offline" },
+    );
   }
-  async run(input: { pingSeqs: number[] }): Promise<JudgeOutcome> {
+  async run(input: JudgeInput, { signal }: { signal: AbortSignal }): Promise<JudgeOutcome> {
+    this.activeRuns.set(input.sessionId, { card: input.cardId, signal });
     this.active += 1;
     try {
       if (this.holdArmed) {
@@ -146,6 +167,7 @@ class ScriptedJudgeRunner implements JudgeRunner {
         });
         await this.gate;
       }
+      if (this.fault !== null) return { ok: false, reason: this.fault, detail: this.fault, sessionFile: null };
       const moves: JudgeMove[] = input.pingSeqs.map((seq) => ({
         kind: "reply",
         to: seq,
@@ -154,6 +176,7 @@ class ScriptedJudgeRunner implements JudgeRunner {
       return { ok: true, moves, tokens: 3, sessionFile: null };
     } finally {
       this.active -= 1;
+      this.activeRuns.delete(input.sessionId);
     }
   }
   release(): void {
@@ -186,6 +209,11 @@ export class JudgeWorld {
   private deliverer: Deliverer | null = null;
   router: JudgeRouter | null = null;
   readonly clock = new VirtualClock();
+  private readonly deadlines: { at: number; fire: () => void }[] = [];
+  private readonly expired = new Set<string>();
+  private readonly late = new Set<string>();
+  private readonly sessionPings = new Map<string, string[]>();
+  private retryCount = 0;
   private readonly ids = new SeededIds();
   readonly runner = new ScriptedJudgeRunner();
   readonly rng: SeededRandom;
@@ -196,6 +224,7 @@ export class JudgeWorld {
   busySeen = false;
   traceMarkBusy = false;
   midSessionPing = false;
+  readonly faultHits: Record<string, number> = {};
   readonly crashPointsHit: Record<string, number> = {};
   readonly pings: PingRef[] = [];
   private readonly judgedSeen = new Map<string, boolean>();
@@ -254,10 +283,22 @@ export class JudgeWorld {
       releaseHold: (card, token) => inner.releaseHold(card, token),
       startSession: (input) => {
         inner.startSession(input);
+        this.sessionPings.set(input.id, input.triggerIds);
         world.crossing("after-session-start");
       },
       applyJudgment: (input) => {
-        const outcome = inner.applyJudgment(input);
+        const deadline = world.expired.has(input.sessionId) && broken === "ignore-deadline";
+        const outcome = inner.applyJudgment(
+          deadline ? { ...input, now: new Date(Date.parse(input.now) - DEADLINE_MS).toISOString() } : input,
+        );
+        if (deadline && outcome === "applied") {
+          const db = new DatabaseSync(world.kitchenPath);
+          try {
+            db.prepare("UPDATE judge_session SET ended_at = ? WHERE id = ?").run(input.now, input.sessionId);
+          } finally {
+            db.close();
+          }
+        }
         if (outcome === "applied" && broken === "replied-at-commit") {
           for (const row of inner.pingAnswers().filter((r) => r.sessionId === input.sessionId)) {
             world.chatStore?.setAnswer(row.entryId, "replied", null);
@@ -266,7 +307,10 @@ export class JudgeWorld {
         if (outcome === "applied") world.crossing("after-judgment-commit");
         return outcome;
       },
-      failSession: (input) => inner.failSession(input),
+      failSession: (input) => {
+        inner.failSession(input);
+        if (this.runner.activeRuns.has(input.sessionId)) this.late.add(input.sessionId);
+      },
       markNotAnswered: (input) => inner.markNotAnswered(input),
       clearNotAnswered: (trigger) => inner.clearNotAnswered(trigger),
       eligiblePings: () => inner.eligiblePings(),
@@ -306,7 +350,29 @@ export class JudgeWorld {
     const store = this.wrapStore(kitchenRef);
     this.router = new JudgeRouter({
       store,
-      runner: this.runner,
+      pingIdFor: (card, entry) => waiterPingId(requireCardId(card), entry),
+      runner: {
+        check: () => this.runner.check(),
+        run: async (input, control) => {
+          const outcome = await this.runner.run(input, control);
+          if (this.broken === "apply-after-abort" && control.signal.aborted && outcome.ok) {
+            const db = new DatabaseSync(this.kitchenPath);
+            try {
+              db.exec("BEGIN IMMEDIATE");
+              db.prepare("UPDATE judge_session SET status = 'applied', ended_at = ?, moves = ? WHERE id = ?").run(
+                this.clock.now().toISOString(),
+                JSON.stringify(outcome.moves),
+                input.sessionId,
+              );
+              db.prepare("UPDATE ping_answer SET state = 'judged' WHERE session_id = ?").run(input.sessionId);
+              db.exec("COMMIT");
+            } finally {
+              db.close();
+            }
+          }
+          return outcome;
+        },
+      },
       labels: {
         setAnswer: (card, entry, answer, reason) => {
           void card;
@@ -374,9 +440,18 @@ export class JudgeWorld {
       },
       owner: { login: () => "owner" },
       clock: this.clock,
-      scheduler: this.clock,
+      scheduler: {
+        sleep: (ms) => {
+          if (ms === DEADLINE_MS || (ms === ABORT_GRACE_MS && this.broken !== "free-on-abort")) {
+            return new Promise((fire) => {
+              this.deadlines.push({ at: this.clock.nowMs() + ms, fire });
+            });
+          }
+          return this.clock.sleep(ms === ABORT_GRACE_MS && this.broken === "free-on-abort" ? 0 : ms);
+        },
+      },
       ids: this.ids,
-      caps: { maxParallel: this.broken === "no-hold" ? 99 : 1, maxPerHour: 10, timeoutMs: 300_000 },
+      caps: { maxParallel: this.broken === "no-hold" ? 99 : 1, maxPerHour: 2, timeoutMs: DEADLINE_MS },
       guide: "Judge guide.",
     });
     this.deliverer = new Deliverer({
@@ -467,6 +542,54 @@ export class JudgeWorld {
     });
   }
 
+  elapseDeadline(): void {
+    this.clock.advance(DEADLINE_MS + 1);
+    for (const key of this.runner.activeRuns.keys()) this.expired.add(key);
+  }
+
+  fireDeadlines(): void {
+    for (const timer of this.deadlines.splice(0)) {
+      if (timer.at <= this.clock.nowMs()) timer.fire();
+      else this.deadlines.push(timer);
+    }
+  }
+
+  async flush(): Promise<void> {
+    for (let turn = 0; turn < 16; turn += 1) await Promise.resolve();
+  }
+
+  archive(): void {
+    this.cardStore?.archiveCard(this.cardId, this.clock.now().toISOString());
+    this.router?.cardArchived(this.cardId);
+  }
+
+  async retry(index: number): Promise<void> {
+    const ping = this.pings[index];
+    if (ping === undefined || (await this.router?.retry(this.cardId, ping.entryId)) !== "retried") {
+      throw new Error("retry did not clear the ping");
+    }
+    this.retryCount += 1;
+  }
+
+  async restartAfterStop(capture?: (action: "boardCrashes" | "boardStarts") => void): Promise<void> {
+    const stop = this.router?.stop();
+    capture?.("boardCrashes");
+    await this.pumpSteps(5);
+    await stop;
+    this.runner.release();
+    await this.flush();
+    this.closeStores();
+    this.openWorld();
+    const start = this.router?.start();
+    capture?.("boardStarts");
+    await start;
+  }
+
+  hit(fault: string, exercised: boolean): void {
+    if (exercised) this.faultHits[fault] = (this.faultHits[fault] ?? 0) + 1;
+    else this.violate("coverage", fault, "fault path did not reach expected state");
+  }
+
   private violate(invariant: string, action: string, detail: string): void {
     if (this.violations.some((v) => v.invariantId === invariant && v.action === action && v.detail === detail)) return;
     this.violations.push({ seed: this.seed, stepIndex: this.stepIndex, invariantId: invariant, action, detail });
@@ -515,10 +638,23 @@ export class JudgeWorld {
       for (const id of this.judgedSeen.keys()) {
         if (!present.has(id)) this.violate("INV-010", action, "judged ping " + id + " lost its judged row");
       }
+      const late = kitchenDb
+        .prepare(`SELECT id FROM judge_session
+        WHERE status = 'applied' AND (ended_at IS NULL OR ended_at > deadline_at)`)
+        .all();
+      const orphaned = kitchenDb
+        .prepare(`SELECT p.trigger_id FROM ping_answer p
+        LEFT JOIN judge_session s ON s.id = p.session_id
+        WHERE p.state = 'judged' AND (s.status IS NOT 'applied' OR s.ended_at IS NULL OR s.ended_at > s.deadline_at)`)
+        .all();
+      if (late.length + orphaned.length > 0) this.violate("INV-015", action, "late judgment applied or linked");
       const slots = this.router?.sessionSlots() ?? [];
+      const liveRuns = new Map(slots.map((slot) => [slot.sessionKey, slot.cardKey]));
+      for (const [key, run] of this.runner.activeRuns) liveRuns.set(key, run.card);
+      if (liveRuns.size > 1) this.violate("INV-011", action, "overlapping upstream runs");
       if (slots.length > 1) this.violate("INV-011", action, String(slots.length) + " live sessions on the host");
       const perCard = new Map<string, number>();
-      for (const slot of slots) perCard.set(slot.cardKey, (perCard.get(slot.cardKey) ?? 0) + 1);
+      for (const card of liveRuns.values()) perCard.set(card, (perCard.get(card) ?? 0) + 1);
       for (const [card, n] of perCard) {
         if (n > 1) this.violate("INV-011", action, String(n) + " live sessions on card " + card);
       }
@@ -563,7 +699,7 @@ export class JudgeWorld {
           this.violate("INV-014", action, "ping " + entryId + " labelled replied without judged answer or reply entry");
         }
       }
-      if (quiescent) {
+      if (quiescent && this.cardStore?.getCard(this.cardId)?.archivedAt === null) {
         for (const ping of this.pings) {
           const label = this.chatStoreLabel(ping.entryId);
           if (label !== "replied" && label !== "not_answered") {
@@ -581,7 +717,13 @@ export class JudgeWorld {
     return this.chatStore?.waiterLabel(entryKey)?.status ?? null;
   }
 
-  modelState(flags: { awake: boolean; replyDue: boolean; timerArmed?: boolean }): JudgeModelState {
+  modelState(flags: {
+    awake: boolean;
+    replyDue: boolean;
+    timerArmed?: boolean;
+    up?: boolean;
+    crashes?: number;
+  }): JudgeModelState {
     const board = new DatabaseSync(this.boardPath, { readOnly: true });
     const kitchenDb = new DatabaseSync(this.kitchenPath, { readOnly: true });
     try {
@@ -603,19 +745,17 @@ export class JudgeWorld {
       const sessions = sessionRows.map((row, index) => {
         const sid = String(row["id"]);
         const pingIndexes: number[] = [];
-        for (const answer of answerRows) {
-          if (answer["sid"] === sid) {
-            const pingIndex = this.pings.findIndex((ping) => ping.triggerId === String(answer["id"]));
-            if (pingIndex >= 0) pingIndexes.push(pingIndex);
-          }
+        for (const trigger of this.sessionPings.get(sid) ?? []) {
+          const pingIndex = this.pings.findIndex((ping) => ping.triggerId === trigger);
+          if (pingIndex >= 0) pingIndexes.push(pingIndex);
         }
         return {
           id: index,
           pings: pingIndexes.sort(),
           status: String(row["status"]),
-          live: this.runner.active > 0 && String(row["status"]) === "running",
-          late: false,
-          expired: false,
+          live: flags.up !== false && this.runner.activeRuns.has(sid),
+          late: flags.up !== false && this.late.has(sid),
+          expired: this.expired.has(sid),
           committedExpired: false,
           posted: row["post"] !== null && row["post"] !== undefined,
           suppressed: row["post"] === "suppressed",
@@ -668,9 +808,9 @@ export class JudgeWorld {
         )
         .get()?.["n"];
       return {
-        up: true,
+        up: flags.up ?? true,
         awake: flags.awake,
-        archived: false,
+        archived: this.cardStore?.getCard(this.cardId)?.archivedAt !== null,
         arrived,
         answer,
         judgedEver,
@@ -683,8 +823,8 @@ export class JudgeWorld {
         replyDue: flags.replyDue,
         timerArmed: flags.timerArmed ?? false,
         starts: sessionRows.length,
-        crashes: 0,
-        retries: 0,
+        crashes: flags.crashes ?? 0,
+        retries: this.retryCount,
         waiterLetters: typeof letters === "number" ? letters : 0,
       };
     } finally {
@@ -739,17 +879,132 @@ async function runScenario(world: JudgeWorld, crashLabel: string | null): Promis
   void crashLabel;
 }
 
+const FAULTS = [
+  "error",
+  "no-decide",
+  "deadline",
+  "before-timer",
+  "cap-retry",
+  "archive-before",
+  "archive-during",
+  "archive-after",
+  "readiness-retry",
+  "graceful-stop",
+] as const;
+type Fault = (typeof FAULTS)[number];
+
+async function runFault(world: JudgeWorld, fault: Fault): Promise<void> {
+  const state = (): JudgeModelState => world.modelState({ awake: false, replyDue: false });
+  if (fault === "readiness-retry") world.runner.ready = false;
+  world.postPing("@waiter first question");
+  if (fault === "archive-before") world.archive();
+  await world.router?.start();
+  await world.pumpSteps(25);
+  world.checkOracles("fault setup: " + fault);
+  switch (fault) {
+    case "error":
+    case "no-decide": {
+      world.runner.fault = fault;
+      world.runner.release();
+      await world.pumpUntilSettled();
+      world.hit(fault, state().answer[0] === "not_answered");
+      break;
+    }
+    case "deadline":
+    case "before-timer": {
+      world.elapseDeadline();
+      world.checkOracles("deadlinePasses");
+      if (fault === "deadline") {
+        world.fireDeadlines();
+        await world.flush();
+        world.hit(
+          fault,
+          state().answer[0] === "not_answered" &&
+            [...world.runner.activeRuns.values()].some((run) => run.signal.aborted),
+        );
+        world.checkOracles("deadlineFires");
+        world.postPing("@waiter second question");
+        await world.pumpSteps(20);
+        world.checkOracles("second ping while aborted run is still upstream");
+      }
+      world.runner.release();
+      await world.pumpUntilSettled();
+      world.hit(fault === "deadline" ? "late-decide" : fault, state().answer[0] === "not_answered");
+      if (fault === "before-timer") world.fireDeadlines();
+      break;
+    }
+    case "cap-retry": {
+      world.runner.fault = "no-decide";
+      world.runner.release();
+      await world.pumpUntilSettled();
+      await world.retry(0);
+      await world.pumpUntilSettled();
+      await world.retry(0);
+      await world.pumpUntilSettled();
+      world.hit(fault, state().starts === 2 && state().answer[0] === "not_answered");
+      break;
+    }
+    case "archive-before":
+      world.hit(fault, state().arrived[0] === true && state().starts === 0 && state().label[0] === "none");
+      break;
+    case "archive-during":
+      world.archive();
+      world.hit(
+        fault,
+        state().sessions[0]?.status === "failed" &&
+          [...world.runner.activeRuns.values()].some((run) => run.signal.aborted),
+      );
+      world.checkOracles("ownerArchivesCard while running");
+      world.runner.release();
+      await world.pumpUntilSettled();
+      break;
+    case "archive-after":
+      world.busyOn = true;
+      world.runner.release();
+      await world.flush();
+      world.checkOracles("judgeDecides before archive");
+      world.archive();
+      world.busyOn = false;
+      await world.pumpUntilSettled();
+      world.hit(fault, state().sessions[0]?.suppressed === true && state().replies[0] === 0);
+      break;
+    case "readiness-retry":
+      world.runner.ready = true;
+      await world.retry(0);
+      world.runner.release();
+      await world.pumpUntilSettled();
+      world.hit(fault, world.runner.checks === 2 && state().answer[0] === "judged");
+      break;
+    case "graceful-stop":
+      await world.restartAfterStop();
+      await world.pumpUntilSettled();
+      world.hit(fault, state().sessions[0]?.status === "failed" && state().answer[0] === "judged");
+      break;
+  }
+  world.checkOracles("fault quiescence: " + fault, true);
+}
+
 export async function runJudgeSeed(seed: number): Promise<JudgeSeedRun> {
   const crashLabel = CRASH_POINTS[(seed - 1) % (CRASH_POINTS.length + 1)] ?? null;
   const label = crashLabel === undefined ? null : crashLabel;
   const world = new JudgeWorld(seed, null, label);
   try {
     await runScenario(world, label);
+    const fault = FAULTS[(seed - 1) % FAULTS.length] ?? FAULTS[0];
+    const faultWorld = new JudgeWorld(seed);
+    try {
+      await runFault(faultWorld, fault);
+      world.violations.push(...faultWorld.violations);
+      Object.assign(world.faultHits, faultWorld.faultHits);
+    } finally {
+      faultWorld.cleanup();
+    }
     return {
       seed,
       violations: world.violations,
       coverage: {
         crashPoints: world.crashPointsHit,
+        faults: world.faultHits,
         busyBursts: world.busySeen ? 1 : 0,
         midSessionPings: world.midSessionPing ? 1 : 0,
       },
@@ -772,7 +1027,9 @@ export async function runBrokenJudgeSeed(seed: number, broken: JudgeBrokenGuard)
   const world = new JudgeWorld(seed, broken, effectiveCrash);
   try {
     if (broken === "replied-at-commit") world.busyOn = true;
-    await runScenario(world, effectiveCrash);
+    if (broken === "ignore-deadline") await runFault(world, "before-timer");
+    else if (broken === "free-on-abort" || broken === "apply-after-abort") await runFault(world, "deadline");
+    else await runScenario(world, effectiveCrash);
     if (broken === "replied-at-commit") {
       world.checkOracles("outboxBusy", true);
     }
@@ -781,6 +1038,7 @@ export async function runBrokenJudgeSeed(seed: number, broken: JudgeBrokenGuard)
       violations: world.violations,
       coverage: {
         crashPoints: world.crashPointsHit,
+        faults: world.faultHits,
         busyBursts: world.busySeen ? 1 : 0,
         midSessionPings: world.midSessionPing ? 1 : 0,
       },
@@ -789,66 +1047,6 @@ export async function runBrokenJudgeSeed(seed: number, broken: JudgeBrokenGuard)
   } finally {
     world.cleanup();
   }
-}
-
-export async function runJudgeTraceScenario(): Promise<JudgeTraceStep[]> {
-  const world = new JudgeWorld(7, null, null);
-  const trace: JudgeTraceStep[] = [];
-  const snap = (awake: boolean, replyDue: boolean, timerArmed = false): JudgeModelState =>
-    world.modelState({ awake, replyDue, timerArmed });
-  try {
-    await world.router?.start();
-    trace.push({ action: null, state: snap(false, false) });
-    world.postPing("@waiter first question");
-    trace.push({ action: "pingArrives0", state: snap(true, false) });
-    await world.pumpSteps(30);
-    trace.push({ action: "routerStartsSession", state: snap(false, false) });
-    world.busyOn = true;
-    world.runner.release();
-    for (let i = 0; i < 60 && snap(true, true).answer[0] !== "judged"; i += 1) await world.pumpSteps(1);
-    const decided = snap(true, true);
-    trace.push({ action: "judgeDecides", state: decided });
-    trace.push({ action: "outboxBusy", state: snap(true, false, true) });
-    world.busyOn = false;
-    world.traceMarkBusy = true;
-    trace.push({ action: "outboxTimerFires", state: decided });
-    for (let i = 0; i < 80 && snap(true, true).replies[0] !== 1; i += 1) await world.pumpOnce();
-    trace.push({ action: "outboxPosts", state: snap(true, true) });
-    for (let i = 0; i < 80 && !(snap(true, true).sessions[0]?.posted ?? false); i += 1) await world.pumpOnce();
-    trace.push({ action: "outboxMarks", state: snap(true, true) });
-    world.runner.armHold();
-    world.postPing("@waiter second question");
-    trace.push({ action: "pingArrives1", state: snap(true, true) });
-    for (let i = 0; i < 80 && snap(false, true).sessions.length !== 2; i += 1) await world.pumpOnce();
-    trace.push({ action: "routerStartsSession", state: snap(false, true) });
-    world.busyOn = true;
-    world.runner.release();
-    for (let i = 0; i < 60 && snap(true, true).answer[1] !== "judged"; i += 1) await world.pumpSteps(1);
-    const decidedSecond = snap(true, true);
-    trace.push({ action: "judgeDecides", state: decidedSecond });
-    trace.push({ action: "outboxBusy", state: snap(true, false, true) });
-    world.busyOn = false;
-    world.traceMarkBusy = true;
-    trace.push({ action: "outboxTimerFires", state: decidedSecond });
-    for (let i = 0; i < 80 && snap(true, true).replies[1] !== 1; i += 1) await world.pumpOnce();
-    trace.push({ action: "outboxPosts", state: snap(true, true) });
-    for (let i = 0; i < 80 && !(snap(true, true).sessions[1]?.posted ?? false); i += 1) await world.pumpOnce();
-    trace.push({ action: "outboxMarks", state: snap(true, true) });
-    trace.push({ action: "routerIdle", state: snap(false, true) });
-    return trace;
-  } finally {
-    world.cleanup();
-  }
-}
-
-export function writeJudgeTraceJsonl(path: string, trace: JudgeTraceStep[]): void {
-  const lines = trace.map((step) =>
-    JSON.stringify({
-      action: step.action,
-      state: { ...step.state, replyDue: undefined, outboxDue: step.state.replyDue },
-    }),
-  );
-  writeFileSync(path, lines.join("\n") + "\n", "utf8");
 }
 
 export function formatJudgeFailure(run: JudgeSeedRun): string {

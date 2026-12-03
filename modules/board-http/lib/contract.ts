@@ -1,5 +1,5 @@
-import type { CardService } from "../../cards/index.ts";
-import type { ChatEntry, ChatService } from "../../chat/index.ts";
+import type { CardId, CardService } from "../../cards/index.ts";
+import type { ChatEntry, ChatEntryId, ChatService } from "../../chat/index.ts";
 import type { IdentityService } from "../../identities/index.ts";
 import type { LiveHub } from "../../live/index.ts";
 
@@ -12,6 +12,8 @@ export interface BoardServerOptions {
   cards?: CardService | undefined;
   chat?: ChatService | undefined;
   live?: LiveHub | undefined;
+  retryJudgePing?: ((cardId: CardId, entryId: ChatEntryId) => Promise<"retried" | "not-retryable">) | undefined;
+  onCardArchived?: ((cardId: CardId) => void) | undefined;
   publishChatEntry?: ((entry: ChatEntry) => void) | undefined;
 }
 

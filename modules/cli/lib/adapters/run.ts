@@ -146,6 +146,8 @@ interface BoardChat {
   chat: ChatService;
   deliverer: Deliverer;
   router: JudgeRouter;
+  retryJudgePing: JudgeRouter["retry"];
+  onCardArchived: JudgeRouter["cardArchived"];
   publishChatEntry: ((entry: ChatEntry) => void) | undefined;
 }
 
@@ -211,7 +213,16 @@ async function boardChat(
       }
     },
   });
-  return { chatStore, kitchenStore, chat, deliverer, router, publishChatEntry };
+  return {
+    chatStore,
+    kitchenStore,
+    chat,
+    deliverer,
+    router,
+    publishChatEntry,
+    retryJudgePing: (card, entry) => router.retry(card, entry),
+    onCardArchived: (card) => router.cardArchived(card),
+  };
 }
 
 function boardPublicUrl(
@@ -292,7 +303,8 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
           ownerLogin: () => (signIn.ownerId === null ? null : (signIn.store?.getUser(signIn.ownerId)?.login ?? null)),
           log,
         });
-  const { chatStore, kitchenStore, deliverer, chat, router, publishChatEntry } = boardChatParts ?? {};
+  const { chatStore, kitchenStore, deliverer, chat, router, publishChatEntry, retryJudgePing, onCardArchived } =
+    boardChatParts ?? {};
   const board = await startBoardServer({
     port,
     host,
@@ -303,6 +315,8 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
     chat,
     live,
     publishChatEntry,
+    retryJudgePing,
+    onCardArchived,
   });
   const stop = boardStopSignal();
   try {

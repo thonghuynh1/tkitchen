@@ -6,6 +6,7 @@ import type { Viewer } from "../../../identities/index.ts";
 import type { LiveHub } from "../../../live/index.ts";
 import { viewerFromRequest } from "./auth-routes.ts";
 import type { AuthContext } from "./auth-routes.ts";
+import type { BoardServerOptions } from "../contract.ts";
 
 const CARDS_PATH = "/v1/cards";
 const CARDS_PREFIX = "/v1/cards/";
@@ -311,6 +312,7 @@ function closeSharingReply(
 function archiveCardReply(
   cards: CardService,
   live: LiveHub | null,
+  onCardArchived: BoardServerOptions["onCardArchived"],
   viewer: Viewer,
   cardSegment: string,
   res: ServerResponse,
@@ -331,6 +333,7 @@ function archiveCardReply(
     return;
   }
   live?.revokeCardAccess(outcome.card.id, outcome.removedUserIds);
+  onCardArchived?.(outcome.card.id);
   live?.broadcast([viewer.user.id], "card_removed", { cardId: outcome.card.id });
   sendJson(res, STATUS_OK, { ok: true, archivedAt: outcome.archivedAt, removedUserIds: outcome.removedUserIds });
 }
@@ -339,6 +342,7 @@ export async function routeCards(
   auth: AuthContext | null,
   cards: CardService | null,
   live: LiveHub | null,
+  onCardArchived: BoardServerOptions["onCardArchived"],
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
@@ -384,7 +388,7 @@ export async function routeCards(
       closeSharingReply(cards, live, viewer, matched.cardSegment, res);
       return;
     case "archive":
-      archiveCardReply(cards, live, viewer, matched.cardSegment, res);
+      archiveCardReply(cards, live, onCardArchived, viewer, matched.cardSegment, res);
       return;
   }
 }

@@ -1,3 +1,9 @@
+import {
+  runJudgeRestartTraceScenario,
+  runJudgeFaultTraceScenario,
+  runJudgeTraceScenario,
+  writeJudgeTraceJsonl,
+} from "./runner/judge-trace.ts";
 import { describe, expect, it } from "vitest";
 import {
   formatJudgeFailure,
@@ -5,28 +11,51 @@ import {
   judgeSimRootEmpty,
   runBrokenJudgeSeed,
   runJudgeSeed,
-  runJudgeTraceScenario,
-  writeJudgeTraceJsonl,
 } from "./runner/judge-runner.ts";
 import type { JudgeBrokenGuard } from "./runner/judge-runner.ts";
 
 describe("judge DST", () => {
-  it("judge DST holds INV-010..014 and PRG-003 across crashes and busy posts", async () => {
+  it("judge DST holds INV-010..015 and PRG-003 across crashes and busy posts", async () => {
     const traceOut = process.env["DST_TRACE_OUT"];
     if (traceOut !== undefined && traceOut.trim() !== "") {
-      const trace = await runJudgeTraceScenario();
-      writeJudgeTraceJsonl(traceOut.trim(), trace);
-      expect(trace.length).toBeGreaterThan(5);
+      const path = traceOut.trim();
+      const deadline = await runJudgeFaultTraceScenario("deadline");
+      const failure = await runJudgeFaultTraceScenario("failure");
+      const happy = await runJudgeTraceScenario();
+      const restart = await runJudgeRestartTraceScenario();
+      writeJudgeTraceJsonl(path, deadline);
+      writeJudgeTraceJsonl(path + ".failure.jsonl", failure);
+      writeJudgeTraceJsonl(path + ".happy.jsonl", happy);
+      writeJudgeTraceJsonl(path + ".restart.jsonl", restart);
+      const actions = [...deadline, ...failure, ...happy, ...restart].map((step) => step.action);
+      expect(actions).toEqual(
+        expect.arrayContaining([
+          "deadlinePasses",
+          "judgeFails",
+          "deadlineFires",
+          "lateDecide",
+          "lateSessionEnds",
+          "outboxSuppresses",
+          "ownerArchivesCard",
+          "memberRetries0",
+          "memberRetries1",
+          "boardCrashes",
+          "boardStarts",
+          "routerCapReached",
+        ]),
+      );
       expect(judgeSimRootEmpty()).toBe(true);
       return;
     }
     const seeds = judgeSeedsFromEnv(300);
     const failures: string[] = [];
     const crashPoints: Record<string, number> = {};
+    const faults: Record<string, number> = {};
     let busyBursts = 0;
     let midSessionPings = 0;
     for (const seed of seeds) {
       const run = await runJudgeSeed(seed);
+      for (const [fault, hits] of Object.entries(run.coverage.faults)) faults[fault] = (faults[fault] ?? 0) + hits;
       busyBursts += run.coverage.busyBursts;
       midSessionPings += run.coverage.midSessionPings;
       for (const [point, n] of Object.entries(run.coverage.crashPoints)) {
@@ -41,6 +70,8 @@ describe("judge DST", () => {
         String(failures.length) +
         " crashPoints=" +
         JSON.stringify(crashPoints) +
+        " faults=" +
+        JSON.stringify(faults) +
         " busyBursts=" +
         String(busyBursts) +
         " midSessionPings=" +
@@ -58,6 +89,21 @@ describe("judge DST", () => {
       ]) {
         expect(crashPoints[point] ?? 0, "crash point " + point + " never hit").toBeGreaterThan(0);
       }
+      for (const fault of [
+        "error",
+        "no-decide",
+        "deadline",
+        "before-timer",
+        "late-decide",
+        "cap-retry",
+        "archive-before",
+        "archive-during",
+        "archive-after",
+        "readiness-retry",
+        "graceful-stop",
+      ]) {
+        expect(faults[fault] ?? 0, "fault never hit: " + fault).toBeGreaterThan(0);
+      }
       expect(busyBursts).toBeGreaterThan(0);
       expect(midSessionPings).toBeGreaterThan(0);
     }
@@ -72,6 +118,9 @@ describe("judge DST", () => {
       { guard: "append-entry", invariant: "INV-013" },
       { guard: "replied-at-commit", invariant: "INV-014" },
       { guard: "keep-judging", invariant: "PRG-003" },
+      { guard: "free-on-abort", invariant: "INV-011" },
+      { guard: "ignore-deadline", invariant: "INV-015" },
+      { guard: "apply-after-abort", invariant: "INV-015" },
     ];
     for (const { guard, invariant } of guards) {
       const run = await runBrokenJudgeSeed(1, guard);
