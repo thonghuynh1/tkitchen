@@ -25,13 +25,20 @@ function requestedSteps(): readonly string[] {
   return [job.slice(JOB.length)];
 }
 
+function withPnpmExec(command: string): string {
+  return command
+    .split(" && ")
+    .map((part) => `pnpm exec ${part}`)
+    .join(" && ");
+}
+
 function passes(step: string): boolean {
   const command = STEPS.get(step) ?? "";
   if (command === "") {
     console.log(`${step}: FAIL\nNo such step. Steps: ${[...STEPS.keys()].join(", ")}`);
     return false;
   }
-  const run = spawnSync(`pnpm exec ${command}`, { encoding: "utf8", shell: true });
+  const run = spawnSync(withPnpmExec(command), { encoding: "utf8", shell: true });
   if (run.status === SUCCESS) {
     console.log(`${step}: PASS`);
     return true;
