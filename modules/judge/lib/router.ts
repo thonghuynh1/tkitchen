@@ -174,8 +174,15 @@ export class JudgeRouter {
     if (this.drainScheduled || this.stopped) return;
     this.drainScheduled = true;
     const generation = this.generation;
-    const task = this.deps.scheduler
-      .sleep(0)
+    let sleeping: Promise<void>;
+    try {
+      sleeping = this.deps.scheduler.sleep(0);
+    } catch (error) {
+      this.drainScheduled = false;
+      this.noteError(error);
+      return;
+    }
+    const task = sleeping
       .then(async () => {
         this.drainScheduled = false;
         if (this.stopped || generation !== this.generation) return;
@@ -273,6 +280,7 @@ export class JudgeRouter {
 
   private async drainOnce(): Promise<void> {
     const readiness = await this.ensureReadiness();
+    if (this.stopped) return;
     const eligible = this.deps.store.eligiblePings();
     if (!readiness.ready) {
       this.markCardNotAnswered(eligible, "no waiter on this host");
@@ -321,13 +329,18 @@ export class JudgeRouter {
       const startedAt = now.toISOString();
       if (!this.deps.store.takeHold(cardKey, token, startedAt)) continue;
       const deadlineAt = new Date(now.getTime() + this.deps.caps.timeoutMs).toISOString();
-      this.deps.store.startSession({
-        id: token,
-        cardId: cardKey,
-        triggerIds: pings.map((ping) => ping.id),
-        startedAt,
-        deadlineAt,
-      });
+      try {
+        this.deps.store.startSession({
+          id: token,
+          cardId: cardKey,
+          triggerIds: pings.map((ping) => ping.id),
+          startedAt,
+          deadlineAt,
+        });
+      } catch (error) {
+        if (!isProcessCrash(error)) this.deps.store.releaseHold(cardKey, token);
+        throw error;
+      }
       for (const ping of pings) {
         this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
       }
@@ -486,8 +499,14 @@ export class JudgeRouter {
       this.replyAttempts.set(sessionKey, attempts);
       const delay = REPLY_DELAYS_MS[attempts - 1] ?? REPLY_STEADY_DELAY_MS;
       const generation = this.generation;
-      const task = this.deps.scheduler
-        .sleep(delay)
+      let sleeping: Promise<void>;
+      try {
+        sleeping = this.deps.scheduler.sleep(delay);
+      } catch (sleepError) {
+        this.noteError(sleepError);
+        return;
+      }
+      const task = sleeping
         .then(async () => {
           if (this.stopped || generation !== this.generation) return;
           await this.postReplies(sessionKey, cardKey, moves, linesBySeq);

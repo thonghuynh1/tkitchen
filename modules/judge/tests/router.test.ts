@@ -11,6 +11,7 @@ import { ChatService, isChatEntryId } from "../../chat/index.ts";
 import type { ChatEntryId } from "../../chat/index.ts";
 import { userIdFromGithub } from "../../identities/index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
+import type { Scheduler } from "../../platform/index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
 import type { BoardTrigger } from "../../triggers/index.ts";
 import { waiterPing } from "../../waiter/index.ts";
@@ -86,6 +87,7 @@ interface World {
   clock: TestClock;
   runner: ScriptedRunner;
   router: JudgeRouter;
+  makeRouter: (overrides?: Partial<ConstructorParameters<typeof JudgeRouter>[0]>) => JudgeRouter;
   cardId: CardId;
   logs: string[];
   ownerLogin: string | null;
@@ -134,52 +136,55 @@ function makeWorld(ownerLogin: string | null = "alice"): World {
     ownerLogin,
     seq: 0,
   };
-  const router = new JudgeRouter({
-    store: kitchen,
-    runner,
-    labels: {
-      setAnswer: (card, entry, answer, reason) => {
-        void card;
-        chatStore.setAnswer(entry, answer, reason);
+  const makeRouter = (overrides: Partial<ConstructorParameters<typeof JudgeRouter>[0]> = {}): JudgeRouter =>
+    new JudgeRouter({
+      store: kitchen,
+      runner,
+      labels: {
+        setAnswer: (card, entry, answer, reason) => {
+          void card;
+          chatStore.setAnswer(entry, answer, reason);
+        },
       },
-    },
-    replies: {
-      post: (input) => {
-        const outcome = chat.postWaiterEntry({
-          id: requireEntryId(input.id),
-          cardId: requireCardId(input.cardId),
-          replyToId: input.replyToId === null ? null : requireEntryId(input.replyToId),
-          text: input.text,
-        });
-        return outcome.ok ? "posted" : "archived";
+      replies: {
+        post: (input) => {
+          const outcome = chat.postWaiterEntry({
+            id: requireEntryId(input.id),
+            cardId: requireCardId(input.cardId),
+            replyToId: input.replyToId === null ? null : requireEntryId(input.replyToId),
+            text: input.text,
+          });
+          return outcome.ok ? "posted" : "archived";
+        },
       },
-    },
-    cards: {
-      isLive: (card) => {
-        const found = cardStore.getCard(requireCardId(card));
-        return found !== null && found.archivedAt === null;
+      cards: {
+        isLive: (card) => {
+          const found = cardStore.getCard(requireCardId(card));
+          return found !== null && found.archivedAt === null;
+        },
       },
-    },
-    chat: {
-      lines: (card) =>
-        chatStore.listEntriesAfter(requireCardId(card), 0).map((entry) => ({
-          entryId: entry.id,
-          seq: entry.seq,
-          authorLogin: entry.authorLogin,
-          at: entry.createdAt,
-          replyToId: entry.replyToId,
-          text: entry.text,
-        })),
-    },
-    owner: { login: () => base.ownerLogin },
-    clock,
-    scheduler: clock,
-    ids,
-    caps: { maxParallel: 1, maxPerHour: 10, timeoutMs: 300_000 },
-    guide: "Judge guide.",
-    log: (text) => logs.push(text),
-  });
-  const world: World = { ...base, router };
+      chat: {
+        lines: (card) =>
+          chatStore.listEntriesAfter(requireCardId(card), 0).map((entry) => ({
+            entryId: entry.id,
+            seq: entry.seq,
+            authorLogin: entry.authorLogin,
+            at: entry.createdAt,
+            replyToId: entry.replyToId,
+            text: entry.text,
+          })),
+      },
+      owner: { login: () => base.ownerLogin },
+      clock,
+      scheduler: clock,
+      ids,
+      caps: { maxParallel: 1, maxPerHour: 10, timeoutMs: 300_000 },
+      guide: "Judge guide.",
+      log: (text) => logs.push(text),
+      ...overrides,
+    });
+  const router = makeRouter();
+  const world: World = { ...base, router, makeRouter };
   return world;
 }
 
@@ -371,6 +376,102 @@ describe("JudgeRouter", () => {
       expect(world.judge.pingAnswers()).toMatchObject([{ state: "not_answered", reason: "no waiter on this host" }]);
       expect(world.chatStore.waiterLabel(pingId)?.status).toBe("not_answered");
       expect(sessionCount(world)).toBe(0);
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("sync scheduler failure does not throw from notify and does not stick", async () => {
+    const world = makeWorld();
+    try {
+      let throwsLeft = 1;
+      const scheduler: Scheduler = {
+        sleep: (): Promise<void> => {
+          if (throwsLeft > 0) {
+            throwsLeft -= 1;
+            throw new Error("scheduler down");
+          }
+          return Promise.resolve();
+        },
+      };
+      const router = world.makeRouter({ scheduler });
+      await router.start();
+      const pingId = postPing(world, "@waiter hello");
+      expect(() => router.notify()).not.toThrow();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).not.toBe("replied");
+      router.notify();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("ordinary startSession failure releases the hold and retries on next notify", async () => {
+    const world = makeWorld();
+    try {
+      let throwsLeft = 1;
+      const store: JudgeStore = new Proxy(world.judge, {
+        get: (held, key) => {
+          if (key === "startSession") {
+            return (input: Parameters<JudgeStore["startSession"]>[0]): void => {
+              if (throwsLeft > 0) {
+                throwsLeft -= 1;
+                throw new Error("start failed");
+              }
+              held.startSession(input);
+            };
+          }
+          const value: unknown = Reflect.get(held, key, held);
+          return typeof value === "function" ? value.bind(held) : value;
+        },
+      });
+      const router = world.makeRouter({ store });
+      await router.start();
+      const pingId = postPing(world, "@waiter hello");
+      router.notify();
+      await router.idle();
+      const holds = new DatabaseSync(join(world.dir, "kitchen.db"), { readOnly: true });
+      try {
+        expect(holds.prepare("SELECT COUNT(*) AS n FROM judge_hold").get()?.["n"]).toBe(0);
+      } finally {
+        holds.close();
+      }
+      router.notify();
+      await router.idle();
+      expect(world.chatStore.waiterLabel(pingId)?.status).toBe("replied");
+      expect(sessionCount(world)).toBe(1);
+    } finally {
+      closeWorld(world);
+    }
+  });
+
+  it("stop after readiness resolves does not mark pings not_answered", async () => {
+    const world = makeWorld();
+    try {
+      const resolvers: (() => void)[] = [];
+      const gate = new Promise<void>((resolve) => {
+        resolvers.push(resolve);
+      });
+      const runner: JudgeRunner = {
+        check: async () => {
+          await gate;
+          return { ready: false, reason: "no judge" };
+        },
+        run: world.runner.run.bind(world.runner),
+      };
+      const router = world.makeRouter({ runner });
+      const starting = router.start();
+      const pingId = postPing(world, "@waiter hello");
+      router.notify();
+      await Promise.resolve();
+      await router.stop();
+      resolvers[0]?.();
+      await starting;
+      await router.idle();
+      expect(world.judge.pingAnswers()).toHaveLength(0);
+      expect(world.chatStore.waiterLabel(pingId)?.status).not.toBe("not_answered");
     } finally {
       closeWorld(world);
     }
