@@ -12,7 +12,7 @@ tkitchen borrows cookout's patterns and writes its own code. No cookout file is 
 
 Reasons:
 
-- cookout has no license (no LICENSE file, GitHub reports `license: null`, and `@ai-hero/cookout` on npm has no license field), so its code is all rights reserved.
+- cookout has no license (no LICENSE file, GitHub reports `license: null`, and `@ai-hero/cookout` in the package registry has no license field), so its code is all rights reserved.
 - It changes very fast: about 200 tickets a day, v0.8.0, created 2026-11-22.
 - Its server is Effect v4 throughout; tkitchen is plain TypeScript.
 - It lacks what the board needs most: GitHub sign-in, per-card membership and invites, exactly-once mention delivery, and a kanban.

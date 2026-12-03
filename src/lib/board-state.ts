@@ -126,14 +126,6 @@ export function mergeChatEntries(existing: readonly WebChatEntry[], incoming: re
   return [...byId.values()].sort((left, right) => left.seq - right.seq);
 }
 
-export function lastSeqOf(entries: readonly WebChatEntry[]): number {
-  let latest = 0;
-  for (const entry of entries) {
-    if (entry.seq > latest) latest = entry.seq;
-  }
-  return latest;
-}
-
 export function groupChatThreads(entries: readonly WebChatEntry[]): ChatThreadGroup[] {
   const ordered = [...entries].sort((left, right) => left.seq - right.seq);
   const repliesByRoot = new Map<string, WebChatEntry[]>();

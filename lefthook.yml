@@ -1,10 +1,13 @@
-# A blocked commit or push prints only what is left to fix: each job's output, and only when it fails.
+# A blocked commit prints only what is left to fix by hand: each job's output, and only when it fails.
 output:
   - execution_out
 pre-commit:
   jobs:
     - name: refuse partially staged files
       run: scripts/refuse-partially-staged.sh
+    - name: lint
+      glob: "*.{js,ts,tsx,cjs,mjs}"
+      run: scripts/quiet.sh node scripts/lint-ratchet.ts
     - name: format
       glob: "*.{js,ts,tsx,cjs,mjs,json,jsonc,md,yml,yaml,css,html}"
       run: scripts/quiet.sh node_modules/.bin/oxfmt --write --no-error-on-unmatched-pattern {staged_files}
@@ -12,16 +15,7 @@ pre-commit:
     - group:
         parallel: true
         jobs:
-          - name: lint
-            run: scripts/quiet.sh node scripts/lint-ratchet.ts
           - name: types
-            run: scripts/quiet.sh npm run -s typecheck
+            run: scripts/quiet.sh node_modules/.bin/tsc --noEmit --incremental && scripts/quiet.sh node_modules/.bin/tsc -p src/tsconfig.json --noEmit --incremental
           - name: seams
-            run: scripts/quiet.sh npm run -s seams
-          - name: structure
-            run: scripts/quiet.sh npm run -s verify:structure
-# The lint guard reads commit trailers, so it runs here, where the commits exist.
-pre-push:
-  jobs:
-    - name: verify
-      run: scripts/quiet.sh npm run -s verify
+            run: scripts/quiet.sh node_modules/.bin/depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.mjs

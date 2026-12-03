@@ -133,11 +133,14 @@ class WaiterWorld {
   private coverageRetryDelivered = false;
   private coverageCrashInserted = false;
 
-  constructor(
-    readonly seed: number,
-    private readonly broken: WaiterBrokenGuard | null,
-    private readonly maxTries = 5,
-  ) {
+  readonly seed: number;
+  private readonly broken: WaiterBrokenGuard | null;
+  private readonly maxTries: number;
+
+  constructor(seed: number, broken: WaiterBrokenGuard | null, maxTries = 5) {
+    this.seed = seed;
+    this.broken = broken;
+    this.maxTries = maxTries;
     this.dir = mkdtempSync(join(waiterSimRoot(), "seed-" + String(seed) + "-"));
     this.boardPath = join(this.dir, "board.db");
     this.kitchenPath = join(this.dir, "kitchen.db");

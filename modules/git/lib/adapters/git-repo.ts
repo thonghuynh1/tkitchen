@@ -13,7 +13,7 @@ export interface GitRunnerOptions {
 export type GitRunner = (args: string[], cwd: string, options?: GitRunnerOptions) => Promise<GitRunResult>;
 
 export const GIT_TIMEOUT_MS = 20_000;
-export interface GitProcessGuard {
+interface GitProcessGuard {
   onCall: (args: string[]) => void;
 }
 let gitProcessGuard: GitProcessGuard | null = null;

@@ -14,7 +14,11 @@ const PUBLIC_URL = "https://board.example.test";
 const CALLBACK = PUBLIC_URL + "/v1/auth/github/callback";
 
 class FakeGitHub implements GitHubOAuthPort {
-  constructor(private readonly profiles: Record<string, GitHubProfile>) {}
+  private readonly profiles: Record<string, GitHubProfile>;
+
+  constructor(profiles: Record<string, GitHubProfile>) {
+    this.profiles = profiles;
+  }
   authorizeUrl(input: { state: string; redirectUri: string }): string {
     const params = new URLSearchParams({ state: input.state, redirect_uri: input.redirectUri });
     return "https://github.test/authorize?" + params.toString();

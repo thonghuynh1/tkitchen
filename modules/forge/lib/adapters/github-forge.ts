@@ -5,15 +5,15 @@ import { PortError } from "../../../platform/index.ts";
 import type { Forge, PullRequest } from "../contract.ts";
 import type { RepoConfig } from "../../../config/index.ts";
 
-export interface GhRunResult {
+interface GhRunResult {
   stdout: string;
   stderr: string;
   code: number;
 }
 export type GhRunner = (args: string[], cwd: string) => Promise<GhRunResult>;
 
-export const GH_TIMEOUT_MS = 20000;
-export interface GhRunnerOptions {
+const GH_TIMEOUT_MS = 20000;
+interface GhRunnerOptions {
   timeoutMs?: number;
 }
 const SHELL_SAFE_ARG = /^[\w.,=-]+$/;
@@ -73,13 +73,13 @@ export function createGhRunner(options: GhRunnerOptions = {}): GhRunner {
     });
 }
 
-export const defaultGhRunner: GhRunner = createGhRunner();
+const defaultGhRunner: GhRunner = createGhRunner();
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
-export function parsePullRequests(stdout: string): PullRequest[] {
+function parsePullRequests(stdout: string): PullRequest[] {
   let parsed: unknown;
   try {
     parsed = JSON.parse(stdout);

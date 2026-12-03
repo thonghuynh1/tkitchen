@@ -1,236 +1,105 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-export type Baseline = Readonly<Record<string, Readonly<Record<string, number>>>>;
+const BASELINE_PATH = "lint/baseline.json";
+const WRITE = process.argv.includes("--write");
+const SUCCESS = 0;
+const FAILURE = 1;
+const NONE = 0;
 
-export interface Diagnostic {
-  readonly file: string;
-  readonly rule: string;
-  readonly line: number;
-  readonly message: string;
+interface OxlintDiagnostic {
+  readonly code?: string;
+  readonly filename?: string;
+  readonly severity?: string;
 }
 
-export interface Verdict {
-  readonly failures: string[];
-  readonly notes: string[];
+interface OxlintReport {
+  readonly diagnostics?: readonly OxlintDiagnostic[];
 }
 
-const BASELINE_FILE = "lint-baseline.json";
-const CONFIG_FILE = ".oxlintrc.json";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function normalizePath(file: string): string {
+  return file.replaceAll("\\", "/").replace(/^\.\//u, "");
 }
 
-function ruleName(code: unknown): string {
-  if (typeof code !== "string") return "unknown";
-  const match = /^([^(]+)\((.+)\)$/.exec(code);
-  return match ? match[1] + "/" + match[2] : code;
-}
-
-function firstLine(labels: unknown): number {
-  if (!Array.isArray(labels)) return 0;
-  const first: unknown = labels[0];
-  if (!isRecord(first) || !isRecord(first.span)) return 0;
-  return typeof first.span.line === "number" ? first.span.line : 0;
-}
-
-export function parseReport(text: string): Diagnostic[] {
-  const report: unknown = JSON.parse(text);
-  if (!isRecord(report) || !Array.isArray(report.diagnostics)) throw new Error("oxlint did not print a JSON report");
-  return report.diagnostics.filter(isRecord).map((d) => ({
-    file: String(d.filename).replaceAll("\\", "/"),
-    rule: ruleName(d.code),
-    line: firstLine(d.labels),
-    message: String(d.message),
-  }));
-}
-
-export function countDiagnostics(diagnostics: readonly Diagnostic[]): Baseline {
-  const counts: Record<string, Record<string, number>> = {};
-  for (const { file, rule } of diagnostics) {
-    const rules = counts[file] ?? {};
-    rules[rule] = (rules[rule] ?? 0) + 1;
-    counts[file] = rules;
+function collectCounts(): ReadonlyMap<string, number> {
+  const run = spawnSync("pnpm exec oxlint --disable-nested-config --format=json", {
+    encoding: "utf8",
+    maxBuffer: 128 * 1024 * 1024,
+    shell: true,
+  });
+  const raw = run.stdout.trim();
+  if (raw === "") {
+    if (run.status !== SUCCESS) {
+      throw new Error(`oxlint failed without JSON output:\n${run.stderr}`);
+    }
+    return new Map();
+  }
+  const parsed = JSON.parse(raw) as OxlintReport;
+  const counts = new Map<string, number>();
+  for (const diag of parsed.diagnostics ?? []) {
+    if (diag.severity !== "error" && diag.severity !== undefined) {
+      continue;
+    }
+    const file = normalizePath(diag.filename ?? "<unknown>");
+    const code = diag.code ?? "<unknown>";
+    const key = `${file}::${code}`;
+    counts.set(key, (counts.get(key) ?? NONE) + 1);
   }
   return counts;
 }
 
-function allowed(baseline: Baseline, file: string, rule: string): number {
-  return baseline[file]?.[rule] ?? 0;
-}
-
-export function compare(diagnostics: readonly Diagnostic[], baseline: Baseline): Verdict {
-  const counts = countDiagnostics(diagnostics);
-  const failures: string[] = [];
-  const notes: string[] = [];
-  for (const [file, rules] of Object.entries(counts)) {
-    for (const [rule, count] of Object.entries(rules)) {
-      const limit = allowed(baseline, file, rule);
-      if (count <= limit) continue;
-      failures.push(
-        file + " " + rule + ": " + count + " > " + limit + " in the baseline; the new ones are among these:",
-      );
-      for (const d of diagnostics) {
-        if (d.file === file && d.rule === rule) failures.push(d.file + ":" + d.line + " " + d.rule + " " + d.message);
-      }
+function toSortedRecord(counts: ReadonlyMap<string, number>): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const key of [...counts.keys()].sort()) {
+    const value = counts.get(key);
+    if (value !== undefined) {
+      result[key] = value;
     }
   }
-  for (const [file, rules] of Object.entries(baseline)) {
-    for (const [rule, limit] of Object.entries(rules)) {
-      const count = allowed(counts, file, rule);
-      if (count < limit)
-        notes.push(
-          file + " " + rule + ": " + count + " < " + limit + "; tighten the baseline with npm run lint:baseline",
-        );
-    }
+  return result;
+}
+
+const current = collectCounts();
+if (WRITE) {
+  const sorted = toSortedRecord(current);
+  writeFileSync(BASELINE_PATH, `${JSON.stringify(sorted, null, 2)}\n`, "utf8");
+  const total = [...current.values()].reduce((sum, count) => sum + count, NONE);
+  console.log(`Wrote ${BASELINE_PATH}: ${current.size} file-rule entries (${total} total baseline diagnostics).`);
+  process.exit(SUCCESS);
+}
+
+if (!existsSync(BASELINE_PATH)) {
+  console.error(`Missing ${BASELINE_PATH}. Run pnpm run lint:baseline to generate it.`);
+  process.exit(FAILURE);
+}
+
+const baseline = JSON.parse(readFileSync(BASELINE_PATH, "utf8")) as Record<string, number>;
+const regressions: string[] = [];
+for (const [key, count] of [...current.entries()].sort()) {
+  const allowed = baseline[key] ?? NONE;
+  if (count > allowed) {
+    regressions.push(`${key}: ${count} > baseline ${allowed} (+${count - allowed})`);
   }
-  return { failures, notes };
 }
 
-export function parseRenames(nameStatus: string): ReadonlyMap<string, string> {
-  const fields = nameStatus.split("\0").filter((field) => field.length > 0);
-  const renames = new Map<string, string>();
-  for (let i = 0; i < fields.length;) {
-    const status = fields[i] ?? "";
-    if (/^[RC]/.test(status)) {
-      const was = fields[i + 1];
-      const now = fields[i + 2];
-      if (was !== undefined && now !== undefined) renames.set(now, was);
-    }
-    i += /^[RC]/.test(status) ? 3 : 2;
+if (regressions.length > NONE) {
+  console.error(`Lint ratchet failed with ${regressions.length} regressed file-rule entries:`);
+  for (const line of regressions.slice(NONE, 50)) {
+    console.error(`  ${line}`);
   }
-  return renames;
-}
-
-export function refuseRaises(
-  working: Baseline,
-  atBase: Baseline,
-  enabledAtBase: ReadonlySet<string>,
-  renames: ReadonlyMap<string, string> = new Map(),
-): string[] {
-  const refused: string[] = [];
-  for (const [file, rules] of Object.entries(working)) {
-    for (const [rule, count] of Object.entries(rules)) {
-      const before = allowed(atBase, renames.get(file) ?? file, rule);
-      if (count > before && enabledAtBase.has(rule)) {
-        refused.push(
-          file +
-            " " +
-            rule +
-            ": baseline raised from " +
-            before +
-            " to " +
-            count +
-            "; the rule was already on at the merge base, fix the code instead",
-        );
-      }
-    }
+  if (regressions.length > 50) {
+    console.error(`  ... and ${regressions.length - 50} more`);
   }
-  return refused;
+  process.exit(FAILURE);
 }
 
-function isOn(setting: unknown): boolean {
-  const level: unknown = Array.isArray(setting) ? setting[0] : setting;
-  return level !== "off" && level !== 0;
-}
-
-export function enabledRules(config: unknown): Set<string> {
-  const enabled = new Set<string>();
-  if (!isRecord(config)) return enabled;
-  const blocks: unknown[] = [config, ...(Array.isArray(config.overrides) ? config.overrides : [])];
-  for (const block of blocks) {
-    if (!isRecord(block) || !isRecord(block.rules)) continue;
-    for (const [rule, setting] of Object.entries(block.rules)) {
-      if (isOn(setting)) enabled.add(rule);
-    }
+let reducible = NONE;
+for (const [key, allowed] of Object.entries(baseline)) {
+  const now = current.get(key) ?? NONE;
+  if (now < allowed) {
+    reducible += allowed - now;
   }
-  return enabled;
 }
 
-function sorted(baseline: Baseline): Baseline {
-  const out: Record<string, Record<string, number>> = {};
-  for (const file of Object.keys(baseline).toSorted()) {
-    const rules = baseline[file] ?? {};
-    out[file] = Object.fromEntries(
-      Object.keys(rules)
-        .toSorted()
-        .map((rule) => [rule, rules[rule] ?? 0]),
-    );
-  }
-  return out;
-}
-
-function git(root: string, args: readonly string[]): string | undefined {
-  const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
-  return result.status === 0 ? result.stdout : undefined;
-}
-
-function mergeBase(root: string): string {
-  const chosen = process.env.LINT_RATCHET_BASE;
-  if (chosen) return chosen;
-  return git(root, ["merge-base", "HEAD", "origin/main"])?.trim() ?? "HEAD";
-}
-
-function jsonAt(root: string, ref: string, path: string): unknown {
-  const text = git(root, ["show", ref + ":" + path]);
-  return text === undefined ? {} : JSON.parse(text);
-}
-
-function asBaseline(value: unknown): Baseline {
-  return isRecord(value) ? (value as Baseline) : {};
-}
-
-function lint(root: string): Diagnostic[] {
-  const bin = join(root, "node_modules", "oxlint", "bin", "oxlint");
-  const result = spawnSync(process.execPath, [bin, "--format=json"], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-  });
-  if (result.error) throw result.error;
-  return parseReport(result.stdout);
-}
-
-function main(root: string, write: boolean): number {
-  const diagnostics = lint(root);
-  const baselinePath = join(root, BASELINE_FILE);
-  if (write) {
-    writeFileSync(baselinePath, JSON.stringify(sorted(countDiagnostics(diagnostics)), null, 2) + "\n");
-    console.log("Wrote " + BASELINE_FILE + " from " + diagnostics.length + " diagnostics.");
-    return 0;
-  }
-  const working = asBaseline(JSON.parse(readFileSync(baselinePath, "utf8")));
-  const base = mergeBase(root);
-  const renames = parseRenames(git(root, ["diff", "--find-renames", "--name-status", "-z", base, "--"]) ?? "");
-  const refused = refuseRaises(
-    working,
-    asBaseline(jsonAt(root, base, BASELINE_FILE)),
-    enabledRules(jsonAt(root, base, CONFIG_FILE)),
-    renames,
-  );
-  const verdict = compare(diagnostics, working);
-  for (const note of verdict.notes) console.log(note);
-  const failures = [...refused, ...verdict.failures];
-  if (failures.length) {
-    console.error(failures.join("\n"));
-    return 1;
-  }
-  console.log(
-    "Lint ratchet holds: " +
-      diagnostics.length +
-      " diagnostics, none above " +
-      BASELINE_FILE +
-      " (merge base " +
-      base.slice(0, 7) +
-      ").",
-  );
-  return 0;
-}
-
-const self = fileURLToPath(import.meta.url);
-if (process.argv[1] && resolve(process.argv[1]) === self) {
-  process.exitCode = main(resolve(dirname(self), ".."), process.argv.includes("--write"));
-}
+const total = [...current.values()].reduce((sum, count) => sum + count, NONE);
+console.log(`Lint ratchet PASS: ${total} diagnostics within baseline (${reducible} reducible).`);

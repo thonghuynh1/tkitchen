@@ -1,7 +1,7 @@
 import { hostname, homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Clock, Ids, Random, Scheduler } from "../contract.ts";
+import type { Clock, Ids, Scheduler } from "../contract.ts";
 
 export class SystemClock implements Clock {
   now(): Date {
@@ -41,11 +41,6 @@ export class InterruptibleScheduler implements Scheduler {
     this.wake?.();
   }
 }
-export class SystemRandom implements Random {
-  next(): number {
-    return Math.random();
-  }
-}
 export class SystemIds implements Ids {
   next(): string {
     return randomUUID();
@@ -57,7 +52,4 @@ export function machineName(): string {
 export function kitchenHome(env: NodeJS.ProcessEnv = process.env): string {
   const v = env["TKITCHEN_HOME"];
   return v !== undefined && v !== "" ? v : join(homedir(), ".tkitchen");
-}
-export function nowIso(clock: Clock): string {
-  return clock.now().toISOString();
 }

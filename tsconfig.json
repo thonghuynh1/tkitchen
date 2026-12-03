@@ -1,19 +1,38 @@
 {
   "compilerOptions": {
-    "target": "ES2023",
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
     "strict": true,
-    "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
     "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "erasableSyntaxOnly": true,
+    "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
     "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "types": ["node"],
     "noEmit": true,
-    "types": ["node", "vitest/globals"],
-    "paths": {
-      "@/*": ["./src/*"]
-    }
+    "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsc/tsbuildinfo",
+    "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["modules/**/*.ts", "index.ts", "sim/**/*.ts", "scripts/tests/**/*.ts", "deploy/**/*.ts"]
+  "exclude": ["scripts/tests/fixtures"],
+  "include": [
+    "modules",
+    "index.ts",
+    "sim",
+    "scripts",
+    "deploy",
+    "vitest.config.ts",
+    "vitest.sim.config.ts",
+    "vite.config.ts"
+  ]
 }

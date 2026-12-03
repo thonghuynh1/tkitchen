@@ -1,3 +1,0 @@
-export function handlerFor(name: string): string {
-  return name;
-}

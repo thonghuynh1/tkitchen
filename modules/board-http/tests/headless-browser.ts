@@ -73,7 +73,10 @@ class CdpClient {
     { resolve: (value: Record<string, unknown>) => void; reject: (err: Error) => void }
   >();
 
-  constructor(private readonly socket: WebSocket) {
+  private readonly socket: WebSocket;
+
+  constructor(socket: WebSocket) {
+    this.socket = socket;
     socket.addEventListener("message", (rawEvt) => {
       if (typeof rawEvt.data !== "string") return;
       const parsed: unknown = JSON.parse(rawEvt.data);
@@ -110,11 +113,15 @@ class CdpClient {
 }
 
 export class BrowserPage {
-  constructor(
-    private readonly client: CdpClient,
-    private readonly session: CdpSessionId,
-    readonly context: CdpContextId,
-  ) {}
+  private readonly client: CdpClient;
+  private readonly session: CdpSessionId;
+  readonly context: CdpContextId;
+
+  constructor(client: CdpClient, session: CdpSessionId, context: CdpContextId) {
+    this.client = client;
+    this.session = session;
+    this.context = context;
+  }
 
   async navigate(url: string): Promise<void> {
     await this.client.send("Page.navigate", { url }, this.session);

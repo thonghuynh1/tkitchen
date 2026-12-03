@@ -6,7 +6,7 @@ The kitchen takes orders from many sources, routes each to the stations that han
 
 You need Node 22.19 or newer, git, and the GitHub CLI (`gh`) on the machine.
 
-1. Get the code and link the `tkitchen` command. Clone this repo, then from the repo root run `npm link`. A plain clone also works. Every command below names the script and its path, so pick the path that matches how you got the code.
+1. Get the code and link the `tkitchen` command. Clone this repo, then from the repo root run `pnpm install --frozen-lockfile`. Run `pnpm link` if you want the command on your PATH. Every command below names the script and its path, so pick the path that matches how you got the code.
 2. Create `~/.tkitchen/config.json`. List each repo the kitchen watches on this machine.
 
 ```json

@@ -8,7 +8,7 @@ import type { Store } from "../../triggers/index.ts";
 import type { RoundDeps, RoundOptions } from "./round.ts";
 import { runRoundForRepo } from "./round.ts";
 
-export const MINUTE_MS = 60_000;
+const MINUTE_MS = 60_000;
 
 export interface ServeDeps {
   config: Config;

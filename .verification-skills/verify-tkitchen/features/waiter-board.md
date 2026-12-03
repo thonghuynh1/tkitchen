@@ -36,8 +36,8 @@ Starts `tkitchen board --port 0 --public-url https://board.example.test/` in an 
 
 ### 4. Deterministic simulation and model conformance (`executable`)
 
-- `DST_SEEDS=2000 npx vitest run --config vitest.sim.config.ts sim/board.sim.ts` holds `INV-001`..`INV-004` and `PRG-001`.
-- `DST_SEED=<n> DST_TRACE_OUT=<file> npx vitest run --config vitest.sim.config.ts sim/board.sim.ts`, then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace <file>` exits 0.
+- `DST_SEEDS=2000 pnpm exec vitest run --config vitest.sim.config.ts sim/board.sim.ts` holds `INV-001`..`INV-004` and `PRG-001`.
+- `DST_SEED=<n> DST_TRACE_OUT=<file> pnpm exec vitest run --config vitest.sim.config.ts sim/board.sim.ts`, then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/model.mjs --trace <file>` exits 0.
 - Limit: the DST drives in-memory doubles and calls hub revocation itself, so it does not exercise SQLite or HTTP route wiring. Product guard breaks are checked by `.scratch/waiter-board/evidence/slice-1-probes/gate-catches-guard-breaks.sh`.
 
 ### 5. Board web UI, two browsers (`executable`, Playwright MCP)
@@ -48,7 +48,7 @@ Use persona `browser_*` for the owner and `persona2_browser_*` for Alice. Sign-i
 
 Check, without reloading: Alice's board after joining (no owner controls, chat open); the picker; live messages both ways and the indented reply; a live column move; removal, Close sharing and delete each drop the card from Alice's board with "This card was removed from your board and its chat has closed."; the old link shows "This invite link is no longer valid"; a fresh link lets her rejoin.
 
-Also checked by `npx vitest run modules/board-http/tests/web-e2e.test.ts` (headless Chromium, injected OAuth port).
+Also checked by `pnpm exec vitest run modules/board-http/tests/web-e2e.test.ts` (headless Chromium, injected OAuth port).
 
 ### 7. Waiter ping reaches the kitchen (shipped, slice 2; synced at `bb13570`)
 
@@ -60,7 +60,7 @@ Run: `node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mj
 - **W4 crash**: kill the board right after posting; restart → the pending letter is delivered; one Waiter ping.
 - **W5 git-only readers**: with board rows in `kitchen.db`, `tkitchen notices` history and `tkitchen export` print exactly what they print without them.
 - **W6 upgrade**: start the board on a slice-1 `board.db`; old chat stays, new pings work.
-- **W7 DST**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` holds INV-005..INV-009 and PRG-002 on real SQLite; the sim temp root is empty afterwards; `DST_SEED=<n> DST_TRACE_OUT=<file>` then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace <file>` exits 0.
+- **W7 DST**: `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` holds INV-005..INV-009 and PRG-002 on real SQLite; the sim temp root is empty afterwards; `DST_SEED=<n> DST_TRACE_OUT=<file>` then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/mailbox.mjs --trace <file>` exits 0.
 - **W5 limit**: the journey's notices history is empty, so its before/after match does not include git Triggers. `node .scratch/waiter-board/evidence/slice-2-probes/p7-git-only-cli.mjs` runs `round` first and compares notices and export byte for byte with one git Trigger present.
 - **Slice-2 review probes**: `bash .scratch/waiter-board/evidence/slice-2-probes/run.sh [p1..p5]` (see `feedback-slice-2.md`).
 
@@ -71,7 +71,7 @@ Run: `node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mj
 - **J3 upgrades, outbox replay & board lock**: `kitchen.db` upgrades v1 → v2 in place (including concurrent openers); `board.db` gains `answer`/`answer_reason`/`waiter_rev` in place; board restart replays an unposted judgment once (`waiterReplyId`) without re-judging; `replied` appears only after the reply is posted; a second `tkitchen board` on the same home exits 1 (`board.lock`) while `tkitchen serve` still runs beside it.
 - **J4 failures, caps, deadline, Retry, rev & archive**: NotReady host (`no waiter on this host`), model error (`waiter error`), `no-decide` (`waiter gave no answer`), timeout (`waiter timed out`, host slot held until idle, late `decide` refused), per-card hourly cap (`waiter limit reached, try later`), and chat too long (`chat too long for the waiter`) each show `not answered · <reason> · Retry`; Retry returns `202 { ok: true, status: "received" }` for `not_answered` (vs `sending` for delivery failure, `409` otherwise) and re-checks readiness; a stale GET cannot undo a newer `waiter_rev` frame; archiving a card skips pending pings, aborts running sessions, and suppresses unposted replies.
 - **J5 git-only readers**: with `judge` Dispositions in `kitchen.db`, `tkitchen notices history` and `tkitchen export` stay byte-identical.
-- **J6 DST & model conformance**: `DST_SEEDS=300 npx vitest run --config vitest.sim.config.ts sim/judge.sim.ts` holds `INV-010..INV-015` and `PRG-003` on real SQLite with empty temp root; `DST_SEED=7 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-judge.jsonl` conforms to `.scratch/waiter-board/model/judge.mjs`.
+- **J6 DST & model conformance**: `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/judge.sim.ts` holds `INV-010..INV-015` and `PRG-003` on real SQLite with empty temp root; `DST_SEED=7 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-judge.jsonl` conforms to `.scratch/waiter-board/model/judge.mjs`.
 - **J7 hands-on smoke on this machine (`HITL`)**: following the README host setup, a real `@waiter` question gets a real answer under the ping on this host, and removing the login/model shows `not answered · no waiter on this host` with Retry.
 
 ### 6. Live GitHub OAuth + Cloudflare Named Tunnel smoke (`HITL`, issue 06)
@@ -81,8 +81,8 @@ Run: `node .verification-skills/verify-tkitchen/scripts/journeys/waiter-board.mj
 ## Gotchas
 
 - `board.db` lives beside `kitchen.db` under `TKITCHEN_HOME`; verify `kitchen.db` is never modified by board operations.
-- The board refuses to start without `dist/web`: run `npm run build:web` first.
-- `.gitattributes` (`* text=auto eol=lf`) keeps the working tree LF even with `core.autocrlf=true`, so run `npm run verify` in the main checkout (it passed there at `38eac95`); no LF worktree is needed. If `format:check` flags line endings in a file checked out before `.gitattributes` landed, run `npx oxfmt <file>` on it.
+- The board refuses to start without `dist/web`: run `pnpm build:web` first.
+- `.gitattributes` (`* text=auto eol=lf`) keeps the working tree LF even with `core.autocrlf=true`, so run `pnpm check` in your checkout; no separate LF worktree is needed. If `format:check` flags line endings in a file checked out before `.gitattributes` landed, run `pnpm exec oxfmt <file>` on it.
 - Each waiter sim process makes its own temp root (`%TEMP%\tkitchen-waiter-sim-XXXXXX`) and removes it once empty, so W7 and a parallel DST sweep no longer collide.
 - The slice-2 probe runner prints `FAIL` only when a probe reached an assertion and it failed; any other non-zero exit (import error, crash, timeout) prints `ERROR` and proves nothing.
 - `board.sh` needs `curl`; on a machine where group policy blocks `curl.exe`, the journey's S1 page/asset check covers the same ground.
