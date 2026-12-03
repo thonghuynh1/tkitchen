@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -116,18 +116,19 @@ function requireEntryId(raw: string): ChatEntryId {
   return raw;
 }
 
-export function judgeSimRoot(): string {
-  const root = join(tmpdir(), "tkitchen-judge-sim");
-  mkdirSync(root, { recursive: true });
-  return root;
+let simRoot: string | null = null;
+
+function judgeSimRoot(): string {
+  simRoot ??= mkdtempSync(join(tmpdir(), "tkitchen-judge-sim-"));
+  return simRoot;
 }
 
 export function judgeSimRootEmpty(): boolean {
-  const root = join(tmpdir(), "tkitchen-judge-sim");
-  if (!existsSync(root)) return true;
-  const empty = readdirSync(root).length === 0;
-  if (empty) rmSync(root, { recursive: true, force: true });
-  return empty;
+  if (simRoot === null || !existsSync(simRoot)) return true;
+  if (readdirSync(simRoot).length > 0) return false;
+  rmSync(simRoot, { recursive: true, force: true });
+  simRoot = null;
+  return true;
 }
 
 export function judgeSeedsFromEnv(defaultCount = 300): number[] {

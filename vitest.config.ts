@@ -15,5 +15,6 @@ export default defineConfig({
       ".verification-skills/**",
       ".playwright-mcp/**",
     ],
+    maxWorkers: 4,
   },
 });
