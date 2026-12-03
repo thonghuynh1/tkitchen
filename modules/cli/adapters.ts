@@ -1,1 +1,1 @@
-export { runCli } from "./lib/adapters/run.ts";
+export { buildPublishChatEntry, runCli } from "./lib/adapters/run.ts";

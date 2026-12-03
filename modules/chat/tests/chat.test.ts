@@ -41,6 +41,32 @@ class MemoryChatStore implements ChatStore {
     return { ...saved, waiter: null };
   }
 
+  appendWaiterEntry(input: {
+    id: ChatEntryId;
+    cardId: CardId;
+    replyToId: ChatEntryId | null;
+    text: string;
+    createdAt: string;
+  }): { entry: ChatEntry; inserted: boolean } {
+    const existing = this.rows.find((row) => row.id === input.id);
+    if (existing !== undefined) return { entry: { ...existing, waiter: null }, inserted: false };
+    const seq = this.rows.filter((row) => row.cardId === input.cardId).length + 1;
+    const saved: NewChatEntry & { seq: number } = {
+      id: input.id,
+      cardId: input.cardId,
+      replyToId: input.replyToId,
+      authorId: "waiter",
+      authorLogin: "waiter",
+      text: input.text,
+      mentionsWaiter: false,
+      createdAt: input.createdAt,
+      orderSlip: "",
+      seq,
+    };
+    this.rows.push(saved);
+    return { entry: { ...saved, waiter: null }, inserted: true };
+  }
+
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
     return this.rows
       .filter((row) => row.cardId === cardId && row.seq > afterSeq)

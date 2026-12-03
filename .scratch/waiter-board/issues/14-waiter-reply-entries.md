@@ -69,7 +69,7 @@ The helper names and how tests reach the cli composition.
 
 ## Acceptance criteria
 
-- [ ] A waiter entry round-trips through `board.db` with no letter (INV-013)
+- [x] A waiter entry round-trips through `board.db` with no letter (INV-013)
   - Run: `npx vitest run modules/chat/tests/`
   - Test: `planned` → `waiter-reply.test.ts` → `appendWaiterEntry saves a waiter entry with no letter`
   - Expected: after `appendWaiterEntry({ id: "wr000000000000000000000000000001", cardId, replyToId: ping.id, text: "@waiter here is the answer" })`, all of the following hold:
@@ -77,18 +77,18 @@ The helper names and how tests reach the cli composition.
     - `SELECT count(*) FROM waiter_delivery WHERE entry_id = ?` is 0, even though the text contains `@waiter`;
     - `order_slip IS NULL`.
   - Fails when: the waiter entry goes through `appendEntry` or `parseMentionsWaiter`, or a letter is written.
-- [ ] The same reply id saves once
+- [x] The same reply id saves once
   - Test: `planned` → `waiter-reply.test.ts` → `appendWaiterEntry is idempotent on id`
   - Expected: the first call returns `inserted: true`. A second call with the same id and different text returns `inserted: false` with the first text. The card has one row and the `seq` count is unchanged.
   - Fails when: a second row or a second `seq` appears.
-- [ ] `postWaiterEntry` applies the one-level rule and refuses an archived card with no write
+- [x] `postWaiterEntry` applies the one-level rule and refuses an archived card with no write
   - Test: `planned` → `waiter-reply.test.ts` → `postWaiterEntry resolves the root and refuses archived`
   - Expected:
     - A reply to a ping that is itself a reply lands with `replyToId` = the root's id.
     - On an archived card it returns `{ ok: false, reason: "archived" }`, and the `messages` row count is unchanged.
     - An unknown `replyToId` gives `invalid-reply-target`, with no row.
   - Fails when: an archived card gets a row, or the reply nests two levels.
-- [ ] A waiter reply reaches members live through the same publisher as a person's post
+- [x] A waiter reply reaches members live through the same publisher as a person's post
   - Run: `npx vitest run modules/board-http/tests/`
   - Test: `planned` → `waiter-reply-live.test.ts` → `publishChatEntry fans out user posts and waiter replies`
   - Expected:
@@ -96,12 +96,12 @@ The helper names and how tests reach the cli composition.
     - Calling `postWaiterEntry` and then `publishChatEntry` with the result gives a member's open `/v1/stream` a `message_created` frame whose `message.authorId` is `"waiter"`.
     - A non-member's stream gets nothing.
   - Fails when: `routeChat` still broadcasts on its own (two frames), or `publishChatEntry` is not passed through `server.ts`.
-- [ ] The browser shows a waiter entry and does not treat `waiter` as a member
+- [x] The browser shows a waiter entry and does not treat `waiter` as a member
   - Run: `npx vitest run modules/board-http/tests/web-e2e.test.ts`
   - Test: existing `web-e2e.test.ts` → add `waiter reply appears and is not a member`
   - Expected: after a waiter entry is published, the card chat shows its text with the author `waiter`, and the member list for the card is unchanged.
   - Fails when: `waiter` is added to the member list or the entry is dropped by the parser.
-- [ ] The repo gate stays green
+- [x] The repo gate stays green
   - Run: `npm run verify`
   - Expected: it passes, and `chat` does not import `judge`.
 

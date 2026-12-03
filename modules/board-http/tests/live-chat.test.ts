@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SqliteCardStore } from "../../cards/adapters.ts";
 import { CardService } from "../../cards/index.ts";
 import { SqliteChatStore } from "../../chat/adapters.ts";
-import { ChatService } from "../../chat/index.ts";
+import { ChatService, wireChatEntry } from "../../chat/index.ts";
+import type { ChatEntry } from "../../chat/index.ts";
 import { SqliteIdentityStore } from "../../identities/adapters.ts";
 import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
@@ -245,6 +246,9 @@ async function startStack(
     clock: fixedClock,
     ids: new CountingIds(idStart),
   });
+  const publishChatEntry = (entry: ChatEntry): void => {
+    liveHub.broadcast(cards.listMemberIds(entry.cardId), "message_created", { message: wireChatEntry(entry) });
+  };
   board = await startBoardServer({
     port: 0,
     host: "127.0.0.1",
@@ -254,6 +258,7 @@ async function startStack(
     cards,
     chat,
     live: liveHub,
+    publishChatEntry,
   });
 }
 

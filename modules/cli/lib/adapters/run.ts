@@ -20,7 +20,8 @@ import { ReadOnlyExportStore } from "../../../export/adapters.ts";
 import { startBoardServer } from "../../../board-http/adapters.ts";
 import { CardService } from "../../../cards/index.ts";
 import { SqliteCardStore } from "../../../cards/adapters.ts";
-import { ChatService } from "../../../chat/index.ts";
+import { ChatService, wireChatEntry } from "../../../chat/index.ts";
+import type { ChatEntry } from "../../../chat/index.ts";
 import { SqliteChatStore } from "../../../chat/adapters.ts";
 import { IdentityService, normalizeOwnerId } from "../../../identities/index.ts";
 import { LiveGitHubOAuth, SqliteIdentityStore } from "../../../identities/adapters.ts";
@@ -201,6 +202,20 @@ async function waitForStopSignal(): Promise<void> {
   });
 }
 
+function boardPublishChatEntry(
+  cards: CardService | undefined,
+  live: InMemoryLiveHub | undefined,
+): ((entry: ChatEntry) => void) | undefined {
+  if (cards === undefined || live === undefined) return undefined;
+  return buildPublishChatEntry(cards, live);
+}
+
+export function buildPublishChatEntry(cards: CardService, live: InMemoryLiveHub): (entry: ChatEntry) => void {
+  return (entry) => {
+    live.broadcast(cards.listMemberIds(entry.cardId), "message_created", { message: wireChatEntry(entry) });
+  };
+}
+
 async function runBoard(port: number, host: string, publicUrlWord: string | undefined): Promise<number> {
   const webRoot = join(import.meta.dirname, "..", "..", "..", "..", "dist", "web");
   if (!existsSync(join(webRoot, "index.html"))) {
@@ -231,6 +246,7 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
   const kitchenStore = boardChatParts?.kitchenStore;
   const deliverer = boardChatParts?.deliverer;
   const chat = boardChatParts?.chat;
+  const publishChatEntry = boardPublishChatEntry(cards, live);
   const board = await startBoardServer({
     port,
     host,
@@ -240,6 +256,7 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
     cards,
     chat,
     live,
+    publishChatEntry,
   });
   console.log("board at " + board.url);
   if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);

@@ -242,6 +242,40 @@ export class SimChatStore implements ChatStore {
     return { ...stored, waiter: null };
   }
 
+  appendWaiterEntry(input: {
+    id: ChatEntryId;
+    cardId: CardId;
+    replyToId: ChatEntryId | null;
+    text: string;
+    createdAt: string;
+  }): { entry: ChatEntry; inserted: boolean } {
+    for (const entries of this.entriesByCard.values()) {
+      const existing = entries.find((entry) => entry.id === input.id);
+      if (existing !== undefined) return { entry: { ...existing, waiter: null }, inserted: false };
+    }
+    const nextSeq = (this.seqByCard.get(input.cardId) ?? 0) + 1;
+    this.seqByCard.set(input.cardId, nextSeq);
+    const stored: NewChatEntry & { seq: number } = {
+      id: input.id,
+      cardId: input.cardId,
+      replyToId: input.replyToId,
+      authorId: "waiter",
+      authorLogin: "waiter",
+      text: input.text,
+      mentionsWaiter: false,
+      createdAt: input.createdAt,
+      orderSlip: "",
+      seq: nextSeq,
+    };
+    let entries = this.entriesByCard.get(input.cardId);
+    if (entries === undefined) {
+      entries = [];
+      this.entriesByCard.set(input.cardId, entries);
+    }
+    entries.push(stored);
+    return { entry: { ...stored, waiter: null }, inserted: true };
+  }
+
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
     const entries = this.entriesByCard.get(cardId);
     if (entries === undefined) return [];

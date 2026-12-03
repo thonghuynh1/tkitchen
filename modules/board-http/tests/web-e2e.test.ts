@@ -7,9 +7,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SqliteCardStore } from "../../cards/adapters.ts";
-import { CardService } from "../../cards/index.ts";
+import { CardService, isCardId } from "../../cards/index.ts";
 import { SqliteChatStore } from "../../chat/adapters.ts";
-import { ChatService } from "../../chat/index.ts";
+import { ChatService, isChatEntryId, wireChatEntry } from "../../chat/index.ts";
+import type { ChatEntry } from "../../chat/index.ts";
 import { SqliteIdentityStore } from "../../identities/adapters.ts";
 import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
@@ -448,6 +449,9 @@ beforeEach(async () => {
     },
     mailbox: chatStore,
   });
+  const publishChatEntry = (entry: ChatEntry): void => {
+    liveHub.broadcast(cards.listMemberIds(entry.cardId), "message_created", { message: wireChatEntry(entry) });
+  };
   board = await startBoardServer({
     port: 0,
     host: "127.0.0.1",
@@ -456,6 +460,7 @@ beforeEach(async () => {
     cards,
     chat,
     live: liveHub,
+    publishChatEntry,
   });
 });
 
@@ -664,6 +669,37 @@ describe("board web UI E2E", () => {
 
     await ownerPage.clickButtonByText("Sign out");
     await ownerPage.waitForText("Sign in with GitHub");
+  }, 30_000);
+
+  it("waiter reply appears and is not a member", async () => {
+    const page = await browser.newPage();
+    oauth.setNextLogin("owner");
+    await page.navigate(board.url + "/");
+    await page.clickButtonByText("Sign in with GitHub");
+    await page.waitForText("New card");
+    await page.clickButtonByText("New card");
+    await page.focusAndType("#new-card-title", "Waiter Reply Card");
+    await page.clickButtonByText("Create card");
+    await page.waitForText("Waiter Reply Card");
+    await page.clickSelector('button[aria-label="Open chat for Waiter Reply Card"]');
+    await page.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') !== null");
+    const membersBefore = await page.evaluate("document.querySelectorAll('[data-testid^=\"member-\"]').length");
+    const cardIdRaw = await page.evaluate("fetch('/v1/cards').then((r) => r.json()).then((b) => b.cards[0].id)");
+    if (typeof cardIdRaw !== "string" || !isCardId(cardIdRaw)) throw new Error("bad card id from board");
+    const waiterId = "wr000000000000000000000000000020";
+    if (!isChatEntryId(waiterId)) throw new Error("bad waiter entry id");
+    const saved = chatStore.appendWaiterEntry({
+      id: waiterId,
+      cardId: cardIdRaw,
+      replyToId: null,
+      text: "waiter says hello",
+      createdAt: "2026-01-01T00:05:00.000Z",
+    });
+    liveHub.broadcast(cardStore.listMemberIds(cardIdRaw), "message_created", { message: wireChatEntry(saved.entry) });
+    await page.waitForText("waiter says hello");
+    await page.waitForText("waiter");
+    expect(await page.evaluate("document.querySelector('[data-testid=\"member-waiter\"]') !== null")).toBe(false);
+    expect(await page.evaluate("document.querySelectorAll('[data-testid^=\"member-\"]').length")).toBe(membersBefore);
   }, 30_000);
 
   it("switching cards clears unsent drafts and idle invitee appears immediately for owner removal", async () => {

@@ -101,7 +101,10 @@ export function App(): React.JSX.Element {
     }));
     setLoginByUserId((prev) => {
       const next = { ...prev };
-      for (const entry of outcome.data) next[entry.authorId] = entry.authorLogin;
+      for (const entry of outcome.data) {
+        if (entry.authorId === "waiter") continue;
+        next[entry.authorId] = entry.authorLogin;
+      }
       return next;
     });
   }, []);
@@ -186,7 +189,9 @@ export function App(): React.JSX.Element {
             ...prev,
             [parsedEntry.cardId]: mergeChatEntries(prev[parsedEntry.cardId] ?? [], [parsedEntry]),
           }));
-          setLoginByUserId((prev) => ({ ...prev, [parsedEntry.authorId]: parsedEntry.authorLogin }));
+          if (parsedEntry.authorId !== "waiter") {
+            setLoginByUserId((prev) => ({ ...prev, [parsedEntry.authorId]: parsedEntry.authorLogin }));
+          }
           if (isWebCardId(parsedEntry.cardId) && isCardMemberId(parsedEntry.authorId)) {
             const entryCardId = parsedEntry.cardId;
             const entryMemberId = parsedEntry.authorId;

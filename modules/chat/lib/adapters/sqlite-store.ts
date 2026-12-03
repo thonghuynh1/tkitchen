@@ -5,7 +5,7 @@ import { isCardId } from "../../../cards/index.ts";
 import type { CardId } from "../../../cards/index.ts";
 import { isUserId } from "../../../identities/index.ts";
 import type { UserId } from "../../../identities/index.ts";
-import { isChatEntryId, OrderSlipConflict } from "../contract.ts";
+import { isChatAuthorId, isChatEntryId, OrderSlipConflict } from "../contract.ts";
 import type { ChatEntry, ChatEntryId, ChatStore, NewChatEntry } from "../contract.ts";
 import type { LetterStatus, WaiterLetter, WaiterMailbox } from "../../../waiter/index.ts";
 
@@ -52,7 +52,7 @@ function entryFromRow(row: Row): ChatEntry {
   const rawCardId = textCol(row, "card_id");
   const rawReplyTo = nullableTextCol(row, "parent_id");
   const rawAuthorId = textCol(row, "author_id");
-  if (!isChatEntryId(rawId) || !isCardId(rawCardId) || !isUserId(rawAuthorId)) {
+  if (!isChatEntryId(rawId) || !isCardId(rawCardId) || !isChatAuthorId(rawAuthorId)) {
     throw new Error("stored chat row is malformed");
   }
   let replyToId: ChatEntryId | null = null;
@@ -202,6 +202,33 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
       }
       throw error;
     }
+  }
+
+  appendWaiterEntry(input: {
+    id: ChatEntryId;
+    cardId: CardId;
+    replyToId: ChatEntryId | null;
+    text: string;
+    createdAt: string;
+  }): { entry: ChatEntry; inserted: boolean } {
+    return this.runInTx(() => {
+      const seqRow = this.db
+        .prepare("SELECT COALESCE(MAX(seq), 0) + 1 AS next_seq FROM messages WHERE card_id = ?")
+        .get(input.cardId);
+      const seq = seqRow === undefined ? 1 : intCol(seqRow, "next_seq");
+      const writeOutcome = this.db
+        .prepare(
+          "INSERT OR IGNORE INTO messages (id, card_id, seq, parent_id, author_id, author_login, text, mentions_waiter, created_at, order_slip) VALUES (?, ?, ?, ?, 'waiter', 'waiter', ?, 0, ?, NULL)",
+        )
+        .run(input.id, input.cardId, seq, input.replyToId, input.text, input.createdAt);
+      const row = this.db
+        .prepare(
+          "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.id = ?",
+        )
+        .get(input.id);
+      if (row === undefined) throw new Error("waiter entry was not saved");
+      return { entry: entryFromRow(row), inserted: writeOutcome.changes === 1 };
+    });
   }
 
   dueLetters(now: Date): WaiterLetter[] {

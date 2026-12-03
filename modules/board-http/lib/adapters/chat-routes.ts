@@ -1,10 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { isCardId } from "../../../cards/index.ts";
 import type { CardId, CardService } from "../../../cards/index.ts";
+import { wireChatEntry } from "../../../chat/index.ts";
 import type { ChatEntry, ChatService } from "../../../chat/index.ts";
 import type { Viewer } from "../../../identities/index.ts";
 import type { LiveHub } from "../../../live/index.ts";
-import { waiterWireStatus } from "../../../waiter/index.ts";
 import { viewerFromRequest } from "./auth-routes.ts";
 import type { AuthContext } from "./auth-routes.ts";
 
@@ -56,21 +56,6 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function wireChatEntry(entry: ChatEntry): Record<string, unknown> {
-  return {
-    id: entry.id,
-    cardId: entry.cardId,
-    seq: entry.seq,
-    parentId: entry.replyToId,
-    authorId: entry.authorId,
-    authorLogin: entry.authorLogin,
-    text: entry.text,
-    mentionsWaiter: entry.mentionsWaiter,
-    createdAt: entry.createdAt,
-    waiter: entry.waiter === null ? null : { status: waiterWireStatus(entry.waiter.status) },
-  };
 }
 
 function readJsonBody(req: IncomingMessage): Promise<JsonBodyOutcome> {
@@ -133,9 +118,8 @@ function listChatReply(chat: ChatService, viewer: Viewer, cardId: CardId, url: U
 }
 
 async function postChatReply(
-  cards: CardService,
   chat: ChatService,
-  live: LiveHub | null,
+  publishChatEntry: ((entry: ChatEntry) => void) | undefined,
   viewer: Viewer,
   cardId: CardId,
   req: IncomingMessage,
@@ -176,7 +160,7 @@ async function postChatReply(
     return;
   }
   const outcome = chat.postEntry(viewer, { cardId, text, replyToId: rawReplyTo ?? null, orderSlip }, (entry) => {
-    live?.broadcast(cards.listMemberIds(cardId), "message_created", { message: wireChatEntry(entry) });
+    publishChatEntry?.(entry);
   });
   if (!outcome.ok) {
     if (outcome.reason === "forbidden") sendJson(res, STATUS_FORBIDDEN, { ok: false, error: "forbidden" });
@@ -194,6 +178,7 @@ export async function routeChat(
   cards: CardService | null,
   chat: ChatService | null,
   live: LiveHub | null,
+  publishChatEntry: ((entry: ChatEntry) => void) | undefined,
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
@@ -243,5 +228,5 @@ export async function routeChat(
     listChatReply(chat, viewer, cardSegment, url, res);
     return;
   }
-  await postChatReply(cards, chat, live, viewer, cardSegment, req, res);
+  await postChatReply(chat, publishChatEntry, viewer, cardSegment, req, res);
 }

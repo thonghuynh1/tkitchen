@@ -19,6 +19,10 @@ export type ListChatOutcome = { ok: true; entries: ChatEntry[] } | { ok: false; 
 
 export type RetryWaiterOutcome = { ok: true } | { ok: false; reason: "not-found" | "forbidden" | "not-retryable" };
 
+export type PostWaiterOutcome =
+  | { ok: true; entry: ChatEntry; inserted: boolean }
+  | { ok: false; reason: "not-found" | "archived" | "invalid-reply-target" };
+
 export type PostChatOutcome =
   | { ok: true; entry: ChatEntry; repeated: boolean }
   | { ok: false; reason: "not-found" | "forbidden" | "empty-text" | "invalid-reply-target" };
@@ -64,6 +68,31 @@ export class ChatService {
     const access = this.checkAccess(viewer, input.cardId);
     if (access !== "ok") return { ok: false, reason: access };
     return { ok: true, entries: this.store.listEntriesAfter(input.cardId, input.afterSeq) };
+  }
+
+  postWaiterEntry(input: {
+    id: ChatEntryId;
+    cardId: CardId;
+    replyToId: ChatEntryId | null;
+    text: string;
+  }): PostWaiterOutcome {
+    const card = this.cards.getCard(input.cardId);
+    if (card === null) return { ok: false, reason: "not-found" };
+    if (card.archivedAt !== null) return { ok: false, reason: "archived" };
+    let resolvedReplyToId: ChatEntryId | null = null;
+    if (input.replyToId !== null) {
+      const referenced = this.store.getEntry(input.cardId, input.replyToId);
+      if (referenced === null) return { ok: false, reason: "invalid-reply-target" };
+      resolvedReplyToId = referenced.replyToId ?? referenced.id;
+    }
+    const saved = this.store.appendWaiterEntry({
+      id: input.id,
+      cardId: input.cardId,
+      replyToId: resolvedReplyToId,
+      text: input.text,
+      createdAt: this.clock.now().toISOString(),
+    });
+    return { ok: true, entry: saved.entry, inserted: saved.inserted };
   }
 
   repeatedEntry(viewer: Viewer, input: { cardId: CardId; orderSlip: string }): ChatEntry | null {
