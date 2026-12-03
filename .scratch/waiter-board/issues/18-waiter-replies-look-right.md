@@ -44,23 +44,23 @@ Label copy, icons, colours and badge variant. Keep the `aria-label` values below
 
 ## Acceptance criteria
 
-- [ ] A waiter entry shows the badge, and a person's entry does not
+- [x] A waiter entry shows the badge, and a person's entry does not
   - Run: `npx vitest run modules/board-http/tests/web-e2e.test.ts`
   - Test: existing `web-e2e.test.ts` → add `waiter entry has the waiter badge`
   - Expected: the published waiter entry's row contains an element with `data-testid="waiter-badge"` and the text `waiter`. A member's entry row has none.
   - Fails when: the badge keys on text instead of `authorId === "waiter"`.
-- [ ] Every label renders, including the reason
+- [x] Every label renders, including the reason
   - Test: same file → `every waiter label renders`
   - Expected: `waiter_status` frames at increasing rev for one ping produce, in turn: `sending`, `received`, `thinking`, `replied`, `not_answered` with reason `waiter timed out`, and `not_delivered`.
     - The label element `data-testid="waiter-label"` shows distinct text for each.
     - The `not_answered` one contains `waiter timed out`.
     - Retry (`aria-label="Retry waiter ping"`) is present only for `not_answered` and `not_delivered`.
   - Fails when: a status renders empty, or Retry is missing on `not_answered`.
-- [ ] Retry on `not answered` calls the route and accepts the new body
+- [x] Retry on `not answered` calls the route and accepts the new body
   - Test: same file → `retry on not answered posts waiter-retry`
   - Expected: clicking Retry on a `not_answered` label sends one `POST …/waiter-retry`. A `202 { ok: true, status: "received" }` reply shows no error. The label changes only when the following frame arrives.
   - Fails when: the client treats `status: "received"` as an error, or changes the label without a frame.
-- [ ] The repo gate stays green
+- [x] The repo gate stays green
   - Run: `npm run verify`
   - Expected: it passes.
 

@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { CornerDownRight, Send, X } from "lucide-react";
+import { Check, CircleX, Clock, CornerDownRight, LoaderCircle, MessageSquareReply, Send, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +8,7 @@ import { newId } from "@/lib/adapters/browser-env";
 import { applyWaiterMention, findWaiterMentionMatch, groupChatThreads } from "@/lib/board-state";
 import type { WaiterMentionMatch } from "@/lib/board-state";
 import type { WebCard, WebCardId } from "../../modules/cards/web";
-import type { WebChatEntry, WebChatEntryId } from "../../modules/chat/web";
+import type { WebChatEntry, WebChatEntryId, WebWaiterLabel } from "../../modules/chat/web";
 
 export interface CardChatPanelProps {
   readonly card: WebCard;
@@ -32,6 +32,67 @@ interface EntryRowProps {
   readonly onRetryWaiter: (entryId: WebChatEntryId) => Promise<void>;
 }
 
+type WaiterBadgeVariant = "default" | "secondary" | "outline" | "destructive";
+
+interface WaiterLabelView {
+  readonly text: string;
+  readonly variant: WaiterBadgeVariant;
+  readonly Icon: typeof Clock;
+}
+
+function waiterLabelView(label: WebWaiterLabel): WaiterLabelView {
+  switch (label.status) {
+    case "sending":
+      return { text: "sending…", variant: "outline", Icon: Clock };
+    case "received":
+      return { text: "received", variant: "default", Icon: Check };
+    case "thinking":
+      return { text: "thinking…", variant: "secondary", Icon: LoaderCircle };
+    case "replied":
+      return { text: "replied", variant: "default", Icon: MessageSquareReply };
+    case "not_answered":
+      return {
+        text: label.reason === undefined ? "not answered" : "not answered · " + label.reason,
+        variant: "destructive",
+        Icon: CircleX,
+      };
+    case "not_delivered":
+      return { text: "not delivered", variant: "destructive", Icon: CircleX };
+  }
+}
+
+interface WaiterStatusLabelProps {
+  readonly label: WebWaiterLabel;
+  readonly onRetryWaiter: (entryId: WebChatEntryId) => Promise<void>;
+  readonly entryId: WebChatEntryId;
+}
+
+function WaiterStatusLabel({ label, entryId, onRetryWaiter }: WaiterStatusLabelProps): React.JSX.Element {
+  const view = waiterLabelView(label);
+  const retryable = label.status === "not_answered" || label.status === "not_delivered";
+  const Icon = view.Icon;
+  return (
+    <span data-testid="waiter-label" data-waiter-status={label.status} className="flex items-center gap-1.5">
+      <Badge variant={view.variant} className="gap-1">
+        <Icon className="size-3" />
+        {view.text}
+      </Badge>
+      {retryable ? (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label="Retry waiter ping"
+          onClick={() => {
+            void onRetryWaiter(entryId);
+          }}
+        >
+          Retry
+        </Button>
+      ) : null}
+    </span>
+  );
+}
+
 function EntryRow({ entry, isReply, onReply, onRetryWaiter }: EntryRowProps): React.JSX.Element {
   return (
     <div
@@ -43,48 +104,14 @@ function EntryRow({ entry, isReply, onReply, onRetryWaiter }: EntryRowProps): Re
         <div className="flex items-center gap-2">
           <span className="text-xs font-semibold">{entry.authorLogin}</span>
           <span className="text-[11px] text-muted-foreground">#{entry.seq}</span>
+          {entry.authorId === "waiter" ? (
+            <Badge variant="default" data-testid="waiter-badge">
+              waiter
+            </Badge>
+          ) : null}
           {entry.mentionsWaiter ? <Badge variant="secondary">@waiter</Badge> : null}
-          {entry.waiter?.status === "sending" ? (
-            <span className="text-[11px] text-muted-foreground">sending to waiter…</span>
-          ) : null}
-          {entry.waiter?.status === "received" ? (
-            <span className="text-[11px] text-muted-foreground">✓ received</span>
-          ) : null}
-          {entry.waiter?.status === "thinking" ? (
-            <span className="text-[11px] text-muted-foreground">thinking…</span>
-          ) : null}
-          {entry.waiter?.status === "replied" ? (
-            <span className="text-[11px] text-muted-foreground">replied</span>
-          ) : null}
-          {entry.waiter?.status === "not_answered" ? (
-            <span className="flex items-center gap-1.5 text-[11px] text-destructive">
-              not answered{entry.waiter.reason === undefined ? "" : " · " + entry.waiter.reason}
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="Retry waiter ping"
-                onClick={() => {
-                  void onRetryWaiter(entry.id);
-                }}
-              >
-                Retry
-              </Button>
-            </span>
-          ) : null}
-          {entry.waiter?.status === "not_delivered" ? (
-            <span className="flex items-center gap-1.5 text-[11px] text-destructive">
-              not delivered
-              <Button
-                variant="outline"
-                size="sm"
-                aria-label="Retry waiter ping"
-                onClick={() => {
-                  void onRetryWaiter(entry.id);
-                }}
-              >
-                Retry
-              </Button>
-            </span>
+          {entry.waiter !== null ? (
+            <WaiterStatusLabel label={entry.waiter} entryId={entry.id} onRetryWaiter={onRetryWaiter} />
           ) : null}
         </div>
         <Button
