@@ -40,6 +40,9 @@ function collectCounts(): ReadonlyMap<string, number> {
     maxBuffer: 128 * 1024 * 1024,
   });
   const raw = run.stdout.trim();
+  if (raw.startsWith("No files found to lint")) {
+    return new Map();
+  }
   if (raw === "") {
     if (run.status !== SUCCESS) {
       throw new Error(`oxlint failed without JSON output:\n${run.stderr}`);
