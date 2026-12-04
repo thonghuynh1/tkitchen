@@ -3,8 +3,6 @@ import { createHash } from "node:crypto";
 
 const ONE = 1;
 const STEP_KEY_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
-const VISITED = 2;
-const VISITING = 1;
 const ZERO = 0;
 
 function compareEntries(left: readonly [string, unknown], right: readonly [string, unknown]): number {
@@ -67,11 +65,16 @@ function dependencyErrors(steps: readonly PlanStepDraft[], known: ReadonlySet<st
   return errors;
 }
 
-interface CycleSearch {
+interface PathFrame {
+  key: string;
+  nextDep: number;
+}
+
+interface CycleEnumeration {
+  readonly byKey: ReadonlyMap<string, PlanStepDraft>;
   readonly found: string[];
-  readonly indexes: Map<string, number>;
-  readonly stack: string[];
-  readonly state: Map<string, number>;
+  readonly order: ReadonlyMap<string, number>;
+  readonly seen: Set<string>;
 }
 
 function mapByKey(steps: readonly PlanStepDraft[]): Map<string, PlanStepDraft> {
@@ -92,57 +95,52 @@ function depsOf(byKey: ReadonlyMap<string, PlanStepDraft>, key: string): readonl
   return [];
 }
 
-function visitDependency(dep: string, search: CycleSearch): void {
-  if (search.state.get(dep) === VISITING) {
-    const start = search.stack.indexOf(dep);
-    const cycle = `dependency cycle: ${[...search.stack.slice(start), dep].join(" -> ")}`;
-    if (!search.found.includes(cycle)) {
-      search.found.push(cycle);
+function recordCycle(search: CycleEnumeration, path: readonly string[], start: string): void {
+  const cycle = `dependency cycle: ${[...path, start].join(" -> ")}`;
+  if (!search.seen.has(cycle)) {
+    search.seen.add(cycle);
+    search.found.push(cycle);
+  }
+}
+
+function cyclesFrom(search: CycleEnumeration, start: string): void {
+  const startOrder = search.order.get(start) ?? ZERO;
+  const frames: PathFrame[] = [{ key: start, nextDep: ZERO }];
+  const path: string[] = [start];
+  const onPath = new Set<string>([start]);
+  while (frames.length > ZERO) {
+    const frame = frames[frames.length - ONE];
+    if (!frame) {
+      break;
     }
-  } else if (!search.state.has(dep)) {
-    search.state.set(dep, VISITING);
-    search.stack.push(dep);
-  }
-}
-
-function finishTop(key: string, search: CycleSearch): void {
-  search.stack.pop();
-  search.state.set(key, VISITED);
-}
-
-function advanceTop(byKey: ReadonlyMap<string, PlanStepDraft>, search: CycleSearch): void {
-  const key = search.stack[search.stack.length - ONE];
-  if (typeof key !== "string") {
-    return;
-  }
-  const deps = depsOf(byKey, key);
-  const index = search.indexes.get(key) ?? ZERO;
-  if (index >= deps.length) {
-    finishTop(key, search);
-    return;
-  }
-  search.indexes.set(key, index + ONE);
-  const dep = deps[index];
-  if (typeof dep === "string" && byKey.has(dep)) {
-    visitDependency(dep, search);
-  }
-}
-
-function runSearch(byKey: ReadonlyMap<string, PlanStepDraft>, search: CycleSearch): void {
-  while (search.stack.length > ZERO) {
-    advanceTop(byKey, search);
+    const deps = depsOf(search.byKey, frame.key);
+    if (frame.nextDep >= deps.length) {
+      frames.pop();
+      path.pop();
+      onPath.delete(frame.key);
+    } else {
+      const dep = deps[frame.nextDep];
+      frame.nextDep += ONE;
+      if (typeof dep === "string" && search.byKey.has(dep)) {
+        if (dep === start) {
+          recordCycle(search, path, start);
+        } else if (!onPath.has(dep) && (search.order.get(dep) ?? ZERO) > startOrder) {
+          frames.push({ key: dep, nextDep: ZERO });
+          path.push(dep);
+          onPath.add(dep);
+        }
+      }
+    }
   }
 }
 
 function cycleErrors(steps: readonly PlanStepDraft[]): string[] {
   const byKey = mapByKey(steps);
-  const search: CycleSearch = { found: [], indexes: new Map(), stack: [], state: new Map() };
-  for (const step of steps) {
-    if (!search.state.has(step.key)) {
-      search.state.set(step.key, VISITING);
-      search.stack.push(step.key);
-      runSearch(byKey, search);
-    }
+  const keys = [...byKey.keys()];
+  const order = new Map<string, number>(keys.map((key, index) => [key, index]));
+  const search: CycleEnumeration = { byKey, found: [], order, seen: new Set<string>() };
+  for (const start of keys) {
+    cyclesFrom(search, start);
   }
   return search.found;
 }

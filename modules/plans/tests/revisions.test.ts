@@ -30,6 +30,20 @@ function draft(body: string, steps: PlanStepDraft[]): PlanDraft {
   return { body, steps };
 }
 
+const DISCONNECTED_CYCLES: PlanStepDraft[] = [
+  step("alpha", ["beta"]),
+  step("beta", ["alpha"]),
+  step("gamma", ["delta"]),
+  step("delta", ["epsilon"]),
+  step("epsilon", ["gamma"]),
+];
+
+const OVERLAPPING_CYCLES: PlanStepDraft[] = [
+  step("alpha", ["beta", "gamma"]),
+  step("beta", ["alpha"]),
+  step("gamma", ["beta"]),
+];
+
 function makePlan(overrides: Partial<Plan> = {}): Plan {
   return {
     approvedRev: null,
@@ -73,19 +87,16 @@ describe(checkSteps, () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("alpha");
     expect(errors[0]).toContain("beta");
+    const overlapping = checkSteps(OVERLAPPING_CYCLES);
+    expect(overlapping).toContain("dependency cycle: alpha -> beta -> alpha");
+    expect(overlapping).toContain("dependency cycle: alpha -> gamma -> beta -> alpha");
   });
 
   it("names a 3-step cycle", () => {
     const errors = checkSteps([step("alpha", ["beta"]), step("beta", ["gamma"]), step("gamma", ["alpha"])]);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("gamma");
-    const disconnected = checkSteps([
-      step("alpha", ["beta"]),
-      step("beta", ["alpha"]),
-      step("gamma", ["delta"]),
-      step("delta", ["epsilon"]),
-      step("epsilon", ["gamma"]),
-    ]);
+    const disconnected = checkSteps(DISCONNECTED_CYCLES);
     expect(disconnected).toContain("dependency cycle: alpha -> beta -> alpha");
     expect(disconnected).toContain("dependency cycle: gamma -> delta -> epsilon -> gamma");
   });
