@@ -6,6 +6,7 @@ import {
   getAgentDir,
 } from "@earendil-works/pi-coding-agent";
 import type { JudgeInput, JudgeMove, JudgeOutcome, JudgeReadiness, JudgeRunner } from "../contract.ts";
+import { ProcessCrash } from "../../../platform/index.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { Type } from "typebox";
 import { homedir } from "node:os";
@@ -14,6 +15,7 @@ import { validateMoves } from "../moves.ts";
 
 const JUDGE_NUDGE = "Call the decide tool now with one move for each pending ping.";
 const JUDGE_THINKING_LEVEL = "medium";
+const ABORT_GRACE_MS = 10_000;
 
 function loadJudgeGuide(): string {
   return readFileSync(new URL("../guide.md", import.meta.url), "utf8");
@@ -355,10 +357,12 @@ interface RunSessionInput {
 }
 
 async function tryTurn(args: RunSessionInput, text: string): Promise<string | null> {
+  if (args.control.signal.aborted) return null;
   try {
     await args.session.prompt(text);
     await args.session.waitForIdle();
   } catch (error) {
+    if (error instanceof ProcessCrash) throw error;
     if (!args.control.signal.aborted) {
       return error instanceof Error ? error.message : String(error);
     }
@@ -379,6 +383,56 @@ async function turns(args: RunSessionInput): Promise<string | null> {
   return tryTurn(args, JUDGE_NUDGE);
 }
 
+function graceAfterAbort(args: RunSessionInput): Promise<"grace"> {
+  const outcome = Promise.withResolvers<"grace">();
+  function fire(): void {
+    const timer = setTimeout(() => {
+      outcome.resolve("grace");
+    }, ABORT_GRACE_MS);
+    timer.unref();
+  }
+  if (args.control.signal.aborted) {
+    fire();
+  } else {
+    args.control.signal.addEventListener("abort", fire, { once: true });
+  }
+  return outcome.promise;
+}
+
+async function raceTurn(
+  turning: Promise<string | null>,
+  grace: Promise<"grace">,
+  aborted: boolean,
+): Promise<{ promptError: string | null; expired: boolean }> {
+  if (aborted) {
+    return { expired: false, promptError: null };
+  }
+  const raced = await Promise.race([turning, grace]);
+  if (raced === "grace") {
+    return { expired: true, promptError: null };
+  }
+  return { expired: false, promptError: raced };
+}
+
+function readinessError(error: unknown): JudgeReadiness {
+  if (error instanceof ProcessCrash) {
+    throw error;
+  }
+  return { ready: false, reason: error instanceof Error ? error.message : String(error) };
+}
+
+function runError(error: unknown): JudgeOutcome {
+  if (error instanceof ProcessCrash) {
+    throw error;
+  }
+  return {
+    detail: error instanceof Error ? error.message : String(error),
+    ok: false,
+    reason: "error",
+    sessionFile: null,
+  };
+}
+
 async function runSession(args: RunSessionInput): Promise<JudgeOutcome> {
   const onAbort = (): void => {
     args.session.abort();
@@ -389,12 +443,12 @@ async function runSession(args: RunSessionInput): Promise<JudgeOutcome> {
     args.control.signal.addEventListener("abort", onAbort, { once: true });
   }
   try {
-    const promptError = await turns(args);
+    const turn = await raceTurn(turns(args), graceAfterAbort(args), args.control.signal.aborted);
     return outcomeFor({
       accepted: args.accepted(),
-      aborted: args.control.signal.aborted,
+      aborted: turn.expired || args.control.signal.aborted,
       failure: args.session.failureDetail(),
-      promptError,
+      promptError: turn.promptError,
       sessionFile: args.session.sessionFile,
       tokens: args.session.tokens,
     });
@@ -404,6 +458,16 @@ async function runSession(args: RunSessionInput): Promise<JudgeOutcome> {
   }
 }
 
+function legacyBridgeDir(env: Readonly<Record<string, string | undefined>>, index: number): string | undefined {
+  if (index === 0) {
+    return env["CLAUDE_PROFILE_WORK_DIR"];
+  }
+  if (index === 1) {
+    return env["CLAUDE_PROFILE_PERSONAL_DIR"];
+  }
+  return undefined;
+}
+
 function bridgeDir(env: Readonly<Record<string, string | undefined>>, provider: string): string | null {
   const profiles = bridgeProfiles();
   const index = profiles.findIndex((profile) => profile.provider === provider);
@@ -411,14 +475,7 @@ function bridgeDir(env: Readonly<Record<string, string | undefined>>, provider: 
   if (index === -1 || profile === undefined) {
     return null;
   }
-  let legacy: string | undefined;
-  if (index === 0) {
-    legacy = env["CLAUDE_PROFILE_WORK_DIR"];
-  }
-  if (index === 1) {
-    legacy = env["CLAUDE_PROFILE_PERSONAL_DIR"];
-  }
-  return env[`CLAUDE_PROFILE_${index + 1}_DIR`] ?? legacy ?? profile.dir;
+  return env[`CLAUDE_PROFILE_${index + 1}_DIR`] ?? legacyBridgeDir(env, index) ?? profile.dir;
 }
 
 class PiJudgeRunner implements JudgeRunner {
@@ -494,7 +551,7 @@ class PiJudgeRunner implements JudgeRunner {
     try {
       session = await this.openSession(true, () => "Decision recorded.");
     } catch (error) {
-      return { ready: false, reason: error instanceof Error ? error.message : String(error) };
+      return readinessError(error);
     }
     try {
       return { contextWindow: session.contextWindow, model: this.modelId ?? "", ready: true };
@@ -509,24 +566,24 @@ class PiJudgeRunner implements JudgeRunner {
       return { detail: problem, ok: false, reason: "error", sessionFile: null };
     }
     let accepted: JudgeMove[] | undefined;
+    let opened: JudgeSessionLike | null = null;
     const decide = decideFor({
       accepted: () => accepted !== undefined,
       control,
       pingSeqs: input.pingSeqs,
       record: (moves) => {
         accepted = moves;
+        if (opened !== null) {
+          opened.abort();
+        }
       },
     });
     let session: JudgeSessionLike;
     try {
       session = await this.openSession(false, decide);
+      opened = session;
     } catch (error) {
-      return {
-        detail: error instanceof Error ? error.message : String(error),
-        ok: false,
-        reason: "error",
-        sessionFile: null,
-      };
+      return runError(error);
     }
     return runSession({ accepted: () => accepted, control, prompt: input.prompt, session });
   }

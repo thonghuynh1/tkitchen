@@ -62,7 +62,9 @@ const JUDGE_DDL = [
 
 export class KitchenStore {
   private db: DatabaseSync;
-  constructor(dbPath: string, options?: { busyTimeoutMs?: number }) {
+  private readonly now: (() => string) | null;
+  constructor(dbPath: string, options?: { busyTimeoutMs?: number }, now: (() => string) | null = null) {
+    this.now = now;
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
     this.db.exec("PRAGMA busy_timeout = " + String(options?.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS));
@@ -281,7 +283,11 @@ export class KitchenStore {
       if (found.length === 0) return "refused";
       const session = readJudgeSession(found[0] ?? {});
       if (session.status !== "running") return "refused";
-      if (input.now > session.deadlineAt) return "refused";
+      let fenceNow = input.now;
+      if (this.now !== null) {
+        fenceNow = this.now();
+      }
+      if (fenceNow > session.deadlineAt) return "refused";
       const holds = rows(this.db.prepare("SELECT token FROM judge_hold WHERE card_id = ?").all(session.cardId));
       if (holds.length === 0 || textCol(holds[0] ?? {}, "token") !== input.token) return "refused";
       const judging = rows(

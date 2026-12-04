@@ -201,8 +201,8 @@ async function boardChat(
     machine: machineName(),
     onChange: (letter, status) => {
       if (status !== "delivered" && status !== "failed") return;
-      const label = chatStore.waiterLabel(letter.entryId) ?? waiterLabelOf(status, null, null, 0);
       try {
+        const label = chatStore.waiterLabel(letter.entryId) ?? waiterLabelOf(status, null, null, 0);
         live?.broadcast(cards.listMemberIds(letter.cardId), "waiter_status", {
           cardId: letter.cardId,
           entryId: letter.entryId,
@@ -235,10 +235,14 @@ function boardPublicUrl(
   return { ok: true, publicUrl };
 }
 
-function boardStopSignal(): { stopped: Promise<void>; dispose: () => void } {
+function boardStopSignal(): { stopped: Promise<void>; dispose: () => void; isStopped: () => boolean } {
   let dispose = (): void => undefined;
+  let stoppedFlag = false;
   const stopped = new Promise<void>((resolve) => {
-    const onSignal = (): void => resolve();
+    const onSignal = (): void => {
+      stoppedFlag = true;
+      resolve();
+    };
     dispose = (): void => {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
@@ -246,7 +250,11 @@ function boardStopSignal(): { stopped: Promise<void>; dispose: () => void } {
     process.on("SIGINT", onSignal);
     process.on("SIGTERM", onSignal);
   });
-  return { stopped, dispose };
+  return {
+    dispose,
+    isStopped: () => stoppedFlag,
+    stopped,
+  };
 }
 
 export function buildPublishChatEntry(cards: CardService, live: InMemoryLiveHub): (entry: ChatEntry) => void {
@@ -293,7 +301,7 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
       ? undefined
       : new CardService({ store: cardStore, clock: new SystemClock(), ids: new SystemIds() });
   const live = signIn.identities === undefined ? undefined : new InMemoryLiveHub();
-  const judgeStore = new KitchenStore(storePath());
+  const judgeStore = new KitchenStore(storePath(), {}, () => new SystemClock().now().toISOString());
   const log = (text: string): void => console.log(text);
   const boardChatParts =
     cardStore === undefined || cards === undefined
@@ -321,10 +329,12 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
   const stop = boardStopSignal();
   try {
     deliverer?.wake();
-    await router?.start();
-    console.log("board at " + board.url);
-    if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
-    await stop.stopped;
+    await Promise.race([router?.start(), stop.stopped]);
+    if (!stop.isStopped()) {
+      console.log("board at " + board.url);
+      if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
+      await stop.stopped;
+    }
   } finally {
     stop.dispose();
     try {

@@ -216,6 +216,25 @@ class ScriptedJudgeRunner implements JudgeRunner {
   }
 }
 
+async function abortOutcome(signal: AbortSignal): Promise<JudgeOutcome> {
+  const gate = Promise.withResolvers<JudgeOutcome>();
+  const aborted: JudgeOutcome = {
+    detail: "aborted",
+    ok: false,
+    reason: "aborted",
+    sessionFile: null,
+  };
+  function onAbort(): void {
+    gate.resolve(aborted);
+  }
+  if (signal.aborted) {
+    onAbort();
+  } else {
+    signal.addEventListener("abort", onAbort, { once: true });
+  }
+  return gate.promise;
+}
+
 interface PingRef {
   entryId: string;
   triggerId: string;
@@ -367,10 +386,42 @@ export class JudgeWorld {
     };
   }
 
+  private async judgeRun(signalFor: () => AbortSignal, running: Promise<JudgeOutcome>): Promise<JudgeOutcome> {
+    if (this.broken === "free-on-abort") {
+      return Promise.race([running, abortOutcome(signalFor())]);
+    }
+    return running;
+  }
+
+  private noteApplyAfterAbort(sessionKey: string, movesJson: string, aborted: boolean): void {
+    if (this.broken !== "apply-after-abort" || !aborted || movesJson === "") {
+      return;
+    }
+    const db = new DatabaseSync(this.kitchenPath);
+    try {
+      db.exec("BEGIN IMMEDIATE");
+      db.prepare("UPDATE judge_session SET status = 'applied', ended_at = ?, moves = ? WHERE id = ?").run(
+        this.clock.now().toISOString(),
+        movesJson,
+        sessionKey,
+      );
+      db.prepare("UPDATE ping_answer SET state = 'judged' WHERE session_id = ?").run(sessionKey);
+      db.exec("COMMIT");
+    } finally {
+      db.close();
+    }
+  }
+
   private openWorld(): void {
     this.cardStore = new SqliteCardStore(this.boardPath);
     this.chatStore = new SqliteChatStore(this.boardPath);
-    this.kitchen = new KitchenStore(this.kitchenPath);
+    this.kitchen = new KitchenStore(this.kitchenPath, {}, () => {
+      let at = this.clock.now().getTime();
+      if (this.broken === "ignore-deadline") {
+        at -= DEADLINE_MS;
+      }
+      return new Date(at).toISOString();
+    });
     const kitchenRef = this.kitchen;
     const chatStoreRef = this.chatStore;
     const store = this.wrapStore(kitchenRef);
@@ -380,22 +431,12 @@ export class JudgeWorld {
       runner: {
         check: () => this.runner.check(),
         run: async (input, control) => {
-          const outcome = await this.runner.run(input, control);
-          if (this.broken === "apply-after-abort" && control.signal.aborted && outcome.ok) {
-            const db = new DatabaseSync(this.kitchenPath);
-            try {
-              db.exec("BEGIN IMMEDIATE");
-              db.prepare("UPDATE judge_session SET status = 'applied', ended_at = ?, moves = ? WHERE id = ?").run(
-                this.clock.now().toISOString(),
-                JSON.stringify(outcome.moves),
-                input.sessionId,
-              );
-              db.prepare("UPDATE ping_answer SET state = 'judged' WHERE session_id = ?").run(input.sessionId);
-              db.exec("COMMIT");
-            } finally {
-              db.close();
-            }
+          const outcome = await this.judgeRun(() => control.signal, this.runner.run(input, control));
+          let movesJson = "";
+          if (outcome.ok) {
+            movesJson = JSON.stringify(outcome.moves);
           }
+          this.noteApplyAfterAbort(input.sessionId, movesJson, control.signal.aborted);
           return outcome;
         },
       },
