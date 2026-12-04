@@ -2,7 +2,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const BASELINE_PATH = "lint/baseline.json";
+const OXLINT_BIN = "node_modules/oxlint/bin/oxlint";
 const WRITE = process.argv.includes("--write");
+const FIRST_ARG = 2;
+const MAX_FILE_ARGS = 200;
 const SUCCESS = 0;
 const FAILURE = 1;
 const NONE = 0;
@@ -21,11 +24,20 @@ function normalizePath(file: string): string {
   return file.replaceAll("\\", "/").replace(/^\.\//u, "");
 }
 
+function filesToLint(): readonly string[] {
+  const files = process.argv.slice(FIRST_ARG).filter((arg) => !arg.startsWith("--"));
+  if (WRITE || files.length > MAX_FILE_ARGS) {
+    return [];
+  }
+  return files.map((file) => normalizePath(file));
+}
+
+const FILES = filesToLint();
+
 function collectCounts(): ReadonlyMap<string, number> {
-  const run = spawnSync("pnpm exec oxlint --disable-nested-config --format=json", {
+  const run = spawnSync(process.execPath, [OXLINT_BIN, "--disable-nested-config", "--format=json", ...FILES], {
     encoding: "utf8",
     maxBuffer: 128 * 1024 * 1024,
-    shell: true,
   });
   const raw = run.stdout.trim();
   if (raw === "") {
@@ -93,10 +105,15 @@ if (regressions.length > NONE) {
   process.exit(FAILURE);
 }
 
+const linted = new Set(FILES);
+function isLinted(key: string): boolean {
+  return linted.size === NONE || linted.has(key.slice(NONE, key.indexOf("::")));
+}
+
 let reducible = NONE;
 for (const [key, allowed] of Object.entries(baseline)) {
   const now = current.get(key) ?? NONE;
-  if (now < allowed) {
+  if (isLinted(key) && now < allowed) {
     reducible += allowed - now;
   }
 }

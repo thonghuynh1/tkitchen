@@ -50,7 +50,7 @@ Run `pnpm check` from the repo root. To run just one step, use `pnpm check --job
 | `sim`       | Vitest runs the deterministic simulations.                                                                        |
 | `web`       | Vite builds the browser app into `dist/web`.                                                                      |
 
-The pre-commit hook refuses partially staged files, checks lint against the ratchet for code changes, formats staged files, and checks types and seams. `pnpm lint:raw` lists individual lint diagnostics; `pnpm lint:baseline` regenerates the counts. Don’t raise them to make the check pass. See [lint opt-outs](lint-opt-outs.md) for the reasons behind the lint configuration.
+The pre-commit hook refuses partially staged files, formats staged files, then checks staged code against the lint ratchet and checks types and seams. `pnpm lint:raw` lists individual lint diagnostics; `pnpm lint:baseline` regenerates the counts. Don’t raise them to make the check pass. See [lint opt-outs](lint-opt-outs.md) for the reasons behind the lint configuration.
 
 `local/context-terms` applies the [domain glossary](../CONTEXT.md) in code. When a declaration uses an `_Avoid_` word or phrase, the rule reports the preferred domain term. It lives in `lint/rules/context-terms.js` and has a rule test and canary.
 

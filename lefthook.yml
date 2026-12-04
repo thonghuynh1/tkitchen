@@ -5,9 +5,6 @@ pre-commit:
   jobs:
     - name: refuse partially staged files
       run: scripts/refuse-partially-staged.sh
-    - name: lint
-      glob: "*.{js,ts,tsx,cjs,mjs}"
-      run: scripts/quiet.sh node scripts/lint-ratchet.ts
     - name: format
       glob: "*.{js,ts,tsx,cjs,mjs,json,jsonc,md,yml,yaml,css,html}"
       run: scripts/quiet.sh node_modules/.bin/oxfmt --write --no-error-on-unmatched-pattern {staged_files}
@@ -15,7 +12,12 @@ pre-commit:
     - group:
         parallel: true
         jobs:
+          - name: lint
+            glob: "*.{js,ts,tsx,cjs,mjs}"
+            run: scripts/quiet.sh node scripts/lint-ratchet.ts {staged_files}
           - name: types
+            exclude: ["*.md", "*.mdx", "*.txt"]
             run: scripts/quiet.sh node_modules/.bin/tsc --noEmit --incremental && scripts/quiet.sh node_modules/.bin/tsc -p src/tsconfig.json --noEmit --incremental
           - name: seams
-            run: scripts/quiet.sh node_modules/.bin/depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.mjs
+            exclude: ["*.md", "*.mdx", "*.txt"]
+            run: scripts/quiet.sh scripts/seams-staged.sh
