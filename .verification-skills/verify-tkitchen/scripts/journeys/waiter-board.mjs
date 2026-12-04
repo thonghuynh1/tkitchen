@@ -1,20 +1,41 @@
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..", "..", "..");
 const CLI = join(REPO, "modules", "cli", "lib", "adapters", "main.ts");
+const VT = join(HERE, "..", "vt.mjs");
+const VITEST = join(REPO, "node_modules", "vitest", "vitest.mjs");
+const safeEnv = { ...process.env };
+for (const key of Object.keys(safeEnv)) {
+  if (/^(TKITCHEN_JUDGE_|NODE_OPTIONS$)/i.test(key)) delete safeEnv[key];
+}
 const FAKE = pathToFileURL(join(HERE, "..", "fake-github-fetch.mjs")).href;
 const PUBLIC_URL = "https://board.example.test";
 const USERS = { owner: [42, "owner"], alice: [2, "alice"], charlie: [3, "charlie"], bob: [99, "bob"] };
 
 const stamp = process.env.VT_STAMP ?? new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
-const R = resolve(process.argv[2] ?? join(REPO, ".verification-evidence", "verify-tkitchen", stamp + "-waiter-board"));
+const judgeOnly = process.argv.includes("--judge-only");
+const runArg = process.argv.slice(2).find((arg) => arg !== "--judge-only");
+const R = resolve(runArg ?? join(REPO, ".verification-evidence", "verify-tkitchen", stamp + "-waiter-board"));
 const HOME = join(R, "home");
+if (existsSync(R)) throw new Error("Use a fresh run directory: " + R);
+const realHome = join(homedir(), ".tkitchen");
+let existingAncestor = R;
+while (!existsSync(existingAncestor)) existingAncestor = dirname(existingAncestor);
+const realKitchen = existsSync(realHome) ? realpathSync(realHome) : realHome;
+const physicalRun = join(realpathSync(existingAncestor), relative(existingAncestor, R));
+for (const [home, run] of [[realHome, R], [realKitchen, physicalRun]]) {
+  const path = relative(home, run);
+  if (path === "" || (!path.startsWith(`..${sep}`) && path !== ".." && !isAbsolute(path))) {
+    throw new Error("Run directory must be outside the real kitchen home");
+  }
+}
 mkdirSync(HOME, { recursive: true });
 const TRANSCRIPT = join(R, "transcript.log");
 const CHECKS = join(R, "checks.log");
@@ -42,15 +63,15 @@ const sleep = (ms) =>
   });
 
 let board = null;
-async function startBoard(home = HOME) {
-  const out = join(R, "board.log");
+async function startBoard(home = HOME, cwd = REPO, out = join(R, "board.log")) {
+  const cli = join(cwd, "modules", "cli", "lib", "adapters", "main.ts");
   const child = spawn(
     process.execPath,
-    ["--import", FAKE, CLI, "board", "--port", "0", "--public-url", PUBLIC_URL + "/"],
+    ["--import", FAKE, cli, "board", "--port", "0", "--public-url", PUBLIC_URL + "/"],
     {
-      cwd: REPO,
+      cwd,
       env: {
-        ...process.env,
+        ...safeEnv,
         TKITCHEN_HOME: home,
         TKITCHEN_BOARD_PUBLIC_URL: "",
         TKITCHEN_GITHUB_CLIENT_ID: "verify-client",
@@ -62,6 +83,8 @@ async function startBoard(home = HOME) {
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
+  board = { child, base: null };
+  let timer;
   const base = await new Promise((resolveUrl, reject) => {
     let text = "";
     const onData = (chunk) => {
@@ -72,21 +95,22 @@ async function startBoard(home = HOME) {
     };
     child.stdout.on("data", onData);
     child.stderr.on("data", (c) => appendFileSync(out, c));
-    child.on("exit", (code) => reject(new Error("board exited early with " + code + ": " + text)));
-    setTimeout(() => reject(new Error("board did not start: " + text)), 20000);
-  });
-  log("$ tkitchen board --port 0 --public-url " + PUBLIC_URL + "/  (pid " + child.pid + ") -> " + base);
+    child.once("error", reject);
+    child.once("exit", (code) => reject(new Error("board exited early with " + code + ": " + text)));
+    timer = setTimeout(() => reject(new Error("board did not start: " + text)), 20000);
+  }).finally(() => clearTimeout(timer));
+  log("$ [cwd=" + cwd + ", home=" + home + "] tkitchen board --port 0 --public-url " + PUBLIC_URL + "/  (pid " + child.pid + ") -> " + base);
   board = { child, base };
   return base;
 }
 async function stopBoard() {
   if (!board) return;
   const { child } = board;
-  const exited = new Promise((r) => {
-    child.once("exit", r);
-  });
-  child.kill();
-  await Promise.race([exited, sleep(5000)]);
+  if (child.pid !== undefined && child.exitCode === null && child.signalCode === null) {
+    const exited = new Promise((r) => child.once("exit", r));
+    child.kill();
+    await Promise.race([exited, sleep(5000)]);
+  }
   log("$ stop board pid " + child.pid);
   board = null;
 }
@@ -770,10 +794,14 @@ async function restart() {
   await stopBoard();
   await startBoard();
   const after = await call("owner", "GET", `/v1/cards/${card2}/messages`);
+  const stable = (messages) => messages.map((m) => ({ ...m, waiter: m.waiter && { ...m.waiter, rev: undefined } }));
+  const revisions = (messages) => messages.map((m) => m.waiter?.rev ?? 0);
+  const afterMessages = after.json?.messages ?? [];
   check(
-    "R messages survive a board restart (same order, same flags)",
-    after.status === 200 && JSON.stringify(after.json.messages) === JSON.stringify(before),
-    { before: before.length, after: after.json?.messages?.length },
+    "R messages survive restart with the same flags and nondecreasing waiter revs",
+    after.status === 200 && JSON.stringify(stable(afterMessages)) === JSON.stringify(stable(before)) &&
+      revisions(afterMessages).every((rev, i) => rev >= revisions(before)[i]),
+    { beforeRevs: revisions(before), afterRevs: revisions(afterMessages) },
   );
   check(
     "R @waiter flag persisted",
@@ -839,8 +867,9 @@ async function scenarioWaiter() {
     });
     const catchUp2 = await call("alice", "GET", `/v1/cards/${wCard}/messages?after=0`);
     check(
-      "W1 catch-up carries received and a plain message carries waiter null",
-      catchUp.json.messages.find((m) => m.id === entryId)?.waiter?.status === "received" &&
+      "W1 catch-up carries a delivered ping label and a plain message carries waiter null",
+      ["received", "not_answered"].includes(catchUp.json.messages.find((m) => m.id === entryId)?.waiter?.status) &&
+        sql("SELECT status FROM waiter_delivery WHERE entry_id = ?", entryId)[0]?.status === "delivered" &&
         plain.json.message.waiter === null &&
         catchUp2.json.messages.find((m) => m.id === plain.json.message.id)?.waiter === null,
       catchUp2.json.messages.map((m) => m.waiter),
@@ -915,10 +944,10 @@ async function scenarioWaiter() {
         boardEventsFor(wCard, lockedEntry).length === 1,
       { retry: retry.status, frames: waiterFrames(aliceS, lockedEntry) },
     );
-    const retryDelivered = await call("alice", "POST", `/v1/cards/${wCard}/messages/${entryId}/waiter-retry`);
-    check("W3 Retry on a delivered ping -> 409", retryDelivered.status === 409, retryDelivered.status);
+    const retryPlain = await call("alice", "POST", `/v1/cards/${wCard}/messages/${plain.json.message.id}/waiter-retry`);
+    check("W3 Retry on a plain message -> 409", retryPlain.status === 409, retryPlain.status);
 
-    const cliEnv = { ...process.env, TKITCHEN_HOME: HOME };
+    const cliEnv = { ...safeEnv, TKITCHEN_HOME: HOME };
     const gitReaders = () => {
       const notices = spawnSync(process.execPath, [CLI, "notices", "--history", "--json"], {
         cwd: REPO,
@@ -992,7 +1021,8 @@ async function scenarioW4() {
     const until = Date.now() + 15_000;
     while (Date.now() < until) {
       const list = await call("owner", "GET", `/v1/cards/${wCard}/messages?after=0`);
-      if (list.json?.messages?.find((m) => m.id === entryId)?.waiter?.status === "received") return list;
+      const status = list.json?.messages?.find((m) => m.id === entryId)?.waiter?.status;
+      if (["received", "not_answered"].includes(status)) return list;
       await sleep(50);
     }
     return null;
@@ -1039,7 +1069,7 @@ async function scenarioW6() {
     } finally {
       db.close();
     }
-    log("$ downgraded board.db to the slice-1 schema (no order_slip, no waiter_delivery)");
+    log("$ downgraded board.db to the slice-1 schema (no order_slip, waiter_delivery, or judge columns)");
     await startBoard(legacyHome);
     const list = await call("owner", "GET", `/v1/cards/${legacyCard}/messages?after=0`);
     const texts = (list.json?.messages ?? []).map((m) => m.text);
@@ -1088,7 +1118,7 @@ async function scenarioW7() {
     [vitestEntry, "run", "--config", "vitest.sim.config.ts", "sim/waiter.sim.ts"],
     {
       cwd: REPO,
-      env: { ...process.env, DST_SEEDS: "300" },
+      env: { ...safeEnv, DST_SEED: "", DST_TRACE_OUT: "", DST_SEEDS: "300" },
       encoding: "utf8",
       timeout: 300_000,
     },
@@ -1106,7 +1136,7 @@ async function scenarioW7() {
     [vitestEntry, "run", "--config", "vitest.sim.config.ts", "sim/waiter.sim.ts"],
     {
       cwd: REPO,
-      env: { ...process.env, DST_SEED: "11", DST_TRACE_OUT: tracePath },
+      env: { ...safeEnv, DST_SEED: "11", DST_TRACE_OUT: tracePath },
       encoding: "utf8",
       timeout: 300_000,
     },
@@ -1137,24 +1167,291 @@ async function scenarioW7() {
   );
 }
 
+function runCommand(command, args, { cwd = REPO, env = safeEnv, timeout = 120_000, evidence } = {}) {
+  const result = spawnSync(command, args, { cwd, env, timeout });
+  const stdout = result.stdout ?? Buffer.alloc(0);
+  const stderr = result.stderr ?? Buffer.alloc(0);
+  const header = `$ [cwd=${cwd}] ${JSON.stringify([command, ...args])}`;
+  const footer = `[exit ${result.status}; ${result.error ?? result.signal ?? "no error"}]`;
+  log(`${header}\n${evidence ?? `${stdout}${stderr}`}\n${footer}`);
+  if (evidence) writeFileSync(join(R, evidence), `${header}\n${stdout}${stderr}\n${footer}\n`);
+  return { ...result, stdout, stderr };
+}
+function must(result) {
+  if (result.status !== 0) throw new Error(`command failed: ${result.error ?? result.status}\n${result.stderr}`);
+  return result.stdout;
+}
+function judgeTests(label, filename, ...filters) {
+  const result = runCommand(process.execPath, [VITEST, "run", "--reporter=verbose", ...filters], {
+    timeout: 240_000,
+    evidence: filename,
+    env: { ...safeEnv, TKITCHEN_HOME: HOME },
+  });
+  check(label, result.status === 0 && /Tests\s+\d+ passed/.test(String(result.stdout)), {
+    exit: result.status,
+    evidence: filename,
+  });
+}
+function judgeAdapterChecks() {
+  const sdk = "@earendil-works/pi-coding-agent";
+  const { dependencies } = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8"));
+  const imports = runCommand("git", ["grep", "-l", "-E", `${sdk}|["']typebox["']`, "--", "modules", "src", "sim", "scripts", "deploy", "fixtures", "index.ts"]).stdout
+    .toString().trim().split(/\r?\n/);
+  check("J1 exact dependency pins and SDK import boundary", dependencies[sdk] === "1.7.0" &&
+    dependencies.typebox === "1.3.27" && imports.every((file) => file.startsWith("modules/judge/lib/adapters/")),
+  { sdk: dependencies[sdk], typebox: dependencies.typebox, imports });
+  judgeTests("J1 check() ready/not ready without prompting (fake session)", "j1-pi-judge.log", "modules/judge/tests/pi-judge.test.ts");
+}
+
+async function judgeCliChecks() {
+  const world = join(R, "judge-world");
+  const home = join(world, "home");
+  const kitchen = join(home, "kitchen.db");
+  const boardDb = join(home, "board.db");
+  const base = join(world, "base");
+  const vt = (verb, ...args) => runCommand(process.execPath, [VT, verb, world, ...args]);
+  const git = (...args) => runCommand("git", ["-c", "core.longpaths=true", ...args]);
+  const cli = (cwd, ...args) => runCommand(process.execPath, [join(cwd, "modules/cli/lib/adapters/main.ts"), ...args], {
+    cwd,
+    env: {
+      ...safeEnv,
+      TKITCHEN_HOME: home,
+      PATH: join(REPO, "fixtures", "fake-gh") + delimiter + safeEnv.PATH,
+      FAKE_GH_PRS_FILE: join(world, "prs.json"),
+      GIT_TERMINAL_PROMPT: "0",
+    },
+    timeout: 30_000,
+  });
+  const version = () => sqlAt(kitchen, "PRAGMA user_version")[0].user_version;
+  const eventRows = () => sqlAt(kitchen, "SELECT * FROM event ORDER BY seq");
+  const dispositions = () => sqlAt(kitchen, "SELECT * FROM disposition ORDER BY event_id, thread, consumer");
+  const columns = () => sqlAt(boardDb, "PRAGMA table_info(waiter_delivery)").map((row) => row.name);
+  const additions = ["answer", "answer_reason", "waiter_rev"];
+  const postPing = (url, text) => call("owner", "POST", url, { text: "@waiter " + text, orderSlip: slip() });
+  const above = (messages, id) => messages.find((m) => m.id === id)?.waiter;
+  const notReady = (label) => label?.status === "not_answered" && label.reason === "no waiter on this host";
+  const readers = (phase) => Object.fromEntries([
+    ["history.json", ["notices", "--history", "--json"]],
+    ["export.ndjson", ["export", "--json"]],
+  ].map(([file, args]) => {
+    const bytes = must(vt("kt", "--", ...args));
+    writeFileSync(join(R, `j5-${phase}-${file}`), bytes);
+    return [file, bytes];
+  }));
+  let worktree = false;
+  try {
+    must(vt("new"));
+    must(vt("doctor"));
+    // Two watched branches; advancing the base creates real git history and a notice.
+    must(vt("branch", "dev", "C", "main"));
+    must(vt("branch", "dev", "B", "C"));
+    must(vt("bases", '{"C":"main","B":"C"}'));
+    const configPath = join(home, "config.json");
+    const config = JSON.parse(readFileSync(configPath, "utf8"));
+    config.repos[0].forge = "none"; // Only local git; the old Windows CLI can bypass a .cmd on PATH.
+    writeFileSync(configPath, JSON.stringify(config, null, 2));
+    must(git("worktree", "add", "--detach", base, "ab279b0"));
+    worktree = true;
+    // The old CLI is dependency-free for this drive. It only checks the web entry exists.
+    mkdirSync(join(base, "dist", "web"), { recursive: true });
+    copyFileSync(join(REPO, "dist", "web", "index.html"), join(base, "dist", "web", "index.html"));
+    must(cli(base, "round"));
+    must(vt("commit", "mate", "C", "1"));
+    must(cli(base, "round"));
+    await startBoard(home, base, join(world, "base-board.log"));
+    await signIn("owner");
+    const { json: { card } } = await call("owner", "POST", "/v1/cards", { title: "Slice 2 legacy card" });
+    const url = `/v1/cards/${card.id}/messages`;
+    const legacy = await postPing(url, "from the v1 board");
+    const ping = legacy.json.message;
+    const id = createHash("sha256").update(`board-waiter\0${card.id}\0${ping.id}`).digest("hex");
+    const delivered = await waitFor(() => eventRows().some((e) => e.id === id));
+    const oldMessages = sqlAt(boardDb, "SELECT id, text FROM messages ORDER BY seq");
+    const oldColumns = columns();
+    await stopBoard();
+    const oldVersion = version();
+    const oldEvents = eventRows();
+    const oldDispositions = dispositions();
+    must(cli(REPO, "notices", "--history", "--json"));
+    const newVersion = version();
+    const tables = sqlAt(kitchen, "SELECT name FROM sqlite_master WHERE type='table'").map((row) => row.name);
+    check("J3 CLI: in-place v1 → v2 preserves git/board events and notice dispositions", delivered &&
+      oldVersion === 1 && newVersion === 2 && ["judge_hold", "judge_session", "ping_answer"].every((name) => tables.includes(name)) &&
+      oldEvents.some((e) => e.source === "git") && oldDispositions.some((d) => d.consumer === "notice") &&
+      JSON.stringify(oldEvents) === JSON.stringify(eventRows()) && JSON.stringify(oldDispositions) === JSON.stringify(dispositions()),
+    { oldVersion, newVersion, events: oldEvents.map((e) => e.source), dispositions: oldDispositions.map((d) => d.consumer), tables });
+
+    const before = readers("before");
+    const session = "verification-committed-judgment";
+    // Explicit fixture exception: commit a scripted judgment at the outbox boundary using
+    // the public store adapter, with no runner. All observations use CLI/HTTP/read-only SQL.
+    const seed = `
+      import { KitchenStore } from "./modules/triggers/adapters.ts";
+      const [path, cardId, eventId, seq, session] = process.argv.slice(1);
+      const store = new KitchenStore(path);
+      try {
+        const now = Date.now();
+        const at = new Date(now).toISOString();
+        const deadlineAt = new Date(now + 180000).toISOString();
+        if (!store.takeHold(cardId, session, at)) throw new Error("fixture hold unavailable");
+        store.startSession({ id: session, cardId, triggerIds: [eventId], startedAt: at, deadlineAt });
+        const outcome = store.applyJudgment({
+          sessionId: session, token: session, triggerIds: [eventId], now: at, tokens: null, sessionFile: null,
+          movesJson: JSON.stringify([{ kind: "reply", to: Number(seq), text: "scripted fixture answer" }]),
+          dispositions: [{ eventId, thread: "board:" + cardId, consumer: "judge", filtered: false,
+            outcome: "replied", outcomeEventId: null, ruleId: "judge-v1", policyVersion: 1, handbacks: [], at,
+            meta: { judgmentId: session, tokens: null, sessionFile: null } }],
+        });
+        if (outcome !== "applied") throw new Error("fixture judgment refused: " + outcome);
+      } finally { store.close(); }
+    `;
+    must(runCommand(process.execPath, ["--input-type=module", "-e", seed, kitchen, card.id, id, String(ping.seq), session]));
+    const pending = sqlAt(kitchen, "SELECT id, status, post_result FROM judge_session");
+    const judgeCount = dispositions().filter((d) => d.consumer === "judge" && d.event_id === id).length;
+    const after = readers("after");
+    const history = JSON.parse(before["history.json"]).history;
+    const exported = String(before["export.ndjson"]).trim().split(/\r?\n/).map(JSON.parse);
+    const gitExports = exported.filter((line) => line.type === "event" && line.source === "git");
+    const equal = Object.fromEntries(Object.keys(before).map((file) => [file, before[file].equals(after[file])]));
+    check("J5 CLI: git-containing history and export unchanged by judge disposition", judgeCount === 1 &&
+      history.length > 0 && gitExports.length > 0 && Object.values(equal).every(Boolean),
+    { judgeCount, history: history.length, gitExports: gitExports.length, equal });
+
+    await startBoard(home, REPO, join(world, "board.log"));
+    const newColumns = columns();
+    const replayed = (await call("owner", "GET", url + "?after=0")).json.messages;
+    check("J3 CLI: board.db adds judge columns in place, keeping legacy chat and letter", additions.every((name) =>
+      !oldColumns.includes(name) && newColumns.includes(name)) && oldMessages.every((old) =>
+      replayed.some((m) => m.id === old.id && m.text === old.text)) &&
+      sqlAt(boardDb, "SELECT status FROM waiter_delivery WHERE entry_id = ?", ping.id)[0]?.status === "delivered",
+    { oldColumns, newColumns, legacyMessages: oldMessages.length });
+    await stopBoard();
+    await startBoard(home, REPO, join(world, "board.log"));
+    const again = (await call("owner", "GET", url + "?after=0")).json.messages;
+    const replyId = createHash("sha256").update(`judge-reply\0${session}\0` + "0").digest("hex").slice(0, 32);
+    const replies = again.filter((message) => message.authorId === "waiter");
+    const sessions = sqlAt(kitchen, "SELECT id, status, post_result FROM judge_session");
+    check("J3 CLI: restart replays the committed outbox once without re-judging", pending.length === 1 &&
+      pending[0].status === "applied" && pending[0].post_result === null && oldMessages.length === 1 &&
+      above(replayed, ping.id)?.status === "replied" && above(again, ping.id)?.status === "replied" &&
+      replayed.filter((m) => m.authorId === "waiter").length === 1 && replies.length === 1 &&
+      replies[0].id === replyId && replies[0].parentId === ping.id && replies[0].text === "scripted fixture answer" &&
+      sessions.length === 1 && sessions[0].id === session && sessions[0].post_result === "posted",
+    { pending, sessions, replies });
+
+    must(vt("serve-start", "15"));
+    const kitchenLock = join(home, "kitchen.lock");
+    const servePid = JSON.parse(readFileSync(join(world, "state.json"), "utf8")).servePids.at(-1);
+    const serveLocked = () => existsSync(kitchenLock) && JSON.parse(readFileSync(kitchenLock, "utf8")).pid === servePid;
+    const coexists = await waitFor(serveLocked, 10_000);
+    const second = cli(REPO, "board", "--port", "0");
+    const health = await call("anon", "GET", "/v1/health");
+    let alive = false;
+    try { alive = process.kill(servePid, 0); } catch { /* exited */ }
+    check("J3 CLI: duplicate board exits 1 while board and serve retain separate locks", coexists && alive &&
+      serveLocked() && second.status === 1 && String(second.stderr).includes(`board already running (pid ${board.child.pid})`) && health.status === 200,
+    { servePid, alive, coexists, second: second.status, stderr: String(second.stderr), health: health.status });
+
+    const stream = openStream("owner");
+    try {
+      await stream.ready;
+      const posted = await postPing(url, "no judge configured");
+      const entry = posted.json.message.id;
+      const labels = () => stream.events.filter((e) => e.kind === "waiter_status" && e.data.entryId === entry).map((e) => e.data);
+      const terminal = await waitFor(() => labels().some(notReady));
+      const caught = above((await call("owner", "GET", url + "?after=0")).json.messages, entry);
+      check("J2 CLI / J4 CLI: no model → sending → received → not_answered in SSE and GET", posted.status === 201 &&
+        posted.json.message.waiter?.status === "sending" && terminal && labels().some((l) => l.status === "received" && l.rev < caught?.rev) && notReady(caught),
+      { post: posted.json.message.waiter, frames: labels(), caught });
+      const retry = await call("owner", "POST", url + `/${entry}/waiter-retry`);
+      const againTerminal = await waitFor(() => labels().some((l) => notReady(l) && l.rev > caught?.rev));
+      check("J4 CLI: Retry returns 202 received and rechecks no-model readiness at higher rev", retry.status === 202 &&
+        retry.json?.ok === true && retry.json.status === "received" && againTerminal,
+      { retry: retry.status, body: retry.json, frames: labels() });
+    } finally { stream.close(); }
+  } finally {
+    await stopBoard();
+    try {
+      if (worktree) must(git("worktree", "remove", "--force", base));
+    } finally {
+      if (existsSync(world)) must(vt("cleanup"));
+    }
+  }
+}
+
+function judgeRouterEdges() {
+  // Reuse the existing real-SQLite router test world, never the real Pi runner.
+  const script = `
+    import assert from "node:assert/strict";
+    import { closeWorld, makeWorld, postPing } from "./modules/judge/tests/router-world.ts";
+    const world = makeWorld();
+    try {
+      const ping = postPing(world, "@waiter " + "x".repeat(200000));
+      world.runner.readiness.contextWindow = 40000;
+      await world.router.start();
+      await world.router.idle();
+      const label = world.chatStore.waiterLabel(ping);
+      assert.equal(label.status, "not_answered");
+      assert.equal(label.reason, "chat too long for the waiter");
+      assert.equal(world.runner.calls.length, 0);
+      console.log(JSON.stringify({ label, runnerCalls: world.runner.calls }));
+    } finally { await world.router.stop(); closeWorld(world); }
+  `;
+  const result = runCommand(process.execPath, ["--input-type=module", "-e", script], {
+    evidence: "j4-long-chat.log",
+    env: { ...safeEnv, TKITCHEN_HOME: HOME },
+  });
+  check("J4 integration: long chat ends not_answered without running the judge", result.status === 0,
+    { exit: result.status, outcome: String(result.stdout).trim(), evidence: "j4-long-chat.log" });
+}
+
+async function scenarioJudge() {
+  judgeAdapterChecks();
+  try { await judgeCliChecks(); }
+  catch (error) { check("J2/J3/J4/J5 CLI setup or drive completed", false, String(error?.stack ?? error)); }
+  // The browser suite rebuilds dist/web. Keep it separate from the SQLite HTTP suites.
+  judgeTests("J2/J4 integration: HTTP/SSE reply and label wire", "j2-j4-http.log",
+    "--maxWorkers=1", "modules/board-http/tests/waiter-reply-live.test.ts", "modules/board-http/tests/waiter-label-wire.test.ts");
+  judgeTests("J4 integration: delivery and judgment Retry HTTP", "j4-ping.log", "modules/board-http/tests/waiter-ping.test.ts");
+  judgeTests("J2/J4 integration: browser reply/badge/catch-up, Retry and stale GET", "j2-j4-browser.log",
+    "modules/board-http/tests/web-e2e.test.ts");
+  judgeTests("J2/J3/J4 integration: scripted routing, batching, outbox, concurrent upgrades and faults", "j2-j4-router.log",
+    "modules/judge/tests/", "modules/cli/tests/board-judge.test.ts", "modules/triggers/tests/judge-upgrade.test.ts",
+    "modules/chat/tests/waiter-reply.test.ts", "modules/chat/tests/waiter-label.test.ts");
+  judgeRouterEdges();
+  const omitted = "J6 DEFERRED: see the judge DST sweep/model recipe in features/waiter-board.md; J7 HITL not run.";
+  appendFileSync(CHECKS, omitted + "\n");
+  console.log(omitted);
+}
+
 try {
   writeFileSync(TRANSCRIPT, "# waiter-board journey " + new Date().toISOString() + "\nrun dir: " + R + "\n");
   writeFileSync(CHECKS, "");
-  await startBoard();
-  await scenario1();
-  await scenario1Strangers();
-  await scenario2();
-  await scenario3();
-  await scenario3Revocation();
-  await restart();
-  await scenarioWaiter();
-  await scenarioW4();
-  await scenarioW6();
-  await scenarioW7();
-  const missingW = ["W1", "W2", "W3", "W4", "W5", "W6", "W7"].filter(
-    (prefix) => !passedNames.some((name) => name.startsWith(prefix + " ")),
-  );
-  check("W manifest: every W1-W7 check is reported by this journey", missingW.length === 0, missingW);
+  if (!judgeOnly) {
+    try {
+      await startBoard();
+      await scenario1();
+      await scenario1Strangers();
+      await scenario2();
+      await scenario3();
+      await scenario3Revocation();
+      await restart();
+      await scenarioWaiter();
+      await scenarioW4();
+      await stopBoard();
+      await scenarioW6();
+      await scenarioW7();
+      const missingW = ["W1", "W2", "W3", "W4", "W5", "W6", "W7"].filter(
+        (prefix) => !passedNames.some((name) => name.startsWith(prefix + " ")),
+      );
+      check("W manifest: every W1-W7 check is reported by this journey", missingW.length === 0, missingW);
+    } catch (error) {
+      check("slice 1–2 journey ran to the end", false, String(error?.stack ?? error));
+    } finally {
+      await stopBoard();
+    }
+  }
+  await scenarioJudge();
 } catch (error) {
   check("journey ran to the end", false, String(error?.stack ?? error));
 } finally {

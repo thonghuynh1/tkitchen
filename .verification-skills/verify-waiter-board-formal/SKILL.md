@@ -1,6 +1,6 @@
 ---
 name: verify-waiter-board-formal
-description: Re-run the waiter board's formal checks (TS design model, seeded DST sweep, model-to-code trace conformance, and the guard-break probe) whenever code under modules/identities, modules/cards, modules/chat, modules/live, modules/board-http or sim/ changes.
+description: Re-run the waiter board's formal checks (TS design model, seeded DST sweep, model-to-code trace conformance, and the guard-break probe) whenever code under modules/identities, modules/cards, modules/chat, modules/live, modules/board-http, modules/waiter, modules/judge, modules/triggers or sim/ changes.
 ---
 
 # Verify the waiter board formally
@@ -43,6 +43,28 @@ Added at slice 2 indicate (2026-12-02, `bb13570`). Model: `.scratch/waiter-board
 
 Limits: a single `DST_SEED=<n>` run without a trace fails the batch-only coverage assertion (`gaveUp=0`); replay a seed with `DST_TRACE_OUT` set. The trace run is one scripted two-try schedule, the same for every seed, read from real SQLite snapshots. The crash faults are handled by the deliverer as ordinary failures (slice-2 FB-5), so they do not yet prove stop-at-boundary crashes; the CLI journey's W4 kills a real process.
 
+## Judge (slice 3)
+
+Synced at `f8e0eff`. Model: `.scratch/waiter-board/model/judge.mjs`; mutants: `.scratch/waiter-board/model/judge-mutants.mjs`. Definitions and harms are in `.scratch/waiter-board/ledger.md`:
+
+- **INV-010**: a Waiter ping is judged at most once and stays judged. Harm: the waiter answers the same ping twice.
+- **INV-011**: at most one judge session runs per card; an aborted session still running upstream blocks new starts on the host. Harm: two answers race or two bridge sessions overlap.
+- **INV-012**: each judgment move posts at most one Chat entry across crashes, retries and re-posts. Harm: duplicate waiter replies.
+- **INV-013**: a waiter-authored Chat entry never has a mailbox letter. Harm: the waiter pings itself in a loop.
+- **INV-014**: a ping labelled replied has a judged `ping_answer` and its reply entry in `board.db`. Harm: the label says answered but no answer shows.
+- **INV-015**: a decide after the deadline or a moved hold changes nothing. Harm: a late answer lands after not answered.
+- **PRG-003**: while the board runs, each ping on a live card can still end replied or not answered. Harm: a ping thinks forever.
+
+Run from the repo root. Set `cli=F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js` (or the C: path above if present), and export `TMP` and `TEMP` to the same fresh private directory before running sims.
+
+1. Model: `node "$cli" .scratch/waiter-board/model/judge.mjs` → 8,724 states, 20,992 transitions, depth 16, all seven properties pass. `node "$cli" .scratch/waiter-board/model/judge.mjs --mutants .scratch/waiter-board/model/judge-mutants.mjs` → 9/9 killed.
+2. Sweep: `DST_SEEDS=2000 pnpm exec vitest run --config vitest.sim.config.ts sim/judge.sim.ts` → 0 violations; `after-hold` and `after-session-start` 334 each; `after-judgment-commit`, `after-reply-post` and `before-mark-posted` 333 each; all 11 fault counters 200 each; `busyBursts=666`, `midSessionPings=1332`. No `tkitchen-judge-sim-*` path left. Replay a failing sweep seed with `DST_SEED=<n> pnpm exec vitest run --config vitest.sim.config.ts sim/judge.sim.ts` and leave `DST_TRACE_OUT` unset so the sweep schedule runs.
+3. Trace conformance, per seed in 1, 7, 11, 42, 1234: `DST_SEED=<n> DST_TRACE_OUT=<dir>/trace-<n>.jsonl pnpm exec vitest run --config vitest.sim.config.ts sim/judge.sim.ts`, then `node "$cli" .scratch/waiter-board/model/judge.mjs --trace <trace>` for the base file, plus its `.failure.jsonl`, `.happy.jsonl` and `.restart.jsonl` companions → exits 0; 14, 11, 16 and 9 matched steps respectively.
+4. Regression: `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/board.sim.ts` and `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/waiter.sim.ts` → 0 violations each on completed sweeps. The first standalone waiter run aborted in Windows `rmSync` (`ENOTEMPTY`); the unchanged rerun completed with 0 violations.
+5. Guard breaks: `pnpm exec vitest run --config vitest.sim.config.ts sim/judge.sim.ts -t 'harness catches broken judge guards'` → all nine injected breaks caught by the asserted property.
+
+Limits: the model bounds one card, two pings, two session starts, one crash and one retry. PRG-003 is reachability, not fairness; DST checks quiescence for lost wakes/timers. The sweep uses real SQLite with a virtual clock, scripted judge and injected faults, not a live Pi bridge or HTTP journey. Trace mode runs the same four scripted schedules regardless of `DST_SEED`; it is not a sweep-seed replay.
+
 ## Coverage record
 
-Synced at `f0d0db5`: `modules/{identities,cards,chat,live,board-http}/lib/**`, `sim/board.sim.ts`, `sim/runner/board-runner.ts`, `sim/doubles/sim-board-stores.ts`, `sim/oracles/board-invariants.ts`. Synced at `bb13570` (slice 2): `modules/waiter/lib/**`, `modules/triggers/lib/adapters/store.ts`, `sim/waiter.sim.ts`, `sim/runner/waiter-runner.ts`, `sim/faults/kitchen-faults.ts`, `sim/faults/crash.ts`. Rerun this skill when any of them changes.
+Synced at `f0d0db5`: `modules/{identities,cards,chat,live,board-http}/lib/**`, `sim/board.sim.ts`, `sim/runner/board-runner.ts`, `sim/doubles/sim-board-stores.ts`, `sim/oracles/board-invariants.ts`. Synced at `bb13570` (slice 2): `modules/waiter/lib/**`, `modules/triggers/lib/adapters/store.ts`, `sim/waiter.sim.ts`, `sim/runner/waiter-runner.ts`, `sim/faults/kitchen-faults.ts`, `sim/faults/crash.ts`. Synced at `f8e0eff` (slice 3): `modules/judge/lib/**`, `modules/triggers/lib/adapters/store.ts`, `sim/judge.sim.ts`, `sim/runner/judge-*.ts`. Rerun this skill when any of them changes.
