@@ -123,10 +123,34 @@ function judgeSimRoot(): string {
   return simRoot;
 }
 
+const REMOVE_ATTEMPTS = 40;
+const REMOVE_WAIT_MS = 250;
+const REMOVE_FIRST_ATTEMPT = 0;
+const REMOVE_ATTEMPT_STEP = 1;
+const REMOVE_WAIT_ARRAY = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
+
+function removeSimDir(dir: string): void {
+  let lastError: unknown = null;
+  for (let attempt = REMOVE_FIRST_ATTEMPT; attempt < REMOVE_ATTEMPTS; attempt += REMOVE_ATTEMPT_STEP) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      lastError = error;
+    }
+    Atomics.wait(REMOVE_WAIT_ARRAY, REMOVE_FIRST_ATTEMPT, REMOVE_FIRST_ATTEMPT, REMOVE_WAIT_MS);
+  }
+  throw lastError;
+}
+
 export function judgeSimRootEmpty(): boolean {
   if (simRoot === null || !existsSync(simRoot)) return true;
   if (readdirSync(simRoot).length > 0) return false;
-  rmSync(simRoot, { recursive: true, force: true });
+  try {
+    removeSimDir(simRoot);
+  } catch {
+    return false;
+  }
   simRoot = null;
   return true;
 }
@@ -491,7 +515,7 @@ export class JudgeWorld {
 
   cleanup(): void {
     this.closeStores();
-    rmSync(this.dir, { recursive: true, force: true });
+    removeSimDir(this.dir);
   }
 
   async pumpOnce(): Promise<void> {
