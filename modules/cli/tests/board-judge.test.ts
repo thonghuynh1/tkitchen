@@ -29,6 +29,7 @@ vi.mock("../../judge/adapters.ts", () => ({
       return pi.runner.run(input, control);
     }
   },
+  loadJudgeGuide: (): string => "test judge guide",
 }));
 
 function scriptedRunner(gate = Promise.resolve()) {

@@ -1,9 +1,10 @@
 export {
   BackgroundScheduler,
   InterruptibleScheduler,
-  kitchenHome,
-  machineName,
+  PATH_DELIMITER,
   SystemClock,
   SystemIds,
   SystemScheduler,
+  kitchenHome,
+  machineName,
 } from "./lib/adapters/env.ts";

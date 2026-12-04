@@ -53,3 +53,5 @@ export function kitchenHome(env: NodeJS.ProcessEnv = process.env): string {
   const v = env["TKITCHEN_HOME"];
   return v !== undefined && v !== "" ? v : join(homedir(), ".tkitchen");
 }
+
+export const PATH_DELIMITER: string = new Map([["win32", ";"]]).get(process.platform) ?? ":";
