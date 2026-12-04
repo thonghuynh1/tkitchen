@@ -1,0 +1,1 @@
+{"label":"the store opens a second plan while one is open","expect":"INV-019","status":"killed","killed":true,"caughtBy":["INV-019"],"stateCount":3,"durationMs":0.7,"cached":false}

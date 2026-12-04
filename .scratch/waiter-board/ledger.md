@@ -374,3 +374,74 @@ Run on this machine (C:/GitRepos/worktrees/tkitchen/tstack-1e22864e, Node v22.22
 - Overlap result (D39): two sessions in one process, the first (large chat) aborted mid-run while the second (3-entry chat) was running — the second still finished with a valid `decide` reply, and the aborted one settled as `aborted` about 2.4 s after the abort (settled at 2419 ms). The overlap probe passes, so `TKITCHEN_JUDGE_MAX_PARALLEL` could be raised on this evidence, but per the issue the default stays 1 in this issue; raising it is a later decision.
 - Session transcripts were written under `<kitchenHome>/sessions/judge/` for the runs (none for the checks).
 - One contract deviation, forced by the repo gate: the run outcome type is named `JudgeOutcome`, not `JudgeResult`. `design/context-terms` forbids "result" (a `CONTEXT.md` _Avoid_ word for Disposition) and the lint ratchet refuses to raise the baseline for a rule already on at the merge base ("fix the code instead"), so the gate cannot stay green with the ticket's literal name. The shape is otherwise exactly the ticket's contract; downstream issues should import `JudgeOutcome`.
+
+## Ticket 06: A card shows its Work DAG (started 2026-12-04)
+
+Loaded by pick-flow -> trek (user: "move work-dag-plan.md to wayfinder and resolve it there"). Graduated from Parked ideas with ticket 07 (the producer). Grilling ahead: slice 3 (issues 12–21) is still open and touches `card-chat-panel.tsx`, `modules/live/web.ts`, `modules/board-http/`; its open issues are projection context, and the cut waits for the cutting gate. Verification profile: model+dst (map-wide; task states, readiness promotion, live catch-up and access cut-off are stateful).
+
+Open:
+- K-dag-source open, waits-on: user. Own `modules/work-dag/` store in `board.db`, or a read model over the plan runner's work rows (missing in code), behind one read port.
+- K-dag-runs open, waits-on: user. One run per card, or history with the latest shown (plan runner open decision 5).
+- K-dag-states open, waits-on: user. Task statuses, who promotes `waiting → ready`, cycle guard.
+- K-dag-write-placeholder open, waits-on: user. Placeholder for ticket 07: write port shape, no caller in this slice.
+- K-dag-access open, waits-on: repo. Members read-only; kick, Close sharing, archive as D14/D17.
+- K-dag-live open, waits-on: user. `work_dag_updated` snapshot or delta; catch-up on reconnect (D16 `?after=<seq>` or a rev like D37's `waiter_rev`).
+- K-dag-ui open, waits-on: user. Variant B only with a run; `CardItem` pill; task click → diff (lean: park).
+deliveries: 1
+modules: 4 (new work-dag, live, board-http, src web app)
+contract: y (new board.db tables, HTTP routes, live frame)
+- 2026-12-04 (user): ticket 06 deferred before its first question ("maybe this can be later"); unclaimed. Open entries above stay open. Next: bring the plan runner's plans, steps and work rows onto this map.
+
+## Plan runner on this map (2026-12-04)
+
+- D49 accepted (user, 2026-12-04): "moving up to 2, 3, 4, 5 by order - so we can have a fullset work able to dashboard - the container spike can be later - the 1 judge is being build". The plan runner's phases 2 (plan store and brain), 3 (CLI, router, dispatcher), 4 (guides and planning loop) and 5 (board UI) are charted on this map as tickets 08, 09, 10, 11, each blocked by the one before (user order). Phase 0 (container spike) waits in Not yet specified; this machine has no Docker (`docker: command not found`, 2026-12-04). Phase 1 is slice 3, in implementation. Supersedes the map note that the plan runner is "its own trek in `.scratch/plan-runner/`". The Work DAG (06, 07) waits on 09. D4 (reply-only waiter) stands until ticket 10 changes it.
+
+## Ticket 08: A card holds a plan (started 2026-12-04)
+
+Loaded by pick-flow -> trek. Source: plan runner 4.2, 4.3, 4.4 (moves), phase 2; Mimer patterns from `my-home/docs/techlunch-mimer/01-mimer-explained.md` §5–8, §15. Grilling ahead: slice 3 (issues 12–21, all `status: open`, commits for 12, 13, 20) builds `kitchen.db` v2 and `modules/judge`; open issues are projection context, cut waits for the gate. Verification profile: model+dst (plan and step state machines, base-revision conflicts, holds with version checks).
+
+Open:
+- K-plan-card resolved → D52, D61 (Q2). Was: One plan per card (`card_id` unique) vs several over time (`replan` opens a new plan on the same card); who starts a plan (judge on `@waiter`, Host owner button, implicit per card).
+- K-plan-store resolved → D50, D51, D67 (Q1, Q3). Was: `modules/plans` own SQLite adapter in `kitchen.db` (v3) and how it meets slice 3's `judge_hold` / `judge_session` / `ping_answer` (plan runner `plan.judge_hold`, `judgment`).
+- K-plan-states resolved → D53, D54 (Q4, Q6, Q12). Was: Mimer's five statuses with one approver (Host owner, D13); Skipped kept or dropped; NotReady force.
+- K-plan-revisions resolved → D55, D56 (Q9). Was: Whole-snapshot revision, canonical SHA-256 hash, base-revision conflict, same-hash no-op (Mimer §6) — likely a default.
+- K-plan-steps resolved → D57 (Q12). Was: Step states (Mimer §8) trimmed for phase 2; step keys; dependency cycle guard; who may hold a step.
+- K-plan-brain resolved → D59, D60 (Q10, Q13). Was: `nextActions` output shape and "taken by"; how `decide` validates against it; mechanical vs judge split (4.3).
+- K-plan-visible resolved → D62 (Q7). Was: What a person can see or do in this slice (tests only, or a read-only `tkitchen plan show`).
+- K-plan-placeholders resolved → D63 (Q8). Was: Work table shape for ticket 09; read model for ticket 11.
+deliveries: 1
+modules: 3 (new plans, triggers store upgrade, judge contract)
+contract: y (new kitchen.db tables and upgrade)
+
+Ticket 08 decisions (full text: `plans/08-a-card-holds-a-plan.md` → Decisions):
+- D50 accepted (user, 2026-12-04; Q1 a): `modules/plans` keeps its tables in `kitchen.db` through its own `SqlitePlanStore` connection and its own `plan_schema` row; `KitchenStore` and `user_version` untouched. Ticket 10 decides how a judgment and its plan moves share one transaction.
+- D51 accepted (user, 2026-12-04; Q3 a): no `plan.judge_hold`, no `judgment`; slice 3's `judge_hold`, `judge_session`, `ping_answer` stay the judge's hold and record.
+- D52 accepted (user, 2026-12-04; Q2 a, "a card can have no plan — a pure question or a small bug fix stays chat"): a plan is optional; at most one plan per card that is neither `closed` nor `skipped`; ended plans stay readable.
+- D53 accepted (user, 2026-12-04; Q4 b, "if the plan is being created and then the user decides it should be skipped, it should be skipped"): statuses `draft`, `pending_approval`, `approved`, `skipped`, `closed`; skip by the owner, from `draft`, with a reason; Mimer's arrows and guards otherwise (Q12 deviations).
+- D54 recorded (assumed Q6): the Host owner is the one approver, one approval (map D13).
+- D55, D56 recorded (precedent, Mimer §6, §8): whole-snapshot revisions with a canonical SHA-256 hash, base check, same-hash no-op; step definitions per revision, keys `^[a-z0-9]+(-[a-z0-9]+)*$`, dependencies exist and are acyclic.
+- D57 recorded (precedent, Mimer §8; Q12): eight step states and arrows, no self review, three verdicts per round (PR feedback resets the round), three agent releases fail a step, `awaiting_merge` settles a dependency, every write checks and bumps a version.
+- D58 accepted (user, 2026-12-04; Q5 a): the owner answers, or the judge records a card member's chat answer with the member as answerer; an assumption counts as answered until the owner replaces it.
+- D59 recorded (precedent, Mimer §16; Q10): one validation per revision and session; three consecutive `not_ready` give the owner `decide_escalation`.
+- D60 recorded (precedent, Mimer §15, plan runner 4.3; Q13): `nextActions` is the to-do list with `takenBy`; one predicate `isLegal`; `checkMoves` checks a judge's moves in sequence, all or none.
+- D61 recorded (invisible): `Actor` = owner | judge (with `onBehalfOf`) | router | agent; open by owner or judge.
+- D62 recorded (assumed Q7): no runtime caller or `run.ts` wiring in this slice.
+- D63 recorded (assumed Q8): placeholders `plan_work` (no writer) and `PlanStore.view(cardId)` → `PlanView`.
+- D64 recorded (assumed Q11): proof model+dst — `model/plans.mjs` in `waiter-board.mjs`, `sim/plans.sim.ts` on real SQLite with crash points.
+- D65, D66, D67 recorded (code): clock and ids from the caller; `plan_` table names and no glossary-avoided words; no edit to `modules/triggers` or `modules/judge`.
+
+Ticket 08 invariants:
+- INV-016 (D50, D55): a save on a stale base revision changes nothing. — Harm: a planner's revision silently overwrites one it never saw. — Model: `plans.mjs invariants["INV-016"]`
+- INV-017 (D60): every action the brain lists can be carried out by its taker, and the router acts only on listed actions. — Harm: the router, the judge and the board disagree on what may happen. — Model: `plans.mjs invariants["INV-017"]`
+- INV-018 (D55, D57): no save changes or deletes a `plan_step_run` row. — Harm: finished steps reset after a revision. — Model: `plans.mjs invariants["INV-018"]`
+- INV-019 (D52): a card never has two plans that are neither closed nor skipped. — Harm: the judge and the router act on different plans of one card. — Model: `plans.mjs invariants["INV-019"]`
+- INV-020 (D57, D59): no session verifies a revision it wrote or reviews a step it implemented. — Harm: fresh eyes are lost. — Model: `plans.mjs invariants["INV-020"]`
+- INV-021 (D57): a step update with a stale version changes nothing. — Harm: two agents both think they hold the step. — Model: `plans.mjs invariants["INV-021"]`
+- INV-022 (D53): a plan in approved has `approved_rev = current_rev`. — Harm: work starts from a revision nobody approved. — Model: `plans.mjs invariants["INV-022"]`
+- PRG-004 (D57, D60): while a plan is approved and handed over, every handed-over step can still reach done (model: reachability; DST: drive to-do actions to `closed`). — Harm: a step of an approved plan gets stuck. — Model: `plans.mjs progress["PRG-004"]`
+
+Model note (ticket 08): `plans.mjs` has two parts, run in turn inside `waiter-board.mjs` — `planning` (open, stale saves by two judge sessions, one question, verify, escalation, submit, approve, reject, skip, close, hand-over) and `running` (from a handed-over plan: steps s0 → s1, implement, review, verdicts, PR feedback, merge, release, fail, retry, versions, and a newer revision saved beside the running steps). One model with both blew past 400 000 states; the split loses only stale saves during execution, which the DST sim covers. Bounds stand in for Mimer's three (releases, verdicts, not-ready streak = 2).
+
+Model composer fix (ticket 08, 2026-12-04): sequencing the two plan parts exposed two holes in `waiter-board.mjs`'s `sequence`. (1) Parts promising the same id overwrote each other's checks (`Object.assign`), so the draft part's INV-016..022 went unchecked in the map; `allOf` now ANDs them, and the draft part promises no PRG-004. (2) A sealed part counted as `done` for its progress items; a sealed part is now neither pending nor done, and a part with a pending progress item is not sealed. Per the updated design-model skill, each part's mutants now run against that part alone, with `--cache .scratch/waiter-board/model/.check-cache`; `waiter-board-mutants.mjs` is back as it was and is not part of the final check. One finding from the per-part run: the running part had dropped `router.review.*.A` (its guard keeps it unreachable), so the fresh-eyes mutant survived; the action is back.
+Final model check: PASS (60546 states, 22 INV, 4 PRG, mutants 32/32, ledger ids all modeled), exit 0, 2026-12-04 — per part with `--mutants <part>-mutants.mjs --cache .scratch/waiter-board/model/.check-cache`: `model.mjs` 5/5, `mailbox.mjs` 6/6, `judge.mjs` 9/9, `plans.mjs` 6/6, `plans-run.mjs` 6/6; then `waiter-board.mjs --ledger .scratch/waiter-board/ledger.md` once.
+Ticket 08 cut (2026-12-04): plan `plans/08-a-card-holds-a-plan.md` (verification `plans/08-a-card-holds-a-plan.verification.md`, NEEDS GRILL → F-001..F-006 fixed in text, Q1–Q5 then decided by the user). Slice 4 → issues 22 (`plan-revisions`, walking skeleton), 23 (`plan-lifecycle`, blocked by 22), 24 (`plan-brain` + `sim/plans.sim.ts`, blocked by 23). Ticket outcome (user confirmed the decisions and the cut, 2026-12-04): TICKET_RESOLVED — A card holds a plan. Decisions D50–D67 accepted or recorded; INV-016..INV-022, PRG-004; Verification profile: model+dst. Plan `plans/08-a-card-holds-a-plan.md` consumed into issues 22–24.

@@ -1,0 +1,1 @@
+{"label":"deliverer gives up without reading kitchen.db first","expect":"INV-009","status":"killed","killed":true,"caughtBy":["INV-009"],"stateCount":183,"durationMs":4.07,"cached":false}

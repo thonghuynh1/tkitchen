@@ -1,0 +1,1 @@
+{"label":"a save skips the base-revision check","expect":"INV-016","status":"killed","killed":true,"caughtBy":["INV-016"],"stateCount":21,"durationMs":0.66,"cached":false}

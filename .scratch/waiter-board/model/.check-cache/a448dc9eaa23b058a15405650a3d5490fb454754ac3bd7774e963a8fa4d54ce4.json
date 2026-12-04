@@ -1,0 +1,1 @@
+{"label":"a save resets the step progress rows","expect":"INV-018","status":"killed","killed":true,"caughtBy":["INV-018"],"stateCount":9,"durationMs":1.15,"cached":false}

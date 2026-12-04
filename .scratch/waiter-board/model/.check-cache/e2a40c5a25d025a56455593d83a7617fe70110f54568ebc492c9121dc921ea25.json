@@ -1,0 +1,1 @@
+{"label":"aliceCatchUp skips membership check after removal","expect":"INV-003","status":"killed","killed":true,"caughtBy":["INV-003"],"stateCount":196,"durationMs":7.23,"cached":false}

@@ -1,0 +1,1 @@
+{"label":"the router starts a step before its dependency settles","expect":"INV-017","status":"killed","killed":true,"caughtBy":["INV-017"],"stateCount":1,"durationMs":0.53,"cached":false}

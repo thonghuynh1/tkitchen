@@ -1,6 +1,6 @@
-import { configDefaults, defineConfig } from "vitest/config";
+import { configDefaults, defineConfig, mergeConfig } from "vitest/config";
 
-export default defineConfig({
+const shared = defineConfig({
   test: {
     coverage: {
       provider: "v8",
@@ -18,3 +18,26 @@ export default defineConfig({
     maxWorkers: 4,
   },
 });
+
+const LINT_TESTS = "lint/tests/**/*.test.js";
+const BROWSER_TESTS = "modules/board-http/tests/web-e2e.test.ts";
+
+export { shared };
+export default mergeConfig(
+  shared,
+  defineConfig({
+    test: {
+      projects: [
+        { extends: true, test: { exclude: [LINT_TESTS, BROWSER_TESTS], name: "app", sequence: { groupOrder: 1 } } },
+        {
+          extends: true,
+          test: { include: [BROWSER_TESTS], maxWorkers: 1, name: "browser", sequence: { groupOrder: 2 } },
+        },
+        {
+          extends: true,
+          test: { include: [LINT_TESTS], isolate: false, maxWorkers: 1, name: "lint", sequence: { groupOrder: 0 } },
+        },
+      ],
+    },
+  }),
+);

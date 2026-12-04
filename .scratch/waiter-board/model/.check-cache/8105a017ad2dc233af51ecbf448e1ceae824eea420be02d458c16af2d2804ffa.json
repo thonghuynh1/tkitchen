@@ -1,0 +1,1 @@
+{"label":"chat entry and mailbox letter saved in two transactions","expect":"INV-006","status":"killed","killed":true,"caughtBy":["INV-006"],"stateCount":2,"durationMs":0.19,"cached":false}

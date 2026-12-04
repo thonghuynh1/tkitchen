@@ -1,0 +1,1 @@
+{"label":"ownerRemoveAlice forgets to close Alice's SSE stream","expect":"INV-001","status":"killed","killed":true,"caughtBy":["INV-001"],"stateCount":50,"durationMs":1.52,"cached":false}

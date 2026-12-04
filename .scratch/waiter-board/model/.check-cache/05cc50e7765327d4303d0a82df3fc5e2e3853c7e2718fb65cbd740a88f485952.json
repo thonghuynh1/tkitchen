@@ -1,0 +1,1 @@
+{"label":"the router submits a revision its verifier found not ready","expect":"INV-017","status":"killed","killed":true,"caughtBy":["INV-017"],"stateCount":22,"durationMs":1.21,"cached":false}

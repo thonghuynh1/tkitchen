@@ -1,0 +1,1 @@
+{"label":"applyJudgment checks hold and row but not deadline_at (decide after the deadline, before the timer)","expect":"INV-015","status":"killed","killed":true,"caughtBy":["INV-015"],"stateCount":52,"durationMs":1.08,"cached":false}

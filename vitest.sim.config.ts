@@ -1,8 +1,8 @@
 import { defineConfig, mergeConfig } from "vitest/config";
-import base from "./vitest.config.ts";
+import { shared } from "./vitest.config.ts";
 
 export default mergeConfig(
-  base,
+  shared,
   defineConfig({
     test: {
       include: ["sim/**/*.sim.ts"],

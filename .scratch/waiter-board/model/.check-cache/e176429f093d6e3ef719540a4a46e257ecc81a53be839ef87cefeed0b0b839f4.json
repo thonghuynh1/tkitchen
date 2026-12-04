@@ -1,0 +1,1 @@
+{"label":"server ignores the Order slip: a resent POST saves a second entry","expect":"INV-008","status":"killed","killed":true,"caughtBy":["INV-008"],"stateCount":5,"durationMs":0.16,"cached":false}

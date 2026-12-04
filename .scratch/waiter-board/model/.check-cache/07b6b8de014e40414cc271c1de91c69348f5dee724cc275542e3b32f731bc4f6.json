@@ -1,0 +1,1 @@
+{"label":"ownerArchiveCard forgets to revoke active invite link","expect":"INV-004","status":"killed","killed":true,"caughtBy":["INV-004"],"stateCount":10,"durationMs":0.18,"cached":false}

@@ -1,5 +1,7 @@
 # Per-card `@waiter` Work DAG (Intent & Plan)
 
+> Moved onto the waiter-board map (2026-12-04): [A card shows its Work DAG](wayfinder/06-card-shows-its-work-dag.md) (slices 1–3 below) and [Who writes a card's Work DAG](wayfinder/07-who-writes-the-work-dag.md) (slice 4). Decisions are made there and recorded in [ledger.md](ledger.md); this file stays as the source sketch.
+
 ## Intent
 
 Keep the waiter board Kanban (`Todo / Doing / Done`) uncluttered so each card owns one feature conversation. When a member chats in a card thread and pings `@waiter`, the waiter bot (or `tstack` workers behind it) plans and executes the work as a small acyclic DAG (typically 5 to 15 tasks across 2 to 4 waves). Instead of dumping noisy step-by-step logs into chat, the card opens a live 3-pane workspace (**Variant B** from the UI prototype) where you chat on the left, watch the wave DAG and dependency cones in the center, and track `Active / Verifying / Ready / Waiting / Done` in a right-hand Live Queue.

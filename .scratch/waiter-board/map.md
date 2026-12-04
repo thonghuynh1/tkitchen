@@ -2,7 +2,7 @@
 
 ## Destination
 
-A local-hosted kanban board, run on whichever machine hosts it and exposed at a URL while it runs, where each card is a Slack-style thread: people sign in with GitHub, the owner invites others by link and can remove them, members chat live, and a message with `@waiter` becomes one tkitchen Trigger in the host's own tkitchen, where a bot on that host reads the thread and replies in it. The way is clear when every ticket below is resolved and cut.
+A local-hosted kanban board, run on whichever machine hosts it and exposed at a URL while it runs, where each card is a Slack-style thread: people sign in with GitHub, the owner invites others by link and can remove them, members chat live, and a message with `@waiter` becomes one tkitchen Trigger in the host's own tkitchen, where a bot on that host reads the thread and replies in it. Each card can hold a plan that agents write, people approve on the board, and workers carry out, the plan runner's phases 2 to 5 (D49, 2026-12-04); a card with work under way shows it beside its chat as a live Work DAG. The way is clear when every ticket below is resolved and cut.
 
 ## Notes
 
@@ -11,7 +11,8 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 - Answers tkitchen K1 (the workspace). Words follow tkitchen `CONTEXT.md`: a ping is a **Trigger**, a card is a **Thread** of the new kind `board:<card>`.
 - Skills: `/trek` walks this map one ticket, one slice; `grill-with-docs` + `domain-modeling` for grilling tickets.
 - Durable Pi plan: `my-home/.scratch/durable-pi/plan.md`.
-- Plan runner: `my-home/docs/plan-runner/current-stack-plan.md` (2026-12-02). The `@waiter` of a card is its **judge**: a fresh Pi SDK session in the host per judgment event, no pi-durable (D31). Ticket 03 builds its reply-only start; the rest (plans, workers, PR loop) is its own trek in `.scratch/plan-runner/`.
+- Work DAG (user, 2026-12-04): graduated from Parked ideas into [A card shows its Work DAG](wayfinder/06-card-shows-its-work-dag.md) and [Who writes a card's Work DAG](wayfinder/07-who-writes-the-work-dag.md); source plan [work-dag-plan.md](work-dag-plan.md), prototype `prototype/work-dag` (`59b5664`, Variant B). The plan runner's phase 5 names the same panel; ticket 06 decides whether it reads its own store or the plan runner's work rows.
+- Plan runner: `my-home/docs/plan-runner/current-stack-plan.md` (2026-12-02). The `@waiter` of a card is its **judge**: a fresh Pi SDK session in the host per judgment event, no pi-durable (D31). Ticket 03 builds its reply-only start (phase 1). D49 (user, 2026-12-04) brings phases 2 to 5 onto this map, in order: tickets 08 to 11. The plan's own suggestion of a separate `.scratch/plan-runner/` trek is dropped.
 
 ## Decisions so far
 
@@ -36,6 +37,7 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 - [How aiLau's cloud extension dials out](wayfinder/04-ailau-cloud-pattern.md): Current branch uses HTTPS snapshot backups, not a WebSocket mailbox; Worker internals are unverified.
 - [D31 The waiter is the card's judge](ledger.md): from the plan runner. A fresh Pi SDK session in the host reads the whole chat and ends with one `decide`; `reply` posts the answer. Ticket 03 now asks only what the plan leaves open (moves in v1, where the hold lives, router wake, waiter as author, `replied` and failure status, caps).
 - [The waiter reads and replies](wayfinder/03-waiter-reads-and-replies.md) (D32–D48): reply + escalate moves; judge state in `kitchen.db` v2 (`judge_hold`, `judge_session`, `ping_answer`) + idempotent outbox; `JudgeRouter` woken by Deliverer `notify()` (no polling); waiter-authored Chat entries (`author_id = 'waiter'`, no letter); `waiter_rev` projection (`thinking`, `replied`, `not_answered` + reason + Retry); caps (1/host, 10/card/hr, 180 s deadline); Pi 1.7.0 + `decide`-only tool; `board.lock`; archived cards skipped/aborted/suppressed; accepted on this machine (second laptop is [05](wayfinder/05-host-on-the-second-laptop.md)).
+- [D49 Plan runner on this map](ledger.md): phases 2, 3, 4, 5 of the plan runner are built here, in order (tickets 08 to 11); the container spike (phase 0) waits; phase 1 is slice 3.
 
 ## Slice outcomes
 
@@ -45,17 +47,19 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 
 - [Slice 3 — The waiter answers on the card](wayfinder/03-waiter-reads-and-replies.md#slice-3--the-waiter-answers-on-the-card): Planned (cut 2026-12-03 into issues 12–21; implementation and `/indicate` pending).
 
+- [Slice 4 — A card holds a plan](wayfinder/08-a-card-holds-a-plan.md): Planned (plan `plans/08-a-card-holds-a-plan.md`, cut 2026-12-04 into issues 22–24; implementation pending). Plan runner phase 2: `modules/plans`, tests and sim only.
+
 ## Not yet specified
 
 - Notifications when someone is mentioned or the waiter replies (e-mail, browser, none).
-- The waiter doing real work: tstack dispatch, opening PRs, moving cards; when observe mode ends and who approves an action. Now designed in the plan runner (plans, work rows, workers in containers, Host owner approves); built in its own trek, not this map.
+- Workers in containers: the plan runner's phase 0 spike (Dockerfile, entrypoint, one step to a draft PR, Pi and Claude Code). Deferred by the user (2026-12-04); this machine has no Docker. Ticket 09 decides what runs work rows meanwhile.
+- The GitHub loop (plan runner phase 6: PR watcher, `pr_reply`, rework from comments), the trail into aiNho (phase 7), and the one cloud host (phase 8). Past tickets 08 to 11; they graduate once ticket 11 is resolved.
+- tstack as an executor for big steps (plan runner 5.3 and open decision 1).
 - Whether board threads become trail in aiNho (through the kitchen export, tkitchen K7). The plan runner's phase 7 imports judge and worker sessions.
 - One board that moves between hosts (store over R2 + a host lock), instead of one board per host (D8).
 - Hosting the board in the cloud (Cloudflare Worker + Durable Objects) so it is up when no host is on; the earlier D1. The plan runner's phase 8 moves the whole host to one cloud host (leaning Cloudflare, its 5.4).
 
 ## Parked ideas
-
-- **Per-card `@waiter` Work DAG** ([work-dag-plan.md](work-dag-plan.md)), now the plan runner's phase 5 panel, fed from work rows and judgments: When `@waiter` spins up inside a card thread, show a wide 3-pane workspace (Variant B: `Chat | Live Work DAG | Live Queue`) plus a compact progress pill on `CardItem`, backed by `modules/work-dag/` and SSE `work_dag_updated` frames. Throwaway 3-variant UI prototype saved on branch `prototype/work-dag` (`59b5664`).
 
 - **Slice 1 review judgement calls** (not queued at acceptance; see [journal](journal.md#review)): live-stream timer callbacks calling SQLite outside the error handler, host-owner change, two boards on one `board.db`, hand-rolled New card modal, and smaller items.
 

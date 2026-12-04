@@ -1,0 +1,1 @@
+{"label":"waiter reply goes through parseMentionsWaiter and writes a letter","expect":"INV-013","status":"killed","killed":true,"caughtBy":["INV-013"],"stateCount":57,"durationMs":1.51,"cached":false}
