@@ -1,0 +1,247 @@
+import type { Actor, PlanDraft, PlanId } from "../index.ts";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { isPlanId, planHash } from "../index.ts";
+import { isSessionId, userIdFromGithub } from "../../identities/index.ts";
+import { mkdtempSync, rmSync } from "node:fs";
+import type { CardId } from "../../cards/index.ts";
+import { DatabaseSync } from "node:sqlite";
+import { KitchenStore } from "../../triggers/adapters.ts";
+import type { SessionId } from "../../identities/index.ts";
+import { SqlitePlanStore } from "../adapters.ts";
+import { isCardId } from "../../cards/index.ts";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+
+const AT = "2026-12-05T00:00:00.000Z";
+const OWNER: Actor = { id: userIdFromGithub(1), kind: "owner" };
+function sessionId(value: string): SessionId {
+  if (!isSessionId(value)) {
+    throw new Error("bad session id in test");
+  }
+  return value;
+}
+
+const JUDGE: Actor = { kind: "judge", sessionId: sessionId("judgesession0001") };
+
+function planId(value: string): PlanId {
+  if (!isPlanId(value)) {
+    throw new Error("bad plan id in test");
+  }
+  return value;
+}
+
+function cardId(value: string): CardId {
+  if (!isCardId(value)) {
+    throw new Error("bad card id in test");
+  }
+  return value;
+}
+
+const FIRST: PlanDraft = {
+  body: "First body",
+  steps: [
+    { dependsOn: [], key: "alpha", repo: "repo-a", substeps: ["one"], title: "Alpha" },
+    { dependsOn: ["alpha"], key: "beta", repo: null, substeps: [], title: "Beta" },
+  ],
+};
+
+let dir: string;
+let dbPath: string;
+let stores: SqlitePlanStore[] = [];
+let kitchens: KitchenStore[] = [];
+
+function openPlans(path: string = dbPath): SqlitePlanStore {
+  const store = new SqlitePlanStore(path);
+  stores.push(store);
+  return store;
+}
+
+function openKitchen(path: string = dbPath): KitchenStore {
+  const store = new KitchenStore(path);
+  kitchens.push(store);
+  return store;
+}
+
+function snapshot(path: string): string {
+  const db = new DatabaseSync(path, { readOnly: true });
+  const tables = ["plan", "plan_revision", "plan_step"] as const;
+  const parts: string[] = [];
+  for (const table of tables) {
+    const rows = db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2, 3`).all();
+    parts.push(`${table}:${JSON.stringify(rows)}`);
+  }
+  db.close();
+  return parts.join("\n");
+}
+
+function userVersion(path: string): number {
+  const db = new DatabaseSync(path, { readOnly: true });
+  const row = db.prepare("PRAGMA user_version").get() as Record<string, unknown>;
+  db.close();
+  return Number(row["user_version"]);
+}
+
+function makeVersionedFile(path: string, version: 1 | 2): void {
+  const db = new DatabaseSync(path);
+  db.exec(
+    "CREATE TABLE event (id TEXT PRIMARY KEY, seq INTEGER NOT NULL UNIQUE, source TEXT NOT NULL, threads TEXT NOT NULL, actor TEXT NOT NULL, human INTEGER NOT NULL, addressed TEXT, at TEXT NOT NULL, text TEXT, channel TEXT, url TEXT, machine TEXT NOT NULL, meta TEXT NOT NULL)",
+  );
+  db.exec(
+    "CREATE TABLE disposition (event_id TEXT NOT NULL, thread TEXT NOT NULL, consumer TEXT NOT NULL, filtered INTEGER NOT NULL, outcome TEXT NOT NULL, outcome_event_id TEXT, rule_id TEXT NOT NULL, policy_version INTEGER NOT NULL, handbacks TEXT NOT NULL DEFAULT '[]', at TEXT NOT NULL, meta TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (event_id, thread, consumer))",
+  );
+  db.exec(
+    "CREATE TABLE repo_heads (repo TEXT NOT NULL, branch TEXT NOT NULL, oid TEXT NOT NULL, seen_at TEXT NOT NULL, PRIMARY KEY (repo, branch))",
+  );
+  db.exec(
+    "CREATE TABLE branch_state (repo TEXT NOT NULL, branch TEXT NOT NULL, base TEXT, base_evidence TEXT, head_oid TEXT NOT NULL, base_oid TEXT, behind_by INTEGER, status TEXT NOT NULL, since TEXT NOT NULL, last_event_id TEXT, PRIMARY KEY (repo, branch))",
+  );
+  db.exec("CREATE TABLE round_status (repo TEXT PRIMARY KEY, last_complete_at TEXT, last_error TEXT)");
+  if (version === 2) {
+    db.exec("CREATE TABLE judge_hold (card_id TEXT PRIMARY KEY, token TEXT NOT NULL, started_at TEXT NOT NULL)");
+    db.exec(
+      "CREATE TABLE judge_session (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, status TEXT NOT NULL, moves TEXT, failure TEXT, session_file TEXT, tokens INTEGER, started_at TEXT NOT NULL, deadline_at TEXT NOT NULL, ended_at TEXT, post_result TEXT, posted_at TEXT)",
+    );
+    db.exec(
+      "CREATE TABLE ping_answer (trigger_id TEXT PRIMARY KEY, card_id TEXT NOT NULL, state TEXT NOT NULL, session_id TEXT, reason TEXT)",
+    );
+  }
+  db.exec(`PRAGMA user_version = ${String(version)}`);
+  db.close();
+}
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), "tkitchen-plans-"));
+  dbPath = join(dir, "kitchen.db");
+  stores = [];
+  kitchens = [];
+});
+
+afterEach(() => {
+  for (const store of stores) {
+    store.close();
+  }
+  for (const store of kitchens) {
+    store.close();
+  }
+  stores = [];
+  kitchens = [];
+  rmSync(dir, { force: true, recursive: true });
+});
+
+describe(SqlitePlanStore, () => {
+  it("round trips through a second connection", () => {
+    const store = openPlans();
+    expect(store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null })).toBe(
+      "opened",
+    );
+    expect(
+      store.save({
+        at: AT,
+        baseRev: 0,
+        by: JUDGE,
+        draft: FIRST,
+        incorporates: [],
+        planId: planId("plan-0001"),
+      }),
+    ).toEqual({ kind: "created", rev: 1 });
+
+    const second = openPlans();
+    const loaded = second.load(planId("plan-0001"));
+    expect(loaded).not.toBeNull();
+    expect(loaded?.currentRev).toBe(1);
+    expect(loaded?.currentHash).toBe(planHash(FIRST));
+    expect(loaded?.revision).toEqual(FIRST);
+    expect(second.openPlanFor(cardId("card-0001"))?.id).toBe(planId("plan-0001"));
+    expect(second.openPlanFor(cardId("card-9999"))).toBeNull();
+    expect(second.load(planId("plan-9999"))).toBeNull();
+  });
+
+  it("refuses a second open plan for a card and refused actors", () => {
+    const store = openPlans();
+    expect(store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null })).toBe(
+      "opened",
+    );
+    expect(store.open({ at: AT, by: JUDGE, cardId: cardId("card-0001"), id: planId("plan-0002"), repo: null })).toBe(
+      "refused",
+    );
+    expect(
+      store.open({ at: AT, by: { kind: "router" }, cardId: cardId("card-0002"), id: planId("plan-0003"), repo: null }),
+    ).toBe("refused");
+    expect(
+      store.open({
+        at: AT,
+        by: { kind: "agent", sessionId: sessionId("agentsession0001") },
+        cardId: cardId("card-0003"),
+        id: planId("plan-0004"),
+        repo: null,
+      }),
+    ).toBe("refused");
+  });
+
+  it("a stale save writes nothing", () => {
+    const store = openPlans();
+    store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null });
+    store.save({ at: AT, baseRev: 0, by: OWNER, draft: FIRST, incorporates: [], planId: planId("plan-0001") });
+    const before = snapshot(dbPath);
+    expect(
+      store.save({
+        at: AT,
+        baseRev: 0,
+        by: OWNER,
+        draft: { body: "Other", steps: [] },
+        incorporates: [],
+        planId: planId("plan-0001"),
+      }),
+    ).toEqual({ currentRev: 1, kind: "conflict" });
+    expect(snapshot(dbPath)).toBe(before);
+  });
+
+  it("an unchanged save writes nothing", () => {
+    const store = openPlans();
+    store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null });
+    store.save({ at: AT, baseRev: 0, by: OWNER, draft: FIRST, incorporates: [], planId: planId("plan-0001") });
+    const before = snapshot(dbPath);
+    expect(
+      store.save({ at: AT, baseRev: 1, by: OWNER, draft: FIRST, incorporates: [], planId: planId("plan-0001") }),
+    ).toEqual({ kind: "unchanged", rev: 1 });
+    expect(snapshot(dbPath)).toBe(before);
+  });
+
+  it("shares one file with KitchenStore in either order on fresh, v1 and v2 files", () => {
+    for (const version of [0, 1, 2] as const) {
+      for (const plansFirst of [true, false]) {
+        const path = join(dir, `shared-${String(version)}-${String(plansFirst)}.db`);
+        if (version !== 0) {
+          makeVersionedFile(path, version);
+        }
+        let plans: SqlitePlanStore | undefined;
+        let kitchen: KitchenStore | undefined;
+        if (plansFirst) {
+          plans = openPlans(path);
+          kitchen = openKitchen(path);
+        } else {
+          kitchen = openKitchen(path);
+          plans = openPlans(path);
+        }
+        expect(userVersion(path)).toBe(2);
+        expect(kitchen.userVersion()).toBe(2);
+        expect(plans.load(planId("plan-0001"))).toBeNull();
+      }
+    }
+  });
+
+  it("two SqlitePlanStore opened in turn on a fresh file create the tables once", () => {
+    const first = openPlans();
+    first.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null });
+    const second = openPlans();
+    expect(second.load(planId("plan-0001"))).not.toBeNull();
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    const rows = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'plan%' ORDER BY name")
+      .all() as Record<string, unknown>[];
+    expect(rows.map((row) => row["name"])).toEqual(["plan", "plan_revision", "plan_schema", "plan_step"]);
+    const schemaRows = db.prepare("SELECT version FROM plan_schema").all() as Record<string, unknown>[];
+    expect(schemaRows).toEqual([{ version: 1 }]);
+    db.close();
+  });
+});
