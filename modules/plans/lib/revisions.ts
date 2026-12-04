@@ -72,6 +72,7 @@ interface PathFrame {
 
 interface CycleEnumeration {
   readonly byKey: ReadonlyMap<string, PlanStepDraft>;
+  readonly component: ReadonlyMap<string, number>;
   readonly found: string[];
   readonly order: ReadonlyMap<string, number>;
   readonly seen: Set<string>;
@@ -95,6 +96,73 @@ function depsOf(byKey: ReadonlyMap<string, PlanStepDraft>, key: string): readonl
   return [];
 }
 
+interface FinishWalk {
+  readonly byKey: ReadonlyMap<string, PlanStepDraft>;
+  readonly finish: string[];
+  readonly visited: Set<string>;
+}
+
+function visitFinish(walk: FinishWalk, key: string): void {
+  walk.visited.add(key);
+  for (const dep of depsOf(walk.byKey, key)) {
+    if (walk.byKey.has(dep) && !walk.visited.has(dep)) {
+      visitFinish(walk, dep);
+    }
+  }
+  walk.finish.push(key);
+}
+
+function finishOrder(byKey: ReadonlyMap<string, PlanStepDraft>, keys: readonly string[]): string[] {
+  const walk: FinishWalk = { byKey, finish: [], visited: new Set<string>() };
+  for (const root of keys) {
+    if (!walk.visited.has(root)) {
+      visitFinish(walk, root);
+    }
+  }
+  return walk.finish;
+}
+
+function predecessorsOf(byKey: ReadonlyMap<string, PlanStepDraft>, keys: readonly string[]): Map<string, string[]> {
+  const predecessors = new Map<string, string[]>(keys.map((key) => [key, []]));
+  for (const key of keys) {
+    for (const dep of depsOf(byKey, key)) {
+      const list = predecessors.get(dep);
+      if (list) {
+        list.push(key);
+      }
+    }
+  }
+  return predecessors;
+}
+
+interface ComponentWalk {
+  readonly component: Map<string, number>;
+  readonly mark: number;
+  readonly predecessors: ReadonlyMap<string, readonly string[]>;
+}
+
+function assignComponent(walk: ComponentWalk, key: string): void {
+  walk.component.set(key, walk.mark);
+  for (const predecessor of walk.predecessors.get(key) ?? []) {
+    if (!walk.component.has(predecessor)) {
+      assignComponent(walk, predecessor);
+    }
+  }
+}
+
+function stepComponents(byKey: ReadonlyMap<string, PlanStepDraft>, keys: readonly string[]): Map<string, number> {
+  const predecessors = predecessorsOf(byKey, keys);
+  const component = new Map<string, number>();
+  let next = ZERO;
+  for (const root of finishOrder(byKey, keys).toReversed()) {
+    if (!component.has(root)) {
+      assignComponent({ component, mark: next, predecessors }, root);
+      next += ONE;
+    }
+  }
+  return component;
+}
+
 function recordCycle(search: CycleEnumeration, path: readonly string[], start: string): void {
   const cycle = `dependency cycle: ${[...path, start].join(" -> ")}`;
   if (!search.seen.has(cycle)) {
@@ -104,6 +172,7 @@ function recordCycle(search: CycleEnumeration, path: readonly string[], start: s
 }
 
 function cyclesFrom(search: CycleEnumeration, start: string): void {
+  const startComponent = search.component.get(start) ?? ZERO;
   const startOrder = search.order.get(start) ?? ZERO;
   const frames: PathFrame[] = [{ key: start, nextDep: ZERO }];
   const path: string[] = [start];
@@ -124,7 +193,11 @@ function cyclesFrom(search: CycleEnumeration, start: string): void {
       if (typeof dep === "string" && search.byKey.has(dep)) {
         if (dep === start) {
           recordCycle(search, path, start);
-        } else if (!onPath.has(dep) && (search.order.get(dep) ?? ZERO) > startOrder) {
+        } else if (
+          !onPath.has(dep) &&
+          (search.order.get(dep) ?? ZERO) > startOrder &&
+          (search.component.get(dep) ?? ZERO) === startComponent
+        ) {
           frames.push({ key: dep, nextDep: ZERO });
           path.push(dep);
           onPath.add(dep);
@@ -134,13 +207,31 @@ function cyclesFrom(search: CycleEnumeration, start: string): void {
   }
 }
 
+function componentSizes(component: ReadonlyMap<string, number>, keys: readonly string[]): Map<number, number> {
+  const sizes = new Map<number, number>();
+  for (const key of keys) {
+    const id = component.get(key) ?? ZERO;
+    sizes.set(id, (sizes.get(id) ?? ZERO) + ONE);
+  }
+  return sizes;
+}
+
+function isCyclicStart(search: CycleEnumeration, sizes: ReadonlyMap<number, number>, start: string): boolean {
+  const size = sizes.get(search.component.get(start) ?? ZERO) ?? ZERO;
+  return size > ONE || depsOf(search.byKey, start).includes(start);
+}
+
 function cycleErrors(steps: readonly PlanStepDraft[]): string[] {
   const byKey = mapByKey(steps);
   const keys = [...byKey.keys()];
   const order = new Map<string, number>(keys.map((key, index) => [key, index]));
-  const search: CycleEnumeration = { byKey, found: [], order, seen: new Set<string>() };
+  const component = stepComponents(byKey, keys);
+  const sizes = componentSizes(component, keys);
+  const search: CycleEnumeration = { byKey, component, found: [], order, seen: new Set<string>() };
   for (const start of keys) {
-    cyclesFrom(search, start);
+    if (isCyclicStart(search, sizes, start)) {
+      cyclesFrom(search, start);
+    }
   }
   return search.found;
 }
