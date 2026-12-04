@@ -156,6 +156,40 @@ function bridgeProfiles(): BridgeProfile[] {
   ];
 }
 
+function legacyBridgeDir(env: Readonly<Record<string, string | undefined>>, index: number): string | undefined {
+  if (index === 0) {
+    return env["CLAUDE_PROFILE_WORK_DIR"];
+  }
+  if (index === 1) {
+    return env["CLAUDE_PROFILE_PERSONAL_DIR"];
+  }
+  return undefined;
+}
+
+function bridgeDir(env: Readonly<Record<string, string | undefined>>, provider: string): string | null {
+  const profiles = bridgeProfiles();
+  const index = profiles.findIndex((profile) => profile.provider === provider);
+  const profile = profiles.find((entry) => entry.provider === provider);
+  if (index === -1 || profile === undefined) {
+    return null;
+  }
+  return env[`CLAUDE_PROFILE_${index + 1}_DIR`] ?? legacyBridgeDir(env, index) ?? profile.dir;
+}
+
+function bridgeNotReadyReason(env: Readonly<Record<string, string | undefined>>, provider: string): string | undefined {
+  if (provider !== "claude-bridge" && !/^claude-bridge-\d+$/u.test(provider)) {
+    return undefined;
+  }
+  const dir = bridgeDir(env, provider);
+  if (dir === null) {
+    return `no Claude bridge profile is registered for provider ${provider}`;
+  }
+  if (profileDirReady(dir)) {
+    return undefined;
+  }
+  return `Claude bridge profile for ${provider} is not logged in (${dir}); log in with CLAUDE_CONFIG_DIR set to that folder (claude auth login)`;
+}
+
 function parseMove(move: unknown): JudgeMove | string {
   if (!isRecord(move) || typeof move["to"] !== "number") {
     return "each move needs a ping seq in its to field";
@@ -354,6 +388,7 @@ interface RunSessionInput {
   readonly prompt: string;
   readonly control: { readonly signal: AbortSignal };
   readonly accepted: () => JudgeMove[] | undefined;
+  readonly acceptedSignal: Promise<unknown>;
 }
 
 async function tryTurn(args: RunSessionInput, text: string): Promise<string | null> {
@@ -399,38 +434,23 @@ function graceAfterAbort(args: RunSessionInput): Promise<"grace"> {
   return outcome.promise;
 }
 
-async function raceTurn(
-  turning: Promise<string | null>,
-  grace: Promise<"grace">,
-  aborted: boolean,
-): Promise<{ promptError: string | null; expired: boolean }> {
-  if (aborted) {
+async function raceTurn(args: {
+  readonly aborted: boolean;
+  readonly acceptedSignal: Promise<unknown>;
+  readonly grace: Promise<"grace">;
+  readonly turning: Promise<string | null>;
+}): Promise<{ promptError: string | null; expired: boolean }> {
+  if (args.aborted) {
     return { expired: false, promptError: null };
   }
-  const raced = await Promise.race([turning, grace]);
+  const raced = await Promise.race([args.turning, args.grace, args.acceptedSignal.then(() => "accepted" as const)]);
   if (raced === "grace") {
     return { expired: true, promptError: null };
   }
+  if (raced === "accepted") {
+    return { expired: false, promptError: null };
+  }
   return { expired: false, promptError: raced };
-}
-
-function readinessError(error: unknown): JudgeReadiness {
-  if (error instanceof ProcessCrash) {
-    throw error;
-  }
-  return { ready: false, reason: error instanceof Error ? error.message : String(error) };
-}
-
-function runError(error: unknown): JudgeOutcome {
-  if (error instanceof ProcessCrash) {
-    throw error;
-  }
-  return {
-    detail: error instanceof Error ? error.message : String(error),
-    ok: false,
-    reason: "error",
-    sessionFile: null,
-  };
 }
 
 async function runSession(args: RunSessionInput): Promise<JudgeOutcome> {
@@ -443,7 +463,12 @@ async function runSession(args: RunSessionInput): Promise<JudgeOutcome> {
     args.control.signal.addEventListener("abort", onAbort, { once: true });
   }
   try {
-    const turn = await raceTurn(turns(args), graceAfterAbort(args), args.control.signal.aborted);
+    const turn = await raceTurn({
+      aborted: args.control.signal.aborted,
+      acceptedSignal: args.acceptedSignal,
+      grace: graceAfterAbort(args),
+      turning: turns(args),
+    });
     return outcomeFor({
       accepted: args.accepted(),
       aborted: turn.expired || args.control.signal.aborted,
@@ -458,26 +483,6 @@ async function runSession(args: RunSessionInput): Promise<JudgeOutcome> {
   }
 }
 
-function legacyBridgeDir(env: Readonly<Record<string, string | undefined>>, index: number): string | undefined {
-  if (index === 0) {
-    return env["CLAUDE_PROFILE_WORK_DIR"];
-  }
-  if (index === 1) {
-    return env["CLAUDE_PROFILE_PERSONAL_DIR"];
-  }
-  return undefined;
-}
-
-function bridgeDir(env: Readonly<Record<string, string | undefined>>, provider: string): string | null {
-  const profiles = bridgeProfiles();
-  const index = profiles.findIndex((profile) => profile.provider === provider);
-  const profile = profiles.find((entry) => entry.provider === provider);
-  if (index === -1 || profile === undefined) {
-    return null;
-  }
-  return env[`CLAUDE_PROFILE_${index + 1}_DIR`] ?? legacyBridgeDir(env, index) ?? profile.dir;
-}
-
 class PiJudgeRunner implements JudgeRunner {
   private readonly modelId: string | undefined;
   private readonly extensionPaths: readonly string[];
@@ -485,6 +490,7 @@ class PiJudgeRunner implements JudgeRunner {
   private readonly sessionFactory: JudgeSessionFactory;
   private readonly env: Readonly<Record<string, string | undefined>>;
   private readonly guide: string;
+  private activeRun: Promise<JudgeOutcome> | null = null;
 
   public constructor(options: PiJudgeRunnerOptions) {
     const model = options.modelId === undefined ? undefined : options.modelId.trim();
@@ -496,41 +502,29 @@ class PiJudgeRunner implements JudgeRunner {
     this.sessionFactory = options.sessionFactory ?? openRealSession;
   }
 
-  private bridgeNotReadyReason(provider: string): string | undefined {
-    if (provider !== "claude-bridge" && !/^claude-bridge-\d+$/u.test(provider)) {
-      return undefined;
-    }
-    const dir = bridgeDir(this.env, provider);
-    if (dir === null) {
-      return `no Claude bridge profile is registered for provider ${provider}`;
-    }
-    if (profileDirReady(dir)) {
-      return undefined;
-    }
-    return `Claude bridge profile for ${provider} is not logged in (${dir}); log in with CLAUDE_CONFIG_DIR set to that folder (claude auth login)`;
-  }
-
-  private modelProblem(): string | undefined {
+  private problem(): string | undefined {
     if (this.modelId === undefined) {
       return "TKITCHEN_JUDGE_MODEL is not set";
     }
-    if (splitModelRef(this.modelId) === undefined) {
+    const ref = splitModelRef(this.modelId);
+    if (ref === undefined) {
       return `TKITCHEN_JUDGE_MODEL is not a provider/model ref: ${this.modelId}`;
     }
-    return undefined;
-  }
-
-  private bridgeProblem(): string | undefined {
-    const ref = splitModelRef(this.modelId ?? "");
-    if (ref === undefined) {
-      return undefined;
-    }
-    return this.bridgeNotReadyReason(ref.provider);
+    return bridgeNotReadyReason(this.env, ref.provider);
   }
 
   private async openSession(ephemeral: boolean, decide: (moves: unknown) => string): Promise<JudgeSessionLike> {
     if (this.modelId === undefined) {
       throw new Error("TKITCHEN_JUDGE_MODEL is not set");
+    }
+    if (this.activeRun !== null) {
+      try {
+        await this.activeRun;
+      } catch (error) {
+        if (error instanceof ProcessCrash) {
+          throw error;
+        }
+      }
     }
     return this.sessionFactory({
       decide,
@@ -543,36 +537,43 @@ class PiJudgeRunner implements JudgeRunner {
   }
 
   public async check(): Promise<JudgeReadiness> {
-    const problem = this.modelProblem() ?? this.bridgeProblem();
+    const problem = this.problem();
     if (problem !== undefined) {
       return { ready: false, reason: problem };
     }
+    return this.openCheckSession();
+  }
+
+  private async openCheckSession(): Promise<JudgeReadiness> {
     let session: JudgeSessionLike;
     try {
       session = await this.openSession(true, () => "Decision recorded.");
     } catch (error) {
-      return readinessError(error);
+      if (error instanceof ProcessCrash) {
+        throw error;
+      }
+      return { ready: false, reason: error instanceof Error ? error.message : String(error) };
     }
-    try {
-      return { contextWindow: session.contextWindow, model: this.modelId ?? "", ready: true };
-    } finally {
-      session.dispose();
-    }
+    const readiness: JudgeReadiness = { contextWindow: session.contextWindow, model: this.modelId ?? "", ready: true };
+    session.dispose();
+    return readiness;
   }
 
   public async run(input: JudgeInput, control: { signal: AbortSignal }): Promise<JudgeOutcome> {
-    const problem = this.modelProblem() ?? this.bridgeProblem();
+    const problem = this.problem();
     if (problem !== undefined) {
       return { detail: problem, ok: false, reason: "error", sessionFile: null };
     }
     let accepted: JudgeMove[] | undefined;
     let opened: JudgeSessionLike | null = null;
+    const acceptedGate = Promise.withResolvers<unknown>();
     const decide = decideFor({
       accepted: () => accepted !== undefined,
       control,
       pingSeqs: input.pingSeqs,
       record: (moves) => {
         accepted = moves;
+        acceptedGate.resolve("accepted");
         if (opened !== null) {
           opened.abort();
         }
@@ -583,9 +584,32 @@ class PiJudgeRunner implements JudgeRunner {
       session = await this.openSession(false, decide);
       opened = session;
     } catch (error) {
-      return runError(error);
+      if (error instanceof ProcessCrash) {
+        throw error;
+      }
+      if (control.signal.aborted) {
+        return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
+      }
+      return {
+        detail: error instanceof Error ? error.message : String(error),
+        ok: false,
+        reason: "error",
+        sessionFile: null,
+      };
     }
-    return runSession({ accepted: () => accepted, control, prompt: input.prompt, session });
+    const running = runSession({
+      accepted: () => accepted,
+      acceptedSignal: acceptedGate.promise,
+      control,
+      prompt: input.prompt,
+      session,
+    });
+    this.activeRun = running;
+    try {
+      return await running;
+    } finally {
+      this.activeRun = null;
+    }
   }
 }
 

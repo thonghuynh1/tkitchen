@@ -62,12 +62,14 @@ const JUDGE_DDL = [
 
 export class KitchenStore {
   private db: DatabaseSync;
+  private readonly busyTimeoutMs: number;
   private readonly now: (() => string) | null;
   constructor(dbPath: string, options?: { busyTimeoutMs?: number }, now: (() => string) | null = null) {
     this.now = now;
+    this.busyTimeoutMs = options?.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS;
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
-    this.db.exec("PRAGMA busy_timeout = " + String(options?.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS));
+    this.db.exec("PRAGMA busy_timeout = " + String(this.busyTimeoutMs));
     this.enableWal();
     this.upgrade();
   }
@@ -120,6 +122,17 @@ export class KitchenStore {
         if (!isBusyError(e) || attempt >= attempts) throw e;
         waitBriefly(BUSY_WAIT_MS);
       }
+    }
+  }
+  private inTxOnce<Value>(fn: () => Value): Value {
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const value = fn();
+      this.db.exec("COMMIT");
+      return value;
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
     }
   }
   private enableWal(): void {
@@ -416,20 +429,27 @@ export class KitchenStore {
     });
   }
   abandonRunning(sessionIds: string[], now: string): void {
-    this.inTx(() => {
-      for (const sessionId of sessionIds) {
-        const found = rows(
-          this.db.prepare("SELECT * FROM judge_session WHERE id = ? AND status = 'running'").all(sessionId),
-        );
-        if (found.length === 0) continue;
-        const session = readJudgeSession(found[0] ?? {});
-        this.db.prepare("DELETE FROM ping_answer WHERE state = 'judging' AND session_id = ?").run(sessionId);
-        this.db
-          .prepare("UPDATE judge_session SET status = 'failed', failure = 'board restarted', ended_at = ? WHERE id = ?")
-          .run(now, sessionId);
-        this.db.prepare("DELETE FROM judge_hold WHERE card_id = ?").run(session.cardId);
-      }
-    });
+    this.db.exec("PRAGMA busy_timeout = 0");
+    try {
+      this.inTxOnce(() => {
+        for (const sessionId of sessionIds) {
+          const found = rows(
+            this.db.prepare("SELECT * FROM judge_session WHERE id = ? AND status = 'running'").all(sessionId),
+          );
+          if (found.length === 0) continue;
+          const session = readJudgeSession(found[0] ?? {});
+          this.db.prepare("DELETE FROM ping_answer WHERE state = 'judging' AND session_id = ?").run(sessionId);
+          this.db
+            .prepare(
+              "UPDATE judge_session SET status = 'failed', failure = 'board restarted', ended_at = ? WHERE id = ?",
+            )
+            .run(now, sessionId);
+          this.db.prepare("DELETE FROM judge_hold WHERE card_id = ?").run(session.cardId);
+        }
+      });
+    } finally {
+      this.db.exec(`PRAGMA busy_timeout = ${String(this.busyTimeoutMs)}`);
+    }
   }
 
   insertEvent(trigger: Trigger): void {
