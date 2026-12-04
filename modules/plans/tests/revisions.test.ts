@@ -79,6 +79,15 @@ describe(checkSteps, () => {
     const errors = checkSteps([step("alpha", ["beta"]), step("beta", ["gamma"]), step("gamma", ["alpha"])]);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("gamma");
+    const disconnected = checkSteps([
+      step("alpha", ["beta"]),
+      step("beta", ["alpha"]),
+      step("gamma", ["delta"]),
+      step("delta", ["epsilon"]),
+      step("epsilon", ["gamma"]),
+    ]);
+    expect(disconnected).toContain("dependency cycle: alpha -> beta -> alpha");
+    expect(disconnected).toContain("dependency cycle: gamma -> delta -> epsilon -> gamma");
   });
 
   it("accepts a valid list", () => {

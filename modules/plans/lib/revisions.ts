@@ -95,7 +95,10 @@ function depsOf(byKey: ReadonlyMap<string, PlanStepDraft>, key: string): readonl
 function visitDependency(dep: string, search: CycleSearch): void {
   if (search.state.get(dep) === VISITING) {
     const start = search.stack.indexOf(dep);
-    search.found.push(`dependency cycle: ${[...search.stack.slice(start), dep].join(" -> ")}`);
+    const cycle = `dependency cycle: ${[...search.stack.slice(start), dep].join(" -> ")}`;
+    if (!search.found.includes(cycle)) {
+      search.found.push(cycle);
+    }
   } else if (!search.state.has(dep)) {
     search.state.set(dep, VISITING);
     search.stack.push(dep);
@@ -126,12 +129,12 @@ function advanceTop(byKey: ReadonlyMap<string, PlanStepDraft>, search: CycleSear
 }
 
 function runSearch(byKey: ReadonlyMap<string, PlanStepDraft>, search: CycleSearch): void {
-  while (search.stack.length > ZERO && search.found.length === ZERO) {
+  while (search.stack.length > ZERO) {
     advanceTop(byKey, search);
   }
 }
 
-function cycleError(steps: readonly PlanStepDraft[]): string | null {
+function cycleErrors(steps: readonly PlanStepDraft[]): string[] {
   const byKey = mapByKey(steps);
   const search: CycleSearch = { found: [], indexes: new Map(), stack: [], state: new Map() };
   for (const step of steps) {
@@ -140,11 +143,8 @@ function cycleError(steps: readonly PlanStepDraft[]): string | null {
       search.stack.push(step.key);
       runSearch(byKey, search);
     }
-    if (search.found.length > ZERO) {
-      break;
-    }
   }
-  return search.found[ZERO] ?? null;
+  return search.found;
 }
 
 function copyDraft(draft: PlanDraft): PlanDraft {
@@ -176,11 +176,7 @@ export function planHash(draft: PlanDraft): string {
 
 export function checkSteps(steps: readonly PlanStepDraft[]): string[] {
   const known = new Set(steps.map((step) => step.key));
-  const errors = [...keyErrors(steps), ...dependencyErrors(steps, known)];
-  const cycle = cycleError(steps);
-  if (cycle !== null) {
-    errors.push(cycle);
-  }
+  const errors = [...keyErrors(steps), ...dependencyErrors(steps, known), ...cycleErrors(steps)];
   return errors;
 }
 
