@@ -90,20 +90,20 @@ Files: `lib/{plan-moves.ts,step-moves.ts,questions.ts}` (pure); `tests/{plan-mov
 
 ## Acceptance criteria
 
-- [ ] Every plan arrow, with its guard passing and failing.
+- [x] Every plan arrow, with its guard passing and failing.
   - Run: `pnpm vitest run modules/plans`
   - Test: `plan-moves.test.ts`
   - Expected: a row for each D53 arrow, plus these refusals: an open question, a rejected revision, `not_ready` without force (accepted with force), a non-owner actor on owner actions, a save while `pending_approval` and while `approved` (back to `draft`).
   - Expected: `approved_rev = current_rev` holds after every arrow (INV-022).
-- [ ] Skip.
+- [x] Skip.
   - Expected: `skip` by the owner from `draft` with a reason is done. It is refused without a reason, by any other actor, and from `pending_approval` or `approved`.
   - Expected: a new `open` on the card succeeds after `close` and after `skip`.
-- [ ] Every step arrow follows D57.
+- [x] Every step arrow follows D57.
   - Test: `step-moves.test.ts`
   - Expected: a self-review is refused (INV-020); the third verdict goes to `awaiting_merge`; PR feedback resets `verdicts`; the third agent release goes to `failed`, and an owner release is not counted.
   - Expected: progress is kept across a save that keeps the key, and is untouched by a save that drops it (INV-018).
   - Expected: steps still move from the handed-over revision while a newer revision is `draft`.
-- [ ] Questions follow D58.
+- [x] Questions follow D58.
   - Test: `questions.test.ts`
   - Expected:
     - an assumption counts as answered;
@@ -111,13 +111,13 @@ Files: `lib/{plan-moves.ts,step-moves.ts,questions.ts}` (pure); `tests/{plan-mov
     - router and agent answers are refused, and answering an answered question is refused;
     - a save incorporates the answer, and replacing an assumption clears `incorporated_in`;
     - a verifier of its own revision is refused (INV-020).
-- [ ] A stale step write changes nothing (INV-021).
+- [x] A stale step write changes nothing (INV-021).
   - Test: `sqlite-plan-store.test.ts`
   - Expected: `stepAct` with a stale `expectedVersion` returns `stale`, and the row is byte-identical.
   - Fails when: the version check is outside the transaction.
-- [ ] Fresh eyes on real SQLite (INV-020).
+- [x] Fresh eyes on real SQLite (INV-020).
   - Expected: a review claim by the implementing session, and a validation by the writing session, are refused after reading the state back through a second connection.
-- [ ] `pnpm run check` ends `RESULT: PASS`.
+- [x] `pnpm run check` ends `RESULT: PASS`.
 
 ## Blocked by
 

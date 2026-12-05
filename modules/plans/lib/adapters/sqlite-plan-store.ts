@@ -1,18 +1,29 @@
 import type {
+  ActOutcome,
   Actor,
   Plan,
+  PlanActInput,
   PlanDraft,
   PlanId,
+  PlanLifecycle,
   PlanOpenInput,
+  PlanQuestion,
   PlanSaveInput,
   PlanStatus,
   PlanStore,
   PlanStoreFaults,
+  PlanValidation,
   SaveOutcome,
+  StepActInput,
+  StepRun,
+  StepStatus,
 } from "../contract.ts";
 import type { CardId } from "../../../cards/index.ts";
 import { DatabaseSync } from "node:sqlite";
+import { applyPlanAction } from "../plan-moves.ts";
 import { applySave } from "../revisions.ts";
+import { applyStepAction } from "../step-moves.ts";
+import { incorporateQuestions } from "../questions.ts";
 import { isCardId } from "../../../cards/index.ts";
 import { isPlanId } from "../contract.ts";
 import { mkdirSync } from "node:fs";
@@ -33,6 +44,10 @@ const DDL = [
   "CREATE UNIQUE INDEX IF NOT EXISTS plan_one_open_per_card ON plan(card_id) WHERE status NOT IN ('closed','skipped')",
   "CREATE TABLE IF NOT EXISTS plan_revision (plan_id TEXT NOT NULL REFERENCES plan(id), number INTEGER NOT NULL, body TEXT NOT NULL, hash TEXT NOT NULL, written_by_session TEXT, written_by TEXT NOT NULL, saved_at TEXT NOT NULL, PRIMARY KEY (plan_id, number))",
   "CREATE TABLE IF NOT EXISTS plan_step (plan_id TEXT NOT NULL, rev INTEGER NOT NULL, key TEXT NOT NULL, position INTEGER NOT NULL, title TEXT NOT NULL, repo TEXT, depends_on TEXT NOT NULL, substeps TEXT NOT NULL, PRIMARY KEY (plan_id, rev, key))",
+  "CREATE TABLE IF NOT EXISTS plan_step_run (plan_id TEXT NOT NULL, key TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('pending','in_progress','ready_for_review','in_review','changes_requested','awaiting_merge','done','failed')), session TEXT, review_session TEXT, pr_url TEXT, notes TEXT, releases INTEGER NOT NULL DEFAULT 0, verdicts INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (plan_id, key))",
+  "CREATE TABLE IF NOT EXISTS plan_question (plan_id TEXT NOT NULL, number INTEGER NOT NULL, text TEXT NOT NULL, options TEXT NOT NULL, recommended TEXT, assumption TEXT, answer TEXT, answered_by TEXT, answered_at TEXT, incorporated_in INTEGER, PRIMARY KEY (plan_id, number))",
+  "CREATE TABLE IF NOT EXISTS plan_validation (plan_id TEXT NOT NULL, rev INTEGER NOT NULL, session TEXT NOT NULL, verdict TEXT NOT NULL CHECK (verdict IN ('ready','not_ready')), concerns TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (plan_id, rev, session))",
+  "CREATE TABLE IF NOT EXISTS plan_decision (plan_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('approve','reject','force_submit','hand_over','skip','close','decide_escalation')), rev INTEGER, by TEXT NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (plan_id, seq))",
 ];
 
 const PLAN_COLUMNS =
@@ -99,6 +114,19 @@ function nullableIntCol(row: Row, name: string): number | null {
     throw new TypeError(`column ${name} is not a number or null`);
   }
   return value;
+}
+
+function isStepStatus(value: string): value is StepStatus {
+  return (
+    value === "pending" ||
+    value === "in_progress" ||
+    value === "ready_for_review" ||
+    value === "in_review" ||
+    value === "changes_requested" ||
+    value === "awaiting_merge" ||
+    value === "done" ||
+    value === "failed"
+  );
 }
 
 function isPlanStatus(value: string): value is PlanStatus {
@@ -312,6 +340,240 @@ export class SqlitePlanStore implements PlanStore {
         JSON.stringify(step.substeps),
       );
     }
+    const insertRun = this.db.prepare(
+      "INSERT OR IGNORE INTO plan_step_run (plan_id, key, status, releases, verdicts, version) VALUES (?, ?, 'pending', 0, 0, 0)",
+    );
+    for (const step of revision.steps) {
+      insertRun.run(next.id, step.key);
+    }
+  }
+
+  private writeIncorporations(planId: PlanId, numbers: readonly number[], rev: number): void {
+    const updated = incorporateQuestions(this.readQuestions(planId), numbers, rev);
+    const update = this.db.prepare("UPDATE plan_question SET incorporated_in = ? WHERE plan_id = ? AND number = ?");
+    for (const question of updated) {
+      update.run(question.incorporatedIn, planId, question.number);
+    }
+  }
+
+  private readQuestions(planId: PlanId): PlanQuestion[] {
+    const rows = rowsOf(
+      this.db
+        .prepare(
+          "SELECT number, text, options, recommended, assumption, answer, answered_by, answered_at, incorporated_in FROM plan_question WHERE plan_id = ? ORDER BY number ASC",
+        )
+        .all(planId),
+    );
+    return rows.map((row) => ({
+      answer: nullableTextCol(row, "answer"),
+      answeredAt: nullableTextCol(row, "answered_at"),
+      answeredBy: nullableTextCol(row, "answered_by"),
+      assumption: nullableTextCol(row, "assumption"),
+      incorporatedIn: nullableIntCol(row, "incorporated_in"),
+      number: intCol(row, "number"),
+      options: parseTextList(textCol(row, "options"), "options"),
+      recommended: nullableTextCol(row, "recommended"),
+      text: textCol(row, "text"),
+    }));
+  }
+
+  private readLifecycle(plan: Plan): PlanLifecycle {
+    const validationRows = rowsOf(
+      this.db
+        .prepare(
+          "SELECT rev, session, verdict, concerns, at FROM plan_validation WHERE plan_id = ? ORDER BY rev ASC, at ASC, session ASC",
+        )
+        .all(plan.id),
+    );
+    const validations: PlanValidation[] = validationRows.map((row) => {
+      const verdict = textCol(row, "verdict");
+      if (verdict !== "ready" && verdict !== "not_ready") {
+        throw new Error("stored plan validation is malformed");
+      }
+      return {
+        at: textCol(row, "at"),
+        concerns: textCol(row, "concerns"),
+        rev: intCol(row, "rev"),
+        session: textCol(row, "session"),
+        verdict,
+      };
+    });
+    const decisionRows = rowsOf(
+      this.db
+        .prepare("SELECT seq, kind, rev, by, reason, at FROM plan_decision WHERE plan_id = ? ORDER BY seq ASC")
+        .all(plan.id),
+    );
+    const runRows = rowsOf(
+      this.db
+        .prepare(
+          "SELECT key, status, session, review_session, pr_url, notes, releases, verdicts, version FROM plan_step_run WHERE plan_id = ? ORDER BY key ASC",
+        )
+        .all(plan.id),
+    );
+    const stepRuns: StepRun[] = runRows.map((row) => {
+      const status = textCol(row, "status");
+      if (!isStepStatus(status)) {
+        throw new Error("stored plan step run is malformed");
+      }
+      return {
+        key: textCol(row, "key"),
+        notes: nullableTextCol(row, "notes"),
+        prUrl: nullableTextCol(row, "pr_url"),
+        releases: intCol(row, "releases"),
+        reviewSession: nullableTextCol(row, "review_session"),
+        session: nullableTextCol(row, "session"),
+        status,
+        verdicts: intCol(row, "verdicts"),
+        version: intCol(row, "version"),
+      };
+    });
+    let currentWrittenBySession: string | null = null;
+    if (plan.currentRev > ZERO) {
+      const row = firstRow(
+        this.db
+          .prepare("SELECT written_by_session FROM plan_revision WHERE plan_id = ? AND number = ?")
+          .all(plan.id, plan.currentRev),
+      );
+      if (row === null) {
+        throw new Error("stored plan revision is missing");
+      }
+      currentWrittenBySession = nullableTextCol(row, "written_by_session");
+    }
+    return {
+      currentWrittenBySession,
+      decisions: decisionRows.map((row) => {
+        const kind = textCol(row, "kind");
+        if (
+          kind !== "approve" &&
+          kind !== "reject" &&
+          kind !== "force_submit" &&
+          kind !== "hand_over" &&
+          kind !== "skip" &&
+          kind !== "close" &&
+          kind !== "decide_escalation"
+        ) {
+          throw new Error("stored plan decision is malformed");
+        }
+        return {
+          at: textCol(row, "at"),
+          by: textCol(row, "by"),
+          kind,
+          reason: nullableTextCol(row, "reason"),
+          rev: nullableIntCol(row, "rev"),
+          seq: intCol(row, "seq"),
+        };
+      }),
+      handedSteps: plan.handedOverRev === null ? [] : this.readRevision(plan.id, plan.handedOverRev).steps,
+      plan,
+      questions: this.readQuestions(plan.id),
+      stepRuns,
+      validations,
+    };
+  }
+
+  private writeLifecycle(before: PlanLifecycle, next: PlanLifecycle): void {
+    const plan = next.plan;
+    this.db
+      .prepare(
+        "UPDATE plan SET status = ?, approved_rev = ?, handed_over_rev = ?, skip_reason = ?, ended_at = ? WHERE id = ?",
+      )
+      .run(plan.status, plan.approvedRev, plan.handedOverRev, plan.skipReason, plan.endedAt, plan.id);
+    const upsertQuestion = this.db.prepare(
+      "INSERT INTO plan_question (plan_id, number, text, options, recommended, assumption, answer, answered_by, answered_at, incorporated_in) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(plan_id, number) DO UPDATE SET answer = excluded.answer, answered_by = excluded.answered_by, answered_at = excluded.answered_at, incorporated_in = excluded.incorporated_in",
+    );
+    for (const question of next.questions) {
+      upsertQuestion.run(
+        plan.id,
+        question.number,
+        question.text,
+        JSON.stringify(question.options),
+        question.recommended,
+        question.assumption,
+        question.answer,
+        question.answeredBy,
+        question.answeredAt,
+        question.incorporatedIn,
+      );
+    }
+    const insertValidation = this.db.prepare(
+      "INSERT OR IGNORE INTO plan_validation (plan_id, rev, session, verdict, concerns, at) VALUES (?, ?, ?, ?, ?, ?)",
+    );
+    for (const validation of next.validations) {
+      insertValidation.run(
+        plan.id,
+        validation.rev,
+        validation.session,
+        validation.verdict,
+        validation.concerns,
+        validation.at,
+      );
+    }
+    const insertDecision = this.db.prepare(
+      "INSERT INTO plan_decision (plan_id, seq, kind, rev, by, reason, at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    );
+    for (const decision of next.decisions.slice(before.decisions.length)) {
+      insertDecision.run(plan.id, decision.seq, decision.kind, decision.rev, decision.by, decision.reason, decision.at);
+    }
+  }
+
+  private writeStepRun(next: PlanLifecycle, key: string): void {
+    const run = next.stepRuns.find((item) => item.key === key);
+    if (run === undefined) {
+      throw new Error("step move produced no run");
+    }
+    this.db
+      .prepare(
+        "UPDATE plan_step_run SET status = ?, session = ?, review_session = ?, pr_url = ?, notes = ?, releases = ?, verdicts = ?, version = ? WHERE plan_id = ? AND key = ?",
+      )
+      .run(
+        run.status,
+        run.session,
+        run.reviewSession,
+        run.prUrl,
+        run.notes,
+        run.releases,
+        run.verdicts,
+        run.version,
+        next.plan.id,
+        run.key,
+      );
+  }
+
+  public act(input: PlanActInput): ActOutcome {
+    return this.inTx(() => {
+      const plan = this.readPlan(input.planId);
+      if (plan === null) {
+        return { kind: "refused", reason: "plan not found" } as ActOutcome;
+      }
+      const before = this.readLifecycle(plan);
+      const outcome = applyPlanAction(before, { action: input.action, at: input.at, by: input.by });
+      if (outcome.kind !== "done") {
+        return outcome as ActOutcome;
+      }
+      this.writeLifecycle(before, outcome.next);
+      return { kind: "done", plan: outcome.next.plan } as ActOutcome;
+    });
+  }
+
+  public stepAct(input: StepActInput): ActOutcome {
+    return this.inTx(() => {
+      const plan = this.readPlan(input.planId);
+      if (plan === null) {
+        return { kind: "refused", reason: "plan not found" } as ActOutcome;
+      }
+      const before = this.readLifecycle(plan);
+      const outcome = applyStepAction(before, {
+        action: input.action,
+        by: input.by,
+        expectedVersion: input.expectedVersion,
+        key: input.key,
+      });
+      if (outcome.kind !== "done") {
+        return outcome as ActOutcome;
+      }
+      this.writeStepRun(outcome.next, input.key);
+      return { kind: "done", plan: outcome.next.plan } as ActOutcome;
+    });
   }
 
   public open(input: PlanOpenInput): "opened" | "refused" {
@@ -344,6 +606,7 @@ export class SqlitePlanStore implements PlanStore {
       const outcome = applySave(plan, input);
       if (outcome.kind === "created") {
         this.writeRevision(outcome.next, input);
+        this.writeIncorporations(input.planId, input.incorporates, outcome.rev);
         const created: SaveOutcome = { kind: "created", rev: outcome.rev };
         return created;
       }

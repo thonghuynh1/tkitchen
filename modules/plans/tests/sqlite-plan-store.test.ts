@@ -22,6 +22,9 @@ function sessionId(value: string): SessionId {
 }
 
 const JUDGE: Actor = { kind: "judge", sessionId: sessionId("judgesession0001") };
+const ROUTER: Actor = { kind: "router" };
+const AGENT: Actor = { kind: "agent", sessionId: sessionId("agentsession00001") };
+const REVIEWER: Actor = { kind: "agent", sessionId: sessionId("reviewersession01") };
 
 function planId(value: string): PlanId {
   if (!isPlanId(value)) {
@@ -72,6 +75,36 @@ function snapshot(path: string): string {
   }
   db.close();
   return parts.join("\n");
+}
+
+function fullSnapshot(path: string): string {
+  const db = new DatabaseSync(path, { readOnly: true });
+  const tables = [
+    "plan",
+    "plan_revision",
+    "plan_step",
+    "plan_step_run",
+    "plan_question",
+    "plan_validation",
+    "plan_decision",
+  ] as const;
+  const parts: string[] = [];
+  for (const table of tables) {
+    const rows = db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2, 3`).all();
+    parts.push(`${table}:${JSON.stringify(rows)}`);
+  }
+  db.close();
+  return parts.join("\n");
+}
+
+function handedStore(store: SqlitePlanStore): void {
+  store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null });
+  store.save({ at: AT, baseRev: 0, by: JUDGE, draft: FIRST, incorporates: [], planId: planId("plan-0001") });
+  expect(store.act({ action: { kind: "submit" }, at: AT, by: ROUTER, planId: planId("plan-0001") }).kind).toBe("done");
+  expect(store.act({ action: { kind: "approve" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe("done");
+  expect(store.act({ action: { kind: "hand_over" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe(
+    "done",
+  );
 }
 
 function userVersion(path: string): number {
@@ -239,9 +272,196 @@ describe(SqlitePlanStore, () => {
     const rows = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'plan%' ORDER BY name")
       .all() as Record<string, unknown>[];
-    expect(rows.map((row) => row["name"])).toEqual(["plan", "plan_revision", "plan_schema", "plan_step"]);
+    expect(rows.map((row) => row["name"])).toEqual([
+      "plan",
+      "plan_decision",
+      "plan_question",
+      "plan_revision",
+      "plan_schema",
+      "plan_step",
+      "plan_step_run",
+      "plan_validation",
+    ]);
     const schemaRows = db.prepare("SELECT version FROM plan_schema").all() as Record<string, unknown>[];
     expect(schemaRows).toEqual([{ version: 1 }]);
+    db.close();
+  });
+
+  it("a stale stepAct leaves every row byte-identical", () => {
+    const store = openPlans();
+    handedStore(store);
+    const before = fullSnapshot(dbPath);
+    expect(
+      store.stepAct({
+        action: { kind: "start" },
+        at: AT,
+        by: AGENT,
+        expectedVersion: 9,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }),
+    ).toEqual({ kind: "stale", version: 0 });
+    expect(fullSnapshot(dbPath)).toBe(before);
+  });
+
+  it("keeps step progress across a save that keeps the key and leaves a dropped key untouched", () => {
+    const store = openPlans();
+    handedStore(store);
+    expect(
+      store.stepAct({
+        action: { kind: "start" },
+        at: AT,
+        by: AGENT,
+        expectedVersion: 0,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("done");
+    const before = fullSnapshot(dbPath);
+    expect(
+      store.save({
+        at: AT,
+        baseRev: 1,
+        by: OWNER,
+        draft: { body: "Next", steps: [{ dependsOn: [], key: "alpha", repo: null, substeps: [], title: "Alpha" }] },
+        incorporates: [],
+        planId: planId("plan-0001"),
+      }),
+    ).toEqual({ kind: "created", rev: 2 });
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    const runs = db.prepare("SELECT key, status, version FROM plan_step_run ORDER BY key").all() as Record<
+      string,
+      unknown
+    >[];
+    expect(runs).toEqual([
+      { key: "alpha", status: "in_progress", version: 1 },
+      { key: "beta", status: "pending", version: 0 },
+    ]);
+    db.close();
+    expect(fullSnapshot(dbPath)).not.toBe(before);
+    expect(store.load(planId("plan-0001"))?.status).toBe("draft");
+    expect(
+      store.stepAct({
+        action: { kind: "submit_for_review", prUrl: "https://example.invalid/pr/1" },
+        at: AT,
+        by: AGENT,
+        expectedVersion: 1,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("done");
+  });
+
+  it("refuses self-review and own-revision validation after reading back through a second connection", () => {
+    const store = openPlans();
+    handedStore(store);
+    store.stepAct({
+      action: { kind: "start" },
+      at: AT,
+      by: AGENT,
+      expectedVersion: 0,
+      key: "alpha",
+      planId: planId("plan-0001"),
+    });
+    store.stepAct({
+      action: { kind: "submit_for_review", prUrl: "https://example.invalid/pr/1" },
+      at: AT,
+      by: AGENT,
+      expectedVersion: 1,
+      key: "alpha",
+      planId: planId("plan-0001"),
+    });
+    const second = openPlans();
+    expect(second.load(planId("plan-0001"))?.handedOverRev).toBe(1);
+    expect(
+      second.stepAct({
+        action: { kind: "review_start" },
+        at: AT,
+        by: AGENT,
+        expectedVersion: 2,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("refused");
+    expect(
+      second.stepAct({
+        action: { kind: "review_start" },
+        at: AT,
+        by: REVIEWER,
+        expectedVersion: 2,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("done");
+    expect(
+      second.act({
+        action: { concerns: "", kind: "validate", verdict: "ready" },
+        at: AT,
+        by: JUDGE,
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("refused");
+    expect(
+      second.act({
+        action: { concerns: "", kind: "validate", verdict: "ready" },
+        at: AT,
+        by: REVIEWER,
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("done");
+  });
+
+  it("opens a new plan on the card after close and after skip", () => {
+    const store = openPlans();
+    store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null });
+    expect(store.act({ action: { kind: "close" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe("done");
+    expect(store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0002"), repo: null })).toBe(
+      "opened",
+    );
+    expect(
+      store.act({ action: { kind: "skip", reason: "not needed" }, at: AT, by: OWNER, planId: planId("plan-0002") })
+        .kind,
+    ).toBe("done");
+    expect(store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0005"), repo: null })).toBe(
+      "opened",
+    );
+  });
+
+  it("stores questions, answers and incorporation through the store", () => {
+    const store = openPlans();
+    store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null });
+    store.save({ at: AT, baseRev: 0, by: JUDGE, draft: FIRST, incorporates: [], planId: planId("plan-0001") });
+    expect(
+      store.act({
+        action: { kind: "question", options: ["a", "b"], recommended: "a", text: "Which?" },
+        at: AT,
+        by: JUDGE,
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("done");
+    expect(store.act({ action: { kind: "submit" }, at: AT, by: ROUTER, planId: planId("plan-0001") }).kind).toBe(
+      "refused",
+    );
+    expect(
+      store.act({ action: { answer: "a", kind: "answer", number: 1 }, at: AT, by: OWNER, planId: planId("plan-0001") })
+        .kind,
+    ).toBe("done");
+    expect(
+      store.save({
+        at: AT,
+        baseRev: 1,
+        by: OWNER,
+        draft: { body: "Next", steps: FIRST.steps },
+        incorporates: [1],
+        planId: planId("plan-0001"),
+      }),
+    ).toEqual({ kind: "created", rev: 2 });
+    const db = new DatabaseSync(dbPath, { readOnly: true });
+    const rows = db.prepare("SELECT answer, answered_by, incorporated_in FROM plan_question").all() as Record<
+      string,
+      unknown
+    >[];
+    expect(rows).toEqual([{ answer: "a", answered_by: "github:1", incorporated_in: 2 }]);
     db.close();
   });
 });

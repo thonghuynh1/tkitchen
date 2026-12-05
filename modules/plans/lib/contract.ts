@@ -72,11 +72,137 @@ export interface PlanSaveInput {
   readonly planId: PlanId;
 }
 
+export type StepStatus =
+  | "pending"
+  | "in_progress"
+  | "ready_for_review"
+  | "in_review"
+  | "changes_requested"
+  | "awaiting_merge"
+  | "done"
+  | "failed";
+
+export interface StepRun {
+  readonly key: string;
+  readonly notes: string | null;
+  readonly prUrl: string | null;
+  readonly releases: number;
+  readonly reviewSession: string | null;
+  readonly session: string | null;
+  readonly status: StepStatus;
+  readonly verdicts: number;
+  readonly version: number;
+}
+
+export interface PlanQuestion {
+  readonly answer: string | null;
+  readonly answeredAt: string | null;
+  readonly answeredBy: string | null;
+  readonly assumption: string | null;
+  readonly incorporatedIn: number | null;
+  readonly number: number;
+  readonly options: readonly string[];
+  readonly recommended: string | null;
+  readonly text: string;
+}
+
+export interface PlanValidation {
+  readonly at: string;
+  readonly concerns: string;
+  readonly rev: number;
+  readonly session: string;
+  readonly verdict: "ready" | "not_ready";
+}
+
+export type PlanDecisionKind =
+  | "approve"
+  | "reject"
+  | "force_submit"
+  | "hand_over"
+  | "skip"
+  | "close"
+  | "decide_escalation";
+
+export interface PlanDecision {
+  readonly at: string;
+  readonly by: string;
+  readonly kind: PlanDecisionKind;
+  readonly reason: string | null;
+  readonly rev: number | null;
+  readonly seq: number;
+}
+
+export interface PlanLifecycle {
+  readonly currentWrittenBySession: string | null;
+  readonly decisions: readonly PlanDecision[];
+  readonly handedSteps: readonly PlanStepDraft[];
+  readonly plan: Plan;
+  readonly questions: readonly PlanQuestion[];
+  readonly stepRuns: readonly StepRun[];
+  readonly validations: readonly PlanValidation[];
+}
+
+export type PlanAction =
+  | { readonly kind: "submit" }
+  | { readonly kind: "approve" }
+  | { readonly kind: "reject" }
+  | { readonly kind: "hand_over" }
+  | { readonly kind: "skip"; readonly reason: string }
+  | { readonly kind: "close" }
+  | { readonly kind: "force_submit" }
+  | { readonly decision: "revise" | "submit"; readonly kind: "decide_escalation" }
+  | {
+      readonly assumption?: string | null;
+      readonly kind: "question";
+      readonly options: readonly string[];
+      readonly recommended?: string | null;
+      readonly text: string;
+    }
+  | { readonly answer: string; readonly kind: "answer"; readonly number: number }
+  | { readonly concerns: string; readonly kind: "validate"; readonly verdict: "ready" | "not_ready" };
+
+export type StepAction =
+  | { readonly kind: "start" }
+  | { readonly kind: "submit_for_review"; readonly prUrl: string }
+  | { readonly kind: "review_start" }
+  | { readonly kind: "request_changes" }
+  | { readonly kind: "approve_review" }
+  | { readonly kind: "comment_review" }
+  | { readonly kind: "feedback" }
+  | { readonly kind: "rework" }
+  | { readonly kind: "merged" }
+  | { readonly kind: "fail" }
+  | { readonly kind: "release" }
+  | { readonly kind: "retry" };
+
+export type ActOutcome =
+  | { readonly kind: "done"; readonly plan: Plan }
+  | { readonly kind: "refused"; readonly reason: string }
+  | { readonly kind: "stale"; readonly version: number };
+
+export interface PlanActInput {
+  readonly action: PlanAction;
+  readonly at: string;
+  readonly by: Actor;
+  readonly planId: PlanId;
+}
+
+export interface StepActInput {
+  readonly action: StepAction;
+  readonly at: string;
+  readonly by: Actor;
+  readonly expectedVersion: number;
+  readonly key: string;
+  readonly planId: PlanId;
+}
+
 export interface PlanStore {
+  readonly act: (input: PlanActInput) => ActOutcome;
   readonly load: (planId: PlanId) => Plan | null;
   readonly open: (input: PlanOpenInput) => "opened" | "refused";
   readonly openPlanFor: (cardId: CardId) => Plan | null;
   readonly save: (input: PlanSaveInput) => SaveOutcome;
+  readonly stepAct: (input: StepActInput) => ActOutcome;
 }
 
 export interface PlanStoreFaults {

@@ -93,20 +93,45 @@ export type {
   JudgeStore,
 } from "./modules/judge/index.ts";
 export { PiJudgeRunner } from "./modules/judge/adapters.ts";
-export { applySave, checkSteps, isPlanId, planHash } from "./modules/plans/index.ts";
+export {
+  addQuestion,
+  answerQuestion,
+  applyPlanAction,
+  applySave,
+  applyStepAction,
+  checkSteps,
+  escalationDue,
+  hasOpenQuestion,
+  incorporateQuestions,
+  isOpenQuestion,
+  isPlanId,
+  planHash,
+} from "./modules/plans/index.ts";
 export type {
+  ActOutcome,
   Actor,
   ApplySaveOutcome,
   Plan,
+  PlanActInput,
+  PlanAction,
+  PlanDecision,
+  PlanDecisionKind,
   PlanDraft,
   PlanId,
+  PlanLifecycle,
   PlanOpenInput,
+  PlanQuestion,
   PlanSaveInput,
   PlanStatus,
   PlanStepDraft,
   PlanStore,
   PlanStoreFaults,
+  PlanValidation,
   SaveOutcome,
+  StepActInput,
+  StepAction,
+  StepRun,
+  StepStatus,
 } from "./modules/plans/index.ts";
 export { SqlitePlanStore } from "./modules/plans/adapters.ts";
 export { parseCommand, USAGE } from "./modules/cli/index.ts";
