@@ -6,6 +6,10 @@ import { isCardId } from "../../cards/index.ts";
 import { userIdFromGithub } from "../../identities/index.ts";
 
 const AT = "2026-12-05T00:00:00.000Z";
+const DENSE_STEP_COUNT = 48;
+const ONE = 1;
+const TWO = 2;
+const ZERO = 0;
 const OWNER: Actor = { id: userIdFromGithub(1), kind: "owner" };
 
 function planId(value: string): PlanId {
@@ -43,6 +47,35 @@ const OVERLAPPING_CYCLES: PlanStepDraft[] = [
   step("beta", ["alpha"]),
   step("gamma", ["beta"]),
 ];
+
+function denseDependsOn(index: number): string[] {
+  if (index === ZERO) {
+    return [`step-${DENSE_STEP_COUNT - ONE}`];
+  }
+  if (index === ONE) {
+    return ["step-0"];
+  }
+  return [`step-${index - ONE}`, `step-${index - TWO}`];
+}
+
+function denseCyclicSteps(): PlanStepDraft[] {
+  const steps: PlanStepDraft[] = [];
+  let position = ZERO;
+  while (position < DENSE_STEP_COUNT) {
+    const index = DENSE_STEP_COUNT - ONE - position;
+    steps.push(step(`step-${index}`, denseDependsOn(index)));
+    position += ONE;
+  }
+  return steps;
+}
+
+function denseCycleOutcome(): boolean {
+  const steps = denseCyclicSteps();
+  const errors = checkSteps(steps);
+  const named = errors.join("\n");
+  const deps = steps.reduce((sum, item) => sum + item.dependsOn.length, ZERO);
+  return errors.length > ZERO && errors.length <= deps && steps.every((item) => named.includes(item.key));
+}
 
 function makePlan(overrides: Partial<Plan> = {}): Plan {
   return {
@@ -88,8 +121,13 @@ describe(checkSteps, () => {
     expect(errors[0]).toContain("alpha");
     expect(errors[0]).toContain("beta");
     const overlapping = checkSteps(OVERLAPPING_CYCLES);
-    expect(overlapping).toContain("dependency cycle: alpha -> beta -> alpha");
-    expect(overlapping).toContain("dependency cycle: alpha -> gamma -> beta -> alpha");
+    expect(overlapping).toStrictEqual(
+      expect.arrayContaining([
+        "dependency cycle: alpha -> beta -> alpha",
+        "dependency cycle: alpha -> gamma -> beta -> alpha",
+      ]),
+    );
+    expect(denseCycleOutcome()).toBe(true);
   });
 
   it("names a 3-step cycle", () => {
