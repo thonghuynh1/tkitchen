@@ -1,8 +1,8 @@
 import type { JudgeSessionLike, JudgeSessionRequest } from "../adapters.ts";
+import { verifyAbortWhileOpening, verifyCreatedSessionDisposedOnAbort } from "./pi-judge-open-abort.ts";
 import { PiJudgeRunner } from "../adapters.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { expect } from "vitest";
-import { verifyAbortWhileOpening } from "./pi-judge-open-abort.ts";
 
 const SESSION_FILE = "fake/judge-session.jsonl";
 const TOKENS = 42;
@@ -151,6 +151,10 @@ const crashAndAbortCases: { readonly name: string; readonly verify: () => Promis
   {
     name: "an abort while the session factory is stuck ends the run, and a session opened later is disposed unprompted",
     verify: verifyAbortWhileOpening,
+  },
+  {
+    name: "an abort while the session is created but not yet bound disposes it at once",
+    verify: verifyCreatedSessionDisposedOnAbort,
   },
 ];
 

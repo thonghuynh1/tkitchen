@@ -1,5 +1,5 @@
+import type { JudgeSessionLike, JudgeSessionRequest } from "../adapters.ts";
 import { expect, vi } from "vitest";
-import type { JudgeSessionLike } from "../adapters.ts";
 import { PiJudgeRunner } from "../adapters.ts";
 
 const CONTEXT_WINDOW = 100_000;
@@ -57,4 +57,26 @@ async function verifyAbortWhileOpening(): Promise<void> {
   });
 }
 
-export { verifyAbortWhileOpening };
+async function verifyCreatedSessionDisposedOnAbort(): Promise<void> {
+  const never = Promise.withResolvers<JudgeSessionLike>();
+  const abort = new AbortController();
+  const disposals: string[] = [];
+  const runner = new PiJudgeRunner({
+    kitchenHome: "fake-home",
+    modelId: "test/model",
+    sessionFactory: async (request: Readonly<JudgeSessionRequest>): Promise<JudgeSessionLike> => {
+      request.onCreated((): void => {
+        disposals.push("created session disposed");
+      });
+      return never.promise;
+    },
+  });
+  const running = runner.run(input, { signal: abort.signal });
+  await Promise.resolve();
+  expect(disposals).toStrictEqual([]);
+  abort.abort();
+  await expect(running).resolves.toMatchObject({ ok: false, reason: "aborted" });
+  expect(disposals).toStrictEqual(["created session disposed"]);
+}
+
+export { verifyAbortWhileOpening, verifyCreatedSessionDisposedOnAbort };

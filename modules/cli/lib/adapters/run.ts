@@ -272,10 +272,12 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
     console.error(pid === null ? "board already running" : "board already running (pid " + pid + ")");
     return 1;
   }
+  const unguard = await lock.guardUntilExit();
   try {
     return await runBoardLocked(port, host, publicUrlWord);
   } finally {
     await lock.release();
+    await unguard();
   }
 }
 

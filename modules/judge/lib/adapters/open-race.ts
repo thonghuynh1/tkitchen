@@ -3,6 +3,8 @@ import { ProcessCrash } from "../../../platform/index.ts";
 
 type LateCrash = (crash: Readonly<ProcessCrash>) => void;
 
+type Dispose = () => void;
+
 type OpenSignal = Readonly<Pick<AbortSignal, "aborted" | "addEventListener" | "removeEventListener">>;
 
 type Opened =
@@ -18,6 +20,7 @@ class OpenRace {
   };
   private aborted = false;
   private claimed = false;
+  private created: Dispose | null = null;
 
   public constructor(onLateCrash: LateCrash) {
     this.onLateCrash = onLateCrash;
@@ -34,9 +37,37 @@ class OpenRace {
     };
   }
 
+  public sessionCreated(dispose: Dispose): void {
+    this.created = dispose;
+    if (this.aborted) {
+      this.disposeCreated();
+    }
+  }
+
   private abort(): void {
     this.aborted = !this.claimed;
     this.aborts.resolve(null);
+    if (this.aborted) {
+      this.disposeCreated();
+    }
+  }
+
+  private disposeCreated(): void {
+    const dispose = this.created;
+    this.created = null;
+    if (dispose !== null) {
+      this.run(dispose);
+    }
+  }
+
+  private run(dispose: Dispose): void {
+    try {
+      dispose();
+    } catch (error) {
+      if (error instanceof ProcessCrash) {
+        this.onLateCrash(error);
+      }
+    }
   }
 
   public async settle(opening: Promise<JudgeSessionLike>): Promise<Opened> {
@@ -64,13 +95,9 @@ class OpenRace {
   }
 
   private disposeLate(session: JudgeSessionLike): void {
-    try {
+    this.run(() => {
       session.dispose();
-    } catch (error) {
-      if (error instanceof ProcessCrash) {
-        this.onLateCrash(error);
-      }
-    }
+    });
   }
 }
 
@@ -85,13 +112,17 @@ function unwrap(opened: Opened): JudgeSessionLike | null {
 }
 
 async function openUnlessAborted(
-  opening: Promise<JudgeSessionLike>,
+  open: (onCreated: (dispose: Dispose) => void) => Promise<JudgeSessionLike>,
   signal: OpenSignal,
   onLateCrash: LateCrash,
 ): Promise<JudgeSessionLike | null> {
   const race = new OpenRace(onLateCrash);
   const stopWatching = race.watch(signal);
-  const settled = race.settle(opening);
+  const settled = race.settle(
+    open((dispose) => {
+      race.sessionCreated(dispose);
+    }),
+  );
   try {
     const first = await Promise.race([settled, race.aborts.promise]);
     if (first === null) {

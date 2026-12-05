@@ -28,6 +28,7 @@ interface JudgeSessionRequest {
   readonly kitchenHome: string;
   readonly guide: string;
   readonly ephemeral: boolean;
+  readonly onCreated: (dispose: () => void) => void;
   readonly decide: (moves: unknown) => string;
 }
 
@@ -306,6 +307,9 @@ async function openRealSession(request: JudgeSessionRequest): Promise<JudgeSessi
     thinkingLevel: JUDGE_THINKING_LEVEL,
     tools: ["decide"],
   });
+  request.onCreated(() => {
+    session.dispose();
+  });
   try {
     return await bindSession(session, ref, request.modelId);
   } catch (error) {
@@ -373,13 +377,18 @@ class PiJudgeRunner implements JudgeRunner {
     return bridgeNotReadyReason(this.env, ref.provider);
   }
 
-  private async openSession(ephemeral: boolean, decide: (moves: unknown) => string): Promise<JudgeSessionLike> {
+  private async openSession(
+    ephemeral: boolean,
+    decide: (moves: unknown) => string,
+    onCreated: (dispose: () => void) => void,
+  ): Promise<JudgeSessionLike> {
     if (this.modelId === undefined) {
       throw new Error("TKITCHEN_JUDGE_MODEL is not set");
     }
     return this.sessionFactory({
       decide,
       ephemeral,
+      onCreated,
       extensionPaths: this.extensionPaths,
       guide: this.guide,
       kitchenHome: this.home,
@@ -430,7 +439,11 @@ class PiJudgeRunner implements JudgeRunner {
   private async openCheckSession(): Promise<JudgeReadiness> {
     let session: JudgeSessionLike;
     try {
-      session = await this.openSession(true, () => "Decision recorded.");
+      session = await this.openSession(
+        true,
+        () => "Decision recorded.",
+        () => undefined,
+      );
     } catch (error) {
       this.rethrowCrash(error);
       return { ready: false, reason: error instanceof Error ? error.message : String(error) };
@@ -467,9 +480,13 @@ class PiJudgeRunner implements JudgeRunner {
         },
       });
       try {
-        const opened = await openUnlessAborted(this.openSession(false, decide), control.signal, (crash) => {
-          this.lateCrash ??= crash;
-        });
+        const opened = await openUnlessAborted(
+          (onCreated) => this.openSession(false, decide, onCreated),
+          control.signal,
+          (crash) => {
+            this.lateCrash ??= crash;
+          },
+        );
         if (opened === null) {
           return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
         }
