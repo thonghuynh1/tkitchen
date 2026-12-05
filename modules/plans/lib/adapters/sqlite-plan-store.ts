@@ -13,6 +13,7 @@ import type {
   PlanStore,
   PlanStoreFaults,
   PlanValidation,
+  PlanView,
   SaveOutcome,
   StepActInput,
   StepRun,
@@ -27,6 +28,7 @@ import { incorporateQuestions } from "../questions.ts";
 import { isCardId } from "../../../cards/index.ts";
 import { isPlanId } from "../contract.ts";
 import { mkdirSync } from "node:fs";
+import { nextActions } from "../next-actions.ts";
 import path from "node:path";
 
 const BUSY_ERRCODE = 5;
@@ -48,6 +50,8 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_question (plan_id TEXT NOT NULL, number INTEGER NOT NULL, text TEXT NOT NULL, options TEXT NOT NULL, recommended TEXT, assumption TEXT, answer TEXT, answered_by TEXT, answered_at TEXT, incorporated_in INTEGER, PRIMARY KEY (plan_id, number))",
   "CREATE TABLE IF NOT EXISTS plan_validation (plan_id TEXT NOT NULL, rev INTEGER NOT NULL, session TEXT NOT NULL, verdict TEXT NOT NULL CHECK (verdict IN ('ready','not_ready')), concerns TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (plan_id, rev, session))",
   "CREATE TABLE IF NOT EXISTS plan_decision (plan_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('approve','reject','force_submit','hand_over','skip','close','decide_escalation')), rev INTEGER, by TEXT NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (plan_id, seq))",
+  "CREATE TABLE IF NOT EXISTS plan_work (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, role TEXT NOT NULL, step_key TEXT, rev INTEGER NOT NULL, executor TEXT, resume_from TEXT, brief TEXT, requested_by TEXT NOT NULL, status TEXT NOT NULL, requested_at TEXT NOT NULL)",
+  "CREATE UNIQUE INDEX IF NOT EXISTS plan_work_one_open ON plan_work (plan_id, role, coalesce(step_key, ''), rev) WHERE status IN ('requested','starting','running')",
 ];
 
 const PLAN_COLUMNS =
@@ -472,7 +476,7 @@ export class SqlitePlanStore implements PlanStore {
   }
 
   private writeLifecycle(before: PlanLifecycle, next: PlanLifecycle): void {
-    const plan = next.plan;
+    const { plan } = next;
     this.db
       .prepare(
         "UPDATE plan SET status = ?, approved_rev = ?, handed_over_rev = ?, skip_reason = ?, ended_at = ? WHERE id = ?",
@@ -543,15 +547,15 @@ export class SqlitePlanStore implements PlanStore {
     return this.inTx(() => {
       const plan = this.readPlan(input.planId);
       if (plan === null) {
-        return { kind: "refused", reason: "plan not found" } as ActOutcome;
+        return { kind: "refused", reason: "plan not found" };
       }
       const before = this.readLifecycle(plan);
       const outcome = applyPlanAction(before, { action: input.action, at: input.at, by: input.by });
       if (outcome.kind !== "done") {
-        return outcome as ActOutcome;
+        return outcome;
       }
       this.writeLifecycle(before, outcome.next);
-      return { kind: "done", plan: outcome.next.plan } as ActOutcome;
+      return { kind: "done", plan: outcome.next.plan };
     });
   }
 
@@ -559,7 +563,7 @@ export class SqlitePlanStore implements PlanStore {
     return this.inTx(() => {
       const plan = this.readPlan(input.planId);
       if (plan === null) {
-        return { kind: "refused", reason: "plan not found" } as ActOutcome;
+        return { kind: "refused", reason: "plan not found" };
       }
       const before = this.readLifecycle(plan);
       const outcome = applyStepAction(before, {
@@ -569,10 +573,10 @@ export class SqlitePlanStore implements PlanStore {
         key: input.key,
       });
       if (outcome.kind !== "done") {
-        return outcome as ActOutcome;
+        return outcome;
       }
       this.writeStepRun(outcome.next, input.key);
-      return { kind: "done", plan: outcome.next.plan } as ActOutcome;
+      return { kind: "done", plan: outcome.next.plan };
     });
   }
 
@@ -612,6 +616,43 @@ export class SqlitePlanStore implements PlanStore {
       }
       return outcome;
     });
+  }
+
+  public view(cardId: CardId): PlanView | null {
+    const plan = this.openPlanFor(cardId);
+    if (plan === null) {
+      return null;
+    }
+    const lifecycle = this.readLifecycle(plan);
+    let defs = lifecycle.handedSteps;
+    if (plan.handedOverRev === null) {
+      defs = [];
+      if (plan.revision !== null) {
+        defs = plan.revision.steps;
+      }
+    }
+    const steps = defs.map((def) => {
+      const run = lifecycle.stepRuns.find((item) => item.key === def.key) ?? {
+        key: def.key,
+        notes: null,
+        prUrl: null,
+        releases: 0,
+        reviewSession: null,
+        session: null,
+        status: "pending" as const,
+        verdicts: 0,
+        version: 0,
+      };
+      return { def, run };
+    });
+    return {
+      actions: nextActions(lifecycle),
+      plan,
+      questions: lifecycle.questions,
+      revision: plan.revision,
+      steps,
+      validation: lifecycle.validations,
+    };
   }
 
   public load(planId: PlanId): Plan | null {

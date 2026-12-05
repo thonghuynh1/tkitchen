@@ -281,6 +281,7 @@ describe(SqlitePlanStore, () => {
       "plan_step",
       "plan_step_run",
       "plan_validation",
+      "plan_work",
     ]);
     const schemaRows = db.prepare("SELECT version FROM plan_schema").all() as Record<string, unknown>[];
     expect(schemaRows).toEqual([{ version: 1 }]);
@@ -590,6 +591,50 @@ describe(SqlitePlanStore, () => {
     expect(store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0005"), repo: null })).toBe(
       "opened",
     );
+  });
+
+  it("view returns null with no plan and the plan with its actions with an open plan", () => {
+    const store = openPlans();
+    expect(store.view(cardId("card-0001"))).toBeNull();
+    store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null });
+    store.save({ at: AT, baseRev: 0, by: JUDGE, draft: FIRST, incorporates: [], planId: planId("plan-0001") });
+    const view = store.view(cardId("card-0001"));
+    expect(view?.plan.id).toBe(planId("plan-0001"));
+    expect(view?.revision).toEqual(FIRST);
+    expect(view?.steps.map((entry) => entry.def.key)).toEqual(["alpha", "beta"]);
+    expect(view?.actions).toEqual([{ kind: "verify", takenBy: "router" }]);
+    expect(store.act({ action: { kind: "close" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe("done");
+    expect(store.view(cardId("card-0001"))).toBeNull();
+  });
+
+  it("view returns null with only a skipped plan and implement actions after hand over", () => {
+    const store = openPlans();
+    handedStore(store);
+    const view = store.view(cardId("card-0001"));
+    expect(view?.actions).toContainEqual({ kind: "implement", stepKey: "alpha", takenBy: "router" });
+    expect(view?.steps.map((entry) => entry.run.status)).toEqual(["pending", "pending"]);
+    const second = openPlans();
+    second.open({ at: AT, by: OWNER, cardId: cardId("card-0002"), id: planId("plan-0002"), repo: null });
+    expect(
+      second.act({ action: { kind: "skip", reason: "no" }, at: AT, by: OWNER, planId: planId("plan-0002") }).kind,
+    ).toBe("done");
+    expect(second.view(cardId("card-0002"))).toBeNull();
+  });
+
+  it("refuses a second open plan_work row for the same plan, role, step and revision", () => {
+    const store = openPlans();
+    void store;
+    const db = new DatabaseSync(dbPath);
+    const insert = db.prepare(
+      "INSERT INTO plan_work (id, plan_id, role, step_key, rev, executor, resume_from, brief, requested_by, status, requested_at) VALUES (?, 'plan-0001', 'judge', 'alpha', 1, NULL, NULL, NULL, 'router', ?, ?)",
+    );
+    insert.run("work-001", "requested", AT);
+    expect(() => insert.run("work-002", "running", AT)).toThrow();
+    db.prepare("UPDATE plan_work SET status = 'ended' WHERE id = 'work-001'").run();
+    insert.run("work-002", "requested", AT);
+    const rows = db.prepare("SELECT id FROM plan_work ORDER BY id").all() as Record<string, unknown>[];
+    expect(rows.map((row) => row["id"])).toEqual(["work-001", "work-002"]);
+    db.close();
   });
 
   it("stores questions, answers and incorporation through the store", () => {

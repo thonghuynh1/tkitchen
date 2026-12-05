@@ -81,25 +81,25 @@ Generate the fixture from the design model:
 
 ## Acceptance criteria
 
-- [ ] The brain follows D60.
+- [x] The brain follows D60.
   - Run: `pnpm vitest run modules/plans`
   - Test: `next-actions.test.ts`
   - Expected: one table row per D60 rule, in order, each with its `takenBy`. The list is empty for `closed` and `skipped`; an open question hides the planning action; dropped step keys are absent.
-- [ ] `checkMoves` follows D60.
+- [x] `checkMoves` follows D60.
   - Test: `check-moves.test.ts`
   - Expected: every move kind is tested both legal and illegal for the judge. A router move sent by the judge is refused, and one illegal move refuses the whole list. `answer` then `revise` passes in one list.
-- [ ] The brain and the store agree (INV-017).
+- [x] The brain and the store agree (INV-017).
   - Test: `brain-agreement.test.ts`
   - Expected: for every state in `model-states.json`:
     - every to-do action is `isLegal` for its taker;
     - every `act`/`stepAct` command is `done` exactly when `isLegal` is ok;
     - every work-request move passes `checkMoves` exactly when `isLegal` is ok.
   - Fails when: a guard is added to only one of `nextActions`, `isLegal` or the store.
-- [ ] The read model and the placeholder table (R9).
+- [x] The read model and the placeholder table (R9).
   - Test: `sqlite-plan-store.test.ts`
   - Expected: `view` on a card returns `null` with no plan, the plan and its actions with an open plan, and `null` with only closed or skipped plans.
   - Expected: a second open `plan_work` row for the same plan, role, step and revision is refused; a new row is allowed once the first is `ended`.
-- [ ] DST sweep.
+- [x] DST sweep.
   - Run: `pnpm test:sim sim/plans.sim.ts` with `DST_SEEDS=300` (PowerShell: `$env:DST_SEEDS=300`)
   - Expected: it passes. Replay one seed with `DST_SEED=<n>`.
   - The sim:
@@ -110,7 +110,7 @@ Generate the fixture from the design model:
     - asserts that every crash point was hit at least once across the sweep;
     - finally drives to-do actions from the last state until `closed` (PRG-004).
   - Seeds are read from `DST_SEED` / `DST_SEEDS` like `sim/runner/judge-runner.ts`.
-- [ ] `pnpm run check` ends `RESULT: PASS`.
+- [x] `pnpm run check` ends `RESULT: PASS`.
 
 ## Blocked by
 

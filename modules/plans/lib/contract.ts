@@ -196,6 +196,40 @@ export interface StepActInput {
   readonly planId: PlanId;
 }
 
+export type PlanState = PlanLifecycle;
+
+export type NextActionKind =
+  | "answer_question"
+  | "approve"
+  | "decide_escalation"
+  | "plan"
+  | "revise"
+  | "verify"
+  | "submit"
+  | "hand_over"
+  | "implement"
+  | "review"
+  | "rework"
+  | "merge"
+  | "step_failed"
+  | "close";
+
+export interface NextAction {
+  readonly kind: NextActionKind;
+  readonly question?: number;
+  readonly stepKey?: string;
+  readonly takenBy: "person" | "router" | "judge";
+}
+
+export interface PlanView {
+  readonly actions: readonly NextAction[];
+  readonly plan: Plan;
+  readonly questions: readonly PlanQuestion[];
+  readonly revision: PlanDraft | null;
+  readonly steps: readonly { readonly def: PlanStepDraft; readonly run: StepRun }[];
+  readonly validation: readonly PlanValidation[];
+}
+
 export interface PlanStore {
   readonly act: (input: PlanActInput) => ActOutcome;
   readonly load: (planId: PlanId) => Plan | null;
@@ -203,6 +237,7 @@ export interface PlanStore {
   readonly openPlanFor: (cardId: CardId) => Plan | null;
   readonly save: (input: PlanSaveInput) => SaveOutcome;
   readonly stepAct: (input: StepActInput) => ActOutcome;
+  readonly view: (cardId: CardId) => PlanView | null;
 }
 
 export interface PlanStoreFaults {
