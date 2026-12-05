@@ -32,7 +32,6 @@ import { readFileSync } from "node:fs";
 const AT = "2026-12-05T00:00:00.000Z";
 const ZERO = 0;
 const ONE = 1;
-const SQLITE_STRIDE = 8;
 const SESSION_A = "modelsessionaaaa01";
 const SESSION_B = "modelsessionbbbb01";
 
@@ -256,15 +255,11 @@ function escalationDueRaw(
 }
 
 interface SeededCase {
-  readonly sampled: boolean;
   readonly state: PlanLifecycle;
   readonly store: SeededStore;
 }
 
-function storeDone(seeded: SeededCase, run: () => ActOutcome): boolean | null {
-  if (!seeded.sampled) {
-    return null;
-  }
+function storeDone(seeded: SeededCase, run: () => ActOutcome): boolean {
   const done = run().kind === "done";
   if (done) {
     seeded.store.seed(seeded.state);
@@ -308,7 +303,7 @@ describe("brain and store agreement (INV-017)", () => {
     FIXTURE.forEach((model, index) => {
       const state = convert(model);
       store.seed(state);
-      const seeded: SeededCase = { sampled: index % SQLITE_STRIDE === ZERO, state, store };
+      const seeded: SeededCase = { state, store };
       if (canonical(store.readBack(state.plan.id)) !== canonical(state)) {
         note(index, "the SQLite round trip changed the state", state);
       }
@@ -360,7 +355,7 @@ describe("brain and store agreement (INV-017)", () => {
         const done = applyPlanAction(state, { action: row.action, at: AT, by }).kind === "done";
         const legal = isLegal(state, row.command, by).ok;
         const stored = storeDone(seeded, () => store.act({ action: row.action, at: AT, by, planId: state.plan.id }));
-        if (done !== legal || (stored !== null && stored !== legal)) {
+        if (done !== legal || stored !== legal) {
           note(
             index,
             `act ${row.action.kind} by ${by.kind} done=${String(done)} store=${String(stored)} legal=${String(legal)}`,
@@ -440,10 +435,10 @@ describe("brain and store agreement (INV-017)", () => {
               planId: state.plan.id,
             }),
           );
-          if (stored === true && row.command.kind === "approve_review") {
+          if (stored && row.command.kind === "approve_review") {
             acceptedVerdicts += ONE;
           }
-          if (done !== legal || (stored !== null && stored !== legal)) {
+          if (done !== legal || stored !== legal) {
             note(
               index,
               `stepAct ${row.action.kind} on ${runItem.key} by ${row.by.kind} done=${String(done)} store=${String(stored)} legal=${String(legal)}`,
@@ -507,5 +502,5 @@ describe("brain and store agreement (INV-017)", () => {
     });
     expect(failures).toEqual([]);
     expect(acceptedVerdicts, "no state accepted a review verdict from its reviewer").toBeGreaterThan(ZERO);
-  }, 60_000);
+  }, 180_000);
 });

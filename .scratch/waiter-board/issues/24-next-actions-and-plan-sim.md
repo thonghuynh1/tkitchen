@@ -124,6 +124,10 @@ Generate the fixture from the design model:
 
 - Repair round 2 (e24b): `checkMoves` also requires each listed move (`plan`, `revise`, `rework`, `verify`, `submit`, `implement`, `review`, `merged`, `close`) to be on the to-do list of the state the earlier moves leave, so the router can no longer submit an unvalidated revision in a batch while the store still accepts the direct command. `brain-agreement.test.ts` now seeds each model state into an in-memory `SqlitePlanStore` (`tests/seeded-store.ts`): every state round-trips through SQLite unchanged, every eighth state runs the full `act`/`stepAct` matrix on the real store against `isLegal`, and every state's moves match the to-do list both ways. The sim's close driver goes through `driveStore`, which runs the INV-017 comparison and the invariant checker (INV-018 for saves) around every command, `open` included. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue24/e24b-repair2-verification.md`.
 
+- Independent re-review, round 2: `verdict: fail` at `368599e3589929107f1710cc7ba880b2605a0abd`. Router preflight and the close-driver fixes passed. I counted 7,703 SQLite round trips but only 963 states on which `act` or `stepAct` ran; the required comparison is for every fixture state. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue24/q24b-round2-review.md`.
+
+- Repair round 3 (e24b): `brain-agreement.test.ts` now runs the full `act`/`stepAct` matrix on the real in-memory `SqlitePlanStore` for every one of the 7703 model states, not a sample (the test takes about 60 s and carries a 180 s timeout). Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue24/e24b-repair3-verification.md`.
+
 ## Blocked by
 
 - Local: `23-plan-and-step-transitions.md`. It provides `act`, `stepAct`, the step and question tables, and the guards that `isLegal` must agree with. Consumer: `brain-agreement.test.ts` and the sim. Proof: issue 23's transition tables still pass.
