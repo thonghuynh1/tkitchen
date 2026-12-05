@@ -19,7 +19,6 @@ import { LabelProjector, commitJudgment, escalatedText, retryDelay, retryUntil }
 import { parseMoves, validateMoves } from "./moves.ts";
 import { buildJudgePrompt } from "./prompt.ts";
 import { waiterReplyId } from "./reply-id.ts";
-import { yieldTurns } from "./turns.ts";
 
 export interface JudgeRouterDeps {
   store: JudgeStore;
@@ -46,6 +45,7 @@ interface LiveSession {
   phase: "running" | "settling" | "posting";
   settled: boolean;
   durable: boolean;
+  wake: boolean;
   task: Promise<void>;
   markIdle: () => void;
   pings: BoardTrigger[];
@@ -58,7 +58,7 @@ const ABORT_GRACE_MS = 10_000;
 const SHUTDOWN_GRACE_MS = 5_000;
 const HOUR_MS = 3_600_000;
 const BUSY_ERRCODE = 5;
-const CRASH_SETTLE_TURNS = 4;
+const CRASH_SETTLE_TURNS = 28;
 
 function isProcessCrash(error: unknown): boolean {
   return error instanceof ProcessCrash;
@@ -289,7 +289,7 @@ export class JudgeRouter {
     if (this.live.get(session.sessionKey) === session) {
       this.live.delete(session.sessionKey);
       session.markIdle();
-      this.notify();
+      if (session.wake) this.notify();
     }
   }
 
@@ -398,7 +398,7 @@ export class JudgeRouter {
         this.scheduleStartRetry(cardKey, () => {
           this.notify();
         });
-        continue;
+        return;
       }
       this.startRetryAttempts.delete(cardKey);
       for (const ping of group) {
@@ -498,42 +498,39 @@ export class JudgeRouter {
         phase: "running",
         settled: false,
         durable: false,
+        wake: true,
         task: Promise.resolve(),
         markIdle,
       };
       this.live.set(token, session);
       try {
-        this.deps.scheduler
-          .sleep(this.deps.caps.timeoutMs)
+        const deadline = this.deps.scheduler.sleep(this.deps.caps.timeoutMs);
+        deadline.catch((error: unknown) => this.noteError(error));
+        deadline
           .then(() => {
             this.abortSession(session, "deadline");
           })
           .catch((error: unknown) => this.noteError(error));
       } catch (error) {
         this.noteError(error);
-        if (isProcessCrash(error)) {
-          session.settled = true;
-          this.releaseSlot(session);
-          return;
-        }
       }
-      await yieldTurns(CRASH_SETTLE_TURNS);
-      if (this.crash !== null) {
-        session.settled = true;
-        this.releaseSlot(session);
-        return;
-      }
-      if (this.stopped || session.controller.signal.aborted || session.phase !== "running") {
-        session.settled = true;
-        session.durable = true;
-        this.releaseSlot(session);
-        this.abandonStart(cardKey, pings, token);
-        return;
-      }
-      try {
+      this.guardStart(session, () => {
         for (const ping of pings) {
           this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
         }
+      });
+      for (let turn = FIRST_ATTEMPT; turn < CRASH_SETTLE_TURNS; turn += ATTEMPT_STEP) await Promise.resolve();
+      if (this.crash !== null) {
+        session.settled = true;
+        session.durable = true;
+        this.releaseSlot(session);
+        return;
+      }
+      if (this.stopped || session.phase !== "running") {
+        this.abandonStart(session);
+        return;
+      }
+      this.guardStart(session, () => {
         this.deps.store.startSession({
           id: token,
           cardId: cardKey,
@@ -541,48 +538,41 @@ export class JudgeRouter {
           startedAt,
           deadlineAt,
         });
-      } catch (error) {
-        this.live.delete(session.sessionKey);
-        session.markIdle();
-        if (!isProcessCrash(error)) this.abandonStart(cardKey, pings, token);
-        throw error;
-      }
+      });
       this.startRetryAttempts.delete(cardKey);
       session.task = this.settle(session, built.prompt).catch((error: unknown) => this.noteError(error));
       this.track(slotIdle);
     }
   }
 
-  private abandonStart(cardKey: string, pings: BoardTrigger[], token: string): void {
-    if (this.tryAbandonStart(cardKey, pings, token)) {
-      this.scheduleStartRetry(cardKey, () => {
-        this.notify();
-      });
-      return;
-    }
-    this.scheduleStartRetry(cardKey, () => {
-      try {
-        this.abandonStart(cardKey, pings, token);
-      } catch (error) {
-        this.noteError(error);
-        if (isProcessCrash(error)) throw error;
+  private guardStart(session: LiveSession, write: () => void): void {
+    try {
+      write();
+    } catch (error) {
+      if (isProcessCrash(error)) {
+        session.settled = true;
+        session.durable = true;
+        this.releaseSlot(session);
+      } else {
+        this.abandonStart(session);
       }
-    });
+      throw error;
+    }
   }
 
-  private tryAbandonStart(cardKey: string, pings: BoardTrigger[], token: string): boolean {
-    let busy = false;
-    try {
-      this.deps.store.releaseHold(cardKey, token);
-    } catch (error) {
-      if (isProcessCrash(error)) throw error;
-      if (isBusyError(error)) busy = true;
-      else throw error;
-    }
-    for (const ping of pings) {
-      this.projector.reproject(cardKey, ping.meta.entryId);
-    }
-    return !busy;
+  private abandonStart(session: LiveSession): void {
+    session.settled = true;
+    session.wake = false;
+    this.endSession(
+      session,
+      () => {
+        this.deps.store.releaseHold(session.cardKey, session.sessionKey);
+      },
+      true,
+    );
+    this.scheduleStartRetry(session.cardKey, () => {
+      this.notify();
+    });
   }
 
   private scheduleStartRetry(cardKey: string, action: () => void): void {

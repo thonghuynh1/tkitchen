@@ -349,6 +349,7 @@ class PiJudgeRunner implements JudgeRunner {
   private readonly env: Readonly<Record<string, string | undefined>>;
   private readonly guide: string;
   private gate: Promise<boolean> | null = null;
+  private lateCrash: ProcessCrash | null = null;
 
   public constructor(options: PiJudgeRunnerOptions) {
     const model = options.modelId === undefined ? undefined : options.modelId.trim();
@@ -386,6 +387,9 @@ class PiJudgeRunner implements JudgeRunner {
   }
 
   private async acquire(): Promise<() => void> {
+    if (this.lateCrash !== null) {
+      throw this.lateCrash;
+    }
     if (this.gate !== null) {
       await this.gate;
       return this.acquire();
@@ -471,6 +475,9 @@ class PiJudgeRunner implements JudgeRunner {
         accepted: () => accepted,
         acceptedSignal: acceptedGate.promise,
         control,
+        onLateCrash: (crash) => {
+          this.lateCrash = crash;
+        },
         prompt: input.prompt,
         session,
       });
