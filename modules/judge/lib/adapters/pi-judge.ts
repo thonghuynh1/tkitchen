@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { validateMoves } from "../moves.ts";
 import { runJudgeSession } from "./judge-turn.ts";
+import { openUnlessAborted } from "./open-race.ts";
 import type { JudgeSessionLike } from "./judge-turn.ts";
 
 const JUDGE_THINKING_LEVEL = "medium";
@@ -466,7 +467,13 @@ class PiJudgeRunner implements JudgeRunner {
         },
       });
       try {
-        session = await this.openSession(false, decide);
+        const opened = await openUnlessAborted(this.openSession(false, decide), control.signal, (crash) => {
+          this.lateCrash ??= crash;
+        });
+        if (opened === null) {
+          return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
+        }
+        session = opened;
       } catch (error) {
         this.rethrowCrash(error);
         if (control.signal.aborted) {

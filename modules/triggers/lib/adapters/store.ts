@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { isBusyError } from "./busy.ts";
 import type { BoardTrigger, GitTrigger, Trigger } from "../trigger.ts";
 import { parseTriggerMeta } from "../trigger.ts";
 import type { Disposition, JudgeDisposition, NoticeDisposition } from "../disposition.ts";
@@ -9,7 +10,6 @@ import type { BranchState } from "../../../branches/index.ts";
 import type { RoundStatus } from "../contract.ts";
 
 type Row = Record<string, unknown>;
-const BUSY_ERRCODE = 5;
 const JUDGE_SCHEMA_VERSION = 2;
 const DEFAULT_BUSY_TIMEOUT_MS = 5000;
 const INT32_BYTES = 4;
@@ -21,9 +21,6 @@ function busyAttemptsFor(retryBusy: boolean): number {
     return BUSY_ATTEMPTS;
   }
   return SINGLE_ATTEMPT;
-}
-function isBusyError(e: unknown): boolean {
-  return typeof e === "object" && e !== null && "errcode" in e && e.errcode === BUSY_ERRCODE;
 }
 function waitBriefly(ms: number): void {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), 0, 0, ms);
@@ -75,7 +72,7 @@ export class KitchenStore {
   private readonly now: (() => string) | null;
   constructor(
     dbPath: string,
-    options: { busyTimeoutMs?: number; retryBusy?: boolean } = {},
+    options: { busyTimeoutMs?: number; retryBusy?: boolean; upgradeBusyMs?: number } = {},
     now: (() => string) | null = null,
   ) {
     this.now = now;
@@ -84,13 +81,22 @@ export class KitchenStore {
     this.busyAttempts = busyAttemptsFor(retryBusy);
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
-    this.db.exec("PRAGMA busy_timeout = " + String(this.busyTimeoutMs));
-    this.enableWal();
-    this.upgrade();
+    this.openWithin(options.upgradeBusyMs);
+  }
+  private openWithin(upgradeBusyMs: number | undefined): void {
+    try {
+      this.db.exec(`PRAGMA busy_timeout = ${String(upgradeBusyMs ?? this.busyTimeoutMs)}`);
+      this.enableWal();
+      this.upgrade();
+    } catch (error) {
+      this.db.close();
+      throw error;
+    }
+    this.db.exec(`PRAGMA busy_timeout = ${String(this.busyTimeoutMs)}`);
   }
   private upgrade(): void {
     if (this.userVersion() >= JUDGE_SCHEMA_VERSION) return;
-    const attempts = 200;
+    const attempts = this.busyAttempts;
     for (let attempt = 1; ; attempt += 1) {
       let began = false;
       try {
@@ -151,7 +157,7 @@ export class KitchenStore {
     }
   }
   private enableWal(): void {
-    const attempts = 200;
+    const attempts = this.busyAttempts;
     for (let attempt = 1; ; attempt += 1) {
       try {
         this.db.exec("PRAGMA journal_mode = WAL");

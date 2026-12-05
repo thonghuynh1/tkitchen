@@ -29,11 +29,12 @@ import { LiveGitHubOAuth, SqliteIdentityStore } from "../../../identities/adapte
 import { InMemoryLiveHub } from "../../../live/index.ts";
 import { Deliverer, waiterLabelOf } from "../../../waiter/index.ts";
 import type { JudgeRouter, JudgeStore } from "../../../judge/index.ts";
+import { closeStores, openJudgeStore } from "./board-stores.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
 
+const EXIT_OK = 0;
 const EXIT_USAGE = 2;
 const RADIX = 10;
-const JUDGE_STORE_BUSY_MS = 250;
 
 function storePath(): string {
   return join(kitchenHome(), "kitchen.db");
@@ -302,9 +303,13 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
       ? undefined
       : new CardService({ store: cardStore, clock: new SystemClock(), ids: new SystemIds() });
   const live = signIn.identities === undefined ? undefined : new InMemoryLiveHub();
-  const judgeStore = new KitchenStore(storePath(), { busyTimeoutMs: JUDGE_STORE_BUSY_MS, retryBusy: false }, () =>
-    new SystemClock().now().toISOString(),
-  );
+  const stop = boardStopSignal();
+  const judgeStore = await openJudgeStore(storePath(), stop);
+  if (judgeStore === null) {
+    stop.dispose();
+    closeStores([cardStore, signIn.store]);
+    return EXIT_OK;
+  }
   const log = (text: string): void => console.log(text);
   const boardChatParts =
     cardStore === undefined || cards === undefined
@@ -329,7 +334,6 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
     retryJudgePing,
     onCardArchived,
   });
-  const stop = boardStopSignal();
   try {
     deliverer?.wake();
     await Promise.race([router?.start(), stop.stopped]);

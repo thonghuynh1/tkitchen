@@ -44,6 +44,7 @@ interface LiveSession {
   controller: AbortController;
   phase: "running" | "settling" | "posting";
   settled: boolean;
+  started: boolean;
   durable: boolean;
   wake: boolean;
   task: Promise<void>;
@@ -228,6 +229,7 @@ export class JudgeRouter {
   }
 
   private failSession(session: LiveSession, failure: string, reason: string, project = true): void {
+    if (!session.started) return;
     this.endSession(
       session,
       () => {
@@ -375,13 +377,17 @@ export class JudgeRouter {
     const epoch = this.readinessEpoch;
     const checked = await this.deps.runner.check();
     if (epoch !== this.readinessEpoch) {
-      return this.ensureReadiness();
+      return this.recheckUnlessStopped(checked);
     }
     this.readiness = checked;
     if (!checked.ready) {
       this.deps.log?.("waiter: no judge on this host (" + checked.reason + ")");
     }
     return checked;
+  }
+
+  private async recheckUnlessStopped(checked: Readonly<JudgeReadiness>): Promise<JudgeReadiness> {
+    return this.stopped ? checked : this.ensureReadiness();
   }
 
   private markCardNotAnswered(pings: BoardTrigger[], reason: string): void {
@@ -503,6 +509,7 @@ export class JudgeRouter {
         controller: new AbortController(),
         phase: "running",
         settled: false,
+        started: false,
         durable: false,
         wake: true,
         task: Promise.resolve(),
@@ -545,6 +552,7 @@ export class JudgeRouter {
           deadlineAt,
         });
       });
+      session.started = true;
       this.startRetryAttempts.delete(cardKey);
       session.task = this.settle(session, built.prompt).catch((error: unknown) => this.noteError(error));
       this.track(slotIdle);
@@ -569,6 +577,7 @@ export class JudgeRouter {
   private abandonStart(session: LiveSession): void {
     session.settled = true;
     session.wake = false;
+    session.phase = "settling";
     this.endSession(
       session,
       () => {

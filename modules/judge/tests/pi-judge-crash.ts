@@ -2,6 +2,7 @@ import type { JudgeSessionLike, JudgeSessionRequest } from "../adapters.ts";
 import { PiJudgeRunner } from "../adapters.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { expect } from "vitest";
+import { verifyAbortWhileOpening } from "./pi-judge-open-abort.ts";
 
 const SESSION_FILE = "fake/judge-session.jsonl";
 const TOKENS = 42;
@@ -142,4 +143,15 @@ async function verifyLateCrashStopsOpeningRun(): Promise<void> {
   expect(world.trace).toContain("B:dispose");
 }
 
-export { verifyLateCrashStopsOpeningRun };
+const crashAndAbortCases: { readonly name: string; readonly verify: () => Promise<void> }[] = [
+  {
+    name: "a late ProcessCrash latched while the next run is opening stops its first prompt",
+    verify: verifyLateCrashStopsOpeningRun,
+  },
+  {
+    name: "an abort while the session factory is stuck ends the run, and a session opened later is disposed unprompted",
+    verify: verifyAbortWhileOpening,
+  },
+];
+
+export { crashAndAbortCases };
