@@ -429,6 +429,9 @@ class PiJudgeRunner implements JudgeRunner {
   public async run(input: JudgeInput, control: { signal: AbortSignal }): Promise<JudgeOutcome> {
     const release = await this.acquire();
     try {
+      if (control.signal.aborted) {
+        return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
+      }
       const problem = this.problem();
       if (problem !== undefined) {
         return { detail: problem, ok: false, reason: "error", sessionFile: null };

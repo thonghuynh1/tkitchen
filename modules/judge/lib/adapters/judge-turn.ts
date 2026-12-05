@@ -1,8 +1,10 @@
 import type { JudgeMove, JudgeOutcome } from "../contract.ts";
 import { ProcessCrash } from "../../../platform/index.ts";
+import { yieldTurns } from "../turns.ts";
 
 const JUDGE_NUDGE = "Call the decide tool now with one move for each pending ping.";
 const ABORT_GRACE_MS = 10_000;
+const CRASH_SETTLE_TURNS = 16;
 
 interface JudgeSessionLike {
   readonly prompt: (text: string) => Promise<void>;
@@ -116,6 +118,19 @@ interface RaceTurnInput {
   readonly turning: Promise<string | null>;
 }
 
+async function crashWithin(turning: Promise<string | null>): Promise<void> {
+  const watched = (async (): Promise<void> => {
+    try {
+      await turning;
+    } catch (error) {
+      if (error instanceof ProcessCrash) {
+        throw error;
+      }
+    }
+  })();
+  await Promise.race([watched, yieldTurns(CRASH_SETTLE_TURNS)]);
+}
+
 async function raceTurn(args: Readonly<RaceTurnInput>): Promise<{ promptError: string | null; expired: boolean }> {
   if (args.aborted) {
     return { expired: false, promptError: null };
@@ -129,6 +144,7 @@ async function raceTurn(args: Readonly<RaceTurnInput>): Promise<{ promptError: s
     return { expired: true, promptError: null };
   }
   if (raced === "accepted") {
+    await crashWithin(args.turning);
     return { expired: false, promptError: null };
   }
   return { expired: false, promptError: raced };

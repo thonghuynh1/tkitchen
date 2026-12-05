@@ -14,6 +14,14 @@ const JUDGE_SCHEMA_VERSION = 2;
 const DEFAULT_BUSY_TIMEOUT_MS = 5000;
 const INT32_BYTES = 4;
 const BUSY_WAIT_MS = 25;
+const BUSY_ATTEMPTS = 200;
+const SINGLE_ATTEMPT = 1;
+function busyAttemptsFor(retryBusy: boolean): number {
+  if (retryBusy) {
+    return BUSY_ATTEMPTS;
+  }
+  return SINGLE_ATTEMPT;
+}
 function isBusyError(e: unknown): boolean {
   return typeof e === "object" && e !== null && "errcode" in e && e.errcode === BUSY_ERRCODE;
 }
@@ -63,10 +71,17 @@ const JUDGE_DDL = [
 export class KitchenStore {
   private db: DatabaseSync;
   private readonly busyTimeoutMs: number;
+  private readonly busyAttempts: number;
   private readonly now: (() => string) | null;
-  constructor(dbPath: string, options?: { busyTimeoutMs?: number }, now: (() => string) | null = null) {
+  constructor(
+    dbPath: string,
+    options: { busyTimeoutMs?: number; retryBusy?: boolean } = {},
+    now: (() => string) | null = null,
+  ) {
     this.now = now;
-    this.busyTimeoutMs = options?.busyTimeoutMs ?? DEFAULT_BUSY_TIMEOUT_MS;
+    const { busyTimeoutMs = DEFAULT_BUSY_TIMEOUT_MS, retryBusy = true } = options;
+    this.busyTimeoutMs = busyTimeoutMs;
+    this.busyAttempts = busyAttemptsFor(retryBusy);
     mkdirSync(dirname(dbPath), { recursive: true });
     this.db = new DatabaseSync(dbPath);
     this.db.exec("PRAGMA busy_timeout = " + String(this.busyTimeoutMs));
@@ -104,7 +119,7 @@ export class KitchenStore {
     }
   }
   private inTx<T>(fn: () => T): T {
-    const attempts = 200;
+    const attempts = this.busyAttempts;
     for (let attempt = 1; ; attempt += 1) {
       let began = false;
       try {

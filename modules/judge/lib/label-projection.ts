@@ -105,26 +105,6 @@ class LabelProjector {
     this.deps = deps;
   }
 
-  public async deadlineState(promise: Promise<void> | null): Promise<"fired" | "pending" | "crashed"> {
-    if (promise === null) {
-      return "pending";
-    }
-    const fired = (async (): Promise<"fired"> => {
-      await promise;
-      return "fired";
-    })();
-    const pending = (async (): Promise<"pending"> => {
-      await Promise.resolve();
-      return "pending";
-    })();
-    try {
-      return await Promise.race([fired, pending]);
-    } catch (error) {
-      this.deps.noteError(error);
-      return "crashed";
-    }
-  }
-
   public project(cardKey: string, entryKey: string, write: LabelWrite): void {
     try {
       this.deps.labels.setAnswer(cardKey, entryKey, write.answer, write.reason);

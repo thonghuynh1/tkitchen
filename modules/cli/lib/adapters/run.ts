@@ -33,6 +33,7 @@ import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
 
 const EXIT_USAGE = 2;
 const RADIX = 10;
+const JUDGE_STORE_BUSY_MS = 250;
 
 function storePath(): string {
   return join(kitchenHome(), "kitchen.db");
@@ -301,7 +302,9 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
       ? undefined
       : new CardService({ store: cardStore, clock: new SystemClock(), ids: new SystemIds() });
   const live = signIn.identities === undefined ? undefined : new InMemoryLiveHub();
-  const judgeStore = new KitchenStore(storePath(), {}, () => new SystemClock().now().toISOString());
+  const judgeStore = new KitchenStore(storePath(), { busyTimeoutMs: JUDGE_STORE_BUSY_MS, retryBusy: false }, () =>
+    new SystemClock().now().toISOString(),
+  );
   const log = (text: string): void => console.log(text);
   const boardChatParts =
     cardStore === undefined || cards === undefined
