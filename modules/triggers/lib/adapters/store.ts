@@ -414,19 +414,24 @@ export class KitchenStore {
     });
   }
   recoverAtStart(now: string): void {
-    this.inTx(() => {
-      this.db.exec("DELETE FROM judge_hold");
-      this.db
-        .prepare(
-          "DELETE FROM ping_answer WHERE state = 'judging' AND session_id IN (SELECT id FROM judge_session WHERE status = 'running')",
-        )
-        .run();
-      this.db
-        .prepare(
-          "UPDATE judge_session SET status = 'failed', failure = 'board restarted', ended_at = ? WHERE status = 'running'",
-        )
-        .run(now);
-    });
+    this.db.exec("PRAGMA busy_timeout = 0");
+    try {
+      this.inTxOnce(() => {
+        this.db.exec("DELETE FROM judge_hold");
+        this.db
+          .prepare(
+            "DELETE FROM ping_answer WHERE state = 'judging' AND session_id IN (SELECT id FROM judge_session WHERE status = 'running')",
+          )
+          .run();
+        this.db
+          .prepare(
+            "UPDATE judge_session SET status = 'failed', failure = 'board restarted', ended_at = ? WHERE status = 'running'",
+          )
+          .run(now);
+      });
+    } finally {
+      this.db.exec(`PRAGMA busy_timeout = ${String(this.busyTimeoutMs)}`);
+    }
   }
   abandonRunning(sessionIds: string[], now: string): void {
     this.db.exec("PRAGMA busy_timeout = 0");

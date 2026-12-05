@@ -12,25 +12,13 @@ import { Type } from "typebox";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { validateMoves } from "../moves.ts";
+import { runJudgeSession } from "./judge-turn.ts";
+import type { JudgeSessionLike } from "./judge-turn.ts";
 
-const JUDGE_NUDGE = "Call the decide tool now with one move for each pending ping.";
 const JUDGE_THINKING_LEVEL = "medium";
-const ABORT_GRACE_MS = 10_000;
 
 function loadJudgeGuide(): string {
   return readFileSync(new URL("../guide.md", import.meta.url), "utf8");
-}
-
-interface JudgeSessionLike {
-  readonly prompt: (text: string) => Promise<void>;
-  readonly waitForIdle: () => Promise<void>;
-  readonly abort: () => void;
-  readonly dispose: () => void;
-  readonly sessionFile: string | null;
-  readonly tokens: number | null;
-  readonly contextWindow: number;
-  readonly failureDetail: () => string | null;
-  readonly activeToolNames: () => string[];
 }
 
 interface JudgeSessionRequest {
@@ -353,136 +341,6 @@ function decideFor(args: DecideForInput): (moves: unknown) => string {
   };
 }
 
-interface OutcomeForInput {
-  readonly accepted: JudgeMove[] | undefined;
-  readonly aborted: boolean;
-  readonly failure: string | null;
-  readonly promptError: string | null;
-  readonly sessionFile: string | null;
-  readonly tokens: number | null;
-}
-
-function outcomeFor(args: OutcomeForInput): JudgeOutcome {
-  if (args.aborted) {
-    return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: args.sessionFile };
-  }
-  if (args.accepted !== undefined) {
-    return { moves: args.accepted, ok: true, sessionFile: args.sessionFile, tokens: args.tokens };
-  }
-  if (args.promptError !== null) {
-    return { detail: args.promptError, ok: false, reason: "error", sessionFile: args.sessionFile };
-  }
-  if (args.failure !== null) {
-    return { detail: args.failure, ok: false, reason: "error", sessionFile: args.sessionFile };
-  }
-  return {
-    detail: "the session settled without calling decide",
-    ok: false,
-    reason: "no-decide",
-    sessionFile: args.sessionFile,
-  };
-}
-
-interface RunSessionInput {
-  readonly session: JudgeSessionLike;
-  readonly prompt: string;
-  readonly control: { readonly signal: AbortSignal };
-  readonly accepted: () => JudgeMove[] | undefined;
-  readonly acceptedSignal: Promise<unknown>;
-}
-
-async function tryTurn(args: RunSessionInput, text: string): Promise<string | null> {
-  if (args.control.signal.aborted) return null;
-  try {
-    await args.session.prompt(text);
-    await args.session.waitForIdle();
-  } catch (error) {
-    if (error instanceof ProcessCrash) throw error;
-    if (!args.control.signal.aborted) {
-      return error instanceof Error ? error.message : String(error);
-    }
-  }
-  return null;
-}
-
-async function turns(args: RunSessionInput): Promise<string | null> {
-  const firstError = await tryTurn(args, args.prompt);
-  const shouldNudge =
-    args.accepted() === undefined &&
-    !args.control.signal.aborted &&
-    firstError === null &&
-    args.session.failureDetail() === null;
-  if (!shouldNudge) {
-    return firstError;
-  }
-  return tryTurn(args, JUDGE_NUDGE);
-}
-
-function graceAfterAbort(args: RunSessionInput): Promise<"grace"> {
-  const outcome = Promise.withResolvers<"grace">();
-  function fire(): void {
-    const timer = setTimeout(() => {
-      outcome.resolve("grace");
-    }, ABORT_GRACE_MS);
-    timer.unref();
-  }
-  if (args.control.signal.aborted) {
-    fire();
-  } else {
-    args.control.signal.addEventListener("abort", fire, { once: true });
-  }
-  return outcome.promise;
-}
-
-async function raceTurn(args: {
-  readonly aborted: boolean;
-  readonly acceptedSignal: Promise<unknown>;
-  readonly grace: Promise<"grace">;
-  readonly turning: Promise<string | null>;
-}): Promise<{ promptError: string | null; expired: boolean }> {
-  if (args.aborted) {
-    return { expired: false, promptError: null };
-  }
-  const raced = await Promise.race([args.turning, args.grace, args.acceptedSignal.then(() => "accepted" as const)]);
-  if (raced === "grace") {
-    return { expired: true, promptError: null };
-  }
-  if (raced === "accepted") {
-    return { expired: false, promptError: null };
-  }
-  return { expired: false, promptError: raced };
-}
-
-async function runSession(args: RunSessionInput): Promise<JudgeOutcome> {
-  const onAbort = (): void => {
-    args.session.abort();
-  };
-  if (args.control.signal.aborted) {
-    onAbort();
-  } else {
-    args.control.signal.addEventListener("abort", onAbort, { once: true });
-  }
-  try {
-    const turn = await raceTurn({
-      aborted: args.control.signal.aborted,
-      acceptedSignal: args.acceptedSignal,
-      grace: graceAfterAbort(args),
-      turning: turns(args),
-    });
-    return outcomeFor({
-      accepted: args.accepted(),
-      aborted: turn.expired || args.control.signal.aborted,
-      failure: args.session.failureDetail(),
-      promptError: turn.promptError,
-      sessionFile: args.session.sessionFile,
-      tokens: args.session.tokens,
-    });
-  } finally {
-    args.control.signal.removeEventListener("abort", onAbort);
-    args.session.dispose();
-  }
-}
-
 class PiJudgeRunner implements JudgeRunner {
   private readonly modelId: string | undefined;
   private readonly extensionPaths: readonly string[];
@@ -490,7 +348,7 @@ class PiJudgeRunner implements JudgeRunner {
   private readonly sessionFactory: JudgeSessionFactory;
   private readonly env: Readonly<Record<string, string | undefined>>;
   private readonly guide: string;
-  private activeRun: Promise<JudgeOutcome> | null = null;
+  private gate: Promise<boolean> | null = null;
 
   public constructor(options: PiJudgeRunnerOptions) {
     const model = options.modelId === undefined ? undefined : options.modelId.trim();
@@ -517,15 +375,6 @@ class PiJudgeRunner implements JudgeRunner {
     if (this.modelId === undefined) {
       throw new Error("TKITCHEN_JUDGE_MODEL is not set");
     }
-    if (this.activeRun !== null) {
-      try {
-        await this.activeRun;
-      } catch (error) {
-        if (error instanceof ProcessCrash) {
-          throw error;
-        }
-      }
-    }
     return this.sessionFactory({
       decide,
       ephemeral,
@@ -536,12 +385,30 @@ class PiJudgeRunner implements JudgeRunner {
     });
   }
 
-  public async check(): Promise<JudgeReadiness> {
-    const problem = this.problem();
-    if (problem !== undefined) {
-      return { ready: false, reason: problem };
+  private async acquire(): Promise<() => void> {
+    if (this.gate !== null) {
+      await this.gate;
+      return this.acquire();
     }
-    return this.openCheckSession();
+    const gate = Promise.withResolvers<boolean>();
+    this.gate = gate.promise;
+    return (): void => {
+      this.gate = null;
+      gate.resolve(true);
+    };
+  }
+
+  public async check(): Promise<JudgeReadiness> {
+    const release = await this.acquire();
+    try {
+      const problem = this.problem();
+      if (problem !== undefined) {
+        return { ready: false, reason: problem };
+      }
+      return await this.openCheckSession();
+    } finally {
+      release();
+    }
   }
 
   private async openCheckSession(): Promise<JudgeReadiness> {
@@ -560,58 +427,56 @@ class PiJudgeRunner implements JudgeRunner {
   }
 
   public async run(input: JudgeInput, control: { signal: AbortSignal }): Promise<JudgeOutcome> {
-    const problem = this.problem();
-    if (problem !== undefined) {
-      return { detail: problem, ok: false, reason: "error", sessionFile: null };
-    }
-    let accepted: JudgeMove[] | undefined;
-    let opened: JudgeSessionLike | null = null;
-    const acceptedGate = Promise.withResolvers<unknown>();
-    const decide = decideFor({
-      accepted: () => accepted !== undefined,
-      control,
-      pingSeqs: input.pingSeqs,
-      record: (moves) => {
-        accepted = moves;
-        acceptedGate.resolve("accepted");
-        if (opened !== null) {
-          opened.abort();
+    const release = await this.acquire();
+    try {
+      const problem = this.problem();
+      if (problem !== undefined) {
+        return { detail: problem, ok: false, reason: "error", sessionFile: null };
+      }
+      let accepted: JudgeMove[] | null = null;
+      let session: JudgeSessionLike | null = null;
+      const acceptedGate = Promise.withResolvers<unknown>();
+      const decide = decideFor({
+        accepted: () => accepted !== null,
+        control,
+        pingSeqs: input.pingSeqs,
+        record: (moves) => {
+          accepted = moves;
+          acceptedGate.resolve("accepted");
+          if (session !== null) {
+            session.abort();
+          }
+        },
+      });
+      try {
+        session = await this.openSession(false, decide);
+      } catch (error) {
+        if (error instanceof ProcessCrash) {
+          throw error;
         }
-      },
-    });
-    let session: JudgeSessionLike;
-    try {
-      session = await this.openSession(false, decide);
-      opened = session;
-    } catch (error) {
-      if (error instanceof ProcessCrash) {
-        throw error;
+        if (control.signal.aborted) {
+          return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
+        }
+        return {
+          detail: error instanceof Error ? error.message : String(error),
+          ok: false,
+          reason: "error",
+          sessionFile: null,
+        };
       }
-      if (control.signal.aborted) {
-        return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
-      }
-      return {
-        detail: error instanceof Error ? error.message : String(error),
-        ok: false,
-        reason: "error",
-        sessionFile: null,
-      };
-    }
-    const running = runSession({
-      accepted: () => accepted,
-      acceptedSignal: acceptedGate.promise,
-      control,
-      prompt: input.prompt,
-      session,
-    });
-    this.activeRun = running;
-    try {
-      return await running;
+      return await runJudgeSession({
+        accepted: () => accepted,
+        acceptedSignal: acceptedGate.promise,
+        control,
+        prompt: input.prompt,
+        session,
+      });
     } finally {
-      this.activeRun = null;
+      release();
     }
   }
 }
 
-export { JUDGE_NUDGE, JUDGE_THINKING_LEVEL, loadJudgeGuide, PiJudgeRunner };
-export type { JudgeSessionFactory, JudgeSessionLike, JudgeSessionRequest, PiJudgeRunnerOptions };
+export { JUDGE_THINKING_LEVEL, loadJudgeGuide, PiJudgeRunner };
+export { JUDGE_NUDGE } from "./judge-turn.ts";
+export type { JudgeSessionFactory, JudgeSessionRequest, PiJudgeRunnerOptions };

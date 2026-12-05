@@ -1,4 +1,4 @@
-import type { PingAnswerRow, PingAnswerState } from "../../triggers/index.ts";
+import type { BoardTrigger, PingAnswerRow, PingAnswerState } from "../../triggers/index.ts";
 import type { JudgeLabels } from "./contract.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import type { Scheduler } from "../../platform/index.ts";
@@ -9,7 +9,9 @@ interface LabelWrite {
 }
 
 interface LabelProjectorDeps {
+  readonly eligiblePings: () => BoardTrigger[];
   readonly generation: () => number;
+  readonly isLiveCard: (cardKey: string) => boolean;
   readonly labels: JudgeLabels;
   readonly noteError: (error: unknown) => void;
   readonly pingAnswers: () => PingAnswerRow[];
@@ -103,6 +105,26 @@ class LabelProjector {
     this.deps = deps;
   }
 
+  public async deadlineState(promise: Promise<void> | null): Promise<"fired" | "pending" | "crashed"> {
+    if (promise === null) {
+      return "pending";
+    }
+    const fired = (async (): Promise<"fired"> => {
+      await promise;
+      return "fired";
+    })();
+    const pending = (async (): Promise<"pending"> => {
+      await Promise.resolve();
+      return "pending";
+    })();
+    try {
+      return await Promise.race([fired, pending]);
+    } catch (error) {
+      this.deps.noteError(error);
+      return "crashed";
+    }
+  }
+
   public project(cardKey: string, entryKey: string, write: LabelWrite): void {
     try {
       this.deps.labels.setAnswer(cardKey, entryKey, write.answer, write.reason);
@@ -112,6 +134,30 @@ class LabelProjector {
         throw error;
       }
       this.scheduleRetry(cardKey, entryKey);
+    }
+  }
+
+  public rebuildAll(): void {
+    const answered = this.rebuildAnswers();
+    this.rebuildEligible(answered);
+  }
+
+  private rebuildAnswers(): Set<string> {
+    const answered = new Set<string>();
+    for (const row of this.deps.pingAnswers()) {
+      if (this.deps.isLiveCard(row.cardId)) {
+        answered.add(row.triggerId);
+        this.project(row.cardId, row.entryId, labelWriteFor(row.state, row.posted, row.reason));
+      }
+    }
+    return answered;
+  }
+
+  private rebuildEligible(answered: ReadonlySet<string>): void {
+    for (const ping of this.deps.eligiblePings()) {
+      if (!answered.has(ping.id) && this.deps.isLiveCard(ping.meta.cardId)) {
+        this.project(ping.meta.cardId, ping.meta.entryId, { answer: null, reason: null });
+      }
     }
   }
 

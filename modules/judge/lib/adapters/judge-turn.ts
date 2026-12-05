@@ -1,0 +1,174 @@
+import type { JudgeMove, JudgeOutcome } from "../contract.ts";
+import { ProcessCrash } from "../../../platform/index.ts";
+
+const JUDGE_NUDGE = "Call the decide tool now with one move for each pending ping.";
+const ABORT_GRACE_MS = 10_000;
+
+interface JudgeSessionLike {
+  readonly prompt: (text: string) => Promise<void>;
+  readonly waitForIdle: () => Promise<void>;
+  readonly abort: () => void;
+  readonly dispose: () => void;
+  readonly sessionFile: string | null;
+  readonly tokens: number | null;
+  readonly contextWindow: number;
+  readonly failureDetail: () => string | null;
+  readonly activeToolNames: () => string[];
+}
+
+type SessionSignal = Readonly<Pick<AbortSignal, "aborted" | "addEventListener" | "removeEventListener">>;
+
+interface RunSessionInput {
+  readonly session: JudgeSessionLike;
+  readonly prompt: string;
+  readonly control: { readonly signal: SessionSignal };
+  readonly accepted: () => readonly JudgeMove[] | null;
+  readonly acceptedSignal: Promise<unknown>;
+}
+
+interface OutcomeForInput {
+  readonly accepted: readonly JudgeMove[] | null;
+  readonly aborted: boolean;
+  readonly failure: string | null;
+  readonly promptError: string | null;
+  readonly sessionFile: string | null;
+  readonly tokens: number | null;
+}
+
+function outcomeFor(args: Readonly<OutcomeForInput>): JudgeOutcome {
+  if (args.aborted) {
+    return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: args.sessionFile };
+  }
+  if (args.accepted !== null) {
+    return { moves: [...args.accepted], ok: true, sessionFile: args.sessionFile, tokens: args.tokens };
+  }
+  if (args.promptError !== null) {
+    return { detail: args.promptError, ok: false, reason: "error", sessionFile: args.sessionFile };
+  }
+  if (args.failure !== null) {
+    return { detail: args.failure, ok: false, reason: "error", sessionFile: args.sessionFile };
+  }
+  return {
+    detail: "the session settled without calling decide",
+    ok: false,
+    reason: "no-decide",
+    sessionFile: args.sessionFile,
+  };
+}
+
+function turnError(error: unknown, aborted: boolean): string | null {
+  if (error instanceof ProcessCrash) {
+    throw error;
+  }
+  if (aborted) {
+    return null;
+  }
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return String(error);
+}
+
+async function tryTurn(args: Readonly<RunSessionInput>, text: string): Promise<string | null> {
+  if (args.control.signal.aborted) {
+    return null;
+  }
+  try {
+    await args.session.prompt(text);
+    await args.session.waitForIdle();
+  } catch (error) {
+    return turnError(error, args.control.signal.aborted);
+  }
+  return null;
+}
+
+async function turns(args: Readonly<RunSessionInput>): Promise<string | null> {
+  const firstError = await tryTurn(args, args.prompt);
+  if (firstError !== null || args.accepted() !== null || args.control.signal.aborted) {
+    return firstError;
+  }
+  if (args.session.failureDetail() !== null) {
+    return firstError;
+  }
+  return tryTurn(args, JUDGE_NUDGE);
+}
+
+async function graceAfterAbort(args: Readonly<RunSessionInput>): Promise<"grace"> {
+  const outcome = Promise.withResolvers<"grace">();
+  function fire(): void {
+    const timer = setTimeout(() => {
+      outcome.resolve("grace");
+    }, ABORT_GRACE_MS);
+    timer.unref();
+  }
+  if (args.control.signal.aborted) {
+    fire();
+  } else {
+    args.control.signal.addEventListener("abort", fire, { once: true });
+  }
+  return outcome.promise;
+}
+
+interface RaceTurnInput {
+  readonly aborted: boolean;
+  readonly acceptedSignal: Promise<unknown>;
+  readonly grace: Promise<"grace">;
+  readonly turning: Promise<string | null>;
+}
+
+async function raceTurn(args: Readonly<RaceTurnInput>): Promise<{ promptError: string | null; expired: boolean }> {
+  if (args.aborted) {
+    return { expired: false, promptError: null };
+  }
+  const acceptedTurn = (async (): Promise<"accepted"> => {
+    await args.acceptedSignal;
+    return "accepted";
+  })();
+  const raced = await Promise.race([args.turning, args.grace, acceptedTurn]);
+  if (raced === "grace") {
+    return { expired: true, promptError: null };
+  }
+  if (raced === "accepted") {
+    return { expired: false, promptError: null };
+  }
+  return { expired: false, promptError: raced };
+}
+
+async function runJudgeSession(args: Readonly<RunSessionInput>): Promise<JudgeOutcome> {
+  function onAbort(): void {
+    try {
+      args.session.abort();
+    } catch (error) {
+      if (error instanceof ProcessCrash) {
+        throw error;
+      }
+    }
+  }
+  try {
+    if (args.control.signal.aborted) {
+      onAbort();
+    } else {
+      args.control.signal.addEventListener("abort", onAbort, { once: true });
+    }
+    const turn = await raceTurn({
+      aborted: args.control.signal.aborted,
+      acceptedSignal: args.acceptedSignal,
+      grace: graceAfterAbort(args),
+      turning: turns(args),
+    });
+    return outcomeFor({
+      aborted: turn.expired || args.control.signal.aborted,
+      accepted: args.accepted(),
+      failure: args.session.failureDetail(),
+      promptError: turn.promptError,
+      sessionFile: args.session.sessionFile,
+      tokens: args.session.tokens,
+    });
+  } finally {
+    args.control.signal.removeEventListener("abort", onAbort);
+    args.session.dispose();
+  }
+}
+
+export { JUDGE_NUDGE, runJudgeSession };
+export type { JudgeSessionLike };

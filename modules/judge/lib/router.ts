@@ -16,7 +16,7 @@ import type {
   JudgeStore,
 } from "./contract.ts";
 import { LabelProjector, commitJudgment, escalatedText, retryDelay, retryUntil } from "./label-projection.ts";
-import { validateMoves } from "./moves.ts";
+import { parseMoves, validateMoves } from "./moves.ts";
 import { buildJudgePrompt } from "./prompt.ts";
 import { waiterReplyId } from "./reply-id.ts";
 
@@ -71,33 +71,6 @@ function isBusyError(error: unknown): boolean {
   );
 }
 
-function parseMoves(json: string | null): JudgeMove[] | null {
-  if (json === null) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(json);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(parsed)) return null;
-  const moves: JudgeMove[] = [];
-  for (const item of parsed) {
-    if (typeof item !== "object" || item === null) return null;
-    const record: Record<string, unknown> = {};
-    Object.assign(record, item);
-    const to = record["to"];
-    if (typeof to !== "number") return null;
-    if (record["kind"] === "reply" && typeof record["text"] === "string") {
-      moves.push({ kind: "reply", to, text: record["text"] });
-    } else if (record["kind"] === "escalate" && typeof record["reason"] === "string") {
-      moves.push({ kind: "escalate", to, reason: record["reason"] });
-    } else {
-      return null;
-    }
-  }
-  return moves;
-}
-
 export class JudgeRouter {
   private readonly deps: JudgeRouterDeps;
   private readonly projector: LabelProjector;
@@ -117,7 +90,9 @@ export class JudgeRouter {
   constructor(deps: JudgeRouterDeps) {
     this.deps = deps;
     this.projector = new LabelProjector({
+      eligiblePings: (): BoardTrigger[] => deps.store.eligiblePings(),
       generation: (): number => this.generation,
+      isLiveCard: (cardKey): boolean => deps.cards.isLive(cardKey),
       labels: deps.labels,
       noteError: (error): void => {
         this.noteError(error);
@@ -141,20 +116,58 @@ export class JudgeRouter {
     this.scheduleDrain();
   }
 
+  private isCurrent(generation: number): boolean {
+    return !this.stopped && generation === this.generation;
+  }
+
+  private async retryLater(task: () => boolean): Promise<void> {
+    return retryUntil(task, {
+      generation: (): number => this.generation,
+      noteError: (error): void => {
+        this.noteError(error);
+      },
+      scheduler: this.deps.scheduler,
+    });
+  }
+
   async start(): Promise<void> {
     this.stopped = false;
     const generation = this.generation;
     const now = this.deps.clock.now().toISOString();
-    this.deps.store.recoverAtStart(now);
+    let failedError: unknown = null;
+    let hasFailed = false;
+    const attempt = (): boolean => {
+      try {
+        this.deps.store.recoverAtStart(now);
+        return true;
+      } catch (error) {
+        if (isProcessCrash(error) || !isBusyError(error)) {
+          failedError = error;
+          hasFailed = true;
+          return true;
+        }
+        return false;
+      }
+    };
+    if (!attempt()) {
+      await this.retryLater(attempt);
+      if (!this.isCurrent(generation)) return;
+    }
     this.rebuildLabels();
+    if (hasFailed) {
+      if (failedError instanceof Error) {
+        throw failedError;
+      }
+      throw new Error("store recovery failed");
+    }
     const readiness = await this.deps.runner.check();
-    if (this.stopped || generation !== this.generation) return;
+    if (!this.isCurrent(generation)) return;
     this.readiness = readiness;
     if (!readiness.ready) {
       this.deps.log?.("waiter: no judge on this host (" + readiness.reason + ")");
     }
     await this.replayUnposted(this.deps.store.unpostedSessions(), generation);
-    if (this.stopped || generation !== this.generation) return;
+    if (!this.isCurrent(generation)) return;
     if (this.crash !== null) throw this.crash;
     await this.drain();
   }
@@ -223,13 +236,7 @@ export class JudgeRouter {
     if (complete()) {
       return;
     }
-    void retryUntil(complete, {
-      generation: (): number => this.generation,
-      noteError: (error): void => {
-        this.noteError(error);
-      },
-      scheduler: this.deps.scheduler,
-    });
+    void this.retryLater(complete);
   }
 
   private tryFailSession(session: LiveSession, failure: string, reason: string): boolean {
@@ -332,23 +339,7 @@ export class JudgeRouter {
   }
 
   private rebuildLabels(): void {
-    const answered = new Set<string>();
-    for (const row of this.deps.store.pingAnswers()) {
-      if (!this.deps.cards.isLive(row.cardId)) continue;
-      answered.add(row.triggerId);
-      if (row.state === "judged") {
-        this.projector.project(row.cardId, row.entryId, { answer: row.posted ? "replied" : "thinking", reason: null });
-      } else if (row.state === "not_answered") {
-        this.projector.project(row.cardId, row.entryId, { answer: "not_answered", reason: row.reason });
-      } else {
-        this.projector.project(row.cardId, row.entryId, { answer: "thinking", reason: null });
-      }
-    }
-    for (const ping of this.deps.store.eligiblePings()) {
-      if (!answered.has(ping.id) && this.deps.cards.isLive(ping.meta.cardId)) {
-        this.projector.project(ping.meta.cardId, ping.meta.entryId, { answer: null, reason: null });
-      }
-    }
+    this.projector.rebuildAll();
   }
 
   private async replayUnposted(sessions: readonly JudgeSessionRow[], generation: number): Promise<void> {
@@ -400,14 +391,24 @@ export class JudgeRouter {
     }
     for (const [cardKey, group] of byCard) {
       if (!this.deps.cards.isLive(cardKey)) continue;
-      this.deps.store.markNotAnswered({
-        triggerIds: group.map((ping) => ping.id),
-        cardId: cardKey,
-        reason,
-      });
-      for (const ping of group) {
-        this.projector.project(cardKey, ping.meta.entryId, { answer: "not_answered", reason });
-      }
+      const complete = (): boolean => {
+        try {
+          this.deps.store.markNotAnswered({
+            triggerIds: group.map((ping) => ping.id),
+            cardId: cardKey,
+            reason,
+          });
+        } catch (error) {
+          if (isProcessCrash(error)) throw error;
+          return false;
+        }
+        for (const ping of group) {
+          this.projector.project(cardKey, ping.meta.entryId, { answer: "not_answered", reason });
+        }
+        return true;
+      };
+      if (complete()) continue;
+      this.track(this.retryLater(complete));
     }
   }
 
@@ -433,7 +434,9 @@ export class JudgeRouter {
 
   private async drainOnce(): Promise<void> {
     if (this.live.size >= this.deps.caps.maxParallel) return;
+    const epoch = this.readinessEpoch;
     const readiness = await this.ensureReadiness();
+    if (epoch !== this.readinessEpoch) return this.drainOnce();
     if (this.stopped) return;
     const eligible = this.deps.store.eligiblePings().filter((ping) => this.deps.cards.isLive(ping.meta.cardId));
     if (!readiness.ready) {
@@ -504,10 +507,11 @@ export class JudgeRouter {
       };
       this.live.set(token, session);
       let schedulingCrash = false;
+      let deadlinePromise: Promise<void> | null = null;
       try {
-        const deadline = this.deps.scheduler.sleep(this.deps.caps.timeoutMs);
-        deadline.catch((error: unknown) => this.noteError(error));
-        deadline
+        deadlinePromise = this.deps.scheduler.sleep(this.deps.caps.timeoutMs);
+        deadlinePromise.catch((error: unknown) => this.noteError(error));
+        deadlinePromise
           .then(() => {
             this.abortSession(session, "deadline");
           })
@@ -520,14 +524,22 @@ export class JudgeRouter {
         this.releaseSlot(session);
         return;
       }
-      await Promise.resolve();
+      const deadlineFired = (await this.projector.deadlineState(deadlinePromise)) === "fired";
       if (this.crash !== null) {
         this.releaseSlot(session);
         this.abandonStart(cardKey, pings, token);
         return;
       }
+      if (deadlineFired || session.controller.signal.aborted || session.phase !== "running" || this.stopped) {
+        session.settled = true;
+        this.releaseSlot(session);
+        this.abandonStart(cardKey, pings, token);
+        return;
+      }
       try {
-        this.writeThinking(cardKey, pings);
+        for (const ping of pings) {
+          this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
+        }
         this.deps.store.startSession({
           id: token,
           cardId: cardKey,
@@ -544,12 +556,6 @@ export class JudgeRouter {
       this.startRetryAttempts.delete(cardKey);
       session.task = this.settle(session, built.prompt).catch((error: unknown) => this.noteError(error));
       this.track(slotIdle);
-    }
-  }
-
-  private writeThinking(cardKey: string, pings: BoardTrigger[]): void {
-    for (const ping of pings) {
-      this.deps.labels.setAnswer(cardKey, ping.meta.entryId, "thinking", null);
     }
   }
 
