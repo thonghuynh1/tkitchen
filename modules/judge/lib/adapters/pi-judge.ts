@@ -415,16 +415,26 @@ class PiJudgeRunner implements JudgeRunner {
     }
   }
 
+  private rethrowCrash(error?: unknown, session?: JudgeSessionLike): void {
+    if (error instanceof ProcessCrash) {
+      this.lateCrash ??= error;
+      throw error;
+    }
+    if (this.lateCrash !== null) {
+      session?.dispose();
+      throw this.lateCrash;
+    }
+  }
+
   private async openCheckSession(): Promise<JudgeReadiness> {
     let session: JudgeSessionLike;
     try {
       session = await this.openSession(true, () => "Decision recorded.");
     } catch (error) {
-      if (error instanceof ProcessCrash) {
-        throw error;
-      }
+      this.rethrowCrash(error);
       return { ready: false, reason: error instanceof Error ? error.message : String(error) };
     }
+    this.rethrowCrash(undefined, session);
     const readiness: JudgeReadiness = { contextWindow: session.contextWindow, model: this.modelId ?? "", ready: true };
     session.dispose();
     return readiness;
@@ -458,9 +468,7 @@ class PiJudgeRunner implements JudgeRunner {
       try {
         session = await this.openSession(false, decide);
       } catch (error) {
-        if (error instanceof ProcessCrash) {
-          throw error;
-        }
+        this.rethrowCrash(error);
         if (control.signal.aborted) {
           return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
         }
@@ -471,12 +479,14 @@ class PiJudgeRunner implements JudgeRunner {
           sessionFile: null,
         };
       }
+      this.rethrowCrash(undefined, session);
       return await runJudgeSession({
         accepted: () => accepted,
         acceptedSignal: acceptedGate.promise,
         control,
+        lateCrash: () => this.lateCrash,
         onLateCrash: (crash) => {
-          this.lateCrash = crash;
+          this.lateCrash ??= crash;
         },
         prompt: input.prompt,
         session,

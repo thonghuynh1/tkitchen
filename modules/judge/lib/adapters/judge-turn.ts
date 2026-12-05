@@ -20,6 +20,7 @@ interface JudgeSessionLike {
 type SessionSignal = Readonly<Pick<AbortSignal, "aborted" | "addEventListener" | "removeEventListener">>;
 
 interface RunSessionInput {
+  readonly lateCrash: () => ProcessCrash | null;
   readonly onLateCrash: (crash: Readonly<ProcessCrash>) => void;
   readonly session: JudgeSessionLike;
   readonly prompt: string;
@@ -58,8 +59,20 @@ function outcomeFor(args: Readonly<OutcomeForInput>): JudgeOutcome {
   };
 }
 
-function turnError(error: unknown, aborted: boolean): string | null {
+function rethrowIfCrashed(args: Readonly<RunSessionInput>): void {
+  const crash = args.lateCrash();
+  if (crash !== null) {
+    throw crash;
+  }
+}
+
+function turnError(
+  error: unknown,
+  aborted: boolean,
+  onLateCrash: (crash: Readonly<ProcessCrash>) => void,
+): string | null {
   if (error instanceof ProcessCrash) {
+    onLateCrash(error);
     throw error;
   }
   if (aborted) {
@@ -72,6 +85,7 @@ function turnError(error: unknown, aborted: boolean): string | null {
 }
 
 async function tryTurn(args: Readonly<RunSessionInput>, text: string): Promise<string | null> {
+  rethrowIfCrashed(args);
   if (args.control.signal.aborted) {
     return null;
   }
@@ -79,7 +93,7 @@ async function tryTurn(args: Readonly<RunSessionInput>, text: string): Promise<s
     await args.session.prompt(text);
     await args.session.waitForIdle();
   } catch (error) {
-    return turnError(error, args.control.signal.aborted);
+    return turnError(error, args.control.signal.aborted, args.onLateCrash);
   }
   return null;
 }
@@ -166,6 +180,7 @@ async function runJudgeSession(args: Readonly<RunSessionInput>): Promise<JudgeOu
       args.session.abort();
     } catch (error) {
       if (error instanceof ProcessCrash) {
+        args.onLateCrash(error);
         throw error;
       }
     }
@@ -183,6 +198,7 @@ async function runJudgeSession(args: Readonly<RunSessionInput>): Promise<JudgeOu
       onLateCrash: args.onLateCrash,
       turning: turns(args),
     });
+    rethrowIfCrashed(args);
     return outcomeFor({
       aborted: turn.expired || args.control.signal.aborted,
       accepted: args.accepted(),
