@@ -130,6 +130,20 @@ describe("checkMoves judge moves", () => {
 
   it("replan is legal live and illegal when closed", () => {
     expect(checkMoves(makeState(), [{ kind: "replan" }], "judge")).toEqual({ ok: true });
+    const asked = openQuestionState();
+    const handed = handedState([run("alpha")]);
+    const answerOld = checkMoves(asked, [{ kind: "replan" }, { kind: "answer", question: 1 }], "judge");
+    const answerAny = checkMoves(asked, [{ kind: "replan" }, { kind: "answer" }], "judge");
+    const reviseNew = checkMoves(makeState(), [{ kind: "replan" }, { kind: "revise" }], "judge");
+    const planNew = checkMoves(makeState(), [{ kind: "replan" }, { kind: "plan" }], "judge");
+    const instructOld = checkMoves(handed, [{ kind: "replan" }, { kind: "instruct", stepKey: "alpha" }], "judge");
+    expect([answerOld.ok, answerAny.ok, reviseNew.ok, planNew.ok, instructOld.ok]).toStrictEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+    ]);
     expect(checkMoves(makeState({ plan: makePlan({ status: "closed" }) }), [{ kind: "replan" }], "judge").ok).toBe(
       false,
     );

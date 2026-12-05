@@ -27,6 +27,8 @@ import { isCardId } from "../../cards/index.ts";
 import { readFileSync } from "node:fs";
 
 const AT = "2026-12-05T00:00:00.000Z";
+const ZERO = 0;
+const ONE = 1;
 const SESSION_A = "modelsessionaaaa01";
 const SESSION_B = "modelsessionbbbb01";
 
@@ -103,6 +105,16 @@ function sessionFor(name: string | null): string | null {
     return SESSION_B;
   }
   return null;
+}
+
+function reviewSessionOf(status: StepRun["status"], holder: string | null): string | null {
+  if (status !== "in_review") {
+    return null;
+  }
+  if (holder === "B") {
+    return SESSION_A;
+  }
+  return SESSION_B;
 }
 
 function convert(model: ModelPlan): PlanLifecycle {
@@ -192,7 +204,7 @@ function convert(model: ModelPlan): PlanLifecycle {
     notes: null,
     prUrl: null,
     releases: modelRun.releases,
-    reviewSession: null,
+    reviewSession: reviewSessionOf(modelRun.status, modelRun.session),
     session: sessionFor(modelRun.session),
     status: modelRun.status,
     verdicts: modelRun.verdicts,
@@ -263,6 +275,7 @@ describe("brain and store agreement (INV-017)", () => {
 
   it("every to-do action is legal for its taker, acts match isLegal, and work moves match checkMoves", () => {
     const failures: string[] = [];
+    let acceptedVerdicts = ZERO;
     const note = (index: number, label: string, state: PlanLifecycle): void => {
       if (failures.length < 25) {
         failures.push(
@@ -326,6 +339,7 @@ describe("brain and store agreement (INV-017)", () => {
       for (const runItem of state.stepRuns) {
         const holder = agentForSession(runItem.session);
         const other = runItem.session === SESSION_B ? AGENT_A : AGENT_B;
+        const reviewer = agentForSession(runItem.reviewSession ?? other.sessionId);
         const stepActs: {
           action: Parameters<typeof applyStepAction>[1]["action"];
           by: Actor;
@@ -340,13 +354,28 @@ describe("brain and store agreement (INV-017)", () => {
           { action: { kind: "review_start" }, by: other, command: { kind: "review_start", stepKey: runItem.key } },
           {
             action: { kind: "request_changes" },
+            by: reviewer,
+            command: { kind: "request_changes", stepKey: runItem.key },
+          },
+          {
+            action: { kind: "request_changes" },
             by: holder,
             command: { kind: "request_changes", stepKey: runItem.key },
           },
           {
             action: { kind: "approve_review" },
+            by: reviewer,
+            command: { kind: "approve_review", stepKey: runItem.key },
+          },
+          {
+            action: { kind: "approve_review" },
             by: holder,
             command: { kind: "approve_review", stepKey: runItem.key },
+          },
+          {
+            action: { kind: "comment_review" },
+            by: reviewer,
+            command: { kind: "comment_review", stepKey: runItem.key },
           },
           {
             action: { kind: "comment_review" },
@@ -361,27 +390,6 @@ describe("brain and store agreement (INV-017)", () => {
           { action: { kind: "retry" }, by: OWNER, command: { kind: "retry", stepKey: runItem.key } },
         ];
         for (const row of stepActs) {
-          // Verdict commands are given by the recorded review session, which the
-          // Fixture conversion does not carry; use the holder for start-like rows
-          // And skip verdict rows when no review session is known.
-          if (
-            (row.command.kind === "request_changes" ||
-              row.command.kind === "approve_review" ||
-              row.command.kind === "comment_review") &&
-            runItem.status !== "in_review"
-          ) {
-            continue;
-          }
-          if (
-            (row.command.kind === "request_changes" ||
-              row.command.kind === "approve_review" ||
-              row.command.kind === "comment_review") &&
-            runItem.status === "in_review"
-          ) {
-            // The model does not record reviewSession; the store refuses any
-            // Verdict whose session is not the reviewer, and isLegal mirrors it.
-            // Both sides refuse for a non-reviewer, which is the agreement check.
-          }
           const outcome = applyStepAction(state, {
             action: row.action,
             by: row.by,
@@ -390,6 +398,9 @@ describe("brain and store agreement (INV-017)", () => {
           });
           const done = outcome.kind === "done";
           const legal = isLegal(state, row.command, row.by).ok;
+          if (done && row.command.kind === "approve_review") {
+            acceptedVerdicts += ONE;
+          }
           if (done !== legal) {
             note(
               index,
@@ -446,5 +457,6 @@ describe("brain and store agreement (INV-017)", () => {
       }
     });
     expect(failures).toEqual([]);
+    expect(acceptedVerdicts, "no state accepted a review verdict from its reviewer").toBeGreaterThan(ZERO);
   });
 });

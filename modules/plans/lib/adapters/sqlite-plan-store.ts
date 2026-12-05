@@ -211,9 +211,17 @@ export class SqlitePlanStore implements PlanStore {
   }
 
   private inTx<Value>(work: () => Value): Value {
+    return this.inTxWith("BEGIN IMMEDIATE", work);
+  }
+
+  private inRead<Value>(work: () => Value): Value {
+    return this.inTxWith("BEGIN", work);
+  }
+
+  private inTxWith<Value>(begin: string, work: () => Value): Value {
     let lastError: unknown = null;
     for (let attempt = FIRST_ATTEMPT; attempt <= TX_ATTEMPTS; attempt += FIRST_ATTEMPT) {
-      const outcome = this.tryTx(work);
+      const outcome = this.tryTx(begin, work);
       if (outcome.ok) {
         return outcome.value;
       }
@@ -226,10 +234,10 @@ export class SqlitePlanStore implements PlanStore {
     throw lastError;
   }
 
-  private tryTx<Value>(work: () => Value): { ok: true; value: Value } | { error: unknown; ok: false } {
+  private tryTx<Value>(begin: string, work: () => Value): { ok: true; value: Value } | { error: unknown; ok: false } {
     let began = false;
     try {
-      this.db.exec("BEGIN IMMEDIATE");
+      this.db.exec(begin);
       began = true;
       this.fault("after-begin");
       const value = work();
@@ -381,7 +389,7 @@ export class SqlitePlanStore implements PlanStore {
     }));
   }
 
-  private readLifecycle(plan: Plan): PlanLifecycle {
+  protected readLifecycle(plan: Plan): PlanLifecycle {
     const validationRows = rowsOf(
       this.db
         .prepare(
@@ -619,7 +627,11 @@ export class SqlitePlanStore implements PlanStore {
   }
 
   public view(cardId: CardId): PlanView | null {
-    const plan = this.openPlanFor(cardId);
+    return this.inRead(() => this.buildView(cardId));
+  }
+
+  private buildView(cardId: CardId): PlanView | null {
+    const plan = this.readOpenPlan(cardId);
     if (plan === null) {
       return null;
     }
@@ -660,6 +672,10 @@ export class SqlitePlanStore implements PlanStore {
   }
 
   public openPlanFor(cardId: CardId): Plan | null {
+    return this.readOpenPlan(cardId);
+  }
+
+  private readOpenPlan(cardId: CardId): Plan | null {
     const row = firstRow(
       this.db
         .prepare(`SELECT ${PLAN_COLUMNS} FROM plan WHERE card_id = ? AND status NOT IN ('closed','skipped') LIMIT 1`)

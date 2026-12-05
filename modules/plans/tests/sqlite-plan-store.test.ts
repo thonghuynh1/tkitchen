@@ -1,4 +1,4 @@
-import type { Actor, PlanDraft, PlanId } from "../index.ts";
+import type { Actor, Plan, PlanDraft, PlanId, PlanLifecycle, PlanView } from "../index.ts";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { isPlanId, planHash } from "../index.ts";
 import { isSessionId, userIdFromGithub } from "../../identities/index.ts";
@@ -13,7 +13,9 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 
 const AT = "2026-12-05T00:00:00.000Z";
-const OWNER: Actor = { id: userIdFromGithub(1), kind: "owner" };
+const FIRST_NUMBER = 1;
+const NONE = 0;
+const OWNER: Actor = { id: userIdFromGithub(FIRST_NUMBER), kind: "owner" };
 function sessionId(value: string): SessionId {
   if (!isSessionId(value)) {
     throw new Error("bad session id in test");
@@ -48,6 +50,35 @@ const FIRST: PlanDraft = {
   ],
 };
 
+const SECOND: PlanDraft = { body: "Second body", steps: FIRST.steps };
+
+class RacingStore extends SqlitePlanStore {
+  public readonly beforeLifecycleRead: (() => void)[] = [];
+
+  protected override readLifecycle(plan: Plan): PlanLifecycle {
+    for (const race of this.beforeLifecycleRead.splice(NONE)) {
+      race();
+    }
+    return super.readLifecycle(plan);
+  }
+}
+
+function answeredPlan(store: SqlitePlanStore, id: PlanId): void {
+  store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id, repo: null });
+  store.save({ at: AT, baseRev: NONE, by: JUDGE, draft: FIRST, incorporates: [], planId: id });
+  store.act({ action: { kind: "question", options: ["a"], text: "Which?" }, at: AT, by: JUDGE, planId: id });
+  store.act({ action: { answer: "a", kind: "answer", number: FIRST_NUMBER }, at: AT, by: OWNER, planId: id });
+}
+
+function viewFacts(view: PlanView | null): string {
+  if (view === null) {
+    return "no view";
+  }
+  const kinds = view.actions.map((action) => action.kind).join(",");
+  const incorporated = view.questions.map((question) => String(question.incorporatedIn)).join(",");
+  return `rev ${String(view.plan.currentRev)} incorporated ${incorporated} actions ${kinds}`;
+}
+
 let dir: string;
 let dbPath: string;
 let stores: SqlitePlanStore[] = [];
@@ -57,6 +88,14 @@ function openPlans(path: string = dbPath): SqlitePlanStore {
   const store = new SqlitePlanStore(path);
   stores.push(store);
   return store;
+}
+
+function racingSetup(): { card: CardId; id: PlanId; other: SqlitePlanStore; racing: RacingStore } {
+  const racing = new RacingStore(dbPath);
+  stores.push(racing);
+  const id = planId("plan-0001");
+  answeredPlan(racing, id);
+  return { card: cardId("card-0001"), id, other: openPlans(), racing };
 }
 
 function openKitchen(path: string = dbPath): KitchenStore {
@@ -620,6 +659,18 @@ describe(SqlitePlanStore, () => {
     ).toBe("done");
     expect(second.view(cardId("card-0002"))).toBeNull();
   });
+
+  it("builds a view from one read snapshot when another connection saves between its reads", () => {
+    expect.hasAssertions();
+    const { card, id, other, racing } = racingSetup();
+    racing.beforeLifecycleRead.push(() => {
+      other.save({ at: AT, baseRev: FIRST_NUMBER, by: JUDGE, draft: SECOND, incorporates: [FIRST_NUMBER], planId: id });
+    });
+    const racedFacts = viewFacts(racing.view(card));
+    const afterFacts = viewFacts(racing.view(card));
+    expect(racedFacts).toBe("rev 1 incorporated null actions revise");
+    expect(afterFacts).toBe("rev 2 incorporated 2 actions verify");
+  }, 10_000);
 
   it("refuses a second open plan_work row for the same plan, role, step and revision", () => {
     const store = openPlans();

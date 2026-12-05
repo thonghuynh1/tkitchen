@@ -112,6 +112,14 @@ Generate the fixture from the design model:
   - Seeds are read from `DST_SEED` / `DST_SEEDS` like `sim/runner/judge-runner.ts`.
 - [x] `pnpm run check` ends `RESULT: PASS`.
 
+## Independent QA
+
+- `verdict: fail` at `33ebdbcd18ae9752be8b9018873ac2d061285792`.
+- The checker accepts an answer on an old question after `replan`; a two-connection `view` can return a revision and actions that never coexisted; the simulation cannot finish a step whose `start` committed just before a crash. The 86 plan tests and ordinary 300-seed sweep passed.
+- Reproductions and proof limits: `F:/MyWork/tkitchen/.verification-evidence/issue24/q24b-review.md`.
+
+- Repair round 1 (e24b): `checkMoves` now simulates `replan` as Q2's close and open, so moves after it see an empty plan (an `answer` on an old question is refused). `PlanStore.view` reads everything in one WAL read transaction; a test lands a second connection's save between its reads. The sim's close driver resumes a step whose `start` or `review_start` committed before a crash. The sim compares `isLegal` with the real `act`/`stepAct` outcome on every command, checks invariants after every driver command, and INV-018 now catches a deleted run. `brain-agreement.test.ts` records a reviewer on `in_review` runs and exercises accepted verdicts. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue24/e24b-repair-verification.md`.
+
 ## Blocked by
 
 - Local: `23-plan-and-step-transitions.md`. It provides `act`, `stepAct`, the step and question tables, and the guards that `isLegal` must agree with. Consumer: `brain-agreement.test.ts` and the sim. Proof: issue 23's transition tables still pass.

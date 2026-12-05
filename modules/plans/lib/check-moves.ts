@@ -418,9 +418,29 @@ function commandForMove(state: PlanState, move: PlanMove): PlanCommand | null {
 
 function simulate(state: PlanState, move: PlanMove): PlanState {
   switch (move.kind) {
-    case "plan":
-    case "revise":
     case "replan": {
+      return {
+        currentWrittenBySession: null,
+        decisions: [],
+        handedSteps: [],
+        plan: {
+          ...state.plan,
+          approvedRev: null,
+          currentHash: null,
+          currentRev: ZERO,
+          endedAt: null,
+          handedOverRev: null,
+          revision: null,
+          skipReason: null,
+          status: "draft",
+        },
+        questions: [],
+        stepRuns: [],
+        validations: [],
+      };
+    }
+    case "plan":
+    case "revise": {
       const rev = state.plan.currentRev + 1;
       return {
         ...state,
