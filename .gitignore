@@ -6,6 +6,7 @@ dist/
 .code-viewer.json
 
 coverage/
+.hegel/
 
 # Fixture repos that verification runs create; each has its own .git
 .verification-evidence/**/dev/

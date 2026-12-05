@@ -1,4 +1,8 @@
 import { configDefaults, defineConfig, mergeConfig } from "vitest/config";
+import { createDstTraceReporter } from "./scripts/dst-trace-reporter.ts";
+import { env } from "node:process";
+
+const traceOutput = env["DST_TRACE_OUT"] ?? "";
 
 const shared = defineConfig({
   test: {
@@ -16,6 +20,8 @@ const shared = defineConfig({
       ".playwright-mcp/**",
     ],
     maxWorkers: 4,
+    provide: { dstTracing: traceOutput !== "" },
+    reporters: ["default", createDstTraceReporter(traceOutput)],
   },
 });
 

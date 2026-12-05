@@ -1,0 +1,5 @@
+default = "fast"
+
+[profiles.fast]
+
+[profiles.deep]

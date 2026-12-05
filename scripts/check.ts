@@ -1,3 +1,4 @@
+import { env } from "node:process";
 import { spawnSync } from "node:child_process";
 
 const STEPS: ReadonlyMap<string, string> = new Map([
@@ -12,6 +13,7 @@ const STEPS: ReadonlyMap<string, string> = new Map([
   ["sim", "vitest run --config vitest.sim.config.ts"],
   ["web", "vite build"],
 ]);
+const ALL = "--all";
 const JOB = "--job=";
 const SUCCESS = 0;
 const FAILURE = 1;
@@ -32,13 +34,23 @@ function withPnpmExec(command: string): string {
     .join(" && ");
 }
 
+function stepEnv(step: string): Readonly<NodeJS.ProcessEnv> {
+  if (step !== "sim") {
+    return env;
+  }
+  if (process.argv.includes(ALL)) {
+    return { ...env, HEGEL_DEFAULT_PROFILE: "deep" };
+  }
+  return { ...env, HEGEL_DEFAULT_PROFILE: "fast" };
+}
+
 function passes(step: string): boolean {
   const command = STEPS.get(step) ?? "";
   if (command === "") {
     console.log(`${step}: FAIL\nNo such step. Steps: ${[...STEPS.keys()].join(", ")}`);
     return false;
   }
-  const run = spawnSync(withPnpmExec(command), { encoding: "utf8", shell: true });
+  const run = spawnSync(withPnpmExec(command), { encoding: "utf8", env: stepEnv(step), shell: true });
   if (run.status === SUCCESS) {
     console.log(`${step}: PASS`);
     return true;
