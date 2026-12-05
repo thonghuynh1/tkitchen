@@ -65,11 +65,6 @@ function dependencyErrors(steps: readonly PlanStepDraft[], known: ReadonlySet<st
   return errors;
 }
 
-interface PathFrame {
-  key: string;
-  nextDep: number;
-}
-
 interface CycleEnumeration {
   readonly byKey: ReadonlyMap<string, PlanStepDraft>;
   readonly component: ReadonlyMap<string, number>;
@@ -163,50 +158,64 @@ function stepComponents(byKey: ReadonlyMap<string, PlanStepDraft>, keys: readonl
   return component;
 }
 
-function recordCycle(search: CycleEnumeration, path: readonly string[], start: string): void {
-  const cycle = `dependency cycle: ${[...path, start].join(" -> ")}`;
+type CycleLookup = Omit<CycleEnumeration, "found" | "seen">;
+interface QueueStep {
+  readonly dep: string;
+  readonly from: string;
+  readonly predecessors: ReadonlyMap<string, string>;
+  readonly search: CycleLookup;
+}
+function canQueue(step: QueueStep): boolean {
+  const wanted = step.search.component.get(step.from) ?? ZERO;
+  const found = step.search.component.get(step.dep) ?? ZERO;
+  return step.search.byKey.has(step.dep) && !step.predecessors.has(step.dep) && found === wanted;
+}
+function pathPredecessors(search: CycleLookup, from: string): Map<string, string> {
+  const predecessors = new Map<string, string>([[from, from]]);
+  const queue: string[] = [from];
+  for (const current of queue) {
+    for (const dep of depsOf(search.byKey, current)) {
+      if (canQueue({ dep, from, predecessors, search })) {
+        predecessors.set(dep, current);
+        queue.push(dep);
+      }
+    }
+  }
+  return predecessors;
+}
+function returnPath(search: CycleLookup, from: string, to: string): string[] | null {
+  const predecessors = pathPredecessors(search, from);
+  if (!predecessors.has(to)) {
+    return null;
+  }
+  const path: string[] = [to];
+  let current = to;
+  while (current !== from) {
+    current = predecessors.get(current) ?? from;
+    path.push(current);
+  }
+  return path.toReversed();
+}
+function canonicalCycle(search: CycleLookup, keys: readonly string[]): string {
+  const sorted = [...keys].toSorted(
+    (left, right) => (search.order.get(left) ?? ZERO) - (search.order.get(right) ?? ZERO),
+  );
+  const start = sorted[ZERO] ?? "";
+  const at = keys.indexOf(start);
+  const rotated = [...keys.slice(at), ...keys.slice(ZERO, at)];
+  return `dependency cycle: ${[...rotated, start].join(" -> ")}`;
+}
+function recordEdgeCycle(search: CycleEnumeration, source: string, dep: string): void {
+  const path = returnPath(search, dep, source);
+  if (path === null) {
+    return;
+  }
+  const cycle = canonicalCycle(search, [source, ...path.slice(ZERO, path.length - ONE)]);
   if (!search.seen.has(cycle)) {
     search.seen.add(cycle);
     search.found.push(cycle);
   }
 }
-
-function cyclesFrom(search: CycleEnumeration, start: string): void {
-  const startComponent = search.component.get(start) ?? ZERO;
-  const startOrder = search.order.get(start) ?? ZERO;
-  const frames: PathFrame[] = [{ key: start, nextDep: ZERO }];
-  const path: string[] = [start];
-  const onPath = new Set<string>([start]);
-  while (frames.length > ZERO) {
-    const frame = frames[frames.length - ONE];
-    if (!frame) {
-      break;
-    }
-    const deps = depsOf(search.byKey, frame.key);
-    if (frame.nextDep >= deps.length) {
-      frames.pop();
-      path.pop();
-      onPath.delete(frame.key);
-    } else {
-      const dep = deps[frame.nextDep];
-      frame.nextDep += ONE;
-      if (typeof dep === "string" && search.byKey.has(dep)) {
-        if (dep === start) {
-          recordCycle(search, path, start);
-        } else if (
-          !onPath.has(dep) &&
-          (search.order.get(dep) ?? ZERO) > startOrder &&
-          (search.component.get(dep) ?? ZERO) === startComponent
-        ) {
-          frames.push({ key: dep, nextDep: ZERO });
-          path.push(dep);
-          onPath.add(dep);
-        }
-      }
-    }
-  }
-}
-
 function componentSizes(component: ReadonlyMap<string, number>, keys: readonly string[]): Map<number, number> {
   const sizes = new Map<number, number>();
   for (const key of keys) {
@@ -215,12 +224,21 @@ function componentSizes(component: ReadonlyMap<string, number>, keys: readonly s
   }
   return sizes;
 }
-
-function isCyclicStart(search: CycleEnumeration, sizes: ReadonlyMap<number, number>, start: string): boolean {
+function isCyclicStart(search: CycleLookup, sizes: ReadonlyMap<number, number>, start: string): boolean {
   const size = sizes.get(search.component.get(start) ?? ZERO) ?? ZERO;
   return size > ONE || depsOf(search.byKey, start).includes(start);
 }
 
+function sameComponent(search: CycleLookup, source: string, dep: string): boolean {
+  return (search.component.get(source) ?? ZERO) === (search.component.get(dep) ?? ZERO);
+}
+function recordStepCycles(search: CycleEnumeration, sizes: ReadonlyMap<number, number>, key: string): void {
+  for (const dep of depsOf(search.byKey, key)) {
+    if (search.byKey.has(dep) && sameComponent(search, key, dep) && isCyclicStart(search, sizes, key)) {
+      recordEdgeCycle(search, key, dep);
+    }
+  }
+}
 function cycleErrors(steps: readonly PlanStepDraft[]): string[] {
   const byKey = mapByKey(steps);
   const keys = [...byKey.keys()];
@@ -228,10 +246,8 @@ function cycleErrors(steps: readonly PlanStepDraft[]): string[] {
   const component = stepComponents(byKey, keys);
   const sizes = componentSizes(component, keys);
   const search: CycleEnumeration = { byKey, component, found: [], order, seen: new Set<string>() };
-  for (const start of keys) {
-    if (isCyclicStart(search, sizes, start)) {
-      cyclesFrom(search, start);
-    }
+  for (const key of keys) {
+    recordStepCycles(search, sizes, key);
   }
   return search.found;
 }
