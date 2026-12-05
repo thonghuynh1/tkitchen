@@ -289,7 +289,13 @@ export class JudgeRouter {
     if (this.live.get(session.sessionKey) === session) {
       this.live.delete(session.sessionKey);
       session.markIdle();
-      if (session.wake) this.notify();
+      if (session.wake) {
+        this.notify();
+      } else {
+        this.scheduleStartRetry(session.cardKey, () => {
+          this.notify();
+        });
+      }
     }
   }
 
@@ -570,9 +576,6 @@ export class JudgeRouter {
       },
       true,
     );
-    this.scheduleStartRetry(session.cardKey, () => {
-      this.notify();
-    });
   }
 
   private scheduleStartRetry(cardKey: string, action: () => void): void {

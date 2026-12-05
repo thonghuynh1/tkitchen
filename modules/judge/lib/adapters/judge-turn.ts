@@ -3,7 +3,6 @@ import { ProcessCrash } from "../../../platform/index.ts";
 
 const JUDGE_NUDGE = "Call the decide tool now with one move for each pending ping.";
 const ABORT_GRACE_MS = 10_000;
-const ACCEPT_SETTLE_MS = 50;
 
 interface JudgeSessionLike {
   readonly prompt: (text: string) => Promise<void>;
@@ -20,7 +19,6 @@ interface JudgeSessionLike {
 type SessionSignal = Readonly<Pick<AbortSignal, "aborted" | "addEventListener" | "removeEventListener">>;
 
 interface RunSessionInput {
-  readonly onLateCrash: (crash: Readonly<ProcessCrash>) => void;
   readonly session: JudgeSessionLike;
   readonly prompt: string;
   readonly control: { readonly signal: SessionSignal };
@@ -112,7 +110,6 @@ async function graceAfterAbort(args: Readonly<RunSessionInput>): Promise<"grace"
 }
 
 interface RaceTurnInput {
-  readonly onLateCrash: (crash: Readonly<ProcessCrash>) => void;
   readonly aborted: boolean;
   readonly acceptedSignal: Promise<unknown>;
   readonly grace: Promise<"grace">;
@@ -125,7 +122,6 @@ async function crashWithin(args: Readonly<RaceTurnInput>): Promise<void> {
       await args.turning;
     } catch (error) {
       if (error instanceof ProcessCrash) {
-        args.onLateCrash(error);
         throw error;
       }
     }
@@ -133,7 +129,8 @@ async function crashWithin(args: Readonly<RaceTurnInput>): Promise<void> {
   const quiet = Promise.withResolvers<"quiet">();
   const timer = setTimeout(() => {
     quiet.resolve("quiet");
-  }, ACCEPT_SETTLE_MS);
+  }, ABORT_GRACE_MS);
+  timer.unref();
   try {
     await Promise.race([watched, quiet.promise]);
   } finally {
@@ -180,7 +177,6 @@ async function runJudgeSession(args: Readonly<RunSessionInput>): Promise<JudgeOu
       aborted: args.control.signal.aborted,
       acceptedSignal: args.acceptedSignal,
       grace: graceAfterAbort(args),
-      onLateCrash: args.onLateCrash,
       turning: turns(args),
     });
     return outcomeFor({
