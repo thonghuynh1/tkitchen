@@ -350,6 +350,20 @@ describe(SqlitePlanStore, () => {
         planId: planId("plan-0001"),
       }).kind,
     ).toBe("done");
+    expect(
+      store.act({ action: { kind: "skip", reason: "not needed" }, at: AT, by: OWNER, planId: planId("plan-0001") })
+        .kind,
+    ).toBe("done");
+    expect(
+      store.stepAct({
+        action: { kind: "review_start" },
+        at: AT,
+        by: REVIEWER,
+        expectedVersion: 2,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("refused");
   });
 
   it("refuses self-review and own-revision validation after reading back through a second connection", () => {
@@ -409,6 +423,120 @@ describe(SqlitePlanStore, () => {
         planId: planId("plan-0001"),
       }).kind,
     ).toBe("done");
+  });
+
+  it("refuses step moves after close, and the implementer cannot approve its own step", () => {
+    const store = openPlans();
+    handedStore(store);
+    store.stepAct({
+      action: { kind: "start" },
+      at: AT,
+      by: AGENT,
+      expectedVersion: 0,
+      key: "alpha",
+      planId: planId("plan-0001"),
+    });
+    store.stepAct({
+      action: { kind: "submit_for_review", prUrl: "https://example.invalid/pr/1" },
+      at: AT,
+      by: AGENT,
+      expectedVersion: 1,
+      key: "alpha",
+      planId: planId("plan-0001"),
+    });
+    const second = openPlans();
+    expect(
+      second.stepAct({
+        action: { kind: "review_start" },
+        at: AT,
+        by: REVIEWER,
+        expectedVersion: 2,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("done");
+    expect(
+      second.stepAct({
+        action: { kind: "approve_review" },
+        at: AT,
+        by: AGENT,
+        expectedVersion: 3,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("refused");
+    expect(
+      second.stepAct({
+        action: { kind: "release" },
+        at: AT,
+        by: REVIEWER,
+        expectedVersion: 3,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("refused");
+    expect(store.act({ action: { kind: "close" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe("done");
+    expect(
+      second.stepAct({
+        action: { kind: "approve_review" },
+        at: AT,
+        by: REVIEWER,
+        expectedVersion: 3,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("refused");
+  });
+
+  it("closes by the router a handed-over zero-step revision and refuses a stale write from a second connection", () => {
+    const store = openPlans();
+    store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null });
+    store.save({
+      at: AT,
+      baseRev: 0,
+      by: JUDGE,
+      draft: { body: "Empty", steps: [] },
+      incorporates: [],
+      planId: planId("plan-0001"),
+    });
+    expect(store.act({ action: { kind: "submit" }, at: AT, by: ROUTER, planId: planId("plan-0001") }).kind).toBe(
+      "done",
+    );
+    expect(store.act({ action: { kind: "approve" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe(
+      "done",
+    );
+    expect(store.act({ action: { kind: "hand_over" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe(
+      "done",
+    );
+    expect(store.act({ action: { kind: "close" }, at: AT, by: ROUTER, planId: planId("plan-0001") }).kind).toBe("done");
+  });
+
+  it("a step write interleaved from a second connection returns stale after the first advances the version", () => {
+    const store = openPlans();
+    handedStore(store);
+    const second = openPlans();
+    expect(
+      store.stepAct({
+        action: { kind: "start" },
+        at: AT,
+        by: AGENT,
+        expectedVersion: 0,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }).kind,
+    ).toBe("done");
+    const before = fullSnapshot(dbPath);
+    expect(
+      second.stepAct({
+        action: { kind: "start" },
+        at: AT,
+        by: REVIEWER,
+        expectedVersion: 0,
+        key: "alpha",
+        planId: planId("plan-0001"),
+      }),
+    ).toEqual({ kind: "stale", version: 1 });
+    expect(fullSnapshot(dbPath)).toBe(before);
   });
 
   it("opens a new plan on the card after close and after skip", () => {

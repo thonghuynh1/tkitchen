@@ -260,6 +260,50 @@ describe("plan arrows", () => {
     expect(act(makeState(), { decision: "revise", kind: "decide_escalation" }, OWNER).kind).toBe("refused");
   });
 
+  it("does not re-escalate until three new consecutive not_ready revisions follow an owner decision", () => {
+    const validations = [1, 2, 3, 4].map((rev) => ({
+      at: AT,
+      concerns: "no",
+      rev,
+      session: "othersession0001",
+      verdict: "not_ready" as const,
+    }));
+    const decided = makeState({
+      decisions: [{ at: AT, by: "github:1", kind: "decide_escalation", reason: "revise", rev: 3, seq: 1 }],
+      plan: makePlan({ currentRev: 4 }),
+      validations,
+    });
+    expect(escalationDue(decided)).toBe(false);
+    expect(act(decided, { decision: "revise", kind: "decide_escalation" }, OWNER).kind).toBe("refused");
+    expect(act(decided, { kind: "submit" }, ROUTER).kind).toBe("refused");
+    const freshStreak = makeState({
+      decisions: [{ at: AT, by: "github:1", kind: "decide_escalation", reason: "revise", rev: 3, seq: 1 }],
+      plan: makePlan({ currentRev: 6 }),
+      validations: [4, 5, 6].map((rev) => ({
+        at: AT,
+        concerns: "no",
+        rev,
+        session: "othersession0001",
+        verdict: "not_ready" as const,
+      })),
+    });
+    expect(escalationDue(freshStreak)).toBe(true);
+  });
+
+  it("closes by the router a handed-over revision with zero steps", () => {
+    const state = makeState({
+      handedSteps: [],
+      plan: makePlan({ approvedRev: 1, handedOverRev: 1, status: "approved" }),
+      stepRuns: [],
+    });
+    const closed = act(state, { kind: "close" }, ROUTER);
+    expect(closed.kind).toBe("done");
+    if (closed.kind !== "done") {
+      throw new Error("expected close");
+    }
+    expect(closed.next.plan.status).toBe("closed");
+  });
+
   it("refuses validation by the writing session and records another session once", () => {
     expect(act(makeState(), { concerns: "", kind: "validate", verdict: "ready" }, WRITER).kind).toBe("refused");
     expect(act(makeState(), { concerns: "", kind: "validate", verdict: "ready" }, OWNER).kind).toBe("refused");

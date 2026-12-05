@@ -119,6 +119,13 @@ Files: `lib/{plan-moves.ts,step-moves.ts,questions.ts}` (pure); `tests/{plan-mov
   - Expected: a review claim by the implementing session, and a validation by the writing session, are refused after reading the state back through a second connection.
 - [x] `pnpm run check` ends `RESULT: PASS`.
 
+## Independent QA
+
+- `verdict: fail` at `589cc8300cdadba2a2ed7042b3c78ae99c58151a`.
+- Reproduced a repeated escalation after an owner decision, an implementer's self-approval after another session claims review, step writes after close and skip, a refused zero-step router close, and an agent releasing a step held by another agent.
+- Reproduction and persisted SQLite observations: `F:/MyWork/tkitchen/.verification-evidence/issue23/q23-review.md`.
+- Repair round 1: all six findings fixed (escalation only after three new consecutive `not_ready` revisions since the last owner decision, verdicts only by the recorded `review_session`, no step moves on `closed`/`skipped` plans, router close of a handed-over zero-step revision, agent submit/fail/release only by the step's holder). The QA reproduction now matches on all 11 observations; `modules/plans` has 52 passing tests and `pnpm check` ends `RESULT: PASS`. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue23/e23-verification.md`.
+
 ## Blocked by
 
 - Local: `22-a-card-holds-a-plan-and-saves-revisions.md`. It provides `PlanStore`, `SqlitePlanStore`, `applySave` and the plan tables. Consumer: `act` and `stepAct` in the same adapter. Proof: the round-trip test of issue 22 still passes.

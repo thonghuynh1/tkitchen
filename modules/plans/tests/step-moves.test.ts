@@ -137,14 +137,30 @@ describe("step arrows", () => {
   });
 
   it("sends the third verdict to awaiting_merge and feedback resets verdicts", () => {
-    let state = makeState([run("alpha", { status: "in_review", verdicts: 2, version: 3 })]);
+    let state = makeState([
+      run("alpha", {
+        reviewSession: "reviewersession01",
+        session: "agentsession00001",
+        status: "in_review",
+        verdicts: 2,
+        version: 3,
+      }),
+    ]);
     state = doneState(act(state, "alpha", { kind: "request_changes" }, REVIEWER));
     expect(runOf(state, "alpha")).toMatchObject({ status: "awaiting_merge", verdicts: 3 });
     state = doneState(act(state, "alpha", { kind: "feedback" }, ROUTER));
     expect(runOf(state, "alpha")).toMatchObject({ status: "changes_requested", verdicts: 0 });
     const commented = doneState(
       act(
-        makeState([run("alpha", { status: "in_review", verdicts: 0, version: 1 })]),
+        makeState([
+          run("alpha", {
+            reviewSession: "reviewersession01",
+            session: "agentsession00001",
+            status: "in_review",
+            verdicts: 0,
+            version: 1,
+          }),
+        ]),
         "alpha",
         { kind: "comment_review" },
         REVIEWER,
@@ -168,10 +184,52 @@ describe("step arrows", () => {
 
   it("fails an in-progress step and refuses steps outside the handed-over revision", () => {
     const state = doneState(
-      act(makeState([run("alpha", { status: "in_progress", version: 1 })]), "alpha", { kind: "fail" }, AGENT),
+      act(
+        makeState([run("alpha", { session: "agentsession00001", status: "in_progress", version: 1 })]),
+        "alpha",
+        { kind: "fail" },
+        AGENT,
+      ),
     );
     expect(runOf(state, "alpha").status).toBe("failed");
     expect(act(state, "missing", { kind: "start" }, AGENT).kind).toBe("refused");
+  });
+
+  it("refuses verdicts from the implementer and any session but the reviewer", () => {
+    const state = makeState([
+      run("alpha", {
+        reviewSession: "reviewersession01",
+        session: "agentsession00001",
+        status: "in_review",
+        version: 3,
+      }),
+    ]);
+    expect(act(state, "alpha", { kind: "approve_review" }, AGENT).kind).toBe("refused");
+    expect(act(state, "alpha", { kind: "request_changes" }, AGENT).kind).toBe("refused");
+    const approved = doneState(act(state, "alpha", { kind: "approve_review" }, REVIEWER));
+    expect(runOf(approved, "alpha").status).toBe("awaiting_merge");
+  });
+
+  it("refuses submit, fail and release from a session that does not hold the step", () => {
+    const state = makeState([run("alpha", { session: "agentsession00001", status: "in_progress", version: 1 })]);
+    expect(
+      act(state, "alpha", { kind: "submit_for_review", prUrl: "https://example.invalid/pr/1" }, REVIEWER).kind,
+    ).toBe("refused");
+    expect(act(state, "alpha", { kind: "fail" }, REVIEWER).kind).toBe("refused");
+    expect(act(state, "alpha", { kind: "release" }, REVIEWER).kind).toBe("refused");
+    const released = doneState(act(state, "alpha", { kind: "release" }, AGENT));
+    expect(runOf(released, "alpha")).toMatchObject({ releases: 1, status: "pending" });
+  });
+
+  it("refuses every step move on a closed or skipped plan", () => {
+    for (const status of ["closed", "skipped"] as const) {
+      const base = makeState([run("alpha")]);
+      const state: PlanLifecycle = {
+        ...base,
+        plan: { ...base.plan, endedAt: AT, skipReason: status === "skipped" ? "not needed" : null, status },
+      };
+      expect(act(state, "alpha", { kind: "start" }, AGENT).kind).toBe("refused");
+    }
   });
 
   it("returns stale for a mismatched version and changes nothing", () => {

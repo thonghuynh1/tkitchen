@@ -57,9 +57,13 @@ function start(ctx: StepContext): StepMoveOutcome {
   return replaceRun(ctx, bump(ctx.run, { session: ctx.by.sessionId, status: "in_progress" }));
 }
 
+function isHolder(ctx: StepContext): boolean {
+  return ctx.by.kind === "agent" && ctx.run.session !== null && ctx.by.sessionId === ctx.run.session;
+}
+
 function submitForReview(ctx: StepContext, prUrl: string): StepMoveOutcome {
-  if (ctx.by.kind !== "agent") {
-    return refused("only an agent can submit a step for review");
+  if (!isHolder(ctx)) {
+    return refused("only the session holding the step can submit it for review");
   }
   if (ctx.run.status !== "in_progress") {
     return refused(`cannot submit a ${ctx.run.status} step for review`);
@@ -87,8 +91,8 @@ function reviewVerdict(
   ctx: StepContext,
   action: "request_changes" | "approve_review" | "comment_review",
 ): StepMoveOutcome {
-  if (ctx.by.kind !== "agent") {
-    return refused("only an agent can review a step");
+  if (ctx.by.kind !== "agent" || ctx.run.reviewSession === null || ctx.by.sessionId !== ctx.run.reviewSession) {
+    return refused("only the session reviewing the step can give a verdict");
   }
   if (ctx.run.status !== "in_review") {
     return refused(`cannot give a verdict on a ${ctx.run.status} step`);
@@ -131,8 +135,8 @@ function merged(ctx: StepContext): StepMoveOutcome {
 }
 
 function fail(ctx: StepContext): StepMoveOutcome {
-  if (ctx.by.kind !== "agent") {
-    return refused("only an agent can fail a step");
+  if (!isHolder(ctx)) {
+    return refused("only the session holding the step can fail it");
   }
   if (ctx.run.status !== "in_progress") {
     return refused(`cannot fail a ${ctx.run.status} step`);
@@ -147,8 +151,8 @@ function release(ctx: StepContext): StepMoveOutcome {
   if (ctx.by.kind === "owner") {
     return replaceRun(ctx, bump(ctx.run, { status: "pending" }));
   }
-  if (ctx.by.kind !== "agent") {
-    return refused("only an agent or the owner can release a step");
+  if (!isHolder(ctx)) {
+    return refused("only the session holding the step or the owner can release it");
   }
   const releases = ctx.run.releases + ONE;
   if (releases >= THREE) {
@@ -176,6 +180,9 @@ export function applyStepAction(
     readonly key: string;
   },
 ): StepMoveOutcome {
+  if (state.plan.status === "closed" || state.plan.status === "skipped") {
+    return refused(`plan is ${state.plan.status}`);
+  }
   const def = state.handedSteps.find((step) => step.key === input.key);
   if (def === undefined) {
     return refused("step is not in the handed-over revision");

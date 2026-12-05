@@ -45,7 +45,11 @@ function isOwner(by: Actor): boolean {
 }
 
 function rejectedCurrent(state: PlanLifecycle): boolean {
-  return state.decisions.some((decision) => decision.kind === "reject" && decision.rev === state.plan.currentRev);
+  return state.decisions.some(
+    (decision) =>
+      decision.rev === state.plan.currentRev &&
+      (decision.kind === "reject" || (decision.kind === "decide_escalation" && decision.reason === "revise")),
+  );
 }
 
 function forcedCurrent(state: PlanLifecycle): boolean {
@@ -67,7 +71,13 @@ export function escalationDue(state: PlanLifecycle): boolean {
   if (current < THREE) {
     return false;
   }
-  if (state.decisions.some((decision) => decision.rev === current)) {
+  let lastDecisionRev = ZERO;
+  for (const decision of state.decisions) {
+    if (decision.rev !== null && decision.rev > lastDecisionRev) {
+      lastDecisionRev = decision.rev;
+    }
+  }
+  if (current - lastDecisionRev < THREE) {
     return false;
   }
   const streak = [current, current - ONE, current - ONE - ONE];
@@ -152,7 +162,7 @@ function skip(state: PlanLifecycle, reason: string, by: Actor, at: string): Plan
 }
 
 function routerCanClose(state: PlanLifecycle): boolean {
-  if (state.plan.status !== "approved" || state.plan.handedOverRev === null || state.handedSteps.length === ZERO) {
+  if (state.plan.status !== "approved" || state.plan.handedOverRev === null) {
     return false;
   }
   return state.handedSteps.every((step) => {
