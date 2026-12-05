@@ -6,8 +6,11 @@ import type {
   PlanCommand,
   PlanId,
   PlanLifecycle,
+  PlanOpenInput,
+  PlanSaveInput,
   PlanStore,
   PlanView,
+  SaveOutcome,
   StepActInput,
   StepAction,
   StepRun,
@@ -19,6 +22,15 @@ import type { SessionId } from "../../modules/identities/index.ts";
 import { isCardId } from "../../modules/cards/index.ts";
 
 type NoteViolation = (invariant: string, detail: string) => void;
+
+type DriveOp = "drive" | "saveFresh";
+
+interface DriveHooks {
+  readonly check: (before: string, beforeRuns: string, op: DriveOp) => void;
+  readonly note: NoteViolation;
+  readonly readState: () => PlanLifecycle | null;
+  readonly snapshots: () => { readonly before: string; readonly beforeRuns: string };
+}
 
 interface Trial {
   readonly by: Actor;
@@ -139,12 +151,29 @@ function guardStore(
   };
 }
 
+function checked<Value>(hooks: DriveHooks, op: DriveOp, run: () => Value): Value {
+  const snapshots = hooks.snapshots();
+  const value = run();
+  hooks.check(snapshots.before, snapshots.beforeRuns, op);
+  return value;
+}
+
+function driveStore(store: PlanStore, hooks: DriveHooks): Pick<PlanStore, "act" | "open" | "save" | "stepAct"> {
+  const guarded = guardStore(store, hooks.readState, hooks.note);
+  return {
+    act: (input: PlanActInput): ActOutcome => checked(hooks, "drive", () => guarded.act(input)),
+    open: (input: PlanOpenInput): ReturnType<PlanStore["open"]> => checked(hooks, "drive", () => store.open(input)),
+    save: (input: PlanSaveInput): SaveOutcome => checked(hooks, "saveFresh", () => store.save(input)),
+    stepAct: (input: StepActInput): ActOutcome => checked(hooks, "drive", () => guarded.stepAct(input)),
+  };
+}
+
 function runsKept(before: string, after: string): boolean {
   const kept = new Set(rowStrings(after));
   return rowStrings(before).every((row) => kept.has(row));
 }
 
-function resumeInFlight(store: PlanStore, steps: PlanView["steps"], plan: PlanId): boolean {
+function resumeInFlight(store: Pick<PlanStore, "stepAct">, steps: PlanView["steps"], plan: PlanId): boolean {
   for (const { def, run } of steps) {
     const move = finishingMove(run);
     if (move !== null && move.holder !== null) {
@@ -162,4 +191,17 @@ function resumeInFlight(store: PlanStore, steps: PlanView["steps"], plan: PlanId
   return false;
 }
 
-export { AGENT, JUDGE, OWNER, REVIEWER, ROUTER, cardId, guardStore, planId, resumeInFlight, runsKept, sessionId };
+export {
+  AGENT,
+  JUDGE,
+  OWNER,
+  REVIEWER,
+  ROUTER,
+  cardId,
+  driveStore,
+  guardStore,
+  planId,
+  resumeInFlight,
+  runsKept,
+  sessionId,
+};

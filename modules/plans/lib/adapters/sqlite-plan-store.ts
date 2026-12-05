@@ -176,7 +176,7 @@ function parseTextList(raw: string, name: string): string[] {
 }
 
 export class SqlitePlanStore implements PlanStore {
-  private readonly db: DatabaseSync;
+  protected readonly db: DatabaseSync;
   private readonly faults: PlanStoreFaults | null;
 
   public constructor(dbPath: string, faults?: PlanStoreFaults) {

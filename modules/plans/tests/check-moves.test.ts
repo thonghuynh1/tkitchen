@@ -189,6 +189,8 @@ describe("checkMoves router moves", () => {
     });
     expect(checkMoves(validated, [{ kind: "verify" }], "router").ok).toBe(false);
     expect(checkMoves(validated, [{ kind: "submit" }], "router")).toEqual({ ok: true });
+    const unvalidated = checkMoves(makeState(), [{ kind: "submit" }], "router");
+    expect(unvalidated.ok).toBe(false);
   });
 
   it("implement is legal on a settled pending step and illegal unsettled", () => {

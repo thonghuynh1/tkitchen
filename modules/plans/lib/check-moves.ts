@@ -61,6 +61,7 @@ import {
   currentValidations,
   dependenciesSettled,
   hasUnincorporatedAnswer,
+  nextActions,
   planningActionKind,
   rejectedCurrent,
 } from "./next-actions.ts";
@@ -537,6 +538,32 @@ function simulate(state: PlanState, move: PlanMove): PlanState {
   }
 }
 
+const LISTED_KINDS = new Set<PlanMove["kind"]>([
+  "plan",
+  "revise",
+  "rework",
+  "verify",
+  "submit",
+  "implement",
+  "review",
+  "merged",
+  "close",
+]);
+
+function isListed(state: PlanState, move: PlanMove, taker: "router" | "judge"): boolean {
+  if (!LISTED_KINDS.has(move.kind)) {
+    return true;
+  }
+  let kind: string = move.kind;
+  if (move.kind === "merged") {
+    kind = "merge";
+  }
+  return nextActions(state).some(
+    (action) =>
+      action.kind === kind && action.stepKey === move.stepKey && (kind === "merge" || action.takenBy === taker),
+  );
+}
+
 export function checkMoves(state: PlanState, moves: readonly PlanMove[], taker: "router" | "judge"): LegalOutcome {
   const allowed = taker === "judge" ? JUDGE_KINDS : ROUTER_KINDS;
   const actor: Actor = taker === "router" ? { kind: "router" } : judgeActor();
@@ -552,6 +579,9 @@ export function checkMoves(state: PlanState, moves: readonly PlanMove[], taker: 
     const legal = isLegal(current, command, actor);
     if (!legal.ok) {
       return legal;
+    }
+    if (!isListed(current, move, taker)) {
+      return no(`${move.kind} is not on the to-do list`);
     }
     current = simulate(current, move);
   }

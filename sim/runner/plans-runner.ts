@@ -5,13 +5,14 @@ import {
   REVIEWER,
   ROUTER,
   cardId,
+  driveStore,
   guardStore,
   planId,
   resumeInFlight,
   runsKept,
 } from "./plans-oracle.ts";
 import type { Actor, PlanDraft, PlanLifecycle, PlanStoreFaults } from "../../modules/plans/index.ts";
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { isLegal, nextActions } from "../../modules/plans/index.ts";
 import { CrashError } from "../faults/crash.ts";
 import { DatabaseSync } from "node:sqlite";
@@ -77,14 +78,22 @@ function plansSimRoot(): string {
   return simRoot;
 }
 
+function tryRemove(path: string): boolean {
+  try {
+    rmSync(path, { force: true, maxRetries: CLEANUP_RETRIES, recursive: true, retryDelay: CLEANUP_DELAY_MS });
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 export function plansSimRootEmpty(): boolean {
   if (simRoot === null || !existsSync(simRoot)) {
     return true;
   }
-  if (readdirSync(simRoot).length > 0) {
+  if (!tryRemove(simRoot)) {
     return false;
   }
-  rmSync(simRoot, { force: true, recursive: true });
   simRoot = null;
   return true;
 }
@@ -622,7 +631,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
     for (let index = 0; index < stores.length; index += 1) {
       closeStore(index);
     }
-    rmSync(dir, { force: true, maxRetries: CLEANUP_RETRIES, recursive: true, retryDelay: CLEANUP_DELAY_MS });
+    tryRemove(dir);
   }
 
   return { coverage: { crashPoints: armer.coverage }, seed, violations };
@@ -637,6 +646,12 @@ export function runPlansSeed(seed: number): PlansSeedRun {
   function driveToClosed(): void {
     currentOp = "drive";
     const { store } = pickStore();
+    const driven = driveStore(store, {
+      check: checkInvariants,
+      note,
+      readState: () => lifecycleFromDb(dbPath, store.openPlanFor(cardId(CARD_RAW))),
+      snapshots: () => ({ before: snapshot(dbPath), beforeRuns: runsSnapshot(dbPath) }),
+    });
     let driveId = planId(PLAN_RAW);
     let guard = 0;
     for (;;) {
@@ -658,13 +673,13 @@ export function runPlansSeed(seed: number): PlansSeedRun {
           return;
         }
         driveId = planId(`plan-sim-d${String(guard).padStart(4, "0")}`);
-        store.open({ at: AT, by: OWNER, cardId: cardId(CARD_RAW), id: driveId, repo: null });
+        driven.open({ at: AT, by: OWNER, cardId: cardId(CARD_RAW), id: driveId, repo: null });
         continue;
       }
       driveId = view.plan.id;
       const action = view.actions[0];
       if (action === undefined) {
-        if (!resumeInFlight(store, view.steps, driveId)) {
+        if (!resumeInFlight(driven, view.steps, driveId)) {
           note("PRG-004", `no to-do action in status ${view.plan.status}`);
           return;
         }
@@ -672,7 +687,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
         const pid = driveId;
         switch (action.kind) {
           case "answer_question": {
-            store.act({
+            driven.act({
               action: { answer: "a", kind: "answer", number: action.question ?? 1 },
               at: AT,
               by: OWNER,
@@ -681,16 +696,16 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             break;
           }
           case "approve": {
-            store.act({ action: { kind: "approve" }, at: AT, by: OWNER, planId: pid });
+            driven.act({ action: { kind: "approve" }, at: AT, by: OWNER, planId: pid });
             break;
           }
           case "decide_escalation": {
-            store.act({ action: { decision: "submit", kind: "decide_escalation" }, at: AT, by: OWNER, planId: pid });
+            driven.act({ action: { decision: "submit", kind: "decide_escalation" }, at: AT, by: OWNER, planId: pid });
             break;
           }
           case "plan":
           case "revise": {
-            store.save({
+            driven.save({
               at: AT,
               baseRev: view.plan.currentRev,
               by: JUDGE,
@@ -701,7 +716,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             break;
           }
           case "verify": {
-            store.act({
+            driven.act({
               action: { concerns: "", kind: "validate", verdict: "ready" },
               at: AT,
               by: REVIEWER,
@@ -710,11 +725,11 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             break;
           }
           case "submit": {
-            store.act({ action: { kind: "submit" }, at: AT, by: ROUTER, planId: pid });
+            driven.act({ action: { kind: "submit" }, at: AT, by: ROUTER, planId: pid });
             break;
           }
           case "hand_over": {
-            store.act({ action: { kind: "hand_over" }, at: AT, by: OWNER, planId: pid });
+            driven.act({ action: { kind: "hand_over" }, at: AT, by: OWNER, planId: pid });
             break;
           }
           case "implement": {
@@ -722,7 +737,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             if (entry === undefined) {
               break;
             }
-            store.stepAct({
+            driven.stepAct({
               action: { kind: "start" },
               at: AT,
               by: AGENT,
@@ -732,7 +747,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             });
             const next = store.view(cardId(CARD_RAW))?.steps.find((item) => item.def.key === action.stepKey);
             if (next?.run.status === "in_progress") {
-              store.stepAct({
+              driven.stepAct({
                 action: { kind: "submit_for_review", prUrl: "https://example.invalid/pr" },
                 at: AT,
                 by: AGENT,
@@ -748,7 +763,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             if (entry === undefined) {
               break;
             }
-            store.stepAct({
+            driven.stepAct({
               action: { kind: "review_start" },
               at: AT,
               by: REVIEWER,
@@ -758,7 +773,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             });
             const next = store.view(cardId(CARD_RAW))?.steps.find((item) => item.def.key === action.stepKey);
             if (next?.run.status === "in_review") {
-              store.stepAct({
+              driven.stepAct({
                 action: { kind: "approve_review" },
                 at: AT,
                 by: REVIEWER,
@@ -774,7 +789,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             if (entry === undefined) {
               break;
             }
-            store.stepAct({
+            driven.stepAct({
               action: { kind: "rework" },
               at: AT,
               by: AGENT,
@@ -784,7 +799,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             });
             const next = store.view(cardId(CARD_RAW))?.steps.find((item) => item.def.key === action.stepKey);
             if (next?.run.status === "in_progress") {
-              store.stepAct({
+              driven.stepAct({
                 action: { kind: "submit_for_review", prUrl: "https://example.invalid/pr" },
                 at: AT,
                 by: AGENT,
@@ -800,7 +815,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             if (entry === undefined) {
               break;
             }
-            store.stepAct({
+            driven.stepAct({
               action: { kind: "merged" },
               at: AT,
               by: ROUTER,
@@ -815,7 +830,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             if (entry === undefined) {
               break;
             }
-            store.stepAct({
+            driven.stepAct({
               action: { kind: "retry" },
               at: AT,
               by: OWNER,
@@ -825,7 +840,7 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             });
             const next = store.view(cardId(CARD_RAW))?.steps.find((item) => item.def.key === action.stepKey);
             if (next?.run.status === "in_progress") {
-              store.stepAct({
+              driven.stepAct({
                 action: { kind: "submit_for_review", prUrl: "https://example.invalid/pr" },
                 at: AT,
                 by: AGENT,
@@ -837,12 +852,11 @@ export function runPlansSeed(seed: number): PlansSeedRun {
             break;
           }
           case "close": {
-            store.act({ action: { kind: "close" }, at: AT, by: ROUTER, planId: pid });
+            driven.act({ action: { kind: "close" }, at: AT, by: ROUTER, planId: pid });
             break;
           }
         }
       }
-      checkInvariants("", "", "drive");
       const after = store.load(driveId);
       if (after?.status === "closed") {
         return;

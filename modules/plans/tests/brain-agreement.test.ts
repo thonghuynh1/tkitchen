@@ -1,4 +1,5 @@
 import type {
+  ActOutcome,
   Actor,
   Plan,
   PlanCommand,
@@ -9,6 +10,7 @@ import type {
   PlanValidation,
   StepRun,
 } from "../index.ts";
+import { SeededStore, canonical } from "./seeded-store.ts";
 import {
   applyPlanAction,
   applyStepAction,
@@ -21,6 +23,7 @@ import {
 } from "../index.ts";
 import { describe, expect, it } from "vitest";
 import { isSessionId, userIdFromGithub } from "../../identities/index.ts";
+import { isTodoMove, listedMoves } from "./listed-moves.ts";
 import type { CardId } from "../../cards/index.ts";
 import type { SessionId } from "../../identities/index.ts";
 import { isCardId } from "../../cards/index.ts";
@@ -29,6 +32,7 @@ import { readFileSync } from "node:fs";
 const AT = "2026-12-05T00:00:00.000Z";
 const ZERO = 0;
 const ONE = 1;
+const SQLITE_STRIDE = 8;
 const SESSION_A = "modelsessionaaaa01";
 const SESSION_B = "modelsessionbbbb01";
 
@@ -39,9 +43,9 @@ function sessionId(value: string): SessionId {
   return value;
 }
 
-const OWNER: Actor = { id: userIdFromGithub(1), kind: "owner" };
+const OWNER: Actor = { id: userIdFromGithub(ONE), kind: "owner" };
 const ROUTER: Actor = { kind: "router" };
-const JUDGE: Actor = { kind: "judge", onBehalfOf: userIdFromGithub(1), sessionId: sessionId(SESSION_A) };
+const JUDGE: Actor = { kind: "judge", onBehalfOf: userIdFromGithub(ONE), sessionId: sessionId(SESSION_A) };
 const AGENT_A: Actor = { kind: "agent", sessionId: sessionId(SESSION_A) };
 const AGENT_B: Actor = { kind: "agent", sessionId: sessionId(SESSION_B) };
 
@@ -251,6 +255,23 @@ function escalationDueRaw(
   });
 }
 
+interface SeededCase {
+  readonly sampled: boolean;
+  readonly state: PlanLifecycle;
+  readonly store: SeededStore;
+}
+
+function storeDone(seeded: SeededCase, run: () => ActOutcome): boolean | null {
+  if (!seeded.sampled) {
+    return null;
+  }
+  const done = run().kind === "done";
+  if (done) {
+    seeded.store.seed(seeded.state);
+  }
+  return done;
+}
+
 function actorFor(takenBy: "person" | "router" | "judge"): Actor {
   if (takenBy === "person") {
     return OWNER;
@@ -283,8 +304,14 @@ describe("brain and store agreement (INV-017)", () => {
         );
       }
     };
+    const store = new SeededStore();
     FIXTURE.forEach((model, index) => {
       const state = convert(model);
+      store.seed(state);
+      const seeded: SeededCase = { sampled: index % SQLITE_STRIDE === ZERO, state, store };
+      if (canonical(store.readBack(state.plan.id)) !== canonical(state)) {
+        note(index, "the SQLite round trip changed the state", state);
+      }
       for (const action of nextActions(state)) {
         const command: PlanCommand =
           action.kind === "answer_question"
@@ -332,8 +359,13 @@ describe("brain and store agreement (INV-017)", () => {
           row.command.kind === "verify" ? (state.currentWrittenBySession === SESSION_B ? AGENT_A : AGENT_B) : row.by;
         const done = applyPlanAction(state, { action: row.action, at: AT, by }).kind === "done";
         const legal = isLegal(state, row.command, by).ok;
-        if (done !== legal) {
-          note(index, `act ${row.action.kind} by ${by.kind} done=${String(done)} legal=${String(legal)}`, state);
+        const stored = storeDone(seeded, () => store.act({ action: row.action, at: AT, by, planId: state.plan.id }));
+        if (done !== legal || (stored !== null && stored !== legal)) {
+          note(
+            index,
+            `act ${row.action.kind} by ${by.kind} done=${String(done)} store=${String(stored)} legal=${String(legal)}`,
+            state,
+          );
         }
       }
       for (const runItem of state.stepRuns) {
@@ -398,13 +430,23 @@ describe("brain and store agreement (INV-017)", () => {
           });
           const done = outcome.kind === "done";
           const legal = isLegal(state, row.command, row.by).ok;
-          if (done && row.command.kind === "approve_review") {
+          const stored = storeDone(seeded, () =>
+            store.stepAct({
+              action: row.action,
+              at: AT,
+              by: row.by,
+              expectedVersion: runItem.version,
+              key: runItem.key,
+              planId: state.plan.id,
+            }),
+          );
+          if (stored === true && row.command.kind === "approve_review") {
             acceptedVerdicts += ONE;
           }
-          if (done !== legal) {
+          if (done !== legal || (stored !== null && stored !== legal)) {
             note(
               index,
-              `stepAct ${row.action.kind} on ${runItem.key} by ${row.by.kind} done=${String(done)} legal=${String(legal)}`,
+              `stepAct ${row.action.kind} on ${runItem.key} by ${row.by.kind} done=${String(done)} store=${String(stored)} legal=${String(legal)}`,
               state,
             );
           }
@@ -448,6 +490,13 @@ describe("brain and store agreement (INV-017)", () => {
           },
         );
       }
+      const todo = nextActions(state);
+      const unlisted = listedMoves(state).filter(
+        (entry) => checkMoves(state, [entry.move], entry.taker).ok !== isTodoMove(todo, entry),
+      );
+      for (const entry of unlisted) {
+        note(index, `move ${entry.move.kind} by ${entry.taker} disagrees with the to-do list`, state);
+      }
       for (const row of workMoves) {
         const viaMoves = checkMoves(state, [row.move], row.taker).ok;
         const viaLegal = isLegal(state, row.command, row.actor).ok;
@@ -458,5 +507,5 @@ describe("brain and store agreement (INV-017)", () => {
     });
     expect(failures).toEqual([]);
     expect(acceptedVerdicts, "no state accepted a review verdict from its reviewer").toBeGreaterThan(ZERO);
-  });
+  }, 60_000);
 });
