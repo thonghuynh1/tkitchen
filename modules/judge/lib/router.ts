@@ -153,13 +153,13 @@ export class JudgeRouter {
       await this.retryLater(attempt);
       if (!this.isCurrent(generation)) return;
     }
-    this.rebuildLabels();
     if (hasFailed) {
       if (failedError instanceof Error) {
         throw failedError;
       }
       throw new Error("store recovery failed");
     }
+    this.rebuildLabels();
     const readiness = await this.deps.runner.check();
     if (!this.isCurrent(generation)) return;
     this.readiness = readiness;
@@ -228,7 +228,7 @@ export class JudgeRouter {
       }
       if (project) {
         for (const ping of session.pings) {
-          this.projector.project(session.cardKey, ping.meta.entryId, { answer: "not_answered", reason });
+          this.projector.reproject(session.cardKey, ping.meta.entryId);
         }
       }
       return true;
@@ -403,7 +403,7 @@ export class JudgeRouter {
           return false;
         }
         for (const ping of group) {
-          this.projector.project(cardKey, ping.meta.entryId, { answer: "not_answered", reason });
+          this.projector.reproject(cardKey, ping.meta.entryId);
         }
         return true;
       };
