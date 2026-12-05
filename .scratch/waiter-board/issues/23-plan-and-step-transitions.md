@@ -126,6 +126,9 @@ Files: `lib/{plan-moves.ts,step-moves.ts,questions.ts}` (pure); `tests/{plan-mov
 - Reproduction and persisted SQLite observations: `F:/MyWork/tkitchen/.verification-evidence/issue23/q23-review.md`.
 - Repair round 1: all six findings fixed (escalation only after three new consecutive `not_ready` revisions since the last owner decision, verdicts only by the recorded `review_session`, no step moves on `closed`/`skipped` plans, router close of a handed-over zero-step revision, agent submit/fail/release only by the step's holder). The QA reproduction now matches on all 11 observations; `modules/plans` has 52 passing tests and `pnpm check` ends `RESULT: PASS`. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue23/e23-verification.md`.
 
+- Independent re-review: `verdict: fail` at `7c742e3d7d25bee55832c5d27724b7760b165a1c`. All six original reproductions now match. A new boundary probe shows the router can close revision 2 with pending work when only an empty revision 1 was handed over, contrary to the plans model. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue23/q23-rereview.md`.
+- Repair round 2: router close now requires `handed_over_rev = approved_rev` (the plans model's `router.close` guard), keeping the legal zero-step close where both are the same revision. Both QA probes now match on every observation; `modules/plans` has 54 passing tests. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue23/e23-verification.md`.
+
 ## Blocked by
 
 - Local: `22-a-card-holds-a-plan-and-saves-revisions.md`. It provides `PlanStore`, `SqlitePlanStore`, `applySave` and the plan tables. Consumer: `act` and `stepAct` in the same adapter. Proof: the round-trip test of issue 22 still passes.

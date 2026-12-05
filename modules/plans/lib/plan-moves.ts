@@ -162,7 +162,11 @@ function skip(state: PlanLifecycle, reason: string, by: Actor, at: string): Plan
 }
 
 function routerCanClose(state: PlanLifecycle): boolean {
-  if (state.plan.status !== "approved" || state.plan.handedOverRev === null) {
+  if (
+    state.plan.status !== "approved" ||
+    state.plan.handedOverRev === null ||
+    state.plan.handedOverRev !== state.plan.approvedRev
+  ) {
     return false;
   }
   return state.handedSteps.every((step) => {

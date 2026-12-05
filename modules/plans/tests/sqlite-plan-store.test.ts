@@ -511,6 +511,43 @@ describe(SqlitePlanStore, () => {
     expect(store.act({ action: { kind: "close" }, at: AT, by: ROUTER, planId: planId("plan-0001") }).kind).toBe("done");
   });
 
+  it("refuses router close of a newly approved revision that was not handed over", () => {
+    const store = openPlans();
+    store.open({ at: AT, by: OWNER, cardId: cardId("card-0001"), id: planId("plan-0001"), repo: null });
+    store.save({
+      at: AT,
+      baseRev: 0,
+      by: JUDGE,
+      draft: { body: "Empty", steps: [] },
+      incorporates: [],
+      planId: planId("plan-0001"),
+    });
+    expect(store.act({ action: { kind: "submit" }, at: AT, by: ROUTER, planId: planId("plan-0001") }).kind).toBe(
+      "done",
+    );
+    expect(store.act({ action: { kind: "approve" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe(
+      "done",
+    );
+    expect(store.act({ action: { kind: "hand_over" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe(
+      "done",
+    );
+    store.save({ at: AT, baseRev: 1, by: JUDGE, draft: FIRST, incorporates: [], planId: planId("plan-0001") });
+    expect(store.act({ action: { kind: "submit" }, at: AT, by: ROUTER, planId: planId("plan-0001") }).kind).toBe(
+      "done",
+    );
+    expect(store.act({ action: { kind: "approve" }, at: AT, by: OWNER, planId: planId("plan-0001") }).kind).toBe(
+      "done",
+    );
+    const second = openPlans();
+    const loaded = second.load(planId("plan-0001"));
+    expect(loaded?.approvedRev).toBe(2);
+    expect(loaded?.handedOverRev).toBe(1);
+    expect(second.act({ action: { kind: "close" }, at: AT, by: ROUTER, planId: planId("plan-0001") }).kind).toBe(
+      "refused",
+    );
+    expect(second.load(planId("plan-0001"))?.status).toBe("approved");
+  });
+
   it("a step write interleaved from a second connection returns stale after the first advances the version", () => {
     const store = openPlans();
     handedStore(store);

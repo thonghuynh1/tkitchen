@@ -290,6 +290,46 @@ describe("plan arrows", () => {
     expect(escalationDue(freshStreak)).toBe(true);
   });
 
+  it("refuses router close when the handed-over revision is not the latest approval", () => {
+    const olderHanded = makeState({
+      handedSteps: [],
+      plan: makePlan({ approvedRev: 2, currentRev: 2, handedOverRev: 1, status: "approved" }),
+      stepRuns: [
+        {
+          key: "alpha",
+          notes: null,
+          prUrl: null,
+          releases: 0,
+          reviewSession: null,
+          session: null,
+          status: "pending",
+          verdicts: 0,
+          version: 0,
+        },
+      ],
+    });
+    expect(act(olderHanded, { kind: "close" }, ROUTER).kind).toBe("refused");
+    const olderDone = makeState({
+      handedSteps: [step("alpha")],
+      plan: makePlan({ approvedRev: 2, currentRev: 2, handedOverRev: 1, status: "approved" }),
+      stepRuns: [
+        {
+          key: "alpha",
+          notes: null,
+          prUrl: null,
+          releases: 0,
+          reviewSession: null,
+          session: null,
+          status: "done",
+          verdicts: 0,
+          version: 1,
+        },
+      ],
+    });
+    expect(act(olderDone, { kind: "close" }, ROUTER).kind).toBe("refused");
+    expect(act(olderDone, { kind: "close" }, OWNER).kind).toBe("done");
+  });
+
   it("closes by the router a handed-over revision with zero steps", () => {
     const state = makeState({
       handedSteps: [],
