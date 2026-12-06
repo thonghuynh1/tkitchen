@@ -1,5 +1,5 @@
-import { BackgroundScheduler, SystemClock } from "../../../platform/adapters.ts";
 import { KitchenStore, isBusyError } from "../../../triggers/adapters.ts";
+import { SystemClock, SystemScheduler } from "../../../platform/adapters.ts";
 
 const JUDGE_STORE_BUSY_MS = 250;
 const JUDGE_STORE_UPGRADE_BUSY_MS = 2000;
@@ -36,7 +36,7 @@ async function openJudgeStore(path: string, stop: StopSignal): Promise<KitchenSt
   if (opened !== null) {
     return opened;
   }
-  await Promise.race([new BackgroundScheduler().sleep(JUDGE_STORE_BUSY_MS), stop.stopped]);
+  await Promise.race([new SystemScheduler().sleep(JUDGE_STORE_BUSY_MS), stop.stopped]);
   return openJudgeStore(path, stop);
 }
 

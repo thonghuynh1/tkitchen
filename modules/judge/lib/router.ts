@@ -443,8 +443,8 @@ export class JudgeRouter {
     if (this.live.size >= this.deps.caps.maxParallel) return;
     const epoch = this.readinessEpoch;
     const readiness = await this.ensureReadiness();
-    if (epoch !== this.readinessEpoch) return this.drainOnce();
     if (this.stopped) return;
+    if (epoch !== this.readinessEpoch) return this.drainOnce();
     const eligible = this.deps.store.eligiblePings().filter((ping) => this.deps.cards.isLive(ping.meta.cardId));
     if (!readiness.ready) {
       this.markCardNotAnswered(eligible, "no waiter on this host");

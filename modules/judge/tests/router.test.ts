@@ -7,6 +7,51 @@ import type { BoardTrigger } from "../../triggers/index.ts";
 import { JudgeRouter, waiterReplyId } from "../index.ts";
 import type { JudgeRunner, JudgeStore } from "../index.ts";
 import { closeWorld, makeWorld, postPing, sessionCount, T0 } from "./router-world.ts";
+import { waiterPingId } from "../../waiter/index.ts";
+
+const READY = { contextWindow: 1_000_000, model: "scripted", ready: true } as const;
+const STALLED_CHECK = 2;
+const SETTLE_DELAY_MS = 0;
+const SECOND_RETRY_MS = 2000;
+
+function stalledSecondCheck() {
+  const world = makeWorld();
+  const calls: string[] = [];
+  const gates = { stalled: Promise.withResolvers<typeof READY>(), started: Promise.withResolvers<null>() };
+  const pings = { first: postPing(world, "@waiter first"), second: postPing(world, "@waiter second") };
+  world.judge.markNotAnswered({
+    cardId: world.cardId,
+    reason: "previous error",
+    triggerIds: [waiterPingId(world.cardId, pings.first), waiterPingId(world.cardId, pings.second)],
+  });
+  async function check(): Promise<typeof READY> {
+    calls.push("check");
+    if (calls.length !== STALLED_CHECK) {
+      return READY;
+    }
+    gates.started.resolve(null);
+    return gates.stalled.promise;
+  }
+  const router = world.makeRouter({ runner: { check, run: world.runner.run.bind(world.runner) } });
+  async function retryTwiceWhileChecking(): Promise<string[]> {
+    const retried = [await router.retry(world.cardId, pings.first)];
+    await gates.started.promise;
+    retried.push(await router.retry(world.cardId, pings.second));
+    return retried;
+  }
+  async function checksAfterStop(): Promise<string[]> {
+    await router.stop();
+    const before = calls.length;
+    gates.stalled.resolve(READY);
+    const settled = Promise.withResolvers<null>();
+    setTimeout(() => {
+      settled.resolve(null);
+    }, SETTLE_DELAY_MS);
+    await settled.promise;
+    return calls.slice(before);
+  }
+  return { checksAfterStop, retryTwiceWhileChecking, router, world };
+}
 
 describe("JudgeRouter", () => {
   it("answers one ping end to end", async () => {
@@ -288,7 +333,7 @@ describe("JudgeRouter", () => {
       world.clock.fireTimers();
       for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
       await router.idle();
-      world.clock.advance(2000);
+      world.clock.advance(SECOND_RETRY_MS);
       world.clock.fireTimers();
       for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
       await router.idle();
@@ -300,6 +345,18 @@ describe("JudgeRouter", () => {
       closeWorld(world);
     }
   });
+
+  it("a readiness check invalidated by a second Retry starts no new check after stop", async () => {
+    expect.hasAssertions();
+    const stall = stalledSecondCheck();
+    try {
+      await stall.router.start();
+      await expect(stall.retryTwiceWhileChecking()).resolves.toStrictEqual(["retried", "retried"]);
+      await expect(stall.checksAfterStop()).resolves.toStrictEqual([]);
+    } finally {
+      closeWorld(stall.world);
+    }
+  }, 10_000);
 
   it("stop after readiness resolves does not mark pings not_answered", async () => {
     const world = makeWorld();
