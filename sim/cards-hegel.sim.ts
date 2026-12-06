@@ -38,6 +38,33 @@ function drawToken(tc: TestCase, state: CardsSimulation): InviteToken {
   return tc.draw(gs.sampledFrom([...state.tokens(), MISSING_TOKEN]), "token");
 }
 
+function findViewer(ownerId: UserId): (typeof VIEWERS)[number] | null {
+  for (const candidate of VIEWERS) {
+    if (candidate.user.id === ownerId) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function drawActorForCard(tc: TestCase, ownerId: UserId | null, name: string): (typeof VIEWERS)[number] {
+  if (ownerId && tc.draw(gs.booleans(), `${name}AsOwner`)) {
+    const owner = findViewer(ownerId);
+    if (owner) {
+      return owner;
+    }
+  }
+  return tc.draw(VIEWER_GEN, name);
+}
+
+function ownerIdOf(state: CardsSimulation, cardId: CardId): UserId | null {
+  const card = state.cards().get(cardId);
+  if (card) {
+    return card.ownerId;
+  }
+  return null;
+}
+
 function createCardRule(tc: TestCase, state: CardsSimulation): void {
   const viewer = tc.draw(VIEWER_GEN, "creator");
   const title = tc.draw(TITLE_GEN, "title");
@@ -83,13 +110,14 @@ function inviteOutcomeCode(
 }
 
 function getOrCreateInviteRule(tc: TestCase, state: CardsSimulation): void {
-  const viewer = tc.draw(VIEWER_GEN, "inviter");
   const cardId = drawCardId(tc, state);
+  const card = state.cards().get(cardId);
+  const viewer = drawActorForCard(tc, ownerIdOf(state, cardId), "inviter");
   const existing = activeInvite(state, cardId);
   const outcome = state.service.getOrCreateInvite(viewer, { cardId });
   state.noteAudit({
     actual: inviteOutcomeCode(outcome, existing),
-    expected: expectedOwnerCard(viewer, state.cards().get(cardId)),
+    expected: expectedOwnerCard(viewer, card),
   });
   if (outcome.ok && !existing) {
     state.putInvite({ cardId, revoked: false, token: outcome.invite.token });
@@ -109,10 +137,11 @@ function redeemInviteRule(tc: TestCase, state: CardsSimulation): void {
 }
 
 function removeMemberRule(tc: TestCase, state: CardsSimulation): void {
-  const viewer = tc.draw(VIEWER_GEN, "remover");
   const cardId = drawCardId(tc, state);
-  const memberId = tc.draw(VIEWER_GEN, "member").user.id;
   const card = state.cards().get(cardId);
+  const ownerId = ownerIdOf(state, cardId);
+  const viewer = drawActorForCard(tc, ownerId, "remover");
+  const memberId = drawActorForCard(tc, ownerId, "member").user.id;
   const outcome = state.service.removeMember(viewer, { cardId, memberId });
   state.noteAudit({ actual: outcomeCode(outcome), expected: expectedRemove(viewer, card, memberId) });
   if (outcome.ok && card) {
@@ -122,9 +151,9 @@ function removeMemberRule(tc: TestCase, state: CardsSimulation): void {
 }
 
 function closeSharingRule(tc: TestCase, state: CardsSimulation): void {
-  const viewer = tc.draw(VIEWER_GEN, "closer");
   const cardId = drawCardId(tc, state);
   const card = state.cards().get(cardId);
+  const viewer = drawActorForCard(tc, ownerIdOf(state, cardId), "closer");
   const outcome = state.service.closeSharing(viewer, { cardId });
   state.noteAudit({ actual: outcomeCode(outcome), expected: expectedOwnerCard(viewer, card) });
   if (outcome.ok && card) {
@@ -134,9 +163,9 @@ function closeSharingRule(tc: TestCase, state: CardsSimulation): void {
 }
 
 function archiveCardRule(tc: TestCase, state: CardsSimulation): void {
-  const viewer = tc.draw(VIEWER_GEN, "archiver");
   const cardId = drawCardId(tc, state);
   const card = state.cards().get(cardId);
+  const viewer = drawActorForCard(tc, ownerIdOf(state, cardId), "archiver");
   const outcome = state.service.archiveCard(viewer, { cardId });
   state.noteAudit({ actual: outcomeCode(outcome), expected: expectedOwnerCard(viewer, card) });
   if (outcome.ok && card) {
