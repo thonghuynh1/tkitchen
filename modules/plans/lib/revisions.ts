@@ -14,18 +14,20 @@ function compareEntries(left: readonly [string, unknown], right: readonly [strin
   }
   return ZERO;
 }
-
+function canonicalObject(value: object, serialize: (item: unknown) => string): string {
+  const entries = Object.entries(value).toSorted(compareEntries);
+  const parts: string[] = [];
+  for (const entry of entries) {
+    parts.push(`${JSON.stringify(entry[ZERO])}:${serialize(entry[ONE])}`);
+  }
+  return `{${parts.join(",")}}`;
+}
 function canonicalValue(value: unknown): string {
   if (Array.isArray(value)) {
     return `[${value.map((item) => canonicalValue(item)).join(",")}]`;
   }
   if (typeof value === "object" && value !== null) {
-    const entries = Object.entries(value).toSorted(compareEntries);
-    const parts: string[] = [];
-    for (const entry of entries) {
-      parts.push(`${JSON.stringify(entry[ZERO])}:${canonicalValue(entry[ONE])}`);
-    }
-    return `{${parts.join(",")}}`;
+    return canonicalObject(value, canonicalValue);
   }
   const text = JSON.stringify(value);
   if (typeof text === "string") {
@@ -33,11 +35,9 @@ function canonicalValue(value: unknown): string {
   }
   return "null";
 }
-
 function hashDraft(draft: PlanDraft): string {
   return createHash("sha256").update(canonicalValue(draft), "utf8").digest("hex");
 }
-
 function keyErrors(steps: readonly PlanStepDraft[]): string[] {
   const errors: string[] = [];
   const seen = new Set<string>();
@@ -52,7 +52,6 @@ function keyErrors(steps: readonly PlanStepDraft[]): string[] {
   }
   return errors;
 }
-
 function dependencyErrors(steps: readonly PlanStepDraft[], known: ReadonlySet<string>): string[] {
   const errors: string[] = [];
   for (const step of steps) {
@@ -64,15 +63,12 @@ function dependencyErrors(steps: readonly PlanStepDraft[], known: ReadonlySet<st
   }
   return errors;
 }
-
 interface CycleEnumeration {
   readonly byKey: ReadonlyMap<string, PlanStepDraft>;
   readonly component: ReadonlyMap<string, number>;
-  readonly found: string[];
+  readonly record: (cycle: string) => void;
   readonly order: ReadonlyMap<string, number>;
-  readonly seen: Set<string>;
 }
-
 function mapByKey(steps: readonly PlanStepDraft[]): Map<string, PlanStepDraft> {
   const byKey = new Map<string, PlanStepDraft>();
   for (const step of steps) {
@@ -82,7 +78,6 @@ function mapByKey(steps: readonly PlanStepDraft[]): Map<string, PlanStepDraft> {
   }
   return byKey;
 }
-
 function depsOf(byKey: ReadonlyMap<string, PlanStepDraft>, key: string): readonly string[] {
   const step = byKey.get(key);
   if (step) {
@@ -90,33 +85,41 @@ function depsOf(byKey: ReadonlyMap<string, PlanStepDraft>, key: string): readonl
   }
   return [];
 }
-
 interface FinishWalk {
   readonly byKey: ReadonlyMap<string, PlanStepDraft>;
-  readonly finish: string[];
-  readonly visited: Set<string>;
+  readonly record: (key: string) => void;
+  readonly seen: (key: string) => boolean;
+  readonly visit: (key: string) => void;
 }
-
 function visitFinish(walk: FinishWalk, key: string): void {
-  walk.visited.add(key);
+  walk.visit(key);
   for (const dep of depsOf(walk.byKey, key)) {
-    if (walk.byKey.has(dep) && !walk.visited.has(dep)) {
+    if (walk.byKey.has(dep) && !walk.seen(dep)) {
       visitFinish(walk, dep);
     }
   }
-  walk.finish.push(key);
+  walk.record(key);
 }
-
 function finishOrder(byKey: ReadonlyMap<string, PlanStepDraft>, keys: readonly string[]): string[] {
-  const walk: FinishWalk = { byKey, finish: [], visited: new Set<string>() };
+  const finish: string[] = [];
+  const visited = new Set<string>();
+  const walk: FinishWalk = {
+    byKey,
+    record: (key) => {
+      finish.push(key);
+    },
+    seen: (key) => visited.has(key),
+    visit: (key) => {
+      visited.add(key);
+    },
+  };
   for (const root of keys) {
-    if (!walk.visited.has(root)) {
+    if (!walk.seen(root)) {
       visitFinish(walk, root);
     }
   }
-  return walk.finish;
+  return finish;
 }
-
 function predecessorsOf(byKey: ReadonlyMap<string, PlanStepDraft>, keys: readonly string[]): Map<string, string[]> {
   const predecessors = new Map<string, string[]>(keys.map((key) => [key, []]));
   for (const key of keys) {
@@ -129,13 +132,11 @@ function predecessorsOf(byKey: ReadonlyMap<string, PlanStepDraft>, keys: readonl
   }
   return predecessors;
 }
-
 interface ComponentWalk {
   readonly component: Map<string, number>;
   readonly mark: number;
   readonly predecessors: ReadonlyMap<string, readonly string[]>;
 }
-
 function assignComponent(walk: ComponentWalk, key: string): void {
   walk.component.set(key, walk.mark);
   for (const predecessor of walk.predecessors.get(key) ?? []) {
@@ -144,7 +145,6 @@ function assignComponent(walk: ComponentWalk, key: string): void {
     }
   }
 }
-
 function stepComponents(byKey: ReadonlyMap<string, PlanStepDraft>, keys: readonly string[]): Map<string, number> {
   const predecessors = predecessorsOf(byKey, keys);
   const component = new Map<string, number>();
@@ -157,8 +157,7 @@ function stepComponents(byKey: ReadonlyMap<string, PlanStepDraft>, keys: readonl
   }
   return component;
 }
-
-type CycleLookup = Omit<CycleEnumeration, "found" | "seen">;
+type CycleLookup = Omit<CycleEnumeration, "record">;
 interface QueueStep {
   readonly dep: string;
   readonly from: string;
@@ -197,9 +196,7 @@ function returnPath(search: CycleLookup, from: string, to: string): string[] | n
   return path.toReversed();
 }
 function canonicalCycle(search: CycleLookup, keys: readonly string[]): string {
-  const sorted = [...keys].toSorted(
-    (left, right) => (search.order.get(left) ?? ZERO) - (search.order.get(right) ?? ZERO),
-  );
+  const sorted = keys.toSorted((left, right) => (search.order.get(left) ?? ZERO) - (search.order.get(right) ?? ZERO));
   const start = sorted[ZERO] ?? "";
   const at = keys.indexOf(start);
   const rotated = [...keys.slice(at), ...keys.slice(ZERO, at)];
@@ -211,10 +208,7 @@ function recordEdgeCycle(search: CycleEnumeration, source: string, dep: string):
     return;
   }
   const cycle = canonicalCycle(search, [source, ...path.slice(ZERO, path.length - ONE)]);
-  if (!search.seen.has(cycle)) {
-    search.seen.add(cycle);
-    search.found.push(cycle);
-  }
+  search.record(cycle);
 }
 function componentSizes(component: ReadonlyMap<string, number>, keys: readonly string[]): Map<number, number> {
   const sizes = new Map<number, number>();
@@ -228,7 +222,6 @@ function isCyclicStart(search: CycleLookup, sizes: ReadonlyMap<number, number>, 
   const size = sizes.get(search.component.get(start) ?? ZERO) ?? ZERO;
   return size > ONE || depsOf(search.byKey, start).includes(start);
 }
-
 function sameComponent(search: CycleLookup, source: string, dep: string): boolean {
   return (search.component.get(source) ?? ZERO) === (search.component.get(dep) ?? ZERO);
 }
@@ -245,13 +238,20 @@ function cycleErrors(steps: readonly PlanStepDraft[]): string[] {
   const order = new Map<string, number>(keys.map((key, index) => [key, index]));
   const component = stepComponents(byKey, keys);
   const sizes = componentSizes(component, keys);
-  const search: CycleEnumeration = { byKey, component, found: [], order, seen: new Set<string>() };
+  const found = new Set<string>();
+  const search: CycleEnumeration = {
+    byKey,
+    component,
+    order,
+    record: (cycle) => {
+      found.add(cycle);
+    },
+  };
   for (const key of keys) {
     recordStepCycles(search, sizes, key);
   }
-  return search.found;
+  return [...found];
 }
-
 function copyDraft(draft: PlanDraft): PlanDraft {
   return {
     body: draft.body,
@@ -264,7 +264,6 @@ function copyDraft(draft: PlanDraft): PlanDraft {
     })),
   };
 }
-
 function applyValidSave(plan: Plan, input: PlanSaveInput): ApplySaveOutcome {
   const hash = hashDraft(input.draft);
   if (plan.currentRev > ZERO && hash === plan.currentHash) {
@@ -274,17 +273,13 @@ function applyValidSave(plan: Plan, input: PlanSaveInput): ApplySaveOutcome {
   const next: Plan = { ...plan, currentHash: hash, currentRev: rev, revision: copyDraft(input.draft), status: "draft" };
   return { kind: "created", next, rev };
 }
-
 export function planHash(draft: PlanDraft): string {
   return hashDraft(draft);
 }
-
 export function checkSteps(steps: readonly PlanStepDraft[]): string[] {
   const known = new Set(steps.map((step) => step.key));
-  const errors = [...keyErrors(steps), ...dependencyErrors(steps, known), ...cycleErrors(steps)];
-  return errors;
+  return [...keyErrors(steps), ...dependencyErrors(steps, known), ...cycleErrors(steps)];
 }
-
 export function applySave(plan: Plan, input: PlanSaveInput): ApplySaveOutcome {
   if (plan.status === "closed" || plan.status === "skipped") {
     return { kind: "refused", reason: `plan is ${plan.status}` };

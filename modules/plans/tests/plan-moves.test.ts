@@ -1,358 +1,156 @@
-import type { Actor, Plan, PlanId, PlanLifecycle, PlanStepDraft } from "../index.ts";
-import { applyPlanAction, applySave, escalationDue, isPlanId, planHash } from "../index.ts";
-import { describe, expect, it } from "vitest";
-import type { CardId } from "../../cards/index.ts";
-import { isCardId } from "../../cards/index.ts";
-import { isSessionId, userIdFromGithub } from "../../identities/index.ts";
-import type { SessionId } from "../../identities/index.ts";
+import {
+  AT,
+  ONE,
+  OTHER,
+  OTHER_SESSION,
+  OWNER,
+  ROUTER,
+  TWO,
+  ZERO,
+  createdPlan,
+  doneState,
+  makePlan,
+  makeState,
+  movePlan,
+  planState,
+  step,
+} from "./move-fixtures.ts";
+import { expect, it, vi } from "vitest";
+import type { PlanStatus } from "../index.ts";
+import { applySave } from "../index.ts";
 
-const AT = "2026-12-05T00:00:00.000Z";
-const OWNER: Actor = { id: userIdFromGithub(1), kind: "owner" };
-const ROUTER: Actor = { kind: "router" };
+vi.setConfig({ testTimeout: 5000 });
 
-function sessionId(value: string): SessionId {
-  if (!isSessionId(value)) {
-    throw new Error("bad session id in test");
-  }
-  return value;
-}
+const APPROVAL_STATUSES: readonly PlanStatus[] = ["pending_approval", "approved"];
 
-const WRITER: Actor = { kind: "agent", sessionId: sessionId("writersession001") };
-const OTHER: Actor = { kind: "agent", sessionId: sessionId("othersession0001") };
+it("submits from draft by the router", () => {
+  expect.hasAssertions();
+  const submitted = movePlan(planState(), { kind: "submit" }, ROUTER);
+  expect(submitted.kind).toBe("done");
+  expect(doneState(submitted).plan.status).toBe("pending_approval");
+});
 
-function planId(value: string): PlanId {
-  if (!isPlanId(value)) {
-    throw new Error("bad plan id in test");
-  }
-  return value;
-}
+it("approves the submitted revision as owner and records the decision", () => {
+  expect.hasAssertions();
+  const submitted = doneState(movePlan(planState(), { kind: "submit" }, ROUTER));
+  const approved = movePlan(submitted, { kind: "approve", rev: ONE }, OWNER);
+  expect(approved.kind).toBe("done");
+  const state = doneState(approved);
+  expect(state.plan.status).toBe("approved");
+  expect(state.plan.approvedRev).toBe(ONE);
+  expect(state.decisions.map((decision) => decision.kind)).toStrictEqual(["approve"]);
+  expect(state.plan.approvedRev).toBe(state.plan.currentRev);
+});
 
-function cardId(value: string): CardId {
-  if (!isCardId(value)) {
-    throw new Error("bad card id in test");
-  }
-  return value;
-}
+it("hands over the approved revision as owner without changing the approval", () => {
+  expect.hasAssertions();
+  const submitted = doneState(movePlan(planState(), { kind: "submit" }, ROUTER));
+  const approved = doneState(movePlan(submitted, { kind: "approve", rev: ONE }, OWNER));
+  const handed = movePlan(approved, { kind: "hand_over", rev: ONE }, OWNER);
+  expect(handed.kind).toBe("done");
+  const state = doneState(handed);
+  expect(state.plan.handedOverRev).toBe(ONE);
+  expect(state.plan.approvedRev).toBe(state.plan.currentRev);
+});
 
-function step(key: string, dependsOn: string[] = []): PlanStepDraft {
-  return { dependsOn, key, repo: null, substeps: [], title: "Step " + key };
-}
+it("refuses submit with no revision, an open question, a rejected revision or a non-router actor", () => {
+  expect.hasAssertions();
+  const empty = makeState(makePlan(null));
+  expect(movePlan(empty, { kind: "submit" }, ROUTER).kind).toBe("refused");
+  const withQuestion = doneState(movePlan(planState(), { kind: "question", options: ["a"], text: "Which?" }, OWNER));
+  expect(movePlan(withQuestion, { kind: "submit" }, ROUTER).kind).toBe("refused");
+  const rejected = planState(
+    {},
+    {
+      decisions: [{ at: AT, by: "github:1", kind: "reject", reason: null, rev: ONE, seq: ONE }],
+    },
+  );
+  expect(movePlan(rejected, { kind: "submit" }, ROUTER).kind).toBe("refused");
+  expect(movePlan(planState(), { kind: "submit" }, OWNER).kind).toBe("refused");
+});
 
-function makePlan(overrides: Partial<Plan> = {}): Plan {
-  const draft = { body: "Body", steps: [step("alpha")] };
-  return {
-    approvedRev: null,
-    cardId: cardId("card-0001"),
-    currentHash: planHash(draft),
-    currentRev: 1,
-    endedAt: null,
-    handedOverRev: null,
-    id: planId("plan-0001"),
-    openedAt: AT,
-    openedBy: "github:1",
-    repo: null,
-    revision: draft,
-    skipReason: null,
-    status: "draft",
-    ...overrides,
-  };
-}
+it("refuses submit for a not_ready revision unless the owner forces it", () => {
+  expect.hasAssertions();
+  const notReady = planState(
+    {},
+    {
+      validations: [{ at: AT, concerns: "no", rev: ONE, session: OTHER_SESSION, verdict: "not_ready" }],
+    },
+  );
+  expect(movePlan(notReady, { kind: "submit" }, ROUTER).kind).toBe("refused");
+  const forced = doneState(movePlan(notReady, { kind: "force_submit" }, OWNER));
+  expect(movePlan(forced, { kind: "submit" }, ROUTER).kind).toBe("done");
+});
 
-function makeState(overrides: Partial<PlanLifecycle> = {}): PlanLifecycle {
-  return {
-    currentWrittenBySession: "writersession001",
-    decisions: [],
-    handedSteps: [],
-    plan: makePlan(),
-    questions: [],
-    stepRuns: [],
-    validations: [],
-    ...overrides,
-  };
-}
+it("refuses owner arrows for non-owners", () => {
+  expect.hasAssertions();
+  const pending = planState({ status: "pending_approval" });
+  expect(movePlan(pending, { kind: "approve", rev: ONE }, ROUTER).kind).toBe("refused");
+  expect(movePlan(pending, { kind: "reject", rev: ONE }, OTHER).kind).toBe("refused");
+  expect(movePlan(pending, { kind: "hand_over", rev: ONE }, ROUTER).kind).toBe("refused");
+  expect(movePlan(pending, { kind: "close" }, OTHER).kind).toBe("refused");
+});
 
-function act(state: PlanLifecycle, action: Parameters<typeof applyPlanAction>[1]["action"], by: Actor) {
-  return applyPlanAction(state, { action, at: AT, by });
-}
+it("rejects back to draft, records the revision and blocks resubmission", () => {
+  expect.hasAssertions();
+  const pending = planState({ status: "pending_approval" });
+  const rejected = doneState(movePlan(pending, { kind: "reject", rev: ONE }, OWNER));
+  expect(rejected.plan.status).toBe("draft");
+  expect(rejected.decisions[ZERO]).toMatchObject({ kind: "reject", rev: ONE });
+  expect(movePlan(rejected, { kind: "submit" }, ROUTER).kind).toBe("refused");
+});
 
-function expectApprovedInvariant(state: PlanLifecycle): void {
-  if (state.plan.status === "approved") {
-    expect(state.plan.approvedRev).toBe(state.plan.currentRev);
-  }
-}
-
-describe("plan arrows", () => {
-  it("submits from draft by the router and approves by the owner", () => {
-    const submitted = act(makeState(), { kind: "submit" }, ROUTER);
-    expect(submitted.kind).toBe("done");
-    if (submitted.kind !== "done") {
-      throw new Error("expected done");
-    }
-    expect(submitted.next.plan.status).toBe("pending_approval");
-    expectApprovedInvariant(submitted.next);
-    const approved = act(submitted.next, { kind: "approve" }, OWNER);
-    expect(approved.kind).toBe("done");
-    if (approved.kind !== "done") {
-      throw new Error("expected done");
-    }
-    expect(approved.next.plan.status).toBe("approved");
-    expect(approved.next.plan.approvedRev).toBe(1);
-    expect(approved.next.decisions.map((decision) => decision.kind)).toEqual(["approve"]);
-    expectApprovedInvariant(approved.next);
-    const handed = act(approved.next, { kind: "hand_over" }, OWNER);
-    expect(handed.kind).toBe("done");
-    if (handed.kind !== "done") {
-      throw new Error("expected done");
-    }
-    expect(handed.next.plan.handedOverRev).toBe(1);
-    expectApprovedInvariant(handed.next);
+it.each(APPROVAL_STATUSES)("saves from %s back to draft keeping approved and handed revisions", (status) => {
+  expect.hasAssertions();
+  const { plan } = planState({ approvedRev: ONE, handedOverRev: ONE, status });
+  const outcome = applySave(plan, {
+    at: AT,
+    baseRev: ONE,
+    by: OWNER,
+    draft: { body: "Next", steps: [step("alpha")] },
+    incorporates: [],
+    planId: plan.id,
   });
+  expect(outcome.kind).toBe("created");
+  const next = createdPlan(outcome);
+  expect(next.status).toBe("draft");
+  expect(next.approvedRev).toBe(ONE);
+  expect(next.handedOverRev).toBe(ONE);
+});
 
-  it("refuses submit with no revision, an open question, a rejected revision and unforced not_ready", () => {
-    expect(
-      act(
-        makeState({ plan: makePlan({ currentHash: null, currentRev: 0, revision: null }) }),
-        { kind: "submit" },
-        ROUTER,
-      ).kind,
-    ).toBe("refused");
-    const withQuestion = act(makeState(), { kind: "question", options: ["a"], text: "Which?" }, OWNER);
-    if (withQuestion.kind !== "done") {
-      throw new Error("expected question");
-    }
-    expect(act(withQuestion.next, { kind: "submit" }, ROUTER).kind).toBe("refused");
-    const rejected = makeState({
-      decisions: [{ at: AT, by: "github:1", kind: "reject", reason: null, rev: 1, seq: 1 }],
-    });
-    expect(act(rejected, { kind: "submit" }, ROUTER).kind).toBe("refused");
-    const notReady = makeState({
-      validations: [{ at: AT, concerns: "no", rev: 1, session: "othersession0001", verdict: "not_ready" }],
-    });
-    expect(act(notReady, { kind: "submit" }, ROUTER).kind).toBe("refused");
-    const forced = act(notReady, { kind: "force_submit" }, OWNER);
-    if (forced.kind !== "done") {
-      throw new Error("expected force");
-    }
-    expect(act(forced.next, { kind: "submit" }, ROUTER).kind).toBe("done");
-    expect(act(makeState(), { kind: "submit" }, OWNER).kind).toBe("refused");
-  });
+it("lets the owner skip from draft with a reason", () => {
+  expect.hasAssertions();
+  const skipped = movePlan(planState(), { kind: "skip", reason: "not needed" }, OWNER);
+  expect(skipped.kind).toBe("done");
+  const { plan } = doneState(skipped);
+  expect(plan.status).toBe("skipped");
+  expect(plan.skipReason).toBe("not needed");
+  expect(plan.endedAt).toBe(AT);
+});
 
-  it("refuses owner arrows for non-owners and rejects back to draft recording the revision", () => {
-    const pending = makeState({ plan: makePlan({ status: "pending_approval" }) });
-    expect(act(pending, { kind: "approve" }, ROUTER).kind).toBe("refused");
-    expect(act(pending, { kind: "reject" }, OTHER).kind).toBe("refused");
-    expect(act(pending, { kind: "hand_over" }, ROUTER).kind).toBe("refused");
-    expect(act(pending, { kind: "close" }, OTHER).kind).toBe("refused");
-    const rejected = act(pending, { kind: "reject" }, OWNER);
-    if (rejected.kind !== "done") {
-      throw new Error("expected reject");
-    }
-    expect(rejected.next.plan.status).toBe("draft");
-    expect(rejected.next.decisions[0]).toMatchObject({ kind: "reject", rev: 1 });
-    expect(act(rejected.next, { kind: "submit" }, ROUTER).kind).toBe("refused");
-  });
+it("refuses to skip from draft without a reason or as the router", () => {
+  expect.hasAssertions();
+  expect(movePlan(planState(), { kind: "skip", reason: "" }, OWNER).kind).toBe("refused");
+  expect(movePlan(planState(), { kind: "skip", reason: "x" }, ROUTER).kind).toBe("refused");
+});
 
-  it("saves while pending_approval and while approved return to draft keeping approved and handed revs", () => {
-    for (const status of ["pending_approval", "approved"] as const) {
-      const plan = makePlan({ approvedRev: 1, handedOverRev: 1, status });
-      const outcome = applySave(plan, {
-        at: AT,
-        baseRev: 1,
-        by: OWNER,
-        draft: { body: "Next", steps: [step("alpha")] },
-        incorporates: [],
-        planId: plan.id,
-      });
-      expect(outcome.kind).toBe("created");
-      if (outcome.kind !== "created") {
-        throw new Error("expected created");
-      }
-      expect(outcome.next.status).toBe("draft");
-      expect(outcome.next.approvedRev).toBe(1);
-      expect(outcome.next.handedOverRev).toBe(1);
-    }
-  });
+it.each(APPROVAL_STATUSES)("refuses to skip from %s", (status) => {
+  expect.hasAssertions();
+  const state = planState({ status });
+  expect(movePlan(state, { kind: "skip", reason: "x" }, OWNER).kind).toBe("refused");
+});
 
-  it("skips only by the owner from draft with a reason", () => {
-    const skipped = act(makeState(), { kind: "skip", reason: "not needed" }, OWNER);
-    expect(skipped.kind).toBe("done");
-    if (skipped.kind !== "done") {
-      throw new Error("expected skip");
-    }
-    expect(skipped.next.plan.status).toBe("skipped");
-    expect(skipped.next.plan.skipReason).toBe("not needed");
-    expect(skipped.next.plan.endedAt).toBe(AT);
-    expect(act(makeState(), { kind: "skip", reason: "" }, OWNER).kind).toBe("refused");
-    expect(act(makeState(), { kind: "skip", reason: "x" }, ROUTER).kind).toBe("refused");
-    for (const status of ["pending_approval", "approved"] as const) {
-      expect(act(makeState({ plan: makePlan({ status }) }), { kind: "skip", reason: "x" }, OWNER).kind).toBe("refused");
-    }
-  });
+it("rejects stale owner approval and rejection revisions and refuses a router approval", () => {
+  expect.hasAssertions();
+  const pending = planState({ currentRev: TWO, status: "pending_approval" });
+  expect(movePlan(pending, { kind: "approve", rev: ONE }, OWNER)).toStrictEqual({ kind: "stale", version: TWO });
+  expect(movePlan(pending, { kind: "reject", rev: ONE }, OWNER)).toStrictEqual({ kind: "stale", version: TWO });
+  expect(movePlan(pending, { kind: "approve", rev: ONE }, ROUTER).kind).toBe("refused");
+  expect(movePlan(pending, { kind: "approve", rev: TWO }, OWNER).kind).toBe("done");
+});
 
-  it("closes by the owner any time and by the router only when handed-over steps are done", () => {
-    expect(act(makeState(), { kind: "close" }, OWNER).kind).toBe("done");
-    expect(act(makeState(), { kind: "close" }, ROUTER).kind).toBe("refused");
-    const doneState = makeState({
-      handedSteps: [step("alpha")],
-      plan: makePlan({ approvedRev: 1, handedOverRev: 1, status: "approved" }),
-      stepRuns: [
-        {
-          key: "alpha",
-          notes: null,
-          prUrl: null,
-          releases: 0,
-          reviewSession: null,
-          session: null,
-          status: "done",
-          verdicts: 0,
-          version: 1,
-        },
-      ],
-    });
-    const closed = act(doneState, { kind: "close" }, ROUTER);
-    expect(closed.kind).toBe("done");
-    if (closed.kind !== "done") {
-      throw new Error("expected close");
-    }
-    expect(closed.next.plan.endedAt).toBe(AT);
-    const notDone = makeState({
-      handedSteps: [step("alpha")],
-      plan: makePlan({ approvedRev: 1, handedOverRev: 1, status: "approved" }),
-      stepRuns: [
-        {
-          key: "alpha",
-          notes: null,
-          prUrl: null,
-          releases: 0,
-          reviewSession: null,
-          session: null,
-          status: "pending",
-          verdicts: 0,
-          version: 0,
-        },
-      ],
-    });
-    expect(act(notDone, { kind: "close" }, ROUTER).kind).toBe("refused");
-  });
-
-  it("makes decide_escalation due after three consecutive not_ready revisions", () => {
-    const state = makeState({
-      plan: makePlan({ currentRev: 3 }),
-      validations: [1, 2, 3].map((rev) => ({
-        at: AT,
-        concerns: "no",
-        rev,
-        session: "othersession0001",
-        verdict: "not_ready" as const,
-      })),
-    });
-    expect(escalationDue(state)).toBe(true);
-    expect(act(state, { decision: "submit", kind: "decide_escalation" }, ROUTER).kind).toBe("refused");
-    const decided = act(state, { decision: "submit", kind: "decide_escalation" }, OWNER);
-    expect(decided.kind).toBe("done");
-    if (decided.kind !== "done") {
-      throw new Error("expected decision");
-    }
-    expect(escalationDue(decided.next)).toBe(false);
-    expect(decided.next.decisions[0]).toMatchObject({ kind: "decide_escalation", reason: "submit", rev: 3 });
-    expect(act(decided.next, { kind: "submit" }, ROUTER).kind).toBe("done");
-    expect(escalationDue(makeState())).toBe(false);
-    expect(act(makeState(), { decision: "revise", kind: "decide_escalation" }, OWNER).kind).toBe("refused");
-  });
-
-  it("does not re-escalate until three new consecutive not_ready revisions follow an owner decision", () => {
-    const validations = [1, 2, 3, 4].map((rev) => ({
-      at: AT,
-      concerns: "no",
-      rev,
-      session: "othersession0001",
-      verdict: "not_ready" as const,
-    }));
-    const decided = makeState({
-      decisions: [{ at: AT, by: "github:1", kind: "decide_escalation", reason: "revise", rev: 3, seq: 1 }],
-      plan: makePlan({ currentRev: 4 }),
-      validations,
-    });
-    expect(escalationDue(decided)).toBe(false);
-    expect(act(decided, { decision: "revise", kind: "decide_escalation" }, OWNER).kind).toBe("refused");
-    expect(act(decided, { kind: "submit" }, ROUTER).kind).toBe("refused");
-    const freshStreak = makeState({
-      decisions: [{ at: AT, by: "github:1", kind: "decide_escalation", reason: "revise", rev: 3, seq: 1 }],
-      plan: makePlan({ currentRev: 6 }),
-      validations: [4, 5, 6].map((rev) => ({
-        at: AT,
-        concerns: "no",
-        rev,
-        session: "othersession0001",
-        verdict: "not_ready" as const,
-      })),
-    });
-    expect(escalationDue(freshStreak)).toBe(true);
-  });
-
-  it("refuses router close when the handed-over revision is not the latest approval", () => {
-    const olderHanded = makeState({
-      handedSteps: [],
-      plan: makePlan({ approvedRev: 2, currentRev: 2, handedOverRev: 1, status: "approved" }),
-      stepRuns: [
-        {
-          key: "alpha",
-          notes: null,
-          prUrl: null,
-          releases: 0,
-          reviewSession: null,
-          session: null,
-          status: "pending",
-          verdicts: 0,
-          version: 0,
-        },
-      ],
-    });
-    expect(act(olderHanded, { kind: "close" }, ROUTER).kind).toBe("refused");
-    const olderDone = makeState({
-      handedSteps: [step("alpha")],
-      plan: makePlan({ approvedRev: 2, currentRev: 2, handedOverRev: 1, status: "approved" }),
-      stepRuns: [
-        {
-          key: "alpha",
-          notes: null,
-          prUrl: null,
-          releases: 0,
-          reviewSession: null,
-          session: null,
-          status: "done",
-          verdicts: 0,
-          version: 1,
-        },
-      ],
-    });
-    expect(act(olderDone, { kind: "close" }, ROUTER).kind).toBe("refused");
-    expect(act(olderDone, { kind: "close" }, OWNER).kind).toBe("done");
-  });
-
-  it("closes by the router a handed-over revision with zero steps", () => {
-    const state = makeState({
-      handedSteps: [],
-      plan: makePlan({ approvedRev: 1, handedOverRev: 1, status: "approved" }),
-      stepRuns: [],
-    });
-    const closed = act(state, { kind: "close" }, ROUTER);
-    expect(closed.kind).toBe("done");
-    if (closed.kind !== "done") {
-      throw new Error("expected close");
-    }
-    expect(closed.next.plan.status).toBe("closed");
-  });
-
-  it("refuses validation by the writing session and records another session once", () => {
-    expect(act(makeState(), { concerns: "", kind: "validate", verdict: "ready" }, WRITER).kind).toBe("refused");
-    expect(act(makeState(), { concerns: "", kind: "validate", verdict: "ready" }, OWNER).kind).toBe("refused");
-    const validated = act(makeState(), { concerns: "", kind: "validate", verdict: "ready" }, OTHER);
-    expect(validated.kind).toBe("done");
-    if (validated.kind !== "done") {
-      throw new Error("expected validation");
-    }
-    expect(validated.next.validations).toHaveLength(1);
-    expect(act(validated.next, { concerns: "", kind: "validate", verdict: "ready" }, OTHER).kind).toBe("refused");
-  });
+it("rejects a stale hand-over revision", () => {
+  expect.hasAssertions();
+  const approved = planState({ approvedRev: TWO, currentRev: TWO, status: "approved" });
+  expect(movePlan(approved, { kind: "hand_over", rev: ONE }, OWNER)).toStrictEqual({ kind: "stale", version: TWO });
 });

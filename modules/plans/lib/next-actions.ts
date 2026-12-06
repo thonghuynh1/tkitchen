@@ -1,10 +1,10 @@
-import type { NextAction, PlanState, StepRun } from "./contract.ts";
+import type { NextAction, PlanState, StepStatus } from "./contract.ts";
+import { hasOpenQuestion, isOpenQuestion } from "./questions.ts";
 import { escalationDue } from "./plan-moves.ts";
-import { isOpenQuestion } from "./questions.ts";
 
 const ZERO = 0;
 
-export function rejectedCurrent(state: PlanState): boolean {
+function rejectedCurrent(state: PlanState): boolean {
   return state.decisions.some(
     (decision) =>
       decision.rev === state.plan.currentRev &&
@@ -20,29 +20,25 @@ function forcedCurrent(state: PlanState): boolean {
   );
 }
 
-export function currentValidations(state: PlanState): PlanState["validations"] {
+function currentValidations(state: PlanState): PlanState["validations"] {
   return state.validations.filter((validation) => validation.rev === state.plan.currentRev);
 }
 
-export function hasUnincorporatedAnswer(state: PlanState): boolean {
+function hasUnincorporatedAnswer(state: PlanState): boolean {
   return state.questions.some((question) => question.answer !== null && question.incorporatedIn === null);
 }
 
-export type PlanningActionKind = "decide_escalation" | "plan" | "revise" | "verify" | "submit";
+type PlanningActionKind = "decide_escalation" | "plan" | "revise" | "verify" | "submit";
 
-export function planningActionKind(state: PlanState): PlanningActionKind | null {
-  if (state.plan.status !== "draft" || state.questions.some((question) => isOpenQuestion(question))) {
-    return null;
-  }
-  if (escalationDue(state)) {
-    return "decide_escalation";
-  }
-  if (state.plan.currentRev <= ZERO) {
-    return "plan";
-  }
-  if (rejectedCurrent(state) || hasUnincorporatedAnswer(state)) {
-    return "revise";
-  }
+function canPlan(state: PlanState): boolean {
+  return state.plan.status === "draft" && !hasOpenQuestion(state);
+}
+
+function needsRevision(state: PlanState): boolean {
+  return rejectedCurrent(state) || hasUnincorporatedAnswer(state);
+}
+
+function verifiedAction(state: PlanState): PlanningActionKind {
   const validations = currentValidations(state);
   if (validations.length === ZERO) {
     return "verify";
@@ -53,69 +49,128 @@ export function planningActionKind(state: PlanState): PlanningActionKind | null 
   return "submit";
 }
 
-export function dependenciesSettled(state: PlanState, stepKey: string): boolean {
+function planningActionKind(state: PlanState): PlanningActionKind | null {
+  if (!canPlan(state)) {
+    return null;
+  }
+  if (escalationDue(state)) {
+    return "decide_escalation";
+  }
+  if (state.plan.currentRev <= ZERO) {
+    return "plan";
+  }
+  if (needsRevision(state)) {
+    return "revise";
+  }
+  return verifiedAction(state);
+}
+
+function settled(status: StepStatus): boolean {
+  return status === "done" || status === "awaiting_merge";
+}
+
+function dependenciesSettled(state: PlanState, stepKey: string): boolean {
   const def = state.handedSteps.find((step) => step.key === stepKey);
-  if (def === undefined) {
+  if (!def) {
     return false;
   }
   return def.dependsOn.every((key) => {
-    const dep: StepRun | undefined = state.stepRuns.find((run) => run.key === key);
-    return dep !== undefined && (dep.status === "done" || dep.status === "awaiting_merge");
+    const dep = state.stepRuns.find((run) => run.key === key);
+    if (!dep) {
+      return false;
+    }
+    return settled(dep.status);
   });
 }
 
-export function nextActions(state: PlanState): NextAction[] {
-  const { plan } = state;
-  if (plan.status === "closed" || plan.status === "skipped") {
+const PLANNING_ACTIONS = {
+  decide_escalation: { kind: "decide_escalation", takenBy: "person" },
+  plan: { kind: "plan", takenBy: "judge" },
+  revise: { kind: "revise", takenBy: "judge" },
+  submit: { kind: "submit", takenBy: "router" },
+  verify: { kind: "verify", takenBy: "router" },
+} satisfies Readonly<Record<PlanningActionKind, NextAction>>;
+
+const STEP_ACTIONS: Readonly<Partial<Record<StepStatus, Pick<NextAction, "kind" | "takenBy">>>> = {
+  awaiting_merge: { kind: "merge", takenBy: "person" },
+  changes_requested: { kind: "rework", takenBy: "judge" },
+  failed: { kind: "step_failed", takenBy: "person" },
+  pending: { kind: "implement", takenBy: "router" },
+  ready_for_review: { kind: "review", takenBy: "router" },
+};
+
+function actionsForStep(state: PlanState, stepKey: string): NextAction[] {
+  const run = state.stepRuns.find((item) => item.key === stepKey);
+  if (!run) {
     return [];
   }
-  const out: NextAction[] = [];
-  for (const question of state.questions) {
-    if (isOpenQuestion(question)) {
-      out.push({ kind: "answer_question", question: question.number, takenBy: "person" });
-    }
+  if (run.status === "pending" && !dependenciesSettled(state, stepKey)) {
+    return [];
   }
-  if (plan.status === "pending_approval") {
-    out.push({ kind: "approve", takenBy: "person" });
+  const action = STEP_ACTIONS[run.status];
+  if (!action) {
+    return [];
   }
-  const planning = planningActionKind(state);
-  if (planning === "decide_escalation") {
-    out.push({ kind: "decide_escalation", takenBy: "person" });
-  } else if (planning === "plan" || planning === "revise") {
-    out.push({ kind: planning, takenBy: "judge" });
-  } else if (planning === "verify" || planning === "submit") {
-    out.push({ kind: planning, takenBy: "router" });
-  }
-  if (plan.status === "approved" && plan.handedOverRev !== plan.approvedRev) {
-    out.push({ kind: "hand_over", takenBy: "person" });
-  }
-  for (const def of state.handedSteps) {
-    const run = state.stepRuns.find((item) => item.key === def.key);
-    if (run === undefined) {
-      continue;
-    }
-    if (run.status === "pending" && dependenciesSettled(state, def.key)) {
-      out.push({ kind: "implement", stepKey: def.key, takenBy: "router" });
-    } else if (run.status === "ready_for_review") {
-      out.push({ kind: "review", stepKey: def.key, takenBy: "router" });
-    } else if (run.status === "changes_requested") {
-      out.push({ kind: "rework", stepKey: def.key, takenBy: "judge" });
-    } else if (run.status === "awaiting_merge") {
-      out.push({ kind: "merge", stepKey: def.key, takenBy: "person" });
-    } else if (run.status === "failed") {
-      out.push({ kind: "step_failed", stepKey: def.key, takenBy: "person" });
-    }
-  }
-  if (
+  return [{ kind: action.kind, stepKey, takenBy: action.takenBy }];
+}
+
+function canClose(state: PlanState): boolean {
+  const { plan } = state;
+  return (
     plan.status === "approved" &&
     plan.approvedRev !== null &&
     plan.handedOverRev === plan.approvedRev &&
     state.handedSteps.every((def) => {
       const run = state.stepRuns.find((item) => item.key === def.key);
-      return run?.status === "done";
+      if (!run) {
+        return false;
+      }
+      return run.status === "done";
     })
-  ) {
+  );
+}
+
+function planActions(state: PlanState): NextAction[] {
+  const { plan } = state;
+  if (plan.status === "pending_approval") {
+    return [{ kind: "approve", takenBy: "person" }];
+  }
+  if (plan.status === "approved" && plan.handedOverRev !== plan.approvedRev) {
+    return [{ kind: "hand_over", takenBy: "person" }];
+  }
+  const planning = planningActionKind(state);
+  if (planning === null) {
+    return [];
+  }
+  return [{ ...PLANNING_ACTIONS[planning] }];
+}
+
+function nextActions(state: PlanState): NextAction[] {
+  const { plan } = state;
+  if (plan.status === "closed" || plan.status === "skipped") {
+    return [];
+  }
+  const questions = state.questions.filter((question) => isOpenQuestion(question));
+  const out: NextAction[] = [
+    ...questions.map((question): NextAction => ({
+      kind: "answer_question",
+      question: question.number,
+      takenBy: "person",
+    })),
+    ...planActions(state),
+    ...state.handedSteps.flatMap((step) => actionsForStep(state, step.key)),
+  ];
+  if (canClose(state)) {
     out.push({ kind: "close", takenBy: "router" });
   }
   return out;
 }
+
+export {
+  currentValidations,
+  dependenciesSettled,
+  hasUnincorporatedAnswer,
+  nextActions,
+  planningActionKind,
+  rejectedCurrent,
+};

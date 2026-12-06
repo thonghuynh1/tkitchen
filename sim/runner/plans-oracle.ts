@@ -71,17 +71,58 @@ const JUDGE: Actor = { kind: "judge", sessionId: sessionId("planssimjudge00001")
 const AGENT: Actor = { kind: "agent", sessionId: sessionId("planssimagent00001") };
 const REVIEWER: Actor = { kind: "agent", sessionId: sessionId("planssimreview001") };
 
-function commandOfAct(action: PlanAction): PlanCommand {
-  if (action.kind === "answer") {
-    return { kind: "answer", question: action.number };
-  }
-  if (action.kind === "skip") {
-    return { kind: "skip", reason: action.reason };
-  }
+type RevisionAction = Extract<PlanAction, { readonly kind: "approve" | "reject" | "hand_over" | "validate" }>;
+
+function isRevisionAction(action: PlanAction): action is RevisionAction {
+  return "rev" in action;
+}
+
+function revisionCommand(action: RevisionAction): PlanCommand {
   if (action.kind === "validate") {
-    return { kind: "verify" };
+    return { kind: "verify", rev: action.rev };
+  }
+  return { kind: action.kind, rev: action.rev };
+}
+
+type DiscussionAction = Extract<PlanAction, { readonly kind: "answer" | "question" | "skip" }>;
+
+function isDiscussionAction(action: PlanAction): action is DiscussionAction {
+  return action.kind === "answer" || action.kind === "question" || action.kind === "skip";
+}
+
+function discussionCommand(action: DiscussionAction): PlanCommand {
+  switch (action.kind) {
+    case "answer": {
+      return { kind: "answer", question: action.number };
+    }
+    case "question": {
+      return { kind: "question", options: action.options, text: action.text };
+    }
+    case "skip": {
+      return { kind: "skip", reason: action.reason };
+    }
+    default: {
+      throw new Error("unexpected discussion action");
+    }
+  }
+}
+
+function commandOfAct(action: PlanAction): PlanCommand {
+  if (isRevisionAction(action)) {
+    return revisionCommand(action);
+  }
+  if (isDiscussionAction(action)) {
+    return discussionCommand(action);
   }
   return { kind: action.kind };
+}
+
+function commandOfStep(input: StepActInput): PlanCommand {
+  const step = { expectedVersion: input.expectedVersion, stepKey: input.key };
+  if (input.action.kind === "submit_for_review") {
+    return { ...step, kind: "submit_for_review", prUrl: input.action.prUrl };
+  }
+  return { ...step, kind: input.action.kind };
 }
 
 function disagrees(trial: Trial): boolean {
@@ -96,11 +137,10 @@ function checkAct(state: PlanLifecycle | null, input: PlanActInput, outcome: Act
 }
 
 function checkStep(state: PlanLifecycle | null, input: StepActInput, outcome: ActOutcome): string | null {
-  if (state === null || !state.stepRuns.some((run) => run.key === input.key && run.version === input.expectedVersion)) {
+  if (state === null || !state.stepRuns.some((run) => run.key === input.key)) {
     return null;
   }
-  const command: PlanCommand = { kind: input.action.kind, stepKey: input.key };
-  if (disagrees({ by: input.by, command, outcome, state })) {
+  if (disagrees({ by: input.by, command: commandOfStep(input), outcome, state })) {
     return `stepAct ${input.action.kind} by ${input.by.kind}: store ${outcome.kind} but isLegal disagrees`;
   }
   return null;

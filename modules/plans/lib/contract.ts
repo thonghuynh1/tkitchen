@@ -144,9 +144,9 @@ export interface PlanLifecycle {
 
 export type PlanAction =
   | { readonly kind: "submit" }
-  | { readonly kind: "approve" }
-  | { readonly kind: "reject" }
-  | { readonly kind: "hand_over" }
+  | { readonly kind: "approve"; readonly rev: number }
+  | { readonly kind: "reject"; readonly rev: number }
+  | { readonly kind: "hand_over"; readonly rev: number }
   | { readonly kind: "skip"; readonly reason: string }
   | { readonly kind: "close" }
   | { readonly kind: "force_submit" }
@@ -159,7 +159,12 @@ export type PlanAction =
       readonly text: string;
     }
   | { readonly answer: string; readonly kind: "answer"; readonly number: number }
-  | { readonly concerns: string; readonly kind: "validate"; readonly verdict: "ready" | "not_ready" };
+  | {
+      readonly concerns: string;
+      readonly kind: "validate";
+      readonly rev: number;
+      readonly verdict: "ready" | "not_ready";
+    };
 
 export type StepAction =
   | { readonly kind: "start" }

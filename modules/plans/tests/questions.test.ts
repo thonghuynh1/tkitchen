@@ -1,152 +1,123 @@
-import type { Actor, Plan, PlanId, PlanLifecycle } from "../index.ts";
 import {
-  addQuestion,
-  answerQuestion,
-  applyPlanAction,
-  hasOpenQuestion,
-  incorporateQuestions,
-  isPlanId,
-  planHash,
-} from "../index.ts";
-import { describe, expect, it } from "vitest";
-import type { CardId } from "../../cards/index.ts";
-import { isCardId } from "../../cards/index.ts";
-import { isSessionId, userIdFromGithub } from "../../identities/index.ts";
-import type { SessionId, UserId } from "../../identities/index.ts";
+  AGENT,
+  AT,
+  ONE,
+  OWNER,
+  ROUTER,
+  TWO,
+  WRITER,
+  ZERO,
+  doneState,
+  makePlan,
+  makeState,
+  sessionId,
+} from "./move-fixtures.ts";
+import type { Actor, PlanLifecycle, PlanQuestion } from "../index.ts";
+import { addQuestion, answerQuestion, applyPlanAction, hasOpenQuestion, incorporateQuestions } from "../index.ts";
+import { expect, it, vi } from "vitest";
+import { userIdFromGithub } from "../../identities/index.ts";
 
-const AT = "2026-12-05T00:00:00.000Z";
-const OWNER: Actor = { id: userIdFromGithub(1), kind: "owner" };
-const MEMBER: UserId = userIdFromGithub(2);
-const ROUTER: Actor = { kind: "router" };
+vi.setConfig({ testTimeout: 5000 });
 
-function sessionId(value: string): SessionId {
-  if (!isSessionId(value)) {
-    throw new Error("bad session id in test");
-  }
-  return value;
+const MEMBER = userIdFromGithub(TWO);
+const JUDGE_SESSION = sessionId("judgesession0001");
+const JUDGE: Actor = { kind: "judge", sessionId: JUDGE_SESSION };
+const JUDGE_FOR_MEMBER: Actor = { kind: "judge", onBehalfOf: MEMBER, sessionId: JUDGE_SESSION };
+const UNKNOWN_QUESTION = 99;
+
+function emptyDraft(): PlanLifecycle {
+  return makeState(makePlan({ body: "Body", steps: [] }));
 }
 
-const JUDGE: Actor = { kind: "judge", sessionId: sessionId("judgesession0001") };
-const JUDGE_FOR_MEMBER: Actor = { kind: "judge", onBehalfOf: MEMBER, sessionId: sessionId("judgesession0001") };
-const AGENT: Actor = { kind: "agent", sessionId: sessionId("agentsession00001") };
-const WRITER: Actor = { kind: "agent", sessionId: sessionId("writersession001") };
-
-function planId(value: string): PlanId {
-  if (!isPlanId(value)) {
-    throw new Error("bad plan id in test");
-  }
-  return value;
-}
-
-function cardId(value: string): CardId {
-  if (!isCardId(value)) {
-    throw new Error("bad card id in test");
-  }
-  return value;
-}
-
-function makeState(): PlanLifecycle {
-  const draft = { body: "Body", steps: [] as never[] };
-  const plan: Plan = {
-    approvedRev: null,
-    cardId: cardId("card-0001"),
-    currentHash: planHash({ body: "Body", steps: [] }),
-    currentRev: 1,
-    endedAt: null,
-    handedOverRev: null,
-    id: planId("plan-0001"),
-    openedAt: AT,
-    openedBy: "github:1",
-    repo: null,
-    revision: draft,
-    skipReason: null,
-    status: "draft",
-  };
-  return {
-    currentWrittenBySession: "writersession001",
-    decisions: [],
-    handedSteps: [],
-    plan,
-    questions: [],
-    stepRuns: [],
-    validations: [],
-  };
-}
-
-function added(state: PlanLifecycle, by: Actor = JUDGE, assumption?: string): PlanLifecycle {
-  const outcome = addQuestion(
-    state,
-    { assumption: assumption ?? null, kind: "question", options: ["a", "b"], recommended: "a", text: "Which?" },
-    by,
-    AT,
+function stateWithQuestion(assumption: string | null = null): PlanLifecycle {
+  return doneState(
+    addQuestion(
+      emptyDraft(),
+      { assumption, kind: "question", options: ["a", "b"], recommended: "a", text: "Which?" },
+      { at: AT, by: JUDGE },
+    ),
   );
-  if (outcome.kind !== "done") {
-    throw new Error("expected question added");
-  }
-  return outcome.next;
 }
 
-describe("questions", () => {
-  it("adds a question and counts an assumption as answered by the asker", () => {
-    const open = added(makeState());
-    expect(open.questions[0]).toMatchObject({ answer: null, number: 1, recommended: "a" });
-    expect(hasOpenQuestion(open)).toBe(true);
-    const assumed = added(makeState(), JUDGE, "a");
-    expect(assumed.questions[0]).toMatchObject({ answer: "a", answeredBy: "judgesession0001" });
-    expect(hasOpenQuestion(assumed)).toBe(false);
-  });
+function firstQuestion(questions: readonly PlanQuestion[]): PlanQuestion {
+  const first = questions[ZERO];
+  if (!first) {
+    throw new Error("expected a question");
+  }
+  return first;
+}
 
-  it("accepts owner answers and judge answers for a named member", () => {
-    const byOwner = answerQuestion(added(makeState()), { answer: "b", kind: "answer", number: 1 }, OWNER, AT);
-    expect(byOwner.kind).toBe("done");
-    if (byOwner.kind !== "done") {
-      throw new Error("expected answer");
-    }
-    expect(byOwner.next.questions[0]).toMatchObject({ answer: "b", answeredBy: "github:1" });
-    const byJudge = answerQuestion(
-      added(makeState()),
-      { answer: "a", kind: "answer", number: 1 },
-      JUDGE_FOR_MEMBER,
-      AT,
-    );
-    if (byJudge.kind !== "done") {
-      throw new Error("expected answer");
-    }
-    expect(byJudge.next.questions[0]?.answeredBy).toBe("github:2");
-  });
+it("adds a question and counts an assumption as answered by the asker", () => {
+  expect.hasAssertions();
+  const open = stateWithQuestion();
+  expect(open.questions[ZERO]).toMatchObject({ answer: null, number: ONE, recommended: "a" });
+  expect(hasOpenQuestion(open)).toBe(true);
+  const assumed = stateWithQuestion("a");
+  expect(assumed.questions[ZERO]).toMatchObject({ answer: "a", answeredBy: JUDGE_SESSION });
+  expect(hasOpenQuestion(assumed)).toBe(false);
+});
 
-  it("refuses router, agent and unnamed judge answers and answering twice", () => {
-    const state = added(makeState());
-    for (const by of [ROUTER, AGENT, JUDGE]) {
-      expect(answerQuestion(state, { answer: "a", kind: "answer", number: 1 }, by, AT).kind).toBe("refused");
-    }
-    const answered = answerQuestion(state, { answer: "a", kind: "answer", number: 1 }, OWNER, AT);
-    if (answered.kind !== "done") {
-      throw new Error("expected answer");
-    }
-    expect(answerQuestion(answered.next, { answer: "b", kind: "answer", number: 1 }, OWNER, AT).kind).toBe("refused");
-    expect(answerQuestion(state, { answer: "a", kind: "answer", number: 99 }, OWNER, AT).kind).toBe("refused");
-  });
+it("accepts owner answers and judge answers for a named member", () => {
+  expect.hasAssertions();
+  const byOwner = answerQuestion(
+    stateWithQuestion(),
+    { answer: "b", kind: "answer", number: ONE },
+    { at: AT, by: OWNER },
+  );
+  expect(byOwner.kind).toBe("done");
+  expect(doneState(byOwner).questions[ZERO]).toMatchObject({ answer: "b", answeredBy: "github:1" });
+  const byJudge = answerQuestion(
+    stateWithQuestion(),
+    { answer: "a", kind: "answer", number: ONE },
+    { at: AT, by: JUDGE_FOR_MEMBER },
+  );
+  expect(firstQuestion(doneState(byJudge).questions).answeredBy).toBe("github:2");
+});
 
-  it("incorporates by save and replacing an assumption clears incorporation", () => {
-    let state = added(makeState(), JUDGE, "a");
-    state = { ...state, questions: incorporateQuestions(state.questions, [1], 2) };
-    expect(state.questions[0]?.incorporatedIn).toBe(2);
-    const replaced = answerQuestion(state, { answer: "b", kind: "answer", number: 1 }, OWNER, AT);
-    if (replaced.kind !== "done") {
-      throw new Error("expected replacement");
-    }
-    expect(replaced.next.questions[0]).toMatchObject({ answer: "b", answeredBy: "github:1", incorporatedIn: null });
-    const unanswered = added(makeState());
-    expect(incorporateQuestions(unanswered.questions, [1], 2)[0]?.incorporatedIn).toBeNull();
-  });
+it.each([
+  { by: ROUTER, role: "router" },
+  { by: AGENT, role: "agent" },
+  { by: JUDGE, role: "unnamed judge" },
+])("refuses an answer from the $role", ({ by }: { readonly by: Actor }) => {
+  expect.hasAssertions();
+  expect(answerQuestion(stateWithQuestion(), { answer: "a", kind: "answer", number: ONE }, { at: AT, by }).kind).toBe(
+    "refused",
+  );
+});
 
-  it("refuses a validation by the session that wrote the revision", () => {
-    const outcome = applyPlanAction(makeState(), {
-      action: { concerns: "", kind: "validate", verdict: "ready" },
-      at: AT,
-      by: WRITER,
-    });
-    expect(outcome.kind).toBe("refused");
+it("refuses answering twice and answering an unknown question", () => {
+  expect.hasAssertions();
+  const state = stateWithQuestion();
+  const answered = doneState(
+    answerQuestion(state, { answer: "a", kind: "answer", number: ONE }, { at: AT, by: OWNER }),
+  );
+  expect(answerQuestion(answered, { answer: "b", kind: "answer", number: ONE }, { at: AT, by: OWNER }).kind).toBe(
+    "refused",
+  );
+  expect(
+    answerQuestion(state, { answer: "a", kind: "answer", number: UNKNOWN_QUESTION }, { at: AT, by: OWNER }).kind,
+  ).toBe("refused");
+});
+
+it("incorporates by save and replacing an assumption clears incorporation", () => {
+  expect.hasAssertions();
+  const assumed = stateWithQuestion("a");
+  const state = { ...assumed, questions: incorporateQuestions(assumed.questions, [ONE], TWO) };
+  expect(firstQuestion(state.questions).incorporatedIn).toBe(TWO);
+  const replaced = doneState(
+    answerQuestion(state, { answer: "b", kind: "answer", number: ONE }, { at: AT, by: OWNER }),
+  );
+  expect(replaced.questions[ZERO]).toMatchObject({ answer: "b", answeredBy: "github:1", incorporatedIn: null });
+  const unanswered = stateWithQuestion();
+  expect(firstQuestion(incorporateQuestions(unanswered.questions, [ONE], TWO)).incorporatedIn).toBeNull();
+});
+
+it("refuses a validation by the session that wrote the revision", () => {
+  expect.hasAssertions();
+  const outcome = applyPlanAction(emptyDraft(), {
+    action: { concerns: "", kind: "validate", rev: ONE, verdict: "ready" },
+    at: AT,
+    by: WRITER,
   });
+  expect(outcome.kind).toBe("refused");
 });

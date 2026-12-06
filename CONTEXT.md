@@ -115,6 +115,42 @@ _Avoid_: bot message, bot reply
 The one waiter session that answers a Board card's Waiter pings: it reads the card's chat, decides a reply or an escalation for each ping, and records that decision as a Disposition. A Judge is the board's waiter at work on one card, not a Station; a Station is a kitchen consumer, and the Judge's Disposition is the record it leaves, with the Waiter reply as what Board users see.
 _Avoid_: bot session, waiter agent
 
+**Plan**:
+The written plan of work for one Board card. A card has at most one open Plan (status `draft`, `pending_approval` or `approved`); a `skipped` or `closed` Plan stays readable. The Host owner approves it once.
+_Avoid_: task list
+
+**Plan revision**:
+One whole saved copy of a Plan, numbered from 1 and named by a hash of its content. Saving from an out-of-date base revision changes nothing, and saving the same content again saves nothing new.
+_Avoid_: plan version
+
+**Plan step**:
+One unit of work inside a Plan revision: a key (lowercase words joined by hyphens), a title, an optional repo, the keys it depends on, and its substeps.
+_Avoid_: work item
+
+**Step run**:
+The progress of one Plan step (`pending`, `in_progress`, `ready_for_review`, `in_review`, `changes_requested`, `awaiting_merge`, `done` or `failed`), kept when a later Plan revision keeps the step's key. Every write checks the version the writer read and raises it.
+_Avoid_: step progress
+
+**Plan question**:
+A question the Judge asks about a Plan, answered by the Host owner or by the Judge for a card member; an assumption counts as the answer until the Host owner replaces it. A save records the revision that used each answer.
+_Avoid_: plan prompt
+
+**Plan validation**:
+One verdict, `ready` or `not_ready`, that a session other than the writer gives a Plan revision. A session gives one per revision, and three `not_ready` in a row ask the Host owner to decide.
+_Avoid_: plan review
+
+**Plan decision**:
+The record of one act on a Plan by the Host owner or the router: approve, reject, force submit, hand over, skip, close or decide an escalation, with the revision it applies to.
+_Avoid_: owner ruling
+
+**Next action**:
+One item on a Plan's to-do list, naming what to do and who takes it (a person, the router or the Judge); the router acts only on listed ones.
+_Avoid_: to-do item
+
+**Plan move**:
+One request a Judge or the router makes of a Plan (plan, revise, verify, submit, implement, review, rework and the like). A list of moves is checked in order and passes whole or not at all.
+_Avoid_: judge instruction
+
 ## Flagged ambiguities
 
 - The vault plan called the kitchen "the yard" until 2026-11-22: resolved, it is **tkitchen**, "the kitchen" in plain words.

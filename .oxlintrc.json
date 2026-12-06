@@ -206,6 +206,19 @@
       }
     },
     {
+      "files": ["modules/plans/lib/adapters/*.ts"],
+      "rules": {
+        "import/no-nodejs-modules": "off",
+        "node/no-sync": "off"
+      }
+    },
+    {
+      "files": ["modules/plans/lib/revisions.ts"],
+      "rules": {
+        "import/no-nodejs-modules": "off"
+      }
+    },
+    {
       "files": ["modules/board-http/lib/adapters/server.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",

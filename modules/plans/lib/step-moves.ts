@@ -1,10 +1,11 @@
 import type { Actor, PlanLifecycle, StepAction, StepRun } from "./contract.ts";
+import { dependenciesSettled } from "./next-actions.ts";
 
 const ONE = 1;
 const THREE = 3;
 const ZERO = 0;
 
-export type StepMoveOutcome =
+type StepMoveOutcome =
   | { readonly kind: "done"; readonly next: PlanLifecycle }
   | { readonly kind: "refused"; readonly reason: string }
   | { readonly kind: "stale"; readonly version: number };
@@ -19,29 +20,25 @@ interface StepContext {
   readonly state: PlanLifecycle;
 }
 
+function matchingRun(run: StepRun, updated: StepRun): StepRun {
+  if (run.key === updated.key) {
+    return updated;
+  }
+  return run;
+}
+
 function replaceRun(ctx: StepContext, updated: StepRun): StepMoveOutcome {
   return {
     kind: "done",
     next: {
       ...ctx.state,
-      stepRuns: ctx.state.stepRuns.map((run) => (run.key === updated.key ? updated : run)),
+      stepRuns: ctx.state.stepRuns.map((run) => matchingRun(run, updated)),
     },
   };
 }
 
 function bump(run: StepRun, patch: Partial<StepRun>): StepRun {
   return { ...run, ...patch, version: run.version + ONE };
-}
-
-function dependenciesSettled(ctx: StepContext): boolean {
-  const def = ctx.state.handedSteps.find((step) => step.key === ctx.run.key);
-  if (def === undefined) {
-    return false;
-  }
-  return def.dependsOn.every((key) => {
-    const dep = ctx.state.stepRuns.find((run) => run.key === key);
-    return dep !== undefined && (dep.status === "done" || dep.status === "awaiting_merge");
-  });
 }
 
 function start(ctx: StepContext): StepMoveOutcome {
@@ -51,7 +48,7 @@ function start(ctx: StepContext): StepMoveOutcome {
   if (ctx.run.status !== "pending") {
     return refused(`cannot start a ${ctx.run.status} step`);
   }
-  if (!dependenciesSettled(ctx)) {
+  if (!dependenciesSettled(ctx.state, ctx.run.key)) {
     return refused("step dependencies are not done or awaiting_merge");
   }
   return replaceRun(ctx, bump(ctx.run, { session: ctx.by.sessionId, status: "in_progress" }));
@@ -87,11 +84,15 @@ function reviewStart(ctx: StepContext): StepMoveOutcome {
   return replaceRun(ctx, bump(ctx.run, { reviewSession: ctx.by.sessionId, status: "in_review" }));
 }
 
+function isReviewer(ctx: StepContext): boolean {
+  return ctx.by.kind === "agent" && ctx.run.reviewSession !== null && ctx.by.sessionId === ctx.run.reviewSession;
+}
+
 function reviewVerdict(
   ctx: StepContext,
   action: "request_changes" | "approve_review" | "comment_review",
 ): StepMoveOutcome {
-  if (ctx.by.kind !== "agent" || ctx.run.reviewSession === null || ctx.by.sessionId !== ctx.run.reviewSession) {
+  if (!isReviewer(ctx)) {
     return refused("only the session reviewing the step can give a verdict");
   }
   if (ctx.run.status !== "in_review") {
@@ -115,8 +116,8 @@ function feedback(ctx: StepContext): StepMoveOutcome {
 }
 
 function rework(ctx: StepContext): StepMoveOutcome {
-  if (ctx.by.kind !== "agent") {
-    return refused("only an agent can rework a step");
+  if (!isHolder(ctx)) {
+    return refused("only the session holding the step can rework it");
   }
   if (ctx.run.status !== "changes_requested") {
     return refused(`cannot rework a ${ctx.run.status} step`);
@@ -171,7 +172,39 @@ function retry(ctx: StepContext): StepMoveOutcome {
   return replaceRun(ctx, bump(ctx.run, { releases: ZERO, status: "in_progress" }));
 }
 
-export function applyStepAction(
+function isEnded(state: PlanLifecycle): boolean {
+  return state.plan.status === "closed" || state.plan.status === "skipped";
+}
+
+const STEP_MOVES = {
+  approve_review: reviewVerdict,
+  comment_review: reviewVerdict,
+  fail,
+  feedback,
+  merged,
+  release,
+  request_changes: reviewVerdict,
+  retry,
+  review_start: reviewStart,
+  rework,
+  start,
+};
+
+function isReviewVerdict(kind: StepAction["kind"]): kind is "request_changes" | "approve_review" | "comment_review" {
+  return kind === "request_changes" || kind === "approve_review" || kind === "comment_review";
+}
+
+function dispatchStep(ctx: StepContext, action: StepAction): StepMoveOutcome {
+  if (action.kind === "submit_for_review") {
+    return submitForReview(ctx, action.prUrl);
+  }
+  if (isReviewVerdict(action.kind)) {
+    return STEP_MOVES[action.kind](ctx, action.kind);
+  }
+  return STEP_MOVES[action.kind](ctx);
+}
+
+function applyStepAction(
   state: PlanLifecycle,
   input: {
     readonly action: StepAction;
@@ -180,43 +213,20 @@ export function applyStepAction(
     readonly key: string;
   },
 ): StepMoveOutcome {
-  if (state.plan.status === "closed" || state.plan.status === "skipped") {
+  if (isEnded(state)) {
     return refused(`plan is ${state.plan.status}`);
   }
-  const def = state.handedSteps.find((step) => step.key === input.key);
-  if (def === undefined) {
+  if (!state.handedSteps.some((step) => step.key === input.key)) {
     return refused("step is not in the handed-over revision");
   }
   const run = state.stepRuns.find((item) => item.key === input.key);
-  if (run === undefined) {
+  if (!run) {
     return refused("step has no run");
   }
   if (input.expectedVersion !== run.version) {
     return { kind: "stale", version: run.version };
   }
-  const ctx: StepContext = { by: input.by, run, state };
-  switch (input.action.kind) {
-    case "start":
-      return start(ctx);
-    case "submit_for_review":
-      return submitForReview(ctx, input.action.prUrl);
-    case "review_start":
-      return reviewStart(ctx);
-    case "request_changes":
-    case "approve_review":
-    case "comment_review":
-      return reviewVerdict(ctx, input.action.kind);
-    case "feedback":
-      return feedback(ctx);
-    case "rework":
-      return rework(ctx);
-    case "merged":
-      return merged(ctx);
-    case "fail":
-      return fail(ctx);
-    case "release":
-      return release(ctx);
-    case "retry":
-      return retry(ctx);
-  }
+  return dispatchStep({ by: input.by, run, state }, input.action);
 }
+
+export { applyStepAction };
