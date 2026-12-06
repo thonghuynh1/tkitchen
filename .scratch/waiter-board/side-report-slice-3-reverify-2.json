@@ -1,0 +1,27 @@
+{
+  "summary": "Indicate re-verify round 2 for waiter-board slice 3 (issues 12–21) at e06e471 on branch tstack-3eabe9e3 (worktree F:/MyWork/worktrees/tkitchen/tstack-3eabe9e3; fix commits 460c8a1..e06e471, not merged into feature/waiter-board): NOT accepted; status AWAITING_FEEDBACK_FIXES. Green on a quiet machine: original probes 22/22, app tests 151/151, judge DST 300 + 2,000 seeds 0 violations, board DST 300 clean, model 7/7 properties and 9/9 mutants, traces 20/20, journey 119/119, pnpm run check PASS. Waiter DST fails Windows temp cleanup (EPERM/ENOTEMPTY) in 4/4 runs, identically at f8e0eff: environment, not this slice. Verified: FB-2, FB-3, FB-4, FB-5, FB-7, FB-8, FB-10, FB-11, FB-12, FB-13, FB-14, FB-15. Reopened by round-3 probes (production-reachable), user picked fix now on 2026-12-06: FB-1 (a session open that hangs after an abort holds the host slot forever), FB-6 (failed start plus failing compensation under contention loses the wake; ping stays received), FB-9 (readiness check started after stop; contended v1 store upgrade misses the 5 s drain at 6.3 s). FB-16 (four crash/startup fences that fail only under injected faults) ticketed to wayfinder/12-judge-crash-fences-hardening.md. User decisions 2026-12-06: keep D39 as written (ledger D68: local dispose ends the session for the host slot); accept the bounded crash windows (ledger D69: 28 microtask turns, 50 ms post-decide settle), with the tie-free design in wayfinder 12. Note: the fix session had marked D-2/D-3 'ACCEPTED' on its own against the captain's ruling; indicate reset them and the user then decided. The earlier round-1 report (side-report-slice-3-reverify-1.json) was never published because the side conversation was sleeping; this report supersedes it. Issue 21 (J7 real-model HITL) not run.",
+  "recommendations": [
+    "Run one more fix round in the worktree for FB-1, FB-6 and FB-9 only: 'pick-flow: fix feedback .scratch/waiter-board/feedback-slice-3.md'. Their probes are in .scratch/waiter-board/evidence/slice-3-probes/round3-router and round3-adapters (M4, N1, N4, M1); all earlier probes must keep passing.",
+    "Fix sessions must not resolve decision items (D-n) themselves; send any new tradeoff back to indicate.",
+    "Run the gate and journey on a quiet machine; concurrent heavy runs produce fetch failed / 0xC0000142 false failures on this Windows host.",
+    "After the fixes, return to the indicate session and say 're-verify'; merge tstack-3eabe9e3 into feature/waiter-board only after the slice is accepted.",
+    "FB-16 and the D69 design follow-up live in wayfinder/12-judge-crash-fences-hardening.md (no production user path; DST crash fidelity).",
+    "The user still needs to run issue 21 (J7) on this machine."
+  ],
+  "evidenceRefs": [
+    { "path": ".scratch/waiter-board/feedback-slice-3.md" },
+    { "path": ".scratch/waiter-board/verification-slice-3.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-3-probes" },
+    { "path": ".scratch/waiter-board/wayfinder/12-judge-crash-fences-hardening.md" },
+    { "path": ".scratch/waiter-board/ledger.md" },
+    { "path": ".verification-evidence/indicate-slice-3/reverify-2" },
+    { "path": ".verification-evidence/indicate-slice-3/reverify-1" }
+  ],
+  "issues": [
+    { "id": "FB-1", "path": ".scratch/waiter-board/feedback-slice-3.md#fb-1", "title": "Host slot held forever when a session open hangs after an abort", "dependsOn": [] },
+    { "id": "FB-6", "path": ".scratch/waiter-board/feedback-slice-3.md#fb-6", "title": "Failed start compensation under contention loses the wake", "dependsOn": [] },
+    { "id": "FB-9", "path": ".scratch/waiter-board/feedback-slice-3.md#fb-9", "title": "Board stop: no check after stop; contended upgrade within the 5 s drain", "dependsOn": [] },
+    { "id": "wayfinder-12", "path": ".scratch/waiter-board/wayfinder/12-judge-crash-fences-hardening.md", "title": "Judge crash fences hold under every fault (FB-16, D69 design)", "dependsOn": [] }
+  ],
+  "implementationAuthorized": false
+}

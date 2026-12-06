@@ -1,0 +1,22 @@
+{
+  "summary": "Indicate for waiter-board slice 4 (issues 22-24, modules/plans: a card holds a plan) at 4ba334b, Base f8e0eff: NOT accepted; status AWAITING_FEEDBACK_FIXES. Tier 2 + model+dst (no UI/CLI/runtime caller, D62). Gate pnpm run check RESULT: PASS; modules/plans 87/87 (brain-agreement on all 7,703 model states); plans DST 2,000 seeds 0 violations (crash points after-begin 2,807 / before-commit 2,710 / after-commit 2,799), seed 42 replays identically; trace conformance no_evidence (no trace export). Review (Standards, Spec, State Bugs) gave 12 feedback items, 10 confirmed by probes that fail at HEAD: rework by a non-implementer (FB-1), checkMoves crediting a verify request with a ready verdict (FB-2), isLegal ignoring payload/version (FB-3), stale draft crediting a replaced answer (FB-4), after-commit fault replaying a write (FB-5), no SQL version predicate (FB-6), store open failing fast on busy kitchen.db and leaking its handle (FB-7), 230 lint baseline allowances for new code (FB-8), missing CONTEXT.md plan terms (FB-9), DST without two-connection contention (FB-10), no trace export (FB-11), approve/reject/hand_over/validate without the seen revision (FB-12, D70). User picked fix now for all 12 on 2026-12-06. Decisions: D-1 -> D71 keep the router to-do gate (R8 amended, no code change); D-2 model dead branch and mutant coverage fixed in indicate (plans 7,722 states 6/6, plans-run 42,977 states 7/7, waiter-board 60,546 states 33/33, fixture unchanged); D-3 -> D70 -> FB-12. Scenarios: S1, S3, S5 verified; S6 sweep verified, trace blocked; S2, S4, S7 failed.",
+  "recommendations": [
+    "Run the fix session: 'pick-flow: fix feedback .scratch/waiter-board/feedback-slice-4.md', concurrencyLimit 1, in the order of .scratch/waiter-board/captain-handoff-slice-4-feedback.md (store items FB-7, FB-5, FB-6 first; FB-12 contract change before FB-3 and FB-2; FB-8 baseline cleanup last).",
+    "Probes are tracked at .scratch/waiter-board/evidence/slice-4-probes/ (node <probe>.ts, exit 0 = rule holds); set an item to fixed only after its Proof, probes, the shared Must-not-break list and pnpm run check pass. Workers must not edit probes, .scratch/waiter-board/model/*, model-states.json or the ledger.",
+    "FB-2's fix must keep the router to-do gate (D71); FB-12 follows D70.",
+    "After fixes, return to the indicate session and say 're-verify'.",
+    "Judgement call left to the user: duplicated forced-submit check in next-actions.ts:7-20 and plan-moves.ts:47-60."
+  ],
+  "evidenceRefs": [
+    { "path": ".scratch/waiter-board/verification-slice-4.md" },
+    { "path": ".scratch/waiter-board/feedback-slice-4.md" },
+    { "path": ".scratch/waiter-board/captain-handoff-slice-4-feedback.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-4-probes" },
+    { "path": ".scratch/waiter-board/evidence/slice-4-formal" },
+    { "path": ".scratch/waiter-board/evidence/slice-4-probes/jev-triage-1.md" },
+    { "path": ".scratch/waiter-board/ledger.md" },
+    { "path": ".scratch/waiter-board/model/plans.mjs" },
+    { "path": ".verification-skills/verify-waiter-board-formal/SKILL.md" }
+  ],
+  "implementationAuthorized": false
+}

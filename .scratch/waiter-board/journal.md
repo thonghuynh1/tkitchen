@@ -92,3 +92,68 @@
 - Confirmed: [02 Waiter reaches the owner](wayfinder/02-waiter-reaches-the-owner.md) — D19–D30 delivered and accepted.
 - Parked: review judgement calls above, for a later pick.
 - Feedback routed: none outside this slice.
+
+## Slice 3 — The waiter answers on the card
+
+### What was built
+- The host's judge (Pi SDK + `pi-claude-bridge`) reads the card chat and posts a `waiter` reply or escalation under the ping; labels move `received → thinking → replied` live, failures show `not answered · <reason> · Retry`. Issues 12–20; judge store in kitchen.db, outbox posting, caps, 180 s deadline, Retry re-check, archive abort, one board per home.
+
+### Drift
+- D68 (keep D39's "disposed after 10 s"), D69 (bounded crash windows: 28 microtask turns, 50 ms post-decide settle), D-4 (a hung session setup frees the host slot after the 10 s grace; captain's call).
+
+### Review
+- 13 initial findings (FB-1..FB-13), 3 more from fixes (FB-14, FB-15 introduced by repairs; FB-16 ticketed). Four re-verify rounds; each round's probes kept as tracked evidence in `evidence/slice-3-probes/` (router, adapters, round2–4).
+
+### Verification and acceptance
+- At `8918a48`: `pnpm run check` RESULT: PASS; journey 119/119; original probes 22/22; judge DST 2,000 seeds 0 violations (round 3) and 300 seeds after the FB-9 fix; model 8,724 states, 7/7 properties, 9/9 mutants; traces 20/20.
+- Jev: S2, S6, S8 VERIFIED; S1, S3, S4, DST INCONCLUSIVE (harness proof only).
+- Feedback: [Slice 3 feedback](feedback-slice-3.md) — 15 verified, 1 ticketed (FB-16 → wayfinder 12), decisions D-1..D-5 resolved.
+- Waived or unchecked: J7 real-model smoke (issue 21) not run; FB-9's final fix was written and checked in the indicate session, not independently re-reviewed; waiter DST cleanup fails on this Windows host (same at `f8e0eff`).
+- User reaction: "we can accept this slice" (2026-12-06).
+
+### What surprised us
+- Each repair round to the router's recovery code added new races (deferred timers, retry loops); FB-14, FB-15 and the FB-9 startup exit were all introduced by fixes.
+- A fix session marked decision items "ACCEPTED" on its own; decisions must come back to the user.
+- An unref'ed retry timer let the board exit 0 before it started; an IPC channel in the test harness hid it.
+- Heavy concurrent runs on this Windows host produce false failures (`fetch failed`, `0xC0000142`, EPERM on temp cleanup).
+
+### What we learned
+- Fence every deferred write by the ping's current session or Retry generation, and gate starts behind recovery, instead of patching each race.
+- Test CLI startup as a user starts it: no IPC, plain stdio.
+- Run gates one at a time on a quiet machine before calling a failure real.
+
+### Map updates
+- Confirmed: [03 The waiter reads and replies](wayfinder/03-waiter-reads-and-replies.md) — delivered and accepted.
+- New: [12 Judge crash fences hold under every fault](wayfinder/12-judge-crash-fences-hardening.md).
+- Open: issue 21 (J7 HITL); merge `tstack-3eabe9e3` into `feature/waiter-board`.
+
+## Slice 4 — A card holds a plan
+
+### What was built
+- `modules/plans`: one plan per card in kitchen.db with revisions, questions, verification, approval and hand-over, then steps run by an implementer and a fresh reviewer; `isLegal`, `nextActions` and `checkMoves` as the brain; a plans DST on real SQLite. Issues 22–24; no UI, CLI or runtime caller yet (tickets 09–11).
+
+### Drift
+- D70: approve, reject, hand_over and validate carry the revision their actor saw; a mismatch is stale (amends D53, D59).
+- D71: the router acts only on the to-do list; R8 amended to match model INV-017 (no code change).
+
+### Review
+- 12 findings (FB-1..FB-12), 10 confirmed by failing probes at `4ba334b`; all picked fix now and fixed in one session (`938e391 3ab7316 c30925e`), verified in one re-verify round.
+- D-2: the design model itself failed its dead-branch and mutant-coverage checks; fixed in indicate (33/33 mutants, full coverage, same 7,703 states).
+
+### Verification and acceptance
+- At `c30925e`: `pnpm run check` RESULT: PASS; `modules/plans` 126/126; DST 300 seeds 0 violations with all three crash points and three race kinds covered; traces conform for 5 seeds on both model parts; probes 10/10.
+- Feedback: [Slice 4 feedback](feedback-slice-4.md) — 12 verified, decisions D-1..D-3 resolved.
+- Waived or unchecked: Tier 2 + model+dst only (no user path exists yet, D62); Jev confidence ≥ 0.8 on only 4 of 11 triage items, the user picked the rest.
+- User reaction: "accept this slice" (2026-12-07).
+
+### What surprised us
+- A decision made in indicate (D70) broke indicate's own probe setup: the fixture's approve and hand_over carried no revision, and the fix session could not edit probes, so FB-1 and FB-3 looked unfixable.
+- The model passed its properties while failing its own dead-branch check; a passing model is not a checked model until coverage is clean.
+
+### What we learned
+- When a decision changes a contract, update every probe fixture that calls it in the same indicate turn, and rerun all probes against the old code to confirm they still fail for the right reason.
+- Read exit codes before any command substitution (`rc=$?`), or every probe reports 0.
+
+### Map updates
+- Confirmed: [08 A card holds a plan](wayfinder/08-a-card-holds-a-plan.md) — delivered and accepted.
+- Merged: `tstack-1119f8ae` fast-forwarded into `feature/waiter-board` (2026-12-07, `pnpm run check` PASS); `tstack-3eabe9e3` and `feat/dst-hegel` were already contained.

@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 3
 parent_tickets: [03-waiter-reads-and-replies]
 covers_decisions: [D33, D38, D47]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 

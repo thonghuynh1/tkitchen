@@ -3,7 +3,7 @@ repo: C:/Hackathon/tkitchen
 slice: 4
 parent_tickets: [08-a-card-holds-a-plan]
 covers_decisions: [D53, D54, D57, D58, D59, D61]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -128,6 +128,8 @@ Files: `lib/{plan-moves.ts,step-moves.ts,questions.ts}` (pure); `tests/{plan-mov
 
 - Independent re-review: `verdict: fail` at `7c742e3d7d25bee55832c5d27724b7760b165a1c`. All six original reproductions now match. A new boundary probe shows the router can close revision 2 with pending work when only an empty revision 1 was handed over, contrary to the plans model. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue23/q23-rereview.md`.
 - Repair round 2: router close now requires `handed_over_rev = approved_rev` (the plans model's `router.close` guard), keeping the legal zero-step close where both are the same revision. Both QA probes now match on every observation; `modules/plans` has 54 passing tests. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue23/e23-verification.md`.
+
+- Independent final re-review: `verdict: pass` at `3532216ad41338728d5c5dd8b374915af37ea99c`. The router refuses an older handover without writing, still closes a current zero-step handover, and closes current nonempty work only after merge. All 21 SQLite observations matched. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue23/q23-final-review.md`.
 
 ## Blocked by
 

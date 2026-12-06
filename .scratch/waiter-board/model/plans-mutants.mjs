@@ -43,4 +43,5 @@ export const runMutants = [
   run("the router starts a step before its dependency settles", "INV-017", { implementIgnoresDeps: true }),
   run("the judge cannot rework a step that has changes requested", "INV-017", { reworkNever: true }),
   run("a merged PR leaves its step awaiting merge", "PRG-004", { mergedKeepsAwaiting: true }),
+  run("a save beside running steps keeps the plan approved", "INV-022", { patchActions: keepApproved }),
 ];

@@ -1,0 +1,8 @@
+Model: waiter-board-ticket-08-plans-draft — PASS (7722 states, 11157 transitions, max depth 14, 175.6ms)
+
+Invariants:
+  PASS INV-016: A save on a stale base revision changes nothing
+  PASS INV-017: Every action the brain lists can be carried out by its taker, and the router acts only on listed actions
+  PASS INV-019: A card never has two plans that are neither closed nor skipped
+  PASS INV-020: No session verifies a revision it wrote or reviews a step it implemented
+  PASS INV-022: A plan in approved has approved_rev = current_rev

@@ -1,0 +1,12 @@
+
+ RUN  v5.1.2 F:/MyWork/worktrees/tkitchen/tstack-1119f8ae
+
+plans DST: seeds=300 violations=0 crashPoints={"before-commit":343,"after-commit":405,"after-begin":368} races={"busyFromOtherConnection":179,"sameVersionStepRace":49,"staleSnapshotSave":154}
+ ✓ sim/plans.sim.ts (1 test) 141117ms
+   ✓ plans DST holds INV-016..022 and PRG-004 across crashes on real SQLite 141115ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:24:08
+   Duration  141.39s (tests 100%)
+

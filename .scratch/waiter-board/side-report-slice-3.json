@@ -1,0 +1,22 @@
+{
+  "summary": "Indicate for waiter-board slice 3 (issues 12–21, the waiter answers on the card) at f8e0eff: NOT accepted; status AWAITING_FEEDBACK_FIXES. Gate pnpm run check PASS; journey 119/119 (105 earlier + 14 new judge checks, J1–J6 now executable); judge model 8,724 states, 7/7 properties, 9/9 mutants; 2,000 judge DST seeds 0 violations; traces 20/20 conform; board/waiter 300 seeds 0 violations; guard breaks 9/9 caught. Review (Standards, Spec, State Bugs) found 12 defects, each confirmed by a probe that fails at HEAD (21 failing probes), plus a missing CONTEXT.md Judge term: 13 feedback items FB-1..FB-13, all picked 'fix now' by the user on 2026-12-05 and set to open. Scenarios: 3 verified (escalate, stale GET, upgrades/notices/board.lock; Jev VERIFIED), 3 harness-pass but Jev INCONCLUSIVE (live reply, batching, crash/busy outbox), 2 failed (failures+Retry: FB-2/4/11; archive: FB-1/8). Issue 21 (J7 real-model HITL smoke) not run. The router recovery defects (FB-4/5/6) are in the same code that had 4 issue-16 QA rounds; FB-5 was introduced by those repairs.",
+  "recommendations": [
+    "Run the fix session: 'pick-flow: fix feedback .scratch/waiter-board/feedback-slice-3.md'. Fix FB-4, FB-5 and FB-6 together in one pass on modules/judge/lib/router.ts rather than as separate patches.",
+    "Each item's probes live in tracked storage at .scratch/waiter-board/evidence/slice-3-probes/{router,adapters}/ and must pass after the fix; set items to 'fixed' only after the item's Proof, probes, the shared Must-not-break list and pnpm run check pass.",
+    "After fixes, return to the indicate session and say 're-verify'.",
+    "The user still needs to run issue 21 (J7): one real @waiter question and the no-model case on this machine, following the README host setup.",
+    "Review judgement calls awaiting the user: raised test deadlines (c0b19fe), hard-coded 'medium' thinking level, four smells, and a pre-existing GET-merge bug (src/app.tsx:102,177)."
+  ],
+  "evidenceRefs": [
+    { "path": ".scratch/waiter-board/verification-slice-3.md" },
+    { "path": ".scratch/waiter-board/feedback-slice-3.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-3-probes" },
+    { "path": ".verification-evidence/indicate-slice-3/journey/report.md" },
+    { "path": ".verification-evidence/indicate-slice-3/formal/report.md" },
+    { "path": ".verification-evidence/indicate-slice-3/jev" },
+    { "path": ".verification-evidence/indicate-slice-3/jev-triage-1.md" },
+    { "path": ".verification-skills/verify-waiter-board-formal/SKILL.md" },
+    { "path": ".verification-skills/verify-tkitchen/features/waiter-board.md" }
+  ],
+  "implementationAuthorized": false
+}

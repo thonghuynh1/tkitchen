@@ -3,7 +3,7 @@ repo: C:/Hackathon/tkitchen
 slice: 4
 parent_tickets: [08-a-card-holds-a-plan]
 covers_decisions: [D50, D52, D55, D56, D61, D62, D65, D66, D67]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -117,3 +117,25 @@ The adapter takes an optional `PlanStoreFaults { at(point: "after-begin" | "befo
 ## Blocked by
 
 - None. Slice 3 issues 12–21 may still be open: this issue adds files only, plus one export line in the root `index.ts` and one row in `docs/MODULES.md`.
+
+## Independent QA
+
+Verdict: fail at `afe3d5de5c9ac96ac81da516b47a860f308eebab`. A single save with `a → b → a` and `c → d → e → c` is refused without writes, but names only the first cycle. R3 requires naming every step error. The 20 focused tests and full gate passed; the existing tests check the two cycles in separate drafts.
+
+Reproduce the original finding with `node --experimental-strip-types .verification-evidence/issue22/q22-repro.mjs`. Report: `.verification-evidence/issue22/q22-verification.md`.
+
+Re-review verdict: fail at `56ef1b5165d4126b04f7f20cff57d480a0d597af`. The original disconnected-cycle reproduction now passes. Overlapping cycles still hide a cyclic step: for `a → b`, `a → c`, `b → a`, and `c → b`, only `a → b → a` is named. Removing `a → b` reveals `a → c → b → a` on the next save. Both rejected saves leave all plan rows unchanged.
+
+Reproduce with `node --experimental-strip-types .verification-evidence/issue22/q22-overlapping-cycles.mjs`. Report: `.verification-evidence/issue22/q22-re-review-56ef1b5.md`.
+
+Re-review verdict: fail at `78e6b634e074abc32208a1131f698b412aea98ca`. Both cycle-diagnostic reproductions now pass. A valid 48-step plan with 93 links times out in the bounded SQLite probe when dependencies are listed later in plan order, because validation enumerates acyclic paths while holding the write transaction. The same graph saves when dependencies are listed first.
+
+Reproduce with `node --experimental-strip-types .verification-evidence/issue22/q22-acyclic-save.mjs dependency-last`. Report: `.verification-evidence/issue22/q22-re-review-78e6b63.md`.
+
+Re-review verdict: fail at `c7da777cc82c9aa430b773c073e2b1059913f4af`. All prior reproductions now pass. Adding one bad dependency to the repaired 48-step acyclic fixture makes the real save time out twice instead of returning `invalid`. The same fixture without the added dependency saves, and a 48-step single-cycle control is refused. The validator still enumerates every simple circuit in a cyclic component while holding the write transaction.
+
+Reproduce with `node --experimental-strip-types .verification-evidence/issue22/q22-cyclic-save-budget.mjs`. Report: `.verification-evidence/issue22/q22-re-review-c7da777.md`.
+
+Re-review verdict: pass at `0c1053766fa08a7aea3716b77fa8c030eb0662bb`. Both formerly stalled saves return `invalid` under the unchanged watchdog. A separate SQLite check confirms the diagnostics cover all 94 dependency links and that all plan rows stay unchanged. All earlier probes pass; the full gate and test suite have passing records at this commit.
+
+Report: `.verification-evidence/issue22/q22r-review-0c10537.md`.

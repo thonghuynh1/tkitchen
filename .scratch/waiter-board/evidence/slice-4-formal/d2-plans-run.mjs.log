@@ -1,0 +1,11 @@
+Model: waiter-board-ticket-08-plans-run — PASS (42977 states, 126886 transitions, max depth 40, 1625.94ms)
+
+Invariants:
+  PASS INV-017: Every action the brain lists can be carried out by its taker, and the router acts only on listed actions
+  PASS INV-018: No save changes or deletes a plan_step_run row
+  PASS INV-020: No session verifies a revision it wrote or reviews a step it implemented
+  PASS INV-021: A step update with a stale version changes nothing
+  PASS INV-022: A plan in approved has approved_rev = current_rev
+
+Progress (a pending item can always still finish):
+  PASS PRG-004: While a plan is approved and handed over, every handed-over step can still reach done

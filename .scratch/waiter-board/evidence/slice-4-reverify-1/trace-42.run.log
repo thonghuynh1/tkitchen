@@ -1,0 +1,2 @@
+Trace conformance PASS: waiter-board-ticket-08-plans-run (1 run(s), 113 steps, action coverage 17/32 (53%), 82/112 non-self-loop transitions).
+  Missing actions: owner.close, judge.save.A.full, agent.release.s0.A, router.implement.s1.A, agent.submitForReview.s1.A, agent.fail.s1.A, agent.release.s1.A, router.review.s1.B, reviewer.requestChanges.s1, reviewer.approve.s1, agent.peek.s1, router.feedback.s1, judge.rework.s1, router.merged.s1, owner.retry.s1

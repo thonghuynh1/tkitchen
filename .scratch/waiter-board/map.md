@@ -45,9 +45,9 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 
 - [Slice 2 — Waiter ping reaches the kitchen](wayfinder/02-waiter-reaches-the-owner.md#slice-2--waiter-ping-reaches-the-kitchen): Delivered and accepted 2026-12-02 at `38eac95` ([journal](journal.md#slice-2--waiter-ping-reaches-the-kitchen), [report](verification-slice-2.md)). D19–D30 confirmed in delivered behavior; S1 and S4 rest on harness proof (Jev inconclusive).
 
-- [Slice 3 — The waiter answers on the card](wayfinder/03-waiter-reads-and-replies.md#slice-3--the-waiter-answers-on-the-card): Planned (cut 2026-12-03 into issues 12–21; implementation and `/indicate` pending).
+- [Slice 3 — The waiter answers on the card](wayfinder/03-waiter-reads-and-replies.md#slice-3--the-waiter-answers-on-the-card): Delivered and accepted 2026-12-06 at `8918a48` on branch `tstack-3eabe9e3` ([journal](journal.md#slice-3--the-waiter-answers-on-the-card), [report](verification-slice-3.md)), not yet merged into `feature/waiter-board`. D31–D48 delivered; D68, D69 added. S1, S3, S4 rest on harness proof (Jev inconclusive). Issue 21 (J7, real model) still open. Follow-up: [12 Judge crash fences](wayfinder/12-judge-crash-fences-hardening.md).
 
-- [Slice 4 — A card holds a plan](wayfinder/08-a-card-holds-a-plan.md): Planned (plan `plans/08-a-card-holds-a-plan.md`, cut 2026-12-04 into issues 22–24; implementation pending). Plan runner phase 2: `modules/plans`, tests and sim only.
+- [Slice 4 — A card holds a plan](wayfinder/08-a-card-holds-a-plan.md): Accepted 2026-12-07 at `c30925e`, fast-forwarded into `feature/waiter-board` 2026-12-07 (plan `plans/08-a-card-holds-a-plan.md`, issues 22–24 closed; `verification-slice-4.md`, FB-1..FB-12 verified; D70, D71). Plan runner phase 2: `modules/plans`, tests and sim only.
 
 ## Not yet specified
 

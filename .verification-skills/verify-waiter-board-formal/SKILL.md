@@ -1,6 +1,6 @@
 ---
 name: verify-waiter-board-formal
-description: Re-run the waiter board's formal checks (TS design model, seeded DST sweep, model-to-code trace conformance, and the guard-break probe) whenever code under modules/identities, modules/cards, modules/chat, modules/live, modules/board-http, modules/waiter, modules/judge, modules/triggers or sim/ changes.
+description: Re-run the waiter board's formal checks (TS design model, seeded DST sweep, model-to-code trace conformance, and the guard-break probe) whenever code under modules/identities, modules/cards, modules/chat, modules/live, modules/board-http, modules/waiter, modules/judge, modules/triggers, modules/plans or sim/ changes.
 ---
 
 # Verify the waiter board formally
@@ -65,6 +65,18 @@ Run from the repo root. Set `cli=F:/MyWork/PrecioHackathon/hackathon-grill-me/di
 
 Limits: the model bounds one card, two pings, two session starts, one crash and one retry. PRG-003 is reachability, not fairness; DST checks quiescence for lost wakes/timers. The sweep uses real SQLite with a virtual clock, scripted judge and injected faults, not a live Pi bridge or HTTP journey. Trace mode runs the same four scripted schedules regardless of `DST_SEED`; it is not a sweep-seed replay.
 
+## Plans (slice 4)
+
+Added at slice 4 indicate (2026-12-06, `4ba334b`). Model: `.scratch/waiter-board/model/plans.mjs` (planning part) and `plans-run.mjs` (running part), mutants `plans-mutants.mjs`, `plans-run-mutants.mjs`; both composed in `waiter-board.mjs`. INV-016..INV-022 and PRG-004 with their harms are R10..R17 in `.scratch/waiter-board/plans/08-a-card-holds-a-plan.md`.
+
+1. Model: `node "$cli" .scratch/waiter-board/model/plans.mjs` → 7,722 states, PASS; `--mutants plans-mutants.mjs` 6/6 killed. `plans-run.mjs` → 42,977 states, PASS; `--mutants plans-run-mutants.mjs` 7/7. Combined `waiter-board.mjs` → 60,546 states, PASS; `--mutants waiter-board-mutants.mjs` 33/33. No dead branch, full mutant coverage (model fixed at slice 4 indicate, D-2). Each part checks the properties it can break: INV-016, INV-019 in the draft part; INV-018, INV-021 in the run part.
+2. Sweep (real SQLite, private `TMP`/`TEMP`): `DST_SEEDS=2000 pnpm exec vitest run --config vitest.sim.config.ts sim/plans.sim.ts` → 0 violations, crash points after-begin / before-commit / after-commit each > 0 (2,807 / 2,710 / 2,799 at `4ba334b`), about 230 s.
+3. Replay: `DST_SEED=42` twice → identical summary.
+4. Agreement: `pnpm exec vitest run modules/plans` → 87/87; `brain-agreement.test.ts` runs act/stepAct on every one of the 7,703 states in `modules/plans/tests/fixtures/model-states.json` (re-export with `.scratch/waiter-board/model/plans-states.mjs` when the model changes).
+5. Probes: `node .scratch/waiter-board/evidence/slice-4-probes/p<n>.ts` → exit 0 when the rule holds (see `feedback-slice-4.md` for each probe's rule).
+
+Limits: no trace export yet (slice 4 FB-11), so model-to-code trace conformance does not run; the sweep runs commands serially and does not race the two connections (FB-10).
+
 ## Coverage record
 
-Synced at `f0d0db5`: `modules/{identities,cards,chat,live,board-http}/lib/**`, `sim/board.sim.ts`, `sim/runner/board-runner.ts`, `sim/doubles/sim-board-stores.ts`, `sim/oracles/board-invariants.ts`. Synced at `bb13570` (slice 2): `modules/waiter/lib/**`, `modules/triggers/lib/adapters/store.ts`, `sim/waiter.sim.ts`, `sim/runner/waiter-runner.ts`, `sim/faults/kitchen-faults.ts`, `sim/faults/crash.ts`. Synced at `f8e0eff` (slice 3): `modules/judge/lib/**`, `modules/triggers/lib/adapters/store.ts`, `sim/judge.sim.ts`, `sim/runner/judge-*.ts`. Rerun this skill when any of them changes.
+Synced at `f0d0db5`: `modules/{identities,cards,chat,live,board-http}/lib/**`, `sim/board.sim.ts`, `sim/runner/board-runner.ts`, `sim/doubles/sim-board-stores.ts`, `sim/oracles/board-invariants.ts`. Synced at `bb13570` (slice 2): `modules/waiter/lib/**`, `modules/triggers/lib/adapters/store.ts`, `sim/waiter.sim.ts`, `sim/runner/waiter-runner.ts`, `sim/faults/kitchen-faults.ts`, `sim/faults/crash.ts`. Synced at `f8e0eff` (slice 3): `modules/judge/lib/**`, `modules/triggers/lib/adapters/store.ts`, `sim/judge.sim.ts`, `sim/runner/judge-*.ts`. Synced at `4ba334b` (slice 4): `modules/plans/lib/**`, `sim/plans.sim.ts`, `sim/runner/plans-*.ts`. Rerun this skill when any of them changes.

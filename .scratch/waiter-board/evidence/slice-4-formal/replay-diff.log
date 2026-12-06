@@ -1,0 +1,16 @@
+--- /f/MyWork/tkitchen/.verification-evidence/slice4-formal-2gBx/replay-1.log	2026-12-06 17:13:43.705815500 +0700
++++ /f/MyWork/tkitchen/.verification-evidence/slice4-formal-2gBx/replay-2.log	2026-12-06 17:13:44.985738500 +0700
+@@ -2,10 +2,10 @@
+  RUN  v5.1.2 F:/MyWork/tkitchen
+ 
+ plans DST: seeds=1 violations=0 crashPoints={"after-begin":1}
+- ✓ sim/plans.sim.ts (1 test) 86ms
++ ✓ sim/plans.sim.ts (1 test) 94ms
+ 
+  Test Files  1 passed (1)
+       Tests  1 passed (1)
+-   Start at  17:13:43
+-   Duration  325ms (tests 52%, transform 24%, import 20%, worker 4%)
++   Start at  17:13:44
++   Duration  340ms (tests 55%, transform 23%, import 19%, worker 3%)
+ 

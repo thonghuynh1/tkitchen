@@ -1,0 +1,20 @@
+{
+  "summary": "Indicate for waiter-board slice 4 (a card holds a plan, issues 22–24, modules/plans): ACCEPTED by the user on 2026-12-07 at c30925e on branch tstack-1119f8ae (worktree F:/MyWork/worktrees/tkitchen/tstack-1119f8ae), not yet merged into feature/waiter-board. Fixes 938e391, 3ab7316, c30925e. Checks at c30925e: pnpm run check RESULT: PASS; modules/plans 126/126; plans DST 300 seeds 0 violations (crash points after-begin 368, before-commit 343, after-commit 405; races busy 179, same-version 49, stale-save 154); trace conformance PASS for seeds 1, 7, 11, 42, 1234 on plans.mjs and plans-run.mjs; probes 10/10. Feedback FB-1..FB-12 all verified in one re-verify round. Decisions: D70 (approve, reject, hand_over and validate carry the seen revision; mismatch is stale), D71 (router acts only on the to-do list; R8 amended), D-2 model dead branch and mutant coverage fixed in indicate (plans 6/6, plans-run 7/7, waiter-board 33/33 mutants; same 7,703 states). Probe setup in fixture.ts updated in indicate to pass rev: 1 per D70 (assertions unchanged); code keeps refusing a missing rev. Tier 2 + model+dst only: no UI, CLI or runtime caller yet (D62). Issues 22–24 closed. Supersedes side-report-slice-4.json.",
+  "recommendations": [
+    "Merge branch tstack-1119f8ae into feature/waiter-board (with tstack-3eabe9e3 from slice 3), then rerun pnpm run check.",
+    "Next slice on this card: ticket 09 (router, work rows, CLI), which gives the plan store its first runtime caller and user path.",
+    "Judgement call left to the user: duplicated forced-submit check in next-actions.ts and plan-moves.ts."
+  ],
+  "evidenceRefs": [
+    { "path": ".scratch/waiter-board/verification-slice-4.md" },
+    { "path": ".scratch/waiter-board/feedback-slice-4.md" },
+    { "path": ".scratch/waiter-board/journal.md" },
+    { "path": ".scratch/waiter-board/map.md" },
+    { "path": ".scratch/waiter-board/ledger.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-4-probes" },
+    { "path": ".scratch/waiter-board/evidence/slice-4-formal" },
+    { "path": ".scratch/waiter-board/evidence/slice-4-reverify-1" },
+    { "path": ".verification-skills/verify-waiter-board-formal/SKILL.md" }
+  ],
+  "implementationAuthorized": false
+}

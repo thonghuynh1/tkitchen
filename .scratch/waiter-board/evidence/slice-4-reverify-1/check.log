@@ -1,0 +1,15 @@
+
+> tkitchen@0.1.0 check F:\MyWork\worktrees\tkitchen\tstack-1119f8ae
+> node scripts/check.ts
+
+lint: PASS
+types: PASS
+seams: PASS
+structure: PASS
+knip: PASS
+format: PASS
+canaries: PASS
+tests: PASS
+sim: PASS
+web: PASS
+RESULT: PASS

@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 3
 parent_tickets: [03-waiter-reads-and-replies]
 covers_decisions: [D32, D34, D35, D38, D42, D43, D44, D45]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -221,6 +221,10 @@ Repair re-review verdict: **fail** on `173ac9466d79a71c681579974419c003fda26625`
 Next repair re-review verdict: **fail** on `ae42bf2925f22f2f829f2e824b3764a306a0e4a3`. The stranded-hold and archived NotReady answer probes now pass. Moving `thinking` before durable session creation introduced a regression: if `startSession` fails, the card shows `thinking` with no session, hold, or answer row until another wake. The prior commit kept the ping `received` in the same test. The isolated full `npm run verify` gate passed with system Chrome selected through `CHROME_PATH`. See `C:/Hackathon/tkitchen/.verification-evidence/qa-16-ae42bf2/verdict.md` for raw evidence.
 
 Latest repair re-review verdict: **fail** on `8deddf7d45b5bdf37de4e9de10ca47fa00e96a1e`. The prior single `startSession` failure now leaves the ping `received`. A two-ping batch still leaves one ping `thinking` after a real board.db write lock blocks the second projection and both cleanup writes. After the lock clears, there is no session, hold, answer row, or runner call until another wake. This batch failure also reproduces on the previous commit. The standalone full `npm run verify` passed. See `C:/Hackathon/tkitchen/.verification-evidence/qa-16-8deddf7/verdict.md`.
+
+Pinned repair re-review verdict: **fail** on `6739396ddffb2a515e52afa66aa5fe677e37d41f`. Both earlier faults reproduced before the repair; at HEAD, the injected start failure and real SQLite write lock both recovered without another notify. Fresh lint, all 42 judge tests, and all four seed-7 model traces passed. Two `pnpm run check` runs failed at the same CLI test timeout, and two standalone 300-seed sweeps stopped at Windows temp cleanup errors and left directories. These failures block acceptance; their cause was not established. See `F:/MyWork/tkitchen/.verification-evidence/qa-16-6739396/verdict.md`. No source files were edited.
+
+Repair re-review verdict: **pass** on `f8e0eff29a61f875912c07234e8abc3e23722dc1`. Both faults reproduced on the pre-fix revision and recovered at HEAD without another notify. Fresh lint and all 42 judge tests passed. The 300-seed judge sweep had zero violations, caught the guard breaks, and left no judge sim directories; all four seed-7 traces matched the model. The proven full `pnpm run check` replayed at the exact reviewed commit and passed. See `F:/MyWork/tkitchen/.verification-evidence/qa-16-f8e0eff/verdict.md`. No source files were edited.
 
 ## Blocked by
 

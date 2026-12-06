@@ -1,0 +1,2 @@
+Trace conformance PASS: waiter-board-ticket-08-plans-draft (1 run(s), 9 steps, action coverage 8/21 (38%), 8/8 non-self-loop transitions).
+  Missing actions: owner.skip, owner.close, owner.approve, owner.reject, owner.handOver, owner.decide.revise, owner.decide.submit, router.submit, judge.save.A.short, router.verify.A.ready, judge.save.B.full, router.verify.B.ready, router.verify.B.not_ready

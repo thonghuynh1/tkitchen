@@ -1,0 +1,11 @@
+lint: PASS
+types: PASS
+seams: PASS
+structure: PASS
+knip: PASS
+format: PASS
+canaries: PASS
+tests: PASS
+sim: PASS
+web: PASS
+RESULT: PASS

@@ -1,0 +1,17 @@
+Model: waiter-board-ticket-08-plans-draft — PASS (7722 states, 11157 transitions, max depth 14, 168.97ms)
+
+Invariants:
+  PASS INV-016: A save on a stale base revision changes nothing
+  PASS INV-017: Every action the brain lists can be carried out by its taker, and the router acts only on listed actions
+  PASS INV-019: A card never has two plans that are neither closed nor skipped
+  PASS INV-020: No session verifies a revision it wrote or reviews a step it implemented
+  PASS INV-022: A plan in approved has approved_rev = current_rev
+
+Mutants (each relaxes one guard; the named property must catch it):
+  KILLED the store opens a second plan while one is open → expects INV-019 [0.48ms]
+  KILLED a save skips the base-revision check → expects INV-016 [0.77ms]
+  KILLED the writer of a revision may verify it → expects INV-020 [0.59ms]
+  KILLED the router submits a revision its verifier found not ready → expects INV-017 [0.55ms]
+  KILLED a save on an approved plan keeps it approved → expects INV-022 [19.83ms]
+  KILLED the brain lists submit before verify → expects INV-017 [0.19ms]
+Mutants: 6/6 killed, 0 survived, 0 too big

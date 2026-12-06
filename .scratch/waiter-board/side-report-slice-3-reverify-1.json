@@ -1,0 +1,19 @@
+{
+  "summary": "Indicate re-verify round 1 for waiter-board slice 3 (issues 12–21) at f351be7 on branch tstack-3eabe9e3 (worktree F:/MyWork/worktrees/tkitchen/tstack-3eabe9e3; 4 fix commits 460c8a1..f351be7, not yet merged into feature/waiter-board): NOT accepted; status AWAITING_FEEDBACK_FIXES. Checks green: original probes 22/22, unit/integration 150/150, judge DST 300 seeds 0 violations, board/waiter DST 0/0, model 7/7 properties, traces 20/20, journey 119/119, pnpm run check PASS. A fresh review plus round-2 probes confirmed 10 of 13 claims. Verified: FB-1, FB-3, FB-4, FB-5, FB-7, FB-11, FB-12, FB-13. Reopened (sibling cases fail): FB-2 (Retry during boot reuses the boot check), FB-6 (failed settlement write leaves a hold without a slot; same-card ping stays received), FB-8 (aborted run queued behind check still opens a session), FB-9 (external kitchen.db writer blocks the event loop 6.3 s, SIGTERM misses the 5 s drain), FB-10 (ProcessCrash after a valid decide swallowed; deadline-timer crash still starts a run). New, introduced by the fixes: FB-14 (stale deferred NotReady write eats a Retry; from FB-4 fix) and FB-15 (busy startup recovery deletes a live session's hold, ping judged twice; from FB-10 fix). The user picked 'fix now' for FB-14, FB-15 and all reopened items on 2026-12-05. Decision D-1 (D39 wording vs Pi SDK dispose() not awaiting upstream idle) is still open with the user; indicate recommends keeping D39 and ticketing. Accepted test change: router-faults.test.ts:38 now expects received after grace (matches FB-1). The router recovery code has needed five rounds; the new defects came from added deferred timers and retry loops. Issue 21 (J7 real-model HITL) not run.",
+  "recommendations": [
+    "Run the fix session again in the worktree: 'pick-flow: fix feedback .scratch/waiter-board/feedback-slice-3.md' for FB-2, FB-6, FB-8, FB-9, FB-10, FB-14 and FB-15.",
+    "Ask the fix session for one structural change rather than more patches: every deferred judge write is fenced by the ping's current session/Retry generation, and no session starts until startup recovery completes. That covers FB-2, FB-6, FB-14 and FB-15 together.",
+    "Round-2 probes are in .scratch/waiter-board/evidence/slice-3-probes/round2-router/ and round2-adapters/; each named probe must pass, together with the original probes, the shared Must-not-break list and pnpm run check.",
+    "Merge branch tstack-3eabe9e3 into feature/waiter-board only after the slice is accepted.",
+    "After fixes, return to the indicate session and say 're-verify'.",
+    "The user still needs to decide D-1 and to run issue 21 (J7) on this machine."
+  ],
+  "evidenceRefs": [
+    { "path": ".scratch/waiter-board/feedback-slice-3.md" },
+    { "path": ".scratch/waiter-board/verification-slice-3.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-3-probes" },
+    { "path": ".verification-evidence/indicate-slice-3/reverify-1" },
+    { "path": ".scratch/waiter-board/side-report-slice-3.json" }
+  ],
+  "implementationAuthorized": false
+}

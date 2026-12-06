@@ -1,0 +1,25 @@
+
+ RUN  v5.1.2 F:/MyWork/worktrees/tkitchen/tstack-1119f8ae
+
+ ✓ |app| modules/plans/tests/sqlite-plan-store-views.test.ts (7 tests) 191ms
+ ✓ |app| modules/plans/tests/sqlite-plan-store-steps.test.ts (7 tests) 238ms
+ ✓ |app| modules/plans/tests/revisions.test.ts (15 tests) 15ms
+ ✓ |app| modules/plans/tests/sqlite-plan-store.test.ts (7 tests) 136ms
+ ✓ |app| modules/plans/tests/check-moves.test.ts (12 tests) 12ms
+ ✓ |app| modules/plans/tests/step-moves.test.ts (17 tests) 11ms
+ ✓ |app| modules/plans/tests/check-moves-router.test.ts (8 tests) 10ms
+ ✓ |app| modules/plans/tests/plan-moves.test.ts (15 tests) 10ms
+ ✓ |app| modules/plans/tests/sqlite-plan-store-startup.test.ts (4 tests) 1170ms
+   ✓ waits for a busy kitchen.db to be released and then opens 913ms
+ ✓ |app| modules/plans/tests/questions.test.ts (8 tests) 10ms
+ ✓ |app| modules/plans/tests/next-actions.test.ts (15 tests) 9ms
+ ✓ |app| modules/plans/tests/plan-moves-validation.test.ts (5 tests) 9ms
+ ✓ |app| modules/plans/tests/plan-moves-close.test.ts (4 tests) 6ms
+ ✓ |app| modules/plans/tests/brain-agreement.test.ts (2 tests) 146947ms
+   ✓ every to-do action is legal for its taker, acts match isLegal, and work moves match checkMoves 146942ms
+
+ Test Files  14 passed (14)
+      Tests  126 passed (126)
+   Start at  00:21:39
+   Duration  147.58s (tests 99%, transform 1%)
+

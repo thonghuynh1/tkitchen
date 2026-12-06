@@ -1,0 +1,25 @@
+Model: waiter-board-ticket-08-plans-run — FAIL (42977 states, 126886 transitions, max depth 40, 1550.14ms)
+
+Invariants:
+  PASS INV-016: A save on a stale base revision changes nothing
+  PASS INV-017: Every action the brain lists can be carried out by its taker, and the router acts only on listed actions
+  PASS INV-018: No save changes or deletes a plan_step_run row
+  PASS INV-019: A card never has two plans that are neither closed nor skipped
+  PASS INV-020: No session verifies a revision it wrote or reviews a step it implemented
+  PASS INV-021: A step update with a stale version changes nothing
+  PASS INV-022: A plan in approved has approved_rev = current_rev
+
+Progress (a pending item can always still finish):
+  PASS PRG-004: While a plan is approved and handed over, every handed-over step can still reach done
+
+Unreachable actions (dead branches): router.review.s0.A, router.review.s1.A
+
+Mutants (each relaxes one guard; the named property must catch it):
+  KILLED a save resets the step progress rows → expects INV-018 [1.04ms]
+  KILLED the implementer of a step may review it → expects INV-020 [1.46ms]
+  KILLED a step update skips the version check → expects INV-021 [0.37ms]
+  KILLED the router starts a step before its dependency settles → expects INV-017 [0.1ms]
+  KILLED the judge cannot rework a step that has changes requested → expects INV-017 [1.8ms]
+  KILLED a merged PR leaves its step awaiting merge → expects PRG-004 [1266.09ms]
+Mutants: 6/6 killed, 0 survived, 0 too big
+Mutant coverage FAIL: modeled properties not targeted by any mutant: INV-016, INV-019, INV-022

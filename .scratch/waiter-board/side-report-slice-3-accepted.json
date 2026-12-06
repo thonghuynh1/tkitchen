@@ -1,0 +1,24 @@
+{
+  "summary": "Indicate for waiter-board slice 3 (the waiter answers on the card, issues 12–21): ACCEPTED by the user on 2026-12-06 at 8918a48 on branch tstack-3eabe9e3 (worktree F:/MyWork/worktrees/tkitchen/tstack-3eabe9e3), not yet merged into feature/waiter-board. Checks at 8918a48: pnpm run check RESULT: PASS, journey 119/119, original probes 22/22, judge DST 300 seeds 0 violations (2,000 seeds 0 violations at 7af2901), model 7/7 properties and 9/9 mutants, traces 20/20. Feedback: 15 items verified over four re-verify rounds; FB-16 ticketed to wayfinder/12-judge-crash-fences-hardening.md. Decisions: D68 keep D39 (local dispose ends a session), D69 bounded crash windows (28 microtask turns, 50 ms), D-4 (captain) a hung session setup frees the host slot after 10 s. FB-9's last fix (8918a48: ref'd startup retry timer; no readiness check after stop) was written and checked in the indicate session at the user's request and accepted without an independent re-review. Jev: S2/S6/S8 verified; S1/S3/S4/DST inconclusive (harness proof only). Issues 12–20 closed; issue 21 (J7 real-model HITL) remains open. Supersedes the unpublished reverify-1 and reverify-2 reports.",
+  "recommendations": [
+    "Merge branch tstack-3eabe9e3 into feature/waiter-board (expect conflicts with the plans commits on feature/waiter-board; resolve, then rerun pnpm run check).",
+    "Run issue 21 (J7): one real @waiter question on this machine and the no-model case.",
+    "Run /retro for slice 3: repair rounds that introduced new races, a fix session self-resolving decisions, CLI startup hidden by an IPC harness.",
+    "Pick up wayfinder/12-judge-crash-fences-hardening.md when DST crash fidelity matters (no production user path).",
+    "Watch serve-lock.test.ts 'dead pid lock is taken over' (EPERM on kitchen.lock once under load, lock code from 7af2901)."
+  ],
+  "evidenceRefs": [
+    { "path": ".scratch/waiter-board/verification-slice-3.md" },
+    { "path": ".scratch/waiter-board/feedback-slice-3.md" },
+    { "path": ".scratch/waiter-board/journal.md" },
+    { "path": ".scratch/waiter-board/map.md" },
+    { "path": ".scratch/waiter-board/ledger.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-3-probes" },
+    { "path": ".verification-evidence/indicate-slice-3" }
+  ],
+  "issues": [
+    { "id": "21", "path": ".scratch/waiter-board/issues/21-hitl-real-waiter-on-this-machine.md", "title": "HITL: real waiter on this machine (J7)", "dependsOn": [] },
+    { "id": "wayfinder-12", "path": ".scratch/waiter-board/wayfinder/12-judge-crash-fences-hardening.md", "title": "Judge crash fences hold under every fault (FB-16, D69 design)", "dependsOn": [] }
+  ],
+  "implementationAuthorized": false
+}

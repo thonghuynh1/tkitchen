@@ -3,7 +3,7 @@ repo: C:/Hackathon/tkitchen
 slice: 4
 parent_tickets: [08-a-card-holds-a-plan]
 covers_decisions: [D60, D63, D64]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -127,6 +127,8 @@ Generate the fixture from the design model:
 - Independent re-review, round 2: `verdict: fail` at `368599e3589929107f1710cc7ba880b2605a0abd`. Router preflight and the close-driver fixes passed. I counted 7,703 SQLite round trips but only 963 states on which `act` or `stepAct` ran; the required comparison is for every fixture state. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue24/q24b-round2-review.md`.
 
 - Repair round 3 (e24b): `brain-agreement.test.ts` now runs the full `act`/`stepAct` matrix on the real in-memory `SqlitePlanStore` for every one of the 7703 model states, not a sample (the test takes about 60 s and carries a 180 s timeout). Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue24/e24b-repair3-verification.md`.
+
+- Independent re-review, round 3: `verdict: pass` at `2c089147b082b0fe828e8b653b57c672b1d96e77`. The actual SQLite matrix exercised all 7,703 fixture states with no agreement failures. The router, snapshot, replan, and both post-commit recovery regressions passed. Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue24/q24b-round3-review.md`.
 
 ## Blocked by
 

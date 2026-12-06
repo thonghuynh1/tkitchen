@@ -15,8 +15,11 @@
 // - two parts, run in turn (D64): "draft" opens and plans until the hand-over (stale saves, questions,
 //   verify, escalation, approval); "run" starts from a handed-over plan and carries its steps, with one
 //   writer (A, always fresh; staleness is the draft part's) saving a newer revision beside the running
-//   steps (Q12), one implementer (A) and either session as reviewer (router.review.*.A stays although
-//   its guard keeps it unreachable: the fresh-eyes mutant needs it).
+//   steps (Q12), one implementer (A) and B as reviewer (router.review.*.A exists only in the fresh-eyes
+//   mutant, which lets A review its own step; otherwise its guard could never pass).
+// - each part checks the properties it can break: INV-016 and INV-019 belong to the draft part (the run
+//   part has one always-fresh writer and no open), INV-018 and INV-021 to the run part (the draft part has
+//   no step moves); waiter-board.mjs runs both parts, so the whole map still checks every id.
 // - crashes are not here: one store transaction is one action; the DST sim crashes between them.
 // - PRG-004 is "can still finish" (reachability), as PRG-003.
 const SESS = ["A", "B"];
@@ -376,8 +379,13 @@ function handedOverPlan() {
   };
 }
 
-function forMode(all, mode) {
-  if (mode === "run") return Object.fromEntries(Object.entries(all).filter(([n]) => !RUN_DROPS.test(n)));
+const SELF_REVIEW = /^router\.review\.s[01]\.A$/;
+const DRAFT_ONLY = ["INV-016", "INV-019"];
+const RUN_ONLY = ["INV-018", "INV-021"];
+
+function forMode(all, mode, o) {
+  if (mode === "run")
+    return Object.fromEntries(Object.entries(all).filter(([n]) => !RUN_DROPS.test(n) && (o.reviewOwnStep || !SELF_REVIEW.test(n))));
   return Object.fromEntries(
     Object.entries(all)
       .filter(([n]) => !STEP_ACTION.test(n))
@@ -386,7 +394,7 @@ function forMode(all, mode) {
 }
 
 export function makePlans(o = {}, mode = "draft") {
-  const actions = forMode(o.patchActions ? o.patchActions(baseActions(o)) : baseActions(o), mode);
+  const actions = forMode(o.patchActions ? o.patchActions(baseActions(o)) : baseActions(o), mode, o);
   const brain = o.nextActions ?? nextActions;
   const enabled = (s, prefix) => Object.entries(actions).some(([n, x]) => n.startsWith(prefix) && x.guard(s));
   const anyPlans = (s, f) => s.plans.every(f);
@@ -409,7 +417,7 @@ export function makePlans(o = {}, mode = "draft") {
 
     actions,
 
-    invariants: {
+    invariants: Object.fromEntries(Object.entries({
       "INV-016": {
         rule: "A save on a stale base revision changes nothing",
         harm: "A planner's revision silently overwrites one it never saw",
@@ -457,7 +465,7 @@ export function makePlans(o = {}, mode = "draft") {
         harm: "Work starts from a revision nobody approved",
         check: (s) => anyPlans(s, (p) => p.status !== "approved" || p.approvedRev === p.rev),
       },
-    },
+    }).filter(([id]) => !(mode === "run" ? DRAFT_ONLY : RUN_ONLY).includes(id))),
 
     progress: mode === "draft" ? {} : {
       "PRG-004": {
