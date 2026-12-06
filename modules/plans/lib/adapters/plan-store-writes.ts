@@ -10,8 +10,8 @@ import type {
   PlanStepDraft,
   PlanValidation,
 } from "../contract.ts";
-import { actorLabel, incorporateQuestions, isReplacement } from "../questions.ts";
-import { intCol, rowsOf } from "./plan-store-columns.ts";
+import { actorLabel, answerChanged, incorporateQuestions, isCreditable } from "../questions.ts";
+import { intCol, nullableIntCol, rowsOf } from "./plan-store-columns.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { readQuestions } from "./plan-store-rows.ts";
 
@@ -24,12 +24,12 @@ function actorSession(by: Actor): string | null {
   return null;
 }
 
-function replacementRev(
-  earlier: Parameters<typeof isReplacement>[typeof ZERO],
+function answeredRev(
+  earlier: Parameters<typeof answerChanged>[typeof ZERO],
   question: PlanQuestion,
   rev: number,
 ): number | null {
-  if (isReplacement(earlier, question)) {
+  if (answerChanged(earlier, question)) {
     return rev;
   }
   return null;
@@ -88,18 +88,23 @@ function writeRevision(db: DatabaseSync, next: Plan, input: PlanSaveInput): void
   ensureRuns(db, next.id, revision.steps);
 }
 
-function replacedSince(db: DatabaseSync, planId: PlanId, baseRev: number): ReadonlySet<number> {
-  const rows = rowsOf(
-    db.prepare("SELECT number FROM plan_question WHERE plan_id = ? AND replaced_rev >= ?").all(planId, baseRev),
-  );
-  return new Set(rows.map((row) => intCol(row, "number")));
+function answeredRevs(db: DatabaseSync, planId: PlanId): ReadonlyMap<number, number> {
+  const rows = rowsOf(db.prepare("SELECT number, answered_rev FROM plan_question WHERE plan_id = ?").all(planId));
+  return new Map(rows.map((row) => [intCol(row, "number"), nullableIntCol(row, "answered_rev") ?? ZERO]));
 }
 
 function writeIncorporations(db: DatabaseSync, input: PlanSaveInput, rev: number): void {
   const { planId } = input;
-  const stale = replacedSince(db, planId, input.baseRev);
-  const numbers = input.incorporates.filter((number) => !stale.has(number));
-  const updated = incorporateQuestions(readQuestions(db, planId), numbers, rev);
+  const revs = answeredRevs(db, planId);
+  const questions = readQuestions(db, planId);
+  const numbers = input.incorporates.filter((number) => {
+    const question = questions.find((item) => item.number === number);
+    if (!question) {
+      return false;
+    }
+    return isCreditable(question, revs.get(number) ?? ZERO, input);
+  });
+  const updated = incorporateQuestions(questions, numbers, rev);
   const update = db.prepare("UPDATE plan_question SET incorporated_in = ? WHERE plan_id = ? AND number = ?");
   for (const question of updated) {
     update.run(question.incorporatedIn, planId, question.number);
@@ -109,7 +114,7 @@ function writeIncorporations(db: DatabaseSync, input: PlanSaveInput, rev: number
 function writeQuestions(db: DatabaseSync, before: PlanLifecycle, next: PlanLifecycle): void {
   const { plan } = next;
   const upsertQuestion = db.prepare(
-    "INSERT INTO plan_question (plan_id, number, text, options, recommended, assumption, answer, answered_by, answered_at, incorporated_in, replaced_rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(plan_id, number) DO UPDATE SET answer = excluded.answer, answered_by = excluded.answered_by, answered_at = excluded.answered_at, incorporated_in = excluded.incorporated_in, replaced_rev = coalesce(excluded.replaced_rev, plan_question.replaced_rev)",
+    "INSERT INTO plan_question (plan_id, number, text, options, recommended, assumption, answer, answered_by, answered_at, incorporated_in, answered_rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(plan_id, number) DO UPDATE SET answer = excluded.answer, answered_by = excluded.answered_by, answered_at = excluded.answered_at, incorporated_in = excluded.incorporated_in, answered_rev = coalesce(excluded.answered_rev, plan_question.answered_rev)",
   );
   for (const question of next.questions) {
     const earlier = before.questions.find((item) => item.number === question.number);
@@ -124,7 +129,7 @@ function writeQuestions(db: DatabaseSync, before: PlanLifecycle, next: PlanLifec
       question.answeredBy,
       question.answeredAt,
       question.incorporatedIn,
-      replacementRev(earlier, question, plan.currentRev),
+      answeredRev(earlier, question, plan.currentRev),
     );
   }
 }

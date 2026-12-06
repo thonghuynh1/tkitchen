@@ -92,6 +92,7 @@ it(
       const { other, racing } = racingSetup(sandbox);
       racing.beforeLifecycleRead.push(() => {
         other.save({
+          answersRead: [{ answer: "a", number: FIRST_NUMBER }],
           at: AT,
           baseRev: FIRST_NUMBER,
           by: JUDGE,
@@ -128,6 +129,7 @@ it("stores questions, answers and incorporation through the store", { timeout: 1
     ).toBe("done");
     expect(
       store.save({
+        answersRead: [{ answer: "a", number: FIRST_NUMBER }],
         at: AT,
         baseRev: FIRST_NUMBER,
         by: OWNER,
@@ -191,3 +193,40 @@ it(
     });
   },
 );
+
+it("credits an answer only to a save that read it, new or replaced", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await withPlanStore((sandbox) => {
+    const store = sandbox.openPlans();
+    initialPlan(store);
+    store.act({
+      action: { kind: "question", options: ["A", "B"], text: "Which?" },
+      at: AT,
+      by: JUDGE,
+      planId: PLAN,
+    });
+    store.act({ action: { answer: "B", kind: "answer", number: FIRST_NUMBER }, at: AT, by: OWNER, planId: PLAN });
+    store.save({ at: AT, baseRev: FIRST_NUMBER, by: JUDGE, draft: SECOND, incorporates: [FIRST_NUMBER], planId: PLAN });
+    expect(viewFacts(store.view(CARD))).toBe("rev 2 incorporated null actions revise");
+    store.save({
+      answersRead: [{ answer: "A", number: FIRST_NUMBER }],
+      at: AT,
+      baseRev: SECOND_NUMBER,
+      by: JUDGE,
+      draft: FIRST,
+      incorporates: [FIRST_NUMBER],
+      planId: PLAN,
+    });
+    expect(viewFacts(store.view(CARD))).toBe("rev 3 incorporated null actions revise");
+    store.save({
+      answersRead: [{ answer: "B", number: FIRST_NUMBER }],
+      at: AT,
+      baseRev: THIRD_NUMBER,
+      by: JUDGE,
+      draft: SECOND,
+      incorporates: [FIRST_NUMBER],
+      planId: PLAN,
+    });
+    expect(viewFacts(store.view(CARD))).toBe("rev 4 incorporated 4 actions verify");
+  });
+});

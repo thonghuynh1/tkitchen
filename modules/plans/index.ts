@@ -1,6 +1,7 @@
 export { isPlanId } from "./lib/contract.ts";
 export type {
   ActOutcome,
+  AnswerRead,
   Actor,
   NextAction,
   NextActionKind,
@@ -35,4 +36,11 @@ export { checkMoves, isLegal } from "./lib/check-moves.ts";
 export type { LegalOutcome, PlanCommand, PlanMove, PlanMoveKind } from "./lib/check-moves.ts";
 export { applyPlanAction, escalationDue } from "./lib/plan-moves.ts";
 export { applyStepAction } from "./lib/step-moves.ts";
-export { addQuestion, answerQuestion, hasOpenQuestion, incorporateQuestions, isOpenQuestion } from "./lib/questions.ts";
+export {
+  addQuestion,
+  answerQuestion,
+  hasOpenQuestion,
+  incorporateQuestions,
+  isOpenQuestion,
+  readAnswers,
+} from "./lib/questions.ts";

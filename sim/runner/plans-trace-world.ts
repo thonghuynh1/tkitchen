@@ -2,6 +2,7 @@ import type { Actor, PlanAction, PlanDraft, PlanLifecycle, StepAction } from "..
 import { OWNER, ROUTER, cardId, planId, sessionId } from "./plans-oracle.ts";
 import { lifecycleFromDb, traceProjection } from "./plans-db.ts";
 import { SqlitePlanStore } from "../../modules/plans/adapters.ts";
+import { readAnswers } from "../../modules/plans/index.ts";
 
 const { mkdtempSync: createDirectory, rmSync: removeDirectory } = process.getBuiltinModule("node:fs");
 const path = process.getBuiltinModule("node:path");
@@ -165,6 +166,7 @@ class TraceWorld {
     const answered = before.questions.filter((question) => question.answer !== null).map((question) => question.number);
     const base = this.seen(letter);
     const outcome = this.store.save({
+      answersRead: readAnswers(before.questions),
       at: AT,
       baseRev: base,
       by: judge(letter),

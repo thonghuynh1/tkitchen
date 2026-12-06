@@ -1,4 +1,4 @@
-import type { Actor, PlanAction, PlanLifecycle, PlanQuestion } from "./contract.ts";
+import type { Actor, AnswerRead, PlanAction, PlanLifecycle, PlanQuestion, PlanSaveInput } from "./contract.ts";
 
 const ONE = 1;
 const ZERO = 0;
@@ -115,6 +115,37 @@ function isReplacement(earlier: EarlierQuestion, question: PlanQuestion): boolea
   return earlier.answer !== null && earlier.answer !== question.answer;
 }
 
+function answerChanged(earlier: EarlierQuestion, question: PlanQuestion): boolean {
+  if (question.answer === null) {
+    return false;
+  }
+  return !earlier || earlier.answer !== question.answer;
+}
+
+function readAnswers(questions: Questions): AnswerRead[] {
+  return questions.flatMap((question) => {
+    if (question.answer === null) {
+      return [];
+    }
+    return [{ answer: question.answer, number: question.number }];
+  });
+}
+
+function isCreditable(
+  question: PlanQuestion,
+  answeredRev: number,
+  save: Pick<PlanSaveInput, "answersRead" | "baseRev">,
+): boolean {
+  if (question.answer === null) {
+    return false;
+  }
+  const read = (save.answersRead ?? []).find((item) => item.number === question.number);
+  if (read) {
+    return read.answer === question.answer;
+  }
+  return answeredRev < save.baseRev;
+}
+
 function withAnswer(
   state: PlanLifecycle,
   question: PlanQuestion,
@@ -164,5 +195,7 @@ export {
   hasOpenQuestion,
   incorporateQuestions,
   isOpenQuestion,
-  isReplacement,
+  isCreditable,
+  readAnswers,
+  answerChanged,
 };

@@ -63,7 +63,13 @@ export interface PlanOpenInput {
   readonly repo: string | null;
 }
 
+export interface AnswerRead {
+  readonly answer: string;
+  readonly number: number;
+}
+
 export interface PlanSaveInput {
+  readonly answersRead?: readonly AnswerRead[];
   readonly at: string;
   readonly baseRev: number;
   readonly by: Actor;

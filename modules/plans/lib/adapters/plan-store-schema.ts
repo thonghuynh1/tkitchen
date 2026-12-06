@@ -12,7 +12,7 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_revision (plan_id TEXT NOT NULL REFERENCES plan(id), number INTEGER NOT NULL, body TEXT NOT NULL, hash TEXT NOT NULL, written_by_session TEXT, written_by TEXT NOT NULL, saved_at TEXT NOT NULL, PRIMARY KEY (plan_id, number))",
   "CREATE TABLE IF NOT EXISTS plan_step (plan_id TEXT NOT NULL, rev INTEGER NOT NULL, key TEXT NOT NULL, position INTEGER NOT NULL, title TEXT NOT NULL, repo TEXT, depends_on TEXT NOT NULL, substeps TEXT NOT NULL, PRIMARY KEY (plan_id, rev, key))",
   "CREATE TABLE IF NOT EXISTS plan_step_run (plan_id TEXT NOT NULL, key TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('pending','in_progress','ready_for_review','in_review','changes_requested','awaiting_merge','done','failed')), session TEXT, review_session TEXT, pr_url TEXT, notes TEXT, releases INTEGER NOT NULL DEFAULT 0, verdicts INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (plan_id, key))",
-  "CREATE TABLE IF NOT EXISTS plan_question (plan_id TEXT NOT NULL, number INTEGER NOT NULL, text TEXT NOT NULL, options TEXT NOT NULL, recommended TEXT, assumption TEXT, answer TEXT, answered_by TEXT, answered_at TEXT, incorporated_in INTEGER, replaced_rev INTEGER, PRIMARY KEY (plan_id, number))",
+  "CREATE TABLE IF NOT EXISTS plan_question (plan_id TEXT NOT NULL, number INTEGER NOT NULL, text TEXT NOT NULL, options TEXT NOT NULL, recommended TEXT, assumption TEXT, answer TEXT, answered_by TEXT, answered_at TEXT, incorporated_in INTEGER, answered_rev INTEGER, PRIMARY KEY (plan_id, number))",
   "CREATE TABLE IF NOT EXISTS plan_validation (plan_id TEXT NOT NULL, rev INTEGER NOT NULL, session TEXT NOT NULL, verdict TEXT NOT NULL CHECK (verdict IN ('ready','not_ready')), concerns TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (plan_id, rev, session))",
   "CREATE TABLE IF NOT EXISTS plan_decision (plan_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('approve','reject','force_submit','hand_over','skip','close','decide_escalation')), rev INTEGER, by TEXT NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (plan_id, seq))",
   "CREATE TABLE IF NOT EXISTS plan_work (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, role TEXT NOT NULL, step_key TEXT, rev INTEGER NOT NULL, executor TEXT, resume_from TEXT, brief TEXT, requested_by TEXT NOT NULL, status TEXT NOT NULL, requested_at TEXT NOT NULL)",
@@ -28,8 +28,8 @@ function initSchema(db: DatabaseSync): void {
     db.exec(stmt);
   }
   const columns = rowsOf(db.prepare("PRAGMA table_info(plan_question)").all());
-  if (!columns.some((column) => column["name"] === "replaced_rev")) {
-    db.exec("ALTER TABLE plan_question ADD COLUMN replaced_rev INTEGER");
+  if (!columns.some((column) => column["name"] === "answered_rev")) {
+    db.exec("ALTER TABLE plan_question ADD COLUMN answered_rev INTEGER");
   }
   db.prepare("INSERT INTO plan_schema (version) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM plan_schema)").run(
     PLAN_SCHEMA_VERSION,

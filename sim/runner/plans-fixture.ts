@@ -1,5 +1,6 @@
 import type {
   Actor,
+  AnswerRead,
   Plan,
   PlanActInput,
   PlanDraft,
@@ -9,6 +10,7 @@ import type {
   StepAction,
 } from "../../modules/plans/index.ts";
 import { OWNER, cardId, planId } from "./plans-oracle.ts";
+import { readAnswers } from "../../modules/plans/index.ts";
 
 const AT = "2026-12-05T00:00:00.000Z";
 const CARD = cardId("card-plans-sim-01");
@@ -55,6 +57,13 @@ function isOpen(plan: Plan | null): plan is Plan {
   return plan !== null && plan.status !== "closed" && plan.status !== "skipped";
 }
 
+function answersReadOf(view: PlanView | null): AnswerRead[] {
+  if (view === null) {
+    return [];
+  }
+  return readAnswers(view.questions);
+}
+
 function answeredQuestions(view: PlanView | null): number[] {
   if (view === null) {
     return [];
@@ -81,6 +90,7 @@ export {
   ZERO,
   act,
   answeredQuestions,
+  answersReadOf,
   isOpen,
   openPlan,
   stepByKey,

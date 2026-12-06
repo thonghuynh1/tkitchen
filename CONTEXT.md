@@ -132,7 +132,7 @@ The progress of one Plan step (`pending`, `in_progress`, `ready_for_review`, `in
 _Avoid_: step progress
 
 **Plan question**:
-A question the Judge asks about a Plan, answered by the Host owner or by the Judge for a card member; an assumption counts as the answer until the Host owner replaces it. A save records the revision that used each answer.
+A question the Judge asks about a Plan, answered by the Host owner or by the Judge for a card member; an assumption counts as the answer until the Host owner replaces it. A save counts an answer as used only when the save names the answer it read, or the answer was recorded before the save's base revision.
 _Avoid_: plan prompt
 
 **Plan validation**:

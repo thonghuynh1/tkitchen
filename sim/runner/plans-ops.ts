@@ -11,6 +11,7 @@ import {
   ZERO,
   act,
   answeredQuestions,
+  answersReadOf,
   openPlan,
 } from "./plans-fixture.ts";
 import type { Plan, PlanStore, PlanView } from "../../modules/plans/index.ts";
@@ -50,6 +51,7 @@ function freshSave({ loaded, rng, store, view }: OpContext): void {
     draft = DRAFT_A;
   }
   store.save({
+    answersRead: answersReadOf(view),
     at: AT,
     baseRev: loaded.currentRev,
     by: JUDGE,

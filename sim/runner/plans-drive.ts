@@ -10,6 +10,7 @@ import {
   ZERO,
   act,
   answeredQuestions,
+  answersReadOf,
   openPlan,
   stepByKey,
 } from "./plans-fixture.ts";
@@ -85,6 +86,7 @@ function driveStep(request: DriveRequest, recipe: StepRecipe): void {
 
 function driveSave({ context: { driven }, view }: DriveRequest): void {
   driven.save({
+    answersRead: answersReadOf(view),
     at: AT,
     baseRev: view.plan.currentRev,
     by: JUDGE,
