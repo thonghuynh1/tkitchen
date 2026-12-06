@@ -3,6 +3,7 @@ import { delimiter, join } from "node:path";
 import { loadJudgeGuide, PiJudgeRunner } from "../modules/judge/adapters.ts";
 import { buildJudgePrompt, validateMoves } from "../modules/judge/index.ts";
 import type { JudgeChatEntry } from "../modules/judge/index.ts";
+import { ProcessCrash } from "../modules/platform/index.ts";
 import { kitchenHome } from "../modules/platform/adapters.ts";
 
 function print(name: string, value: unknown): void {
@@ -83,6 +84,7 @@ async function main(): Promise<number> {
 try {
   process.exitCode = await main();
 } catch (error) {
+  if (error instanceof ProcessCrash) throw error;
   console.error(error);
   process.exitCode = 1;
 }

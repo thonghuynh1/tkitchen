@@ -38,7 +38,7 @@ describe("judge faults", () => {
       world.clock.advance(10_000);
       world.clock.fireTimers();
       await flush();
-      expect(world.chatStore.waiterLabel(second)?.status).toBe("thinking");
+      expect(world.chatStore.waiterLabel(second)?.status).toBe("received");
     }
     world.runner.releaseRun();
     await world.router.idle();

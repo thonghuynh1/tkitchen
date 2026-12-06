@@ -110,10 +110,10 @@ export interface World {
 export function makeWorld(ownerLogin: string | null = "alice"): World {
   const dir = mkdtempSync(join(tmpdir(), "tkitchen-judge-router-"));
   const boardPath = join(dir, "board.db");
-  const kitchen = new KitchenStore(join(dir, "kitchen.db"));
+  const clock = new TestClock();
+  const kitchen = new KitchenStore(join(dir, "kitchen.db"), {}, () => clock.now().toISOString());
   const cardStore = new SqliteCardStore(boardPath);
   const chatStore = new SqliteChatStore(boardPath);
-  const clock = new TestClock();
   let counter = 0;
   const ids = {
     next: (): string => {

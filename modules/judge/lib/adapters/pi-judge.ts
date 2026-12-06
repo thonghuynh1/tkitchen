@@ -6,29 +6,20 @@ import {
   getAgentDir,
 } from "@earendil-works/pi-coding-agent";
 import type { JudgeInput, JudgeMove, JudgeOutcome, JudgeReadiness, JudgeRunner } from "../contract.ts";
+import { ProcessCrash } from "../../../platform/index.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { Type } from "typebox";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { validateMoves } from "../moves.ts";
+import { runJudgeSession } from "./judge-turn.ts";
+import { openUnlessAborted } from "./open-race.ts";
+import type { JudgeSessionLike } from "./judge-turn.ts";
 
-const JUDGE_NUDGE = "Call the decide tool now with one move for each pending ping.";
 const JUDGE_THINKING_LEVEL = "medium";
 
 function loadJudgeGuide(): string {
   return readFileSync(new URL("../guide.md", import.meta.url), "utf8");
-}
-
-interface JudgeSessionLike {
-  readonly prompt: (text: string) => Promise<void>;
-  readonly waitForIdle: () => Promise<void>;
-  readonly abort: () => void;
-  readonly dispose: () => void;
-  readonly sessionFile: string | null;
-  readonly tokens: number | null;
-  readonly contextWindow: number;
-  readonly failureDetail: () => string | null;
-  readonly activeToolNames: () => string[];
 }
 
 interface JudgeSessionRequest {
@@ -37,6 +28,7 @@ interface JudgeSessionRequest {
   readonly kitchenHome: string;
   readonly guide: string;
   readonly ephemeral: boolean;
+  readonly onCreated: (dispose: () => void) => void;
   readonly decide: (moves: unknown) => string;
 }
 
@@ -152,6 +144,40 @@ function bridgeProfiles(): BridgeProfile[] {
     { dir: join(homedir(), ".claude"), provider: "claude-bridge" },
     { dir: join(homedir(), ".claude-personal"), provider: "claude-bridge-2" },
   ];
+}
+
+function legacyBridgeDir(env: Readonly<Record<string, string | undefined>>, index: number): string | undefined {
+  if (index === 0) {
+    return env["CLAUDE_PROFILE_WORK_DIR"];
+  }
+  if (index === 1) {
+    return env["CLAUDE_PROFILE_PERSONAL_DIR"];
+  }
+  return undefined;
+}
+
+function bridgeDir(env: Readonly<Record<string, string | undefined>>, provider: string): string | null {
+  const profiles = bridgeProfiles();
+  const index = profiles.findIndex((profile) => profile.provider === provider);
+  const profile = profiles.find((entry) => entry.provider === provider);
+  if (index === -1 || profile === undefined) {
+    return null;
+  }
+  return env[`CLAUDE_PROFILE_${index + 1}_DIR`] ?? legacyBridgeDir(env, index) ?? profile.dir;
+}
+
+function bridgeNotReadyReason(env: Readonly<Record<string, string | undefined>>, provider: string): string | undefined {
+  if (provider !== "claude-bridge" && !/^claude-bridge-\d+$/u.test(provider)) {
+    return undefined;
+  }
+  const dir = bridgeDir(env, provider);
+  if (dir === null) {
+    return `no Claude bridge profile is registered for provider ${provider}`;
+  }
+  if (profileDirReady(dir)) {
+    return undefined;
+  }
+  return `Claude bridge profile for ${provider} is not logged in (${dir}); log in with CLAUDE_CONFIG_DIR set to that folder (claude auth login)`;
 }
 
 function parseMove(move: unknown): JudgeMove | string {
@@ -281,6 +307,9 @@ async function openRealSession(request: JudgeSessionRequest): Promise<JudgeSessi
     thinkingLevel: JUDGE_THINKING_LEVEL,
     tools: ["decide"],
   });
+  request.onCreated(() => {
+    session.dispose();
+  });
   try {
     return await bindSession(session, ref, request.modelId);
   } catch (error) {
@@ -317,110 +346,6 @@ function decideFor(args: DecideForInput): (moves: unknown) => string {
   };
 }
 
-interface OutcomeForInput {
-  readonly accepted: JudgeMove[] | undefined;
-  readonly aborted: boolean;
-  readonly failure: string | null;
-  readonly promptError: string | null;
-  readonly sessionFile: string | null;
-  readonly tokens: number | null;
-}
-
-function outcomeFor(args: OutcomeForInput): JudgeOutcome {
-  if (args.aborted) {
-    return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: args.sessionFile };
-  }
-  if (args.accepted !== undefined) {
-    return { moves: args.accepted, ok: true, sessionFile: args.sessionFile, tokens: args.tokens };
-  }
-  if (args.promptError !== null) {
-    return { detail: args.promptError, ok: false, reason: "error", sessionFile: args.sessionFile };
-  }
-  if (args.failure !== null) {
-    return { detail: args.failure, ok: false, reason: "error", sessionFile: args.sessionFile };
-  }
-  return {
-    detail: "the session settled without calling decide",
-    ok: false,
-    reason: "no-decide",
-    sessionFile: args.sessionFile,
-  };
-}
-
-interface RunSessionInput {
-  readonly session: JudgeSessionLike;
-  readonly prompt: string;
-  readonly control: { readonly signal: AbortSignal };
-  readonly accepted: () => JudgeMove[] | undefined;
-}
-
-async function tryTurn(args: RunSessionInput, text: string): Promise<string | null> {
-  try {
-    await args.session.prompt(text);
-    await args.session.waitForIdle();
-  } catch (error) {
-    if (!args.control.signal.aborted) {
-      return error instanceof Error ? error.message : String(error);
-    }
-  }
-  return null;
-}
-
-async function turns(args: RunSessionInput): Promise<string | null> {
-  const firstError = await tryTurn(args, args.prompt);
-  const shouldNudge =
-    args.accepted() === undefined &&
-    !args.control.signal.aborted &&
-    firstError === null &&
-    args.session.failureDetail() === null;
-  if (!shouldNudge) {
-    return firstError;
-  }
-  return tryTurn(args, JUDGE_NUDGE);
-}
-
-async function runSession(args: RunSessionInput): Promise<JudgeOutcome> {
-  const onAbort = (): void => {
-    args.session.abort();
-  };
-  if (args.control.signal.aborted) {
-    onAbort();
-  } else {
-    args.control.signal.addEventListener("abort", onAbort, { once: true });
-  }
-  try {
-    const promptError = await turns(args);
-    return outcomeFor({
-      accepted: args.accepted(),
-      aborted: args.control.signal.aborted,
-      failure: args.session.failureDetail(),
-      promptError,
-      sessionFile: args.session.sessionFile,
-      tokens: args.session.tokens,
-    });
-  } finally {
-    args.control.signal.removeEventListener("abort", onAbort);
-    args.session.dispose();
-  }
-}
-
-function bridgeDir(env: Readonly<Record<string, string | undefined>>, provider: string): string | null {
-  const profiles = bridgeProfiles();
-  const index = profiles.findIndex((profile) => profile.provider === provider);
-  const profile = profiles.find((entry) => entry.provider === provider);
-  if (index === -1 || profile === undefined) {
-    return null;
-  }
-  let legacy: string | undefined;
-  if (index === 0) {
-    legacy = env["CLAUDE_PROFILE_WORK_DIR"];
-  }
-  if (index === 1) {
-    legacy = env["CLAUDE_PROFILE_PERSONAL_DIR"];
-  }
-  return env[`CLAUDE_PROFILE_${index + 1}_DIR`] ?? legacy ?? profile.dir;
-}
-
 class PiJudgeRunner implements JudgeRunner {
   private readonly modelId: string | undefined;
   private readonly extensionPaths: readonly string[];
@@ -428,6 +353,8 @@ class PiJudgeRunner implements JudgeRunner {
   private readonly sessionFactory: JudgeSessionFactory;
   private readonly env: Readonly<Record<string, string | undefined>>;
   private readonly guide: string;
+  private gate: Promise<boolean> | null = null;
+  private lateCrash: ProcessCrash | null = null;
 
   public constructor(options: PiJudgeRunnerOptions) {
     const model = options.modelId === undefined ? undefined : options.modelId.trim();
@@ -439,45 +366,29 @@ class PiJudgeRunner implements JudgeRunner {
     this.sessionFactory = options.sessionFactory ?? openRealSession;
   }
 
-  private bridgeNotReadyReason(provider: string): string | undefined {
-    if (provider !== "claude-bridge" && !/^claude-bridge-\d+$/u.test(provider)) {
-      return undefined;
-    }
-    const dir = bridgeDir(this.env, provider);
-    if (dir === null) {
-      return `no Claude bridge profile is registered for provider ${provider}`;
-    }
-    if (profileDirReady(dir)) {
-      return undefined;
-    }
-    return `Claude bridge profile for ${provider} is not logged in (${dir}); log in with CLAUDE_CONFIG_DIR set to that folder (claude auth login)`;
-  }
-
-  private modelProblem(): string | undefined {
+  private problem(): string | undefined {
     if (this.modelId === undefined) {
       return "TKITCHEN_JUDGE_MODEL is not set";
     }
-    if (splitModelRef(this.modelId) === undefined) {
+    const ref = splitModelRef(this.modelId);
+    if (ref === undefined) {
       return `TKITCHEN_JUDGE_MODEL is not a provider/model ref: ${this.modelId}`;
     }
-    return undefined;
+    return bridgeNotReadyReason(this.env, ref.provider);
   }
 
-  private bridgeProblem(): string | undefined {
-    const ref = splitModelRef(this.modelId ?? "");
-    if (ref === undefined) {
-      return undefined;
-    }
-    return this.bridgeNotReadyReason(ref.provider);
-  }
-
-  private async openSession(ephemeral: boolean, decide: (moves: unknown) => string): Promise<JudgeSessionLike> {
+  private async openSession(
+    ephemeral: boolean,
+    decide: (moves: unknown) => string,
+    onCreated: (dispose: () => void) => void,
+  ): Promise<JudgeSessionLike> {
     if (this.modelId === undefined) {
       throw new Error("TKITCHEN_JUDGE_MODEL is not set");
     }
     return this.sessionFactory({
       decide,
       ephemeral,
+      onCreated,
       extensionPaths: this.extensionPaths,
       guide: this.guide,
       kitchenHome: this.home,
@@ -485,52 +396,131 @@ class PiJudgeRunner implements JudgeRunner {
     });
   }
 
-  public async check(): Promise<JudgeReadiness> {
-    const problem = this.modelProblem() ?? this.bridgeProblem();
-    if (problem !== undefined) {
-      return { ready: false, reason: problem };
+  private async acquire(): Promise<() => void> {
+    if (this.lateCrash !== null) {
+      throw this.lateCrash;
     }
+    if (this.gate !== null) {
+      await this.gate;
+      return this.acquire();
+    }
+    const gate = Promise.withResolvers<boolean>();
+    this.gate = gate.promise;
+    return (): void => {
+      this.gate = null;
+      gate.resolve(true);
+    };
+  }
+
+  public async check(): Promise<JudgeReadiness> {
+    const release = await this.acquire();
+    try {
+      const problem = this.problem();
+      if (problem !== undefined) {
+        return { ready: false, reason: problem };
+      }
+      return await this.openCheckSession();
+    } finally {
+      release();
+    }
+  }
+
+  private rethrowCrash(error?: unknown, session?: JudgeSessionLike): void {
+    if (error instanceof ProcessCrash) {
+      this.lateCrash ??= error;
+      throw error;
+    }
+    if (this.lateCrash !== null) {
+      session?.dispose();
+      throw this.lateCrash;
+    }
+  }
+
+  private async openCheckSession(): Promise<JudgeReadiness> {
     let session: JudgeSessionLike;
     try {
-      session = await this.openSession(true, () => "Decision recorded.");
+      session = await this.openSession(
+        true,
+        () => "Decision recorded.",
+        () => undefined,
+      );
     } catch (error) {
+      this.rethrowCrash(error);
       return { ready: false, reason: error instanceof Error ? error.message : String(error) };
     }
-    try {
-      return { contextWindow: session.contextWindow, model: this.modelId ?? "", ready: true };
-    } finally {
-      session.dispose();
-    }
+    this.rethrowCrash(undefined, session);
+    const readiness: JudgeReadiness = { contextWindow: session.contextWindow, model: this.modelId ?? "", ready: true };
+    session.dispose();
+    return readiness;
   }
 
   public async run(input: JudgeInput, control: { signal: AbortSignal }): Promise<JudgeOutcome> {
-    const problem = this.modelProblem() ?? this.bridgeProblem();
-    if (problem !== undefined) {
-      return { detail: problem, ok: false, reason: "error", sessionFile: null };
-    }
-    let accepted: JudgeMove[] | undefined;
-    const decide = decideFor({
-      accepted: () => accepted !== undefined,
-      control,
-      pingSeqs: input.pingSeqs,
-      record: (moves) => {
-        accepted = moves;
-      },
-    });
-    let session: JudgeSessionLike;
+    const release = await this.acquire();
     try {
-      session = await this.openSession(false, decide);
-    } catch (error) {
-      return {
-        detail: error instanceof Error ? error.message : String(error),
-        ok: false,
-        reason: "error",
-        sessionFile: null,
-      };
+      if (control.signal.aborted) {
+        return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
+      }
+      const problem = this.problem();
+      if (problem !== undefined) {
+        return { detail: problem, ok: false, reason: "error", sessionFile: null };
+      }
+      let accepted: JudgeMove[] | null = null;
+      let session: JudgeSessionLike | null = null;
+      const acceptedGate = Promise.withResolvers<unknown>();
+      const decide = decideFor({
+        accepted: () => accepted !== null,
+        control,
+        pingSeqs: input.pingSeqs,
+        record: (moves) => {
+          accepted = moves;
+          acceptedGate.resolve("accepted");
+          if (session !== null) {
+            session.abort();
+          }
+        },
+      });
+      try {
+        const opened = await openUnlessAborted(
+          (onCreated) => this.openSession(false, decide, onCreated),
+          control.signal,
+          (crash) => {
+            this.lateCrash ??= crash;
+          },
+        );
+        if (opened === null) {
+          return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
+        }
+        session = opened;
+      } catch (error) {
+        this.rethrowCrash(error);
+        if (control.signal.aborted) {
+          return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: null };
+        }
+        return {
+          detail: error instanceof Error ? error.message : String(error),
+          ok: false,
+          reason: "error",
+          sessionFile: null,
+        };
+      }
+      this.rethrowCrash(undefined, session);
+      return await runJudgeSession({
+        accepted: () => accepted,
+        acceptedSignal: acceptedGate.promise,
+        control,
+        lateCrash: () => this.lateCrash,
+        onLateCrash: (crash) => {
+          this.lateCrash ??= crash;
+        },
+        prompt: input.prompt,
+        session,
+      });
+    } finally {
+      release();
     }
-    return runSession({ accepted: () => accepted, control, prompt: input.prompt, session });
   }
 }
 
-export { JUDGE_NUDGE, JUDGE_THINKING_LEVEL, loadJudgeGuide, PiJudgeRunner };
-export type { JudgeSessionFactory, JudgeSessionLike, JudgeSessionRequest, PiJudgeRunnerOptions };
+export { JUDGE_THINKING_LEVEL, loadJudgeGuide, PiJudgeRunner };
+export { JUDGE_NUDGE } from "./judge-turn.ts";
+export type { JudgeSessionFactory, JudgeSessionRequest, PiJudgeRunnerOptions };
