@@ -215,6 +215,13 @@ export class SimCardStore implements CardStore {
     const closed = this.closeSharing(cardId, archivedAt);
     return { archived: true, removedUserIds: closed.removedUserIds };
   }
+
+  public snapshot(): { readonly activeCards: number; readonly activeInvites: number; readonly archivedCards: number } {
+    const allCards = [...this.cards.values()];
+    const activeCards = allCards.filter((card: Readonly<Card>) => card.archivedAt === null).length;
+    const activeInvites = this.invites.filter((invite: Readonly<CardInvite>) => invite.revokedAt === null).length;
+    return { activeCards, activeInvites, archivedCards: allCards.length - activeCards };
+  }
 }
 
 type SimStoredEntry = NewChatEntry & { seq: number; waiter: WaiterLabel | null };

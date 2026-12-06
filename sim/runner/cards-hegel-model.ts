@@ -51,6 +51,7 @@ interface CardsSimulation {
   readonly putInvite: (invite: ModelInvite) => void;
   readonly revocationCount: () => number;
   readonly service: CardService;
+  readonly storeSnapshot: () => Readonly<Record<string, number>>;
   readonly tokens: () => readonly InviteToken[];
 }
 
@@ -217,11 +218,8 @@ function membershipMatches(state: CardsSimulation, card: ModelCard): boolean {
   return sameUsers(state.service.listMemberIds(card.id), [...card.members]);
 }
 
-function projectCardsState(state: CardsSimulation): Record<string, number> {
-  const allCards = [...state.cards().values()];
-  const activeCards = allCards.filter((card) => !card.archived).length;
-  const activeInvites = [...state.invites().values()].filter((invite) => !invite.revoked).length;
-  return { activeCards, activeInvites, archivedCards: allCards.length - activeCards };
+function projectCardsState(state: CardsSimulation): Readonly<Record<string, number>> {
+  return state.storeSnapshot();
 }
 
 function createCardsSimulation(): CardsSimulation {
@@ -232,6 +230,7 @@ function createCardsSimulation(): CardsSimulation {
   let archives = 0;
   let revocations = 0;
   let lastAudit: Audit = { actual: "ok", expected: "ok" };
+  const store = new SimCardStore(loginByUserId);
   const service = new CardService({
     clock: { now: (): Date => new Date(clock.now()) },
     ids: {
@@ -240,7 +239,7 @@ function createCardsSimulation(): CardsSimulation {
         return `id${String(seq).padStart(ID_PAD_LENGTH, "0")}`;
       },
     },
-    store: new SimCardStore(loginByUserId),
+    store,
   });
   return {
     advance: (ms): void => {
@@ -268,6 +267,7 @@ function createCardsSimulation(): CardsSimulation {
     },
     revocationCount: () => revocations,
     service,
+    storeSnapshot: () => store.snapshot(),
     tokens: () => [...invites.keys()],
   };
 }

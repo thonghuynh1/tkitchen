@@ -21,11 +21,13 @@ interface DstMachine<State> {
   readonly projectState?: (state: State) => unknown;
   readonly stepCount?: number;
   readonly testCases?: number;
+  readonly traceRuns?: number;
 }
 
 interface TraceEntry {
   readonly action: string | null;
   readonly state: unknown;
+  readonly stutter?: true;
 }
 
 declare module "vitest" {
@@ -64,6 +66,7 @@ const PROFILE = { nondeterminismStrictness: NondeterminismStrictness.Error };
 const ONE = 1;
 const FAST_CASES = 100;
 const DEEP_CASES = 2000;
+const DEFAULT_TRACE_RUNS = 50;
 
 registerProfile("fast", { ...PROFILE, testCases: FAST_CASES });
 registerProfile("deep", { ...PROFILE, testCases: DEEP_CASES });
@@ -139,6 +142,14 @@ function assertFloors<State>(
   }
 }
 
+function isTracingEnabled(): boolean {
+  try {
+    return inject("dstTracing");
+  } catch {
+    return false;
+  }
+}
+
 function prepareRun<State>(machine: DstMachine<State>): Run<State> {
   const trackers = new Map(
     Object.entries(machine.invariants).map(([name, invariant]: readonly [string, DstInvariant<State>]) => [
@@ -151,25 +162,24 @@ function prepareRun<State>(machine: DstMachine<State>): Run<State> {
   );
   const options = { stepCount: machine.stepCount ?? stateful.DEFAULT_STEP_COUNT };
   const { projectState } = machine;
-  const tracing = inject("dstTracing");
-  let longest: readonly TraceEntry[] = [];
+  const tracing = isTracingEnabled();
+  const maxTraces = machine.traceRuns ?? DEFAULT_TRACE_RUNS;
+  const traces: (readonly TraceEntry[])[] = [];
   function finish(): void {
     assertFloors(machine.name, machine.armedFloors ?? {}, trackers);
     if (tracing && projectState) {
       const task = TestRunner.getCurrentTest<RunnerTestCase>();
-      task.meta.dstTrace = longest;
+      task.meta.dstTrace = traces.flat();
     }
   }
   async function start(tc: TestCase): Promise<Example<State>> {
     const state = await machine.initial(tc);
-    if (!tracing || !projectState) {
+    if (!tracing || !projectState || traces.length >= maxTraces) {
       return { machine: { invariants, rules: machine.rules }, state };
     }
     const { entries, rules } = caseTrace(projectState, machine.rules, state);
     function keepTrace(): void {
-      if (entries.length > longest.length) {
-        longest = entries;
-      }
+      traces.push(entries);
     }
     return { keepTrace, machine: { invariants, rules }, state };
   }
