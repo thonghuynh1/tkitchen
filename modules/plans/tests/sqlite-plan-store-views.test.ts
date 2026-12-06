@@ -230,3 +230,40 @@ it("credits an answer only to a save that read it, new or replaced", { timeout: 
     expect(viewFacts(store.view(CARD))).toBe("rev 4 incorporated 4 actions verify");
   });
 });
+
+function replacedAnswerPlan(first: SqlitePlanStore): void {
+  initialPlan(first);
+  first.act({
+    action: { assumption: "A", kind: "question", options: ["A", "B"], text: "Which?" },
+    at: AT,
+    by: JUDGE,
+    planId: PLAN,
+  });
+  first.act({ action: { answer: "B", kind: "answer", number: FIRST_NUMBER }, at: AT, by: OWNER, planId: PLAN });
+}
+
+function downgradeToEarlierSchema(sandbox: Sandbox): void {
+  const raw = sandbox.databaseAt();
+  raw.exec("ALTER TABLE plan_question DROP COLUMN answered_rev");
+  raw.exec("ALTER TABLE plan_question ADD COLUMN replaced_rev INTEGER");
+  raw.exec("UPDATE plan_question SET replaced_rev = 1");
+  raw.close();
+}
+
+it("keeps the replacement fence of the earlier schema when it upgrades in place", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await withPlanStore((sandbox) => {
+    replacedAnswerPlan(sandbox.openPlans());
+    downgradeToEarlierSchema(sandbox);
+    const upgraded = sandbox.openPlans();
+    upgraded.save({
+      at: AT,
+      baseRev: FIRST_NUMBER,
+      by: JUDGE,
+      draft: SECOND,
+      incorporates: [FIRST_NUMBER],
+      planId: PLAN,
+    });
+    expect(viewFacts(upgraded.view(CARD))).toBe("rev 2 incorporated null actions revise");
+  });
+});

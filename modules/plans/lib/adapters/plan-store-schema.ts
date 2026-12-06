@@ -30,6 +30,9 @@ function initSchema(db: DatabaseSync): void {
   const columns = rowsOf(db.prepare("PRAGMA table_info(plan_question)").all());
   if (!columns.some((column) => column["name"] === "answered_rev")) {
     db.exec("ALTER TABLE plan_question ADD COLUMN answered_rev INTEGER");
+    if (columns.some((column) => column["name"] === "replaced_rev")) {
+      db.exec("UPDATE plan_question SET answered_rev = replaced_rev WHERE replaced_rev IS NOT NULL");
+    }
   }
   db.prepare("INSERT INTO plan_schema (version) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM plan_schema)").run(
     PLAN_SCHEMA_VERSION,
