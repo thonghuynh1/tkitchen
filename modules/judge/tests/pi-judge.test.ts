@@ -1,6 +1,7 @@
 import { JUDGE_NUDGE, PiJudgeRunner } from "../adapters.ts";
 import type { JudgeSessionFactory, JudgeSessionLike, JudgeSessionRequest } from "../adapters.ts";
 import { expect, it, vi } from "vitest";
+import { crashAndAbortCases } from "./pi-judge-crash.ts";
 
 interface FakeDecider {
   readonly decide: (moves: unknown) => string;
@@ -283,6 +284,7 @@ const cases: { readonly name: string; readonly verify: () => Promise<void> }[] =
   { name: "reports TKITCHEN_JUDGE_MODEL is not set without opening a session", verify: verifyModelNotSet },
   { name: "rejects a model ref without a provider", verify: verifyBadModelRef },
   { name: "check reports ready from the session without sending a prompt", verify: verifyCheckReady },
+  ...crashAndAbortCases,
 ];
 
 it.each(cases)(

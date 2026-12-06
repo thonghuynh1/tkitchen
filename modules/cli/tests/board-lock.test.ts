@@ -45,12 +45,25 @@ async function waitFor(condition: () => boolean, label: string): Promise<void> {
 }
 
 const run = promisify(execFile);
+const WRITER_HOLD_MS = 3000;
+const BUILD_TIMEOUT_MS = 120_000;
+
+async function holdBusyV1Kitchen(): Promise<string> {
+  const ready = Promise.withResolvers<string>();
+  const holder = spawn(process.execPath, ["modules/cli/tests/fixtures/busy-v1-kitchen.mjs", String(WRITER_HOLD_MS)], {
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  holder.stdout.once("data", (chunk: unknown) => {
+    ready.resolve(String(chunk).trim());
+  });
+  return ready.promise;
+}
 
 beforeAll(async () => {
   if (!existsSync(join(process.cwd(), "dist", "web", "index.html"))) {
     await run("npm", ["run", "build:web"], { cwd: process.cwd(), shell: true });
   }
-}, 120000);
+}, BUILD_TIMEOUT_MS);
 
 describe("board lock", () => {
   it("second board on one home exits 1", async () => {
@@ -75,4 +88,16 @@ describe("board lock", () => {
       await first.exited;
     }
   }, 60000);
+
+  it("waits for a busy kitchen.db upgrade instead of exiting", async () => {
+    expect.hasAssertions();
+    const board = startBoard(await holdBusyV1Kitchen());
+    try {
+      await waitFor(() => board.output().includes("board at "), "board to listen after the writer releases");
+      expect(board.child.exitCode).toBeNull();
+    } finally {
+      board.child.kill("SIGTERM");
+      await board.exited;
+    }
+  }, 60_000);
 });

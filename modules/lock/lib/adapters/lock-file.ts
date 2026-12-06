@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { link, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { link, mkdir, open, readdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { Lock } from "../contract.ts";
 
@@ -9,6 +9,7 @@ const MAX_ACQUIRE_ATTEMPTS = 100;
 const LOCK_WRITE_GRACE_MS = 1000;
 const GUARD_RETRY_MS = 10;
 const DIGEST_HEX_LENGTH = 16;
+const WINDOWS_DELETE_ON_CLOSE = 0x40;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
@@ -152,6 +153,13 @@ async function listNames(dir: string): Promise<string[]> {
   }
 }
 
+async function openExitGuard(path: string): Promise<{ readonly close: () => Promise<void> } | null> {
+  if (process.platform !== "win32") {
+    return null;
+  }
+  return open(path, WINDOWS_DELETE_ON_CLOSE).catch(() => null);
+}
+
 export class FileLock implements Lock {
   readonly path: string;
   private readonly claimPath: string;
@@ -253,6 +261,14 @@ export class FileLock implements Lock {
       await delay(GUARD_RETRY_MS);
     }
     return "held";
+  }
+  public async guardUntilExit(): Promise<() => Promise<void>> {
+    const guard = await openExitGuard(this.path);
+    return async (): Promise<void> => {
+      if (guard !== null) {
+        await guard.close();
+      }
+    };
   }
   async release(): Promise<void> {
     if ((await readPidAt(this.path)) !== this.pid) return;

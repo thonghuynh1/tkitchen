@@ -29,8 +29,10 @@ import { LiveGitHubOAuth, SqliteIdentityStore } from "../../../identities/adapte
 import { InMemoryLiveHub } from "../../../live/index.ts";
 import { Deliverer, waiterLabelOf } from "../../../waiter/index.ts";
 import type { JudgeRouter, JudgeStore } from "../../../judge/index.ts";
+import { closeStores, openJudgeStore } from "./board-stores.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
 
+const EXIT_OK = 0;
 const EXIT_USAGE = 2;
 const RADIX = 10;
 
@@ -201,8 +203,8 @@ async function boardChat(
     machine: machineName(),
     onChange: (letter, status) => {
       if (status !== "delivered" && status !== "failed") return;
-      const label = chatStore.waiterLabel(letter.entryId) ?? waiterLabelOf(status, null, null, 0);
       try {
+        const label = chatStore.waiterLabel(letter.entryId) ?? waiterLabelOf(status, null, null, 0);
         live?.broadcast(cards.listMemberIds(letter.cardId), "waiter_status", {
           cardId: letter.cardId,
           entryId: letter.entryId,
@@ -235,10 +237,14 @@ function boardPublicUrl(
   return { ok: true, publicUrl };
 }
 
-function boardStopSignal(): { stopped: Promise<void>; dispose: () => void } {
+function boardStopSignal(): { stopped: Promise<void>; dispose: () => void; isStopped: () => boolean } {
   let dispose = (): void => undefined;
+  let stoppedFlag = false;
   const stopped = new Promise<void>((resolve) => {
-    const onSignal = (): void => resolve();
+    const onSignal = (): void => {
+      stoppedFlag = true;
+      resolve();
+    };
     dispose = (): void => {
       process.off("SIGINT", onSignal);
       process.off("SIGTERM", onSignal);
@@ -246,7 +252,11 @@ function boardStopSignal(): { stopped: Promise<void>; dispose: () => void } {
     process.on("SIGINT", onSignal);
     process.on("SIGTERM", onSignal);
   });
-  return { stopped, dispose };
+  return {
+    dispose,
+    isStopped: () => stoppedFlag,
+    stopped,
+  };
 }
 
 export function buildPublishChatEntry(cards: CardService, live: InMemoryLiveHub): (entry: ChatEntry) => void {
@@ -262,10 +272,12 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
     console.error(pid === null ? "board already running" : "board already running (pid " + pid + ")");
     return 1;
   }
+  const unguard = await lock.guardUntilExit();
   try {
     return await runBoardLocked(port, host, publicUrlWord);
   } finally {
     await lock.release();
+    await unguard();
   }
 }
 
@@ -293,7 +305,13 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
       ? undefined
       : new CardService({ store: cardStore, clock: new SystemClock(), ids: new SystemIds() });
   const live = signIn.identities === undefined ? undefined : new InMemoryLiveHub();
-  const judgeStore = new KitchenStore(storePath());
+  const stop = boardStopSignal();
+  const judgeStore = await openJudgeStore(storePath(), stop);
+  if (judgeStore === null) {
+    stop.dispose();
+    closeStores([cardStore, signIn.store]);
+    return EXIT_OK;
+  }
   const log = (text: string): void => console.log(text);
   const boardChatParts =
     cardStore === undefined || cards === undefined
@@ -318,13 +336,14 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
     retryJudgePing,
     onCardArchived,
   });
-  const stop = boardStopSignal();
   try {
     deliverer?.wake();
-    await router?.start();
-    console.log("board at " + board.url);
-    if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
-    await stop.stopped;
+    await Promise.race([router?.start(), stop.stopped]);
+    if (!stop.isStopped()) {
+      console.log("board at " + board.url);
+      if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
+      await stop.stopped;
+    }
   } finally {
     stop.dispose();
     try {

@@ -56,8 +56,11 @@ export class ChatService {
     if (this.mailbox.requeue(input.entryId, this.clock.now()) !== "requeued") {
       return { ok: false, reason: "not-retryable" };
     }
-    onRequeued?.(this.store.waiterLabel(input.entryId));
-    this.onWaiterLetter?.();
+    try {
+      onRequeued?.(this.store.waiterLabel(input.entryId));
+    } finally {
+      this.onWaiterLetter?.();
+    }
     return { ok: true };
   }
 

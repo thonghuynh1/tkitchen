@@ -111,6 +111,10 @@ _Avoid_: outbox
 A Chat entry the waiter writes under a Waiter ping, with author `waiter` instead of a Board user; it never makes a Waiter ping of its own.
 _Avoid_: bot message, bot reply
 
+**Judge**:
+The one waiter session that answers a Board card's Waiter pings: it reads the card's chat, decides a reply or an escalation for each ping, and records that decision as a Disposition. A Judge is the board's waiter at work on one card, not a Station; a Station is a kitchen consumer, and the Judge's Disposition is the record it leaves, with the Waiter reply as what Board users see.
+_Avoid_: bot session, waiter agent
+
 ## Flagged ambiguities
 
 - The vault plan called the kitchen "the yard" until 2026-11-22: resolved, it is **tkitchen**, "the kitchen" in plain words.

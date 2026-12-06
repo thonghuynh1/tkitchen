@@ -1,42 +1,60 @@
 import type { BoardTrigger, JudgeDisposition, JudgeSessionRow, PingAnswerRow } from "../../triggers/index.ts";
 
-export type JudgeMove = { kind: "reply"; to: number; text: string } | { kind: "escalate"; to: number; reason: string };
+export type JudgeMove =
+  | { readonly kind: "reply"; readonly to: number; readonly text: string }
+  | { readonly kind: "escalate"; readonly to: number; readonly reason: string };
 
 export type JudgeReadiness = { ready: true; model: string; contextWindow: number } | { ready: false; reason: string };
 
 export interface JudgeInput {
-  sessionId: string;
-  cardId: string;
-  prompt: string;
-  pingSeqs: number[];
+  readonly sessionId: string;
+  readonly cardId: string;
+  readonly prompt: string;
+  readonly pingSeqs: number[];
 }
 
 export type JudgeOutcome =
-  | { ok: true; moves: JudgeMove[]; tokens: number | null; sessionFile: string | null }
-  | { ok: false; reason: "error" | "no-decide" | "aborted"; detail: string; sessionFile: string | null };
+  | {
+      readonly ok: true;
+      readonly moves: JudgeMove[];
+      readonly tokens: number | null;
+      readonly sessionFile: string | null;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: "error" | "no-decide" | "aborted";
+      readonly detail: string;
+      readonly sessionFile: string | null;
+    };
 
 export interface JudgeStore {
   takeHold(card: string, token: string, at: string): boolean;
   releaseHold(card: string, token: string): void;
   startSession(input: {
-    id: string;
-    cardId: string;
-    triggerIds: string[];
-    startedAt: string;
-    deadlineAt: string;
+    readonly id: string;
+    readonly cardId: string;
+    readonly triggerIds: string[];
+    readonly startedAt: string;
+    readonly deadlineAt: string;
   }): void;
   applyJudgment(input: {
-    sessionId: string;
-    token: string;
-    movesJson: string;
-    triggerIds: string[];
-    dispositions: JudgeDisposition[];
-    tokens: number | null;
-    sessionFile: string | null;
-    now: string;
+    readonly sessionId: string;
+    readonly token: string;
+    readonly movesJson: string;
+    readonly triggerIds: string[];
+    readonly dispositions: JudgeDisposition[];
+    readonly tokens: number | null;
+    readonly sessionFile: string | null;
+    readonly now: string;
   }): "applied" | "refused";
-  failSession(input: { sessionId: string; token: string; failure: string; reason: string; endedAt: string }): void;
-  markNotAnswered(input: { triggerIds: string[]; cardId: string; reason: string }): void;
+  failSession(input: {
+    readonly sessionId: string;
+    readonly token: string;
+    readonly failure: string;
+    readonly reason: string;
+    readonly endedAt: string;
+  }): void;
+  markNotAnswered(input: { readonly triggerIds: string[]; readonly cardId: string; readonly reason: string }): void;
   clearNotAnswered(trigger: string): boolean;
   eligiblePings(): BoardTrigger[];
   unpostedSessions(): JudgeSessionRow[];
