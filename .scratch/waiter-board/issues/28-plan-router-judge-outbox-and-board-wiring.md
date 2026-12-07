@@ -1,0 +1,51 @@
+---
+repo: F:/MyWork/tkitchen
+slice: 5
+parent_tickets: [09-plans-move-by-themselves]
+covers_decisions: [D72, D73, D74, D75, D76, D77]
+status: open
+blocked_by: [25-work-store-and-dispatcher-triggers, 26-loopback-tk-api-and-cli, 27-dispatcher-and-local-terminal-pi-launcher]
+labels: [ready-for-agent]
+---
+
+## Parent
+
+- Wayfinder map: `.scratch/waiter-board/map.md`
+- Slice: 5
+- Plan: `.scratch/waiter-board/plans/09-plans-move-by-themselves.md` → Step 4 `plan-router-and-judge-wiring`
+- Originating ticket: `.scratch/waiter-board/wayfinder/09-plans-move-by-themselves.md#slice-5--plans-move-by-themselves`
+
+## What to build
+
+Create `modules/router` (`PlanRouter`: mechanical-first `advanceMechanical` + `"dispatcher"` Trigger routing to clean chat note or `JudgeRouter`), extend `modules/judge` to validate and replay plan moves through Slice 3's durable `judge_session.post_outcome` outbox, wire `SqlitePlanStore` + loopback `startTkServer` + `Dispatcher` + `PlanRouter` + `JudgeRouter` into `tkitchen board` (`run.ts`), and complete `sim/plans-move.sim.ts` with full `INV-023..INV-027` + `PRG-005` sweeps and `DST_TRACE_OUT` conformance against `.scratch/waiter-board/model/plans-move.mjs`.
+
+Covers `09-plans-move-by-themselves/R1`, `R6`, `R10 (INV-025)`, `R12 (INV-027, PRG-005)` and completes AC1–AC5 of `brief.md`.
+
+## Implementation map
+
+### Accepted decisions (carry verbatim)
+
+- **D74**: `KitchenStore` and `SqlitePlanStore` stay on separate SQLite connections (preserving D50). Extend `modules/judge/lib/moves.ts` (and a new sibling helper `modules/judge/lib/plan-outbox.ts` so `modules/judge/lib/router.ts` stays ≤ 800 lines) to accept judge plan moves (`plan`, `revise`, `replan`, `instruct`, `rework`, `question`, `answer`) validated by `checkMoves(planState, moves, "judge")` inside `decide`. Commit `judge_session` (`post_outcome = 'pending'`) + `ping_answer` in `KitchenStore`, then replay committed plan moves idempotently into `SqlitePlanStore` (`requested_by = judgeSessionId` + `plan_work_one_open`) and post Waiter replies on commit and on restart (before starting new judges or mechanical transitions on that card), then mark `post_outcome = 'done'` and wake `Dispatcher`.
+- **D75**: `PlanRouter` (`modules/router`) runs `advanceMechanical(planId)` first (on every `"dispatcher"` Trigger and on every `/v1/tk/*` write): while `nextActions(plan)` has a `takenBy === "router"` action (`verify`, `submit`, `review`, `implement`, `close`), apply it directly or queue a `plan_work` row with **zero** judge calls and wake `Dispatcher`. Then for a `"dispatcher"` Trigger:
+  - if `outcome` is `"failed"` or `"concern"`, OR verify/review recorded `not_ready`/`changes_requested`, OR a planner finished cleanly with a new open question → hand the Trigger to `JudgeRouter` (batched under `judge_hold`);
+  - otherwise → post one idempotent short Waiter status note to card chat (idempotent by `runId`, never creating a mailbox letter) and record a `router` Disposition in `KitchenStore`.
+- **D76 / Wiring (`run.ts`)**: `runBoard` opens `SqlitePlanStore` on `kitchen.db`, starts the loopback-only `startTkServer` (`127.0.0.1:0`), creates `Dispatcher` (with `LocalTerminalPiLauncher` + `MAX_RUNS` from `TKITCHEN_MAX_RUNS` default 3) and `PlanRouter`, wires `onWrite` → `PlanRouter.onPlanWrite` + `Dispatcher.wake()`, wires `Dispatcher.onTrigger` → `PlanRouter.wake()`, wires `JudgeRouter` outbox replay → `SqlitePlanStore` + `Dispatcher.wake()`, and shuts all four down cleanly on board close.
+- **D77 / Proof**: Complete `sim/plans-move.sim.ts` on real temp-dir SQLite (`kitchen.db` + `board.db`, strict close + cleanup) covering `INV-023..INV-027` and `PRG-005` across crash points (between `judge_session` commit and `plan_work` replay, during running worker, on startup sweep, concurrent rounds, stale/cross-plan tokens), plus `DST_TRACE_OUT` export that conforms to `.scratch/waiter-board/model/plans-move.mjs`.
+- **Global constraints**: Export `modules/router` from root `index.ts` and list it in `docs/MODULES.md`. Keep every file ≤ 800 lines. Avoid `_Avoid_` words (`worker`, `result`, `event`, `handler`, `message`, `target`, `parent`, `sync`, `channel`).
+
+### Files
+
+- `modules/router/{index.ts,adapters.ts}`, `modules/router/lib/{contract.ts,plan-router.ts}`, `modules/router/tests/plan-router.test.ts`.
+- `modules/judge/lib/{moves.ts,plan-outbox.ts,router.ts}`, `modules/judge/tests/plan-moves-outbox.test.ts`.
+- `modules/cli/lib/adapters/{board-judge.ts,run.ts}`, `modules/cli/tests/board-plans-wiring.test.ts`.
+- Root `index.ts`, `docs/MODULES.md`.
+- `sim/plans-move.sim.ts`.
+
+## Acceptance criteria
+
+- [ ] `@waiter` on a card with a plan validates judge plan moves via `checkMoves`, commits `judge_session` (`pending`), replays into `plan_work` idempotently, and wakes `Dispatcher`; crashing right after `judge_session` commit and restarting still produces exactly 1 `plan_work` row and 1 chat reply (`INV-025`).
+- [ ] `PlanRouter` executes `verify` after planner save, `submit` after verifier `ready`, `review` after `ready_for_review`, `implement` after hand-over, and `close` when all steps settle with **0 judge calls**, posting one idempotent short Waiter note per clean run (`INV-027`).
+- [ ] `PlanRouter` wakes `JudgeRouter` when a run ends `failed`, with `--concern`, with verify `not_ready` / review `changes_requested`, or when a planner finishes cleanly leaving a new open question (`PRG-005`).
+- [ ] `tkitchen board` wires `SqlitePlanStore`, loopback `startTkServer`, `Dispatcher`, `PlanRouter`, and `JudgeRouter` together cleanly and tears all of them down on close; `modules/judge/lib/router.ts` stays ≤ 800 lines.
+- [ ] `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` passes with 0 failures and empty temp root, holding `INV-023..INV-027` and `PRG-005`; `DST_SEED=1 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-plans-move.jsonl` passes `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/plans-move.mjs --trace .scratch/waiter-board/model/dst-trace-plans-move.jsonl`.
+- [ ] Full `pnpm run check` exits 0 with `RESULT: PASS`.

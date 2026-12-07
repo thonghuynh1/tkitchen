@@ -10,6 +10,7 @@ Spec: `.scratch/waiter-board/map.md`, `.scratch/waiter-board/wayfinder/01-board-
 - One-level card threads, `@waiter` mention detection with `@` composer picker, and live board + chat updates over a single per-user SSE stream (`GET /v1/stream`) with `?after=<seq>` catch-up on reconnect
 - Waiter ping: a Chat entry that says `@waiter` becomes one Waiter ping (`source: board`, Thread `board:<card>`) in the host's `kitchen.db` through the Waiter mailbox in `board.db`; the message shows `sending to waiter…` → `received`, or `not delivered` with Retry; an Order slip makes a repeated POST save one Chat entry; `tkitchen notices` and `tkitchen export` stay git-only
 - Waiter replies (judge): when a Waiter ping lands in `kitchen.db`, `JudgeRouter` on `tkitchen board` takes a per-card hold and the host slot, runs one fresh Pi SDK judge session over the card's whole chat with `decide` (`reply` or `escalate`) as its only tool, commits the judgment + `judge` Disposition in `kitchen.db`, posts one Waiter reply (`author_id = 'waiter'`) under each ping through an idempotent outbox, and projects `thinking… → replied` (or `not answered · <reason> · Retry`) live with a never-reset `waiter_rev`
+- Plans move by themselves: `@waiter` on a card with a plan queues at most one `plan_work` row via the judge's durable outbox; `Dispatcher` runs rounds (`follow → release → finish → start`, up to `MAX_RUNS = 3`) behind a swappable `WorkerRunner` port (`LocalTerminalPiRunner` spawning a visible `pwsh` + interactive `pi` terminal); workers call `tkitchen plan|work|question|step` over a loopback-only internal HTTP API (`/v1/tk/plans/:planId/...`) authenticated by `sha256(RUN_TOKEN)`; finished runs emit one `"dispatcher"` Trigger (`run-finished:<runId>`) that `PlanRouter` handles mechanically first (verify, submit, review, implement, close with zero judge calls) and escalates to `JudgeRouter` on failure, concern, findings, or new open questions
 
 ## How to get to it (user POV)
 
@@ -90,6 +91,14 @@ The production CLI has no scripted-judge switch. It selects a NotReady runner wi
 ### 6. Live GitHub OAuth + Cloudflare Named Tunnel smoke (`HITL`, issue 06)
 
 - On the home PC behind `https://board.<domain>`, two real GitHub users sign in, join via invite link, chat live, and verify instant removal / Close sharing.
+
+### 9. Plans move by themselves (`planned`)
+
+- **P1 work queue, token-gated CLI & loopback isolation**: starting `tkitchen board` opens a separate loopback-only internal `/v1/tk/plans/:planId/...` listener (unreachable on the public board port); a running worker calls `tkitchen work start`, `tkitchen plan load|checkout|save`, `tkitchen question`, `tkitchen step ...`, and `tkitchen work finish`; revoked tokens return `401` and cross-plan calls return `403`.
+- **P2 mechanical transitions with zero judge calls**: a clean planner save queues a `verifier` work row with no judge call; a verifier `ready` verdict submits `draft → pending_approval` with no judge call; `review`, `implement`, and `close` advance mechanically and post one idempotent short Waiter note.
+- **P3 failures, concerns, findings & open questions wake judge**: killing a worker process mid-run or calling `tkitchen work finish --concern` frees the step hold, revokes the token, emits one `"dispatcher"` `run-finished:<runId>` Trigger, and wakes `JudgeRouter`; a planner finishing cleanly with a new open question also wakes `JudgeRouter`.
+- **P4 crash recovery, concurrency cap & git-only readers**: restarting `tkitchen board` fails pre-crash `starting`/`running` runs, revokes tokens, frees holds, and emits failure Triggers; two concurrent dispatcher rounds spawn 1 run per work row and never exceed `MAX_RUNS`; judge outbox replay after a crash yields 1 work row; `tkitchen notices --history --json` and `tkitchen export --json` remain unchanged with `"dispatcher"` Triggers in `kitchen.db`.
+- **P5 DST & model conformance**: `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` holds `INV-023..INV-027` and `PRG-005` on real temp-dir SQLite with empty temp root; `DST_TRACE_OUT` conforms to `.scratch/waiter-board/model/plans-move.mjs`.
 
 ## Gotchas
 

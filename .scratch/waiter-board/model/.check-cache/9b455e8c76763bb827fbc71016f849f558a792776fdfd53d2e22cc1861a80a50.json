@@ -1,0 +1,1 @@
+{"label":"outbox replay inserts a duplicate work row on restart without idempotency check","expect":"INV-025","status":"killed","killed":true,"caughtBy":["INV-025"],"stateCount":5,"durationMs":0.13,"cached":false}

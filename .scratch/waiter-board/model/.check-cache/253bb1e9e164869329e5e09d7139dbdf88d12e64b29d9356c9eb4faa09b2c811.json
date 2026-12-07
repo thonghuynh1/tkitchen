@@ -1,0 +1,1 @@
+{"label":"dispatcher starts a second run without checking MAX_RUNS","expect":"INV-023","status":"killed","killed":true,"caughtBy":["INV-023"],"stateCount":8,"durationMs":0.3,"cached":false}

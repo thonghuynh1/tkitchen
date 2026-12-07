@@ -1,0 +1,1 @@
+{"label":"internal tk API skips route planId === token plan_id check","expect":"INV-024","status":"killed","killed":true,"caughtBy":["INV-024"],"stateCount":10,"durationMs":0.15,"cached":false}

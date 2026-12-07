@@ -1,0 +1,1 @@
+{"label":"router wakes a judge session on mechanical verify-ready submit","expect":"INV-027","status":"killed","killed":true,"caughtBy":["INV-027"],"stateCount":70,"durationMs":1.73,"cached":false}

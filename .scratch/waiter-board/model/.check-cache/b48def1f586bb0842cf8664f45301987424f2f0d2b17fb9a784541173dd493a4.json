@@ -1,0 +1,1 @@
+{"label":"internal tk API accepts a revoked RUN_TOKEN","expect":"INV-024","status":"killed","killed":true,"caughtBy":["INV-024"],"stateCount":20,"durationMs":0.36,"cached":false}

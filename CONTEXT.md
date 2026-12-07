@@ -151,6 +151,22 @@ _Avoid_: to-do item
 One request a Judge or the router makes of a Plan (plan, revise, verify, submit, implement, review, rework and the like). A list of moves is checked in order and passes whole or not at all.
 _Avoid_: judge instruction
 
+**Work request**:
+One queued job for a Plan (`planner`, `verifier`, `implementer`, or `reviewer`) stored in `plan_work`, unique per open `(plan, role, step, rev)`.
+_Avoid_: job ticket
+
+**Work run**:
+One execution attempt of a Work request stored in `plan_run`, carrying a hashed run token, process or container handle, and outcome (`clean`, `concern`, or `failed`).
+_Avoid_: execution record
+
+**Dispatcher**:
+The Station that runs periodic and woken rounds (`follow`, `release`, `finish`, `start`) over Work requests, enforces the concurrency cap, and writes a `"run finished"` Trigger when a Work run ends.
+_Avoid_: scheduler daemon
+
+**Plan router**:
+The Station that reacts to `"run finished"` Triggers and Plan writes, advancing mechanical Next actions on its own and handing failures, concerns, findings, or new open questions to the Judge.
+_Avoid_: plan controller
+
 ## Flagged ambiguities
 
 - The vault plan called the kitchen "the yard" until 2026-11-22: resolved, it is **tkitchen**, "the kitchen" in plain words.
