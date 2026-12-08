@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { isBusyError } from "./busy.ts";
-import type { BoardTrigger, GitTrigger, Trigger } from "../trigger.ts";
+import type { BoardTrigger, GitTrigger, Trigger, TriggerBySource } from "../trigger.ts";
 import { parseTriggerMeta } from "../trigger.ts";
 import type { Disposition, JudgeDisposition, NoticeDisposition } from "../disposition.ts";
 import type { JudgeSessionRow, PingAnswerRow } from "../judge-rows.ts";
@@ -228,15 +228,15 @@ export class KitchenStore {
   listEvents(): Row[] {
     return rows(this.db.prepare("SELECT * FROM event ORDER BY seq").all());
   }
-  listTriggers(): Trigger[];
-  listTriggers(filter: { source: "git" }): GitTrigger[];
-  listTriggers(filter: { source: "board" }): BoardTrigger[];
-  listTriggers(filter?: { source: "git" | "board" }): Trigger[] {
-    const found =
-      filter === undefined
-        ? rows(this.db.prepare("SELECT * FROM event ORDER BY seq").all())
-        : rows(this.db.prepare("SELECT * FROM event WHERE source = ? ORDER BY seq").all(filter.source));
-    return found.map(readTrigger);
+  listTriggers<Source extends keyof TriggerBySource>(filter?: { source: Source }): TriggerBySource[Source][] {
+    const source = filter === undefined ? null : filter.source;
+    let found = rows(this.db.prepare("SELECT * FROM event ORDER BY seq").all());
+    if (source !== null) {
+      found = rows(this.db.prepare("SELECT * FROM event WHERE source = ? ORDER BY seq").all(source));
+    }
+    return found
+      .map(readTrigger)
+      .filter((trigger): trigger is TriggerBySource[Source] => source === null || trigger.source === source);
   }
   hasEvent(key: string): boolean {
     return rows(this.db.prepare("SELECT id FROM event WHERE id = ?").all(key)).length > 0;
@@ -588,7 +588,9 @@ function readTrigger(r: Row): Trigger {
   const metaText = textCol(r, "meta");
   if (source === "git") return { ...fields, source, meta: parseTriggerMeta("git", metaText) };
   if (source === "board") return { ...fields, source, meta: parseTriggerMeta("board", metaText) };
-  parseTriggerMeta(source, metaText);
+  if (source === "dispatcher") {
+    return { ...fields, meta: parseTriggerMeta("dispatcher", metaText), source };
+  }
   throw new Error("bad event source");
 }
 function parseJson(text: string): unknown {

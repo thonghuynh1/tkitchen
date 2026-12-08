@@ -5,13 +5,11 @@ import type { Lock } from "../../modules/lock/index.ts";
 import { ProcessCrash } from "../../modules/platform/index.ts";
 import type { Scheduler } from "../../modules/platform/index.ts";
 import type {
-  BoardTrigger,
   Disposition,
-  GitTrigger,
   JudgeDisposition,
   NoticeDisposition,
   Store,
-  Trigger,
+  TriggerBySource,
 } from "../../modules/triggers/index.ts";
 
 export class CrashError extends ProcessCrash {
@@ -93,13 +91,11 @@ export class CrashInjector {
   }
   wrapStore(inner: Store): Store {
     const crossing = (label: string): void => this.crossing(label);
-    function listTriggers(): Trigger[];
-    function listTriggers(filter: { source: "git" }): GitTrigger[];
-    function listTriggers(filter: { source: "board" }): BoardTrigger[];
-    function listTriggers(filter?: { source: "git" | "board" }): Trigger[] {
+    function listTriggers<Source extends keyof TriggerBySource>(filter?: {
+      source: Source;
+    }): TriggerBySource[Source][] {
       crossing("store.listTriggers");
-      if (filter === undefined) return inner.listTriggers();
-      return filter.source === "git" ? inner.listTriggers({ source: "git" }) : inner.listTriggers({ source: "board" });
+      return inner.listTriggers(filter);
     }
     function listDispositions(): Disposition[];
     function listDispositions(filter: { consumer: "notice" }): NoticeDisposition[];
