@@ -24,55 +24,30 @@ import type {
   WorkRun,
 } from "../contract.ts";
 import {
+  activeRuns,
   authenticateRunToken,
   claimNextWork,
+  endedRunsToAnnounce,
   enqueueWork,
   failOrphanedRuns,
   finishRun,
   listRuns,
   listWork,
   markTriggerEmitted,
+  recordRunHandle,
   startRun,
 } from "./plan-work-store.ts";
 import { buildPlanView, insertPlan, writeIncorporations, writeLifecycle, writeRevision } from "./plan-store-writes.ts";
 import { currentStepVersion, readLifecycle, readOpenPlan, readPlan } from "./plan-store-rows.ts";
-import { ensureDatabaseDirectory, initSchema } from "./plan-store-schema.ts";
+import { ensureDatabaseDirectory, initSchema, retryBusy } from "./plan-store-schema.ts";
 import type { CardId } from "../../../cards/index.ts";
 import { DatabaseSync } from "node:sqlite";
 import { applyPlanAction } from "../plan-moves.ts";
 import { applySave } from "../revisions.ts";
 import { applyStepAction } from "../step-moves.ts";
 
-const BUSY_ERRCODE = 5;
 const BUSY_TIMEOUT_MS = 5000;
-const BUSY_WAIT_MS = 25;
-const FIRST_ATTEMPT = 1;
-const INT32_BYTES = 4;
 const ONE_ROW = 1;
-const TX_ATTEMPTS = 200;
-const ZERO = 0;
-
-function isBusyError(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "errcode" in error && error.errcode === BUSY_ERRCODE;
-}
-
-function waitBriefly(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), ZERO, ZERO, ms);
-}
-
-function retryBusy<Value>(attemptOnce: () => Value): Value {
-  for (let attempt = FIRST_ATTEMPT; attempt < TX_ATTEMPTS; attempt += FIRST_ATTEMPT) {
-    try {
-      return attemptOnce();
-    } catch (error) {
-      if (!isBusyError(error)) {
-        throw error;
-      }
-      waitBriefly(BUSY_WAIT_MS);
-    }
-  }
-  return attemptOnce();
-}
 
 class SqlitePlanStore implements PlanStore {
   protected readonly db: DatabaseSync;
@@ -281,6 +256,18 @@ class SqlitePlanStore implements PlanStore {
 
   public listRuns(planId: PlanId): readonly WorkRun[] {
     return this.inRead(() => listRuns(this.db, planId));
+  }
+
+  public listActiveRuns(): readonly WorkRun[] {
+    return this.inRead(() => activeRuns(this.db));
+  }
+
+  public listRunsToAnnounce(): readonly WorkRun[] {
+    return this.inRead(() => endedRunsToAnnounce(this.db));
+  }
+
+  public recordRunHandle(runId: RunId, handle: string): boolean {
+    return this.inTx(() => recordRunHandle(this.db, runId, handle));
   }
 
   public load(planId: PlanId): Plan | null {

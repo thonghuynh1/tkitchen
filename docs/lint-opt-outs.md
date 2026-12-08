@@ -40,6 +40,8 @@ Every Oxlint category is `"error"` in `.oxlintrc.json` ([ADR 0006](adr/0006-ever
   - `promise/prefer-await-to-then` and `promise/prefer-await-to-callbacks`, in `tk-server.ts` only: the request callback must return nothing, so `.catch` is the one way to start async work from it (see `server.ts`).
 - `modules/cli/lib/adapters/tk-client.ts`, the CLI edge for run-token verbs:
   - `import/no-nodejs-modules`: `plan save --file` reads the plan draft from the path the person names, so the adapter needs `node:fs/promises`.
+- `modules/dispatcher/lib/adapters/*.ts`, the Dispatcher's process edge:
+  - `import/no-nodejs-modules`: `local-terminal-pi.ts` exists to start and probe an OS process (`node:child_process`, `node:events`, `node:fs/promises`, `node:path`), and `run-mint.ts` draws the run id and token from `node:crypto` randomness, which the pure `lib/` may not.
 
 - `typescript/prefer-readonly-parameter-types`, in `src/**` ([ADR 0003](adr/0003-src-is-the-web-app.md)): React's DOM props (`ComponentProps<"div">`), its events and clsx's `ClassValue` are mutable types the code can't change, so every component and `cn` would fail. Our own props types still declare `readonly` fields.
 

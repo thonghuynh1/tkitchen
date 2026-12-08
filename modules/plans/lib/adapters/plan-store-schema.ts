@@ -3,7 +3,13 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { rowsOf } from "./plan-store-columns.ts";
 
+const BUSY_ERRCODE = 5;
+const BUSY_WAIT_MS = 25;
+const FIRST_ATTEMPT = 1;
+const INT32_BYTES = 4;
 const PLAN_SCHEMA_VERSION = 2;
+const TX_ATTEMPTS = 200;
+const ZERO = 0;
 
 const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_schema (version INTEGER NOT NULL)",
@@ -43,4 +49,26 @@ function initSchema(db: DatabaseSync): void {
   db.prepare("UPDATE plan_schema SET version = ? WHERE version < ?").run(PLAN_SCHEMA_VERSION, PLAN_SCHEMA_VERSION);
 }
 
-export { ensureDatabaseDirectory, initSchema };
+function isBusyError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "errcode" in error && error.errcode === BUSY_ERRCODE;
+}
+
+function waitBriefly(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), ZERO, ZERO, ms);
+}
+
+function retryBusy<Value>(attemptOnce: () => Value): Value {
+  for (let attempt = FIRST_ATTEMPT; attempt < TX_ATTEMPTS; attempt += FIRST_ATTEMPT) {
+    try {
+      return attemptOnce();
+    } catch (error) {
+      if (!isBusyError(error)) {
+        throw error;
+      }
+      waitBriefly(BUSY_WAIT_MS);
+    }
+  }
+  return attemptOnce();
+}
+
+export { ensureDatabaseDirectory, initSchema, retryBusy };

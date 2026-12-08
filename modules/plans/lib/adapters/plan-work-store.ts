@@ -131,7 +131,7 @@ function claimNextWork(db: DatabaseSync, input: ClaimWorkInput): ClaimWorkOutcom
 function startRun(db: DatabaseSync, runId: RunId, input: StartRunInput): boolean {
   const written = db
     .prepare(
-      "UPDATE plan_run SET status = 'running', handle = ?, session_file = ? WHERE id = ? AND status = 'starting'",
+      "UPDATE plan_run SET status = 'running', handle = COALESCE(?, handle), session_file = COALESCE(?, session_file) WHERE id = ? AND status = 'starting'",
     )
     .run(input.handle, input.sessionFile, runId);
   if (written.changes !== ONE_ROW) {
@@ -285,4 +285,4 @@ function markTriggerEmitted(db: DatabaseSync, runId: RunId, at: string): boolean
 }
 
 export { authenticateRunToken, claimNextWork, enqueueWork, failOrphanedRuns, finishRun, markTriggerEmitted, startRun };
-export { listRuns, listWork } from "./plan-work-rows.ts";
+export { activeRuns, endedRunsToAnnounce, listRuns, listWork, recordRunHandle } from "./plan-work-rows.ts";

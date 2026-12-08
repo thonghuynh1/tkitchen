@@ -275,12 +275,15 @@ export interface PlanStore {
   readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
   readonly failOrphanedRuns: (at: string) => readonly WorkRun[];
   readonly finishRun: (input: FinishRunInput) => boolean;
+  readonly listActiveRuns: () => readonly WorkRun[];
   readonly listRuns: (planId: PlanId) => readonly WorkRun[];
+  readonly listRunsToAnnounce: () => readonly WorkRun[];
   readonly listWork: (planId: PlanId) => readonly WorkRequest[];
   readonly load: (planId: PlanId) => Plan | null;
   readonly markTriggerEmitted: (runId: RunId, at: string) => boolean;
   readonly open: (input: PlanOpenInput) => "opened" | "refused";
   readonly openPlanFor: (cardId: CardId) => Plan | null;
+  readonly recordRunHandle: (runId: RunId, handle: string) => boolean;
   readonly save: (input: PlanSaveInput) => SaveOutcome;
   readonly startRun: (runId: RunId, input: StartRunInput) => boolean;
   readonly stepAct: (input: StepActInput) => ActOutcome;

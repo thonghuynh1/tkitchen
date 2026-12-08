@@ -219,6 +219,12 @@
       }
     },
     {
+      "files": ["modules/dispatcher/lib/adapters/*.ts"],
+      "rules": {
+        "import/no-nodejs-modules": "off"
+      }
+    },
+    {
       "files": ["modules/board-http/lib/adapters/server.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",

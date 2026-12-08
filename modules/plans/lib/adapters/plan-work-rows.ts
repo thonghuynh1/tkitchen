@@ -232,6 +232,23 @@ function activeRuns(db: DatabaseSync): readonly WorkRun[] {
   ).map((row) => runFromRow(row));
 }
 
+function endedRunsToAnnounce(db: DatabaseSync): readonly WorkRun[] {
+  return rowsOf(
+    db
+      .prepare(
+        `SELECT ${RUN_COLUMNS} FROM plan_run WHERE status IN ('finished','failed') AND trigger_emitted_at IS NULL ORDER BY ended_at ASC, id ASC`,
+      )
+      .all(),
+  ).map((row) => runFromRow(row));
+}
+
+function recordRunHandle(db: DatabaseSync, runId: RunId, handle: string): boolean {
+  const written = db
+    .prepare("UPDATE plan_run SET handle = ? WHERE id = ? AND handle IS NULL AND status IN ('starting','running')")
+    .run(handle, runId);
+  return written.changes === ONE_ROW;
+}
+
 function listWork(db: DatabaseSync, planId: PlanId): readonly WorkRequest[] {
   return rowsOf(
     db.prepare(`SELECT ${WORK_COLUMNS} FROM plan_work WHERE plan_id = ? ORDER BY requested_at ASC, id ASC`).all(planId),
@@ -249,6 +266,7 @@ export {
   WORK_COLUMNS,
   activeRunCount,
   activeRuns,
+  endedRunsToAnnounce,
   hashRunToken,
   listRuns,
   listWork,
@@ -258,4 +276,5 @@ export {
   readRunById,
   readRunByToken,
   readWorkById,
+  recordRunHandle,
 };
