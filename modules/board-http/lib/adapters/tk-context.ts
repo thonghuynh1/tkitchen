@@ -1,4 +1,5 @@
 import type { ActOutcome, Actor, PlanId, PlanStore, WorkRun } from "../../../plans/index.ts";
+import type { TkAnswerClaim } from "../contract.ts";
 import type { UserId } from "../../../identities/index.ts";
 import { isSessionId } from "../../../identities/index.ts";
 
@@ -20,6 +21,7 @@ interface TkReply {
 interface TkContext {
   readonly at: string;
   readonly body: Body;
+  readonly hasMemberAnswer: (claim: TkAnswerClaim) => boolean;
   readonly planId: PlanId;
   readonly run: WorkRun;
   readonly store: PlanStore;

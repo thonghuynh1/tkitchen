@@ -78,6 +78,7 @@ async function openServer(store: SqlitePlanStore): Promise<TkServer> {
   const wakes: PlanId[] = [];
   return startTkServer({
     clock: { now: () => new Date(AT) },
+    hasMemberAnswer: (claim) => claim.member === "github:2" && claim.answer === "yes",
     onWrite: (planId) => {
       wakes.push(planId);
     },
@@ -114,26 +115,22 @@ async function writeDraft(dir: string): Promise<string> {
   return file;
 }
 
+async function expectAnswers(dir: string): Promise<void> {
+  const flags = ["--number", "1", "--answer", "yes", "--on-behalf-of"];
+  const stranger = await tkCli(dir, "question", "answer", ...flags, "github:3");
+  expect(stranger.code).toBe(EXIT_FAILED);
+  const answered = await tkCli(dir, "question", "answer", ...flags, "github:2");
+  expect(answered.code).toBe(EXIT_OK);
+  const loaded = await tkCli(dir, "plan", "load");
+  expect(JSON.stringify(loaded.json)).toContain("github:2");
+}
+
 async function expectPlanFlow(dir: string): Promise<void> {
   const saved = await tkCli(dir, "plan", "save", "--base-rev", String(NO_REV), "--file", await writeDraft(dir));
   expect(saved).toStrictEqual({ code: EXIT_OK, json: { kind: "created", ok: true, rev: FIRST_REV } });
   const asked = await tkCli(dir, "question", "add", "--text", "Ship it?", "--option", "yes", "--option", "no");
   expect(asked.code).toBe(EXIT_OK);
-  const answered = await tkCli(
-    dir,
-    "question",
-    "answer",
-    "--number",
-    "1",
-    "--answer",
-    "yes",
-    "--on-behalf-of",
-    "github:2",
-  );
-  expect(answered.code).toBe(EXIT_OK);
-  const loaded = await tkCli(dir, "plan", "load");
-  expect(loaded.code).toBe(EXIT_OK);
-  expect(JSON.stringify(loaded.json)).toContain("github:2");
+  await expectAnswers(dir);
 }
 
 it("drives plan, question and work verbs end to end against the loopback server", { timeout: 60_000 }, async () => {

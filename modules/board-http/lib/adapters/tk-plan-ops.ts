@@ -6,6 +6,7 @@ import {
   asJudgeFor,
   badRequest,
   conflict,
+  forbidden,
   readReply,
   unprocessable,
   writeReply,
@@ -134,6 +135,10 @@ function answerQuestion(ctx: TkContext): TkReply {
   const member = memberOf(ctx.body);
   if (number === null || answer === null || member === null) {
     return badRequest("answer needs a question number, an answer and the member it is on behalf of (onBehalfOf)");
+  }
+  const claim = { answer, member, number, planId: ctx.planId, run: ctx.run };
+  if (!ctx.hasMemberAnswer(claim)) {
+    return forbidden("no recorded answer from that member backs this run");
   }
   return asJudgeFor(ctx, member, (by) =>
     actReply(ctx.store.act({ action: { answer, kind: "answer", number }, at: ctx.at, by, planId: ctx.planId })),

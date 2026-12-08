@@ -1,8 +1,8 @@
 import type { CardId, CardService } from "../../cards/index.ts";
 import type { ChatEntry, ChatEntryId, ChatService } from "../../chat/index.ts";
-import type { PlanId, PlanStore } from "../../plans/index.ts";
+import type { IdentityService, UserId } from "../../identities/index.ts";
+import type { PlanId, PlanStore, WorkRun } from "../../plans/index.ts";
 import type { Clock } from "../../platform/index.ts";
-import type { IdentityService } from "../../identities/index.ts";
 import type { LiveHub } from "../../live/index.ts";
 
 export interface BoardServerOptions {
@@ -25,8 +25,17 @@ export interface BoardServer {
   close(): Promise<void>;
 }
 
+export interface TkAnswerClaim {
+  readonly answer: string;
+  readonly member: UserId;
+  readonly number: number;
+  readonly planId: PlanId;
+  readonly run: WorkRun;
+}
+
 export interface TkServerOptions {
   readonly clock: Clock;
+  readonly hasMemberAnswer: (claim: TkAnswerClaim) => boolean;
   readonly onWrite: (planId: PlanId) => void;
   readonly store: PlanStore;
 }

@@ -78,6 +78,7 @@ function operate(options: TkServerOptions, call: TkCall): TkReply {
   return call.route.operate({
     at: options.clock.now().toISOString(),
     body: call.body.body,
+    hasMemberAnswer: options.hasMemberAnswer,
     planId: call.path.planId,
     run: auth.run,
     store: options.store,

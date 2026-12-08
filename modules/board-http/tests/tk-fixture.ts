@@ -13,6 +13,8 @@ const FIRST_REV = 1;
 const MAX_RUNS = 3;
 const NO_REV = 0;
 const OWNER_GITHUB_ID = 1;
+const RECORDED_MEMBER = "github:2";
+const RECORDED_ANSWER = "yes";
 
 function planIdOf(value: string): PlanId {
   if (!isPlanId(value)) {
@@ -88,6 +90,7 @@ async function openWorld(dir: string): Promise<TkWorld> {
   const wakes: PlanId[] = [];
   const server = await startTkServer({
     clock: { now: () => new Date(AT) },
+    hasMemberAnswer: (claim) => claim.member === RECORDED_MEMBER && claim.answer === RECORDED_ANSWER,
     onWrite: (planId) => {
       wakes.push(planId);
     },
@@ -210,6 +213,6 @@ function verdicts(world: TkWorld): readonly string[] {
   return view.validation.map((item) => item.verdict);
 }
 
-export { DRAFT, FIRST_REV, NO_REV, OTHER_PLAN, PLAN };
+export { DRAFT, FIRST_REV, NO_REV, OTHER_PLAN, PLAN, RECORDED_ANSWER, RECORDED_MEMBER };
 export { approveAndHandOver, grant, snapshot, stepRun, tk, verdicts, withBoard, withTk };
 export type { TkAnswer, TkWorld };

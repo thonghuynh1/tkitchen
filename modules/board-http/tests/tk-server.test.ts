@@ -4,6 +4,8 @@ import {
   NO_REV,
   OTHER_PLAN,
   PLAN,
+  RECORDED_ANSWER,
+  RECORDED_MEMBER,
   approveAndHandOver,
   grant,
   snapshot,
@@ -27,7 +29,6 @@ const PLANNER_TOKEN = "planner-token-0001-secret";
 const VERIFIER_TOKEN = "verifier-token-0001-secret";
 const IMPLEMENTER_TOKEN = "implementer-token-0001-secret";
 const REVIEWER_TOKEN = "reviewer-token-0001-secret";
-const MEMBER = "github:2";
 const STEP_KEY = "alpha";
 const SAVE_BODY = { baseRev: NO_REV, draft: DRAFT };
 const PR_URL = "https://example.test/pr/1";
@@ -71,6 +72,18 @@ async function forbiddenStatuses(world: TkWorld): Promise<readonly number[]> {
   return answers.map((answer) => answer.status);
 }
 
+async function expectImpersonationRefused(world: TkWorld): Promise<void> {
+  const before = snapshot(world);
+  const wakes = world.wakes.length;
+  const stranger = { answer: RECORDED_ANSWER, number: FIRST_REV, onBehalfOf: "github:3" };
+  const invented = { answer: "invented", number: FIRST_REV, onBehalfOf: RECORDED_MEMBER };
+  const first = await tk(world, { body: stranger, route: "question/answer", token: PLANNER_TOKEN });
+  const second = await tk(world, { body: invented, route: "question/answer", token: PLANNER_TOKEN });
+  expect([first.status, second.status]).toStrictEqual([STATUS_FORBIDDEN, STATUS_FORBIDDEN]);
+  expect(snapshot(world)).toBe(before);
+  expect(world.wakes).toHaveLength(wakes);
+}
+
 async function expectQuestions(world: TkWorld): Promise<void> {
   const asked = await tk(world, {
     body: { options: ["yes", "no"], recommended: "yes", text: "Ship it?" },
@@ -84,7 +97,8 @@ async function expectQuestions(world: TkWorld): Promise<void> {
     token: PLANNER_TOKEN,
   });
   expect(anonymous.status).toBe(STATUS_BAD_REQUEST);
-  const body = { answer: "yes", number: FIRST_REV, onBehalfOf: MEMBER };
+  await expectImpersonationRefused(world);
+  const body = { answer: RECORDED_ANSWER, number: FIRST_REV, onBehalfOf: RECORDED_MEMBER };
   const answered = await tk(world, { body, route: "question/answer", token: PLANNER_TOKEN });
   expect(answered.status).toBe(STATUS_OK);
   const again = await tk(world, { body, route: "question/answer", token: PLANNER_TOKEN });
@@ -96,7 +110,7 @@ async function expectLoads(world: TkWorld): Promise<void> {
   const checkout = await tk(world, { method: "GET", route: "plan/checkout", token: PLANNER_TOKEN });
   expect(loaded.body["ok"]).toBe(true);
   expect(JSON.stringify(loaded.body)).toContain("Ship it?");
-  expect(JSON.stringify(loaded.body)).toContain(MEMBER);
+  expect(JSON.stringify(loaded.body)).toContain(RECORDED_MEMBER);
   expect(checkout.body).toStrictEqual(loaded.body);
 }
 
