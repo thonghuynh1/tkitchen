@@ -1,21 +1,31 @@
 import { AT, HALF, ONE, PLAN, ZERO, openPlan } from "./plans-fixture.ts";
 import { DatabaseSync, seedDirectory, tryRemove } from "./plans-storage.ts";
-import type { RunId, RunOutcome, WorkId, WorkRole, WorkRun } from "../../modules/plans/index.ts";
+import type { MoveSeedOptions, SeedPaths } from "./plans-move-options.ts";
+import {
+  OTHER_PLAN,
+  ROLES,
+  ROLE_CHOICES,
+  STEP_CHOICES,
+  expectedAuth,
+  isActive,
+  scoped,
+  tokenFindings,
+} from "./plans-move-auth.ts";
+import type { RunAuthOutcome, RunId, RunOutcome, RunTokenInput, WorkId, WorkRun } from "../../modules/plans/index.ts";
 import { isRunId, isWorkId } from "../../modules/plans/index.ts";
+import { DEFAULT_OPTIONS } from "./plans-move-options.ts";
 import { SeededRandom } from "../world/rng.ts";
 import { SqlitePlanStore } from "../../modules/plans/adapters.ts";
-import { planId } from "./plans-oracle.ts";
 
 const MAX_RUNS = 2;
 const OPS_PER_SEED = 40;
 const PAD = 4;
 
-const OTHER_PLAN = planId("plan-9999");
-const ROLES: readonly WorkRole[] = ["planner", "verifier", "implementer", "reviewer"];
 const OUTCOMES: readonly RunOutcome[] = ["clean", "concern", "failed"];
 const OP_KINDS = ["enqueue", "claim", "start", "finish", "failOrphaned", "authenticate"] as const;
 
 type MoveOpKind = (typeof OP_KINDS)[number];
+
 type RawDb = InstanceType<typeof DatabaseSync>;
 type Row = Readonly<Record<string, unknown>>;
 
@@ -44,41 +54,51 @@ function isEnded(run: WorkRun): boolean {
   return run.status === "finished" || run.status === "failed";
 }
 
-function isActive(run: WorkRun): boolean {
-  return run.status === "starting" || run.status === "running";
-}
-
 class MoveSeed {
   public readonly dir: string;
   private readonly seed: number;
   private readonly store: SqlitePlanStore;
   private readonly raw: RawDb;
   private readonly rng: SeededRandom;
+  private readonly options: MoveSeedOptions;
   private readonly tokens = new Map<RunId, string>();
   private readonly violations: string[] = [];
   private counter = ZERO;
 
-  public constructor(seed: number) {
+  public constructor(seed: number, paths: SeedPaths, options: MoveSeedOptions) {
     this.seed = seed;
-    const { dbPath, dir } = seedDirectory(seed);
-    this.dir = dir;
-    this.store = new SqlitePlanStore(dbPath);
-    this.raw = new DatabaseSync(dbPath);
+    this.dir = paths.dir;
+    this.options = options;
+    this.store = new SqlitePlanStore(paths.dbPath);
+    this.raw = new DatabaseSync(paths.dbPath);
     this.rng = new SeededRandom(seed);
-    openPlan(this.store, PLAN);
   }
 
   public runAndClose(): readonly string[] {
+    const violations = this.runOrRemove();
+    this.close();
+    return violations;
+  }
+
+  private runOrRemove(): readonly string[] {
     try {
+      openPlan(this.store, PLAN);
       return this.runOps();
-    } finally {
-      this.raw.close();
-      this.store.close();
+    } catch (error) {
+      this.close();
+      tryRemove(this.dir);
+      throw error;
     }
+  }
+
+  private close(): void {
+    this.raw.close();
+    this.store.close();
   }
 
   private runOps(): readonly string[] {
     for (let opIndex = ZERO; opIndex < OPS_PER_SEED; opIndex += ONE) {
+      this.options.beforeOp(opIndex);
       const kind = this.rng.pick(OP_KINDS);
       this.applyOp(kind);
       this.checkInvariants(`op ${String(opIndex)} kind ${kind}`);
@@ -179,8 +199,18 @@ class MoveSeed {
     if (runs.length > ZERO) {
       const run = this.rng.pick(runs);
       const token = this.tokens.get(run.id) ?? "missing-token";
-      this.store.authenticateRunToken({ planId: this.pickPlan(), role: this.rng.pick(ROLES), token });
+      const scope = { role: this.rng.pick(ROLE_CHOICES), stepKey: this.rng.pick(STEP_CHOICES) };
+      const input = scoped({ planId: this.pickPlan(), token }, scope);
+      const answered = this.authenticateWith(input).kind;
+      const expected = expectedAuth(run, input);
+      if (answered !== expected) {
+        this.note("authenticate", `INV-024 run ${run.id} answered ${answered}, expected ${expected}`);
+      }
     }
+  }
+
+  private authenticateWith(input: RunTokenInput): RunAuthOutcome {
+    return this.store.authenticateRunToken(this.options.shapeToken(input));
   }
 
   private pickPlan(): typeof PLAN {
@@ -217,17 +247,14 @@ class MoveSeed {
   }
 
   private checkToken(label: string, run: WorkRun, token: string): void {
-    if (this.store.authenticateRunToken({ planId: OTHER_PLAN, token }).kind === "ok") {
-      this.note(label, `INV-024 cross-plan token accepted for ${run.id}`);
-    }
-    if (isEnded(run) && this.store.authenticateRunToken({ planId: PLAN, token }).kind === "ok") {
-      this.note(label, `INV-026 ended run token still ok for ${run.id}`);
+    for (const finding of tokenFindings(run, token, (input) => this.authenticateWith(input))) {
+      this.note(label, finding);
     }
   }
 
   private checkBogusToken(label: string): void {
     const token = `bogus-${this.freshId("tok")}`;
-    if (this.store.authenticateRunToken({ planId: PLAN, token }).kind === "ok") {
+    if (this.authenticateWith({ planId: PLAN, token }).kind === "ok") {
       this.note(label, "INV-024 bogus token accepted");
     }
   }
@@ -247,8 +274,18 @@ class MoveSeed {
   }
 }
 
-function runMoveSeed(seed: number): readonly string[] {
-  const state = new MoveSeed(seed);
+function openSeed(seed: number, options: MoveSeedOptions): MoveSeed {
+  const paths = seedDirectory(seed);
+  try {
+    return new MoveSeed(seed, paths, options);
+  } catch (error) {
+    tryRemove(paths.dir);
+    throw error;
+  }
+}
+
+function runMoveSeed(seed: number, options: Partial<MoveSeedOptions> = {}): readonly string[] {
+  const state = openSeed(seed, { ...DEFAULT_OPTIONS, ...options });
   const violations = state.runAndClose();
   if (!tryRemove(state.dir)) {
     return [...violations, `seed ${String(seed)}: temp dir was not removed`];

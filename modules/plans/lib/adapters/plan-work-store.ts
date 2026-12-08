@@ -20,6 +20,7 @@ import {
   hashRunToken,
   readNextWork,
   readOpenWork,
+  readRequestedWork,
   readRunById,
   readRunByToken,
   readWorkById,
@@ -68,10 +69,7 @@ function existingWork(db: DatabaseSync, input: EnqueueWorkInput): WorkRequest | 
   return readWorkById(db, input.id);
 }
 
-function enqueueWork(db: DatabaseSync, input: EnqueueWorkInput): EnqueueWorkOutcome {
-  if (isResumeRefused(input)) {
-    return { kind: "refused", reason: "resume_from is not allowed for verifier or reviewer work" };
-  }
+function insertOrExisting(db: DatabaseSync, input: EnqueueWorkInput): EnqueueWorkOutcome {
   if (insertWork(db, input)) {
     return { kind: "queued", work: queuedWork(db, input) };
   }
@@ -80,6 +78,17 @@ function enqueueWork(db: DatabaseSync, input: EnqueueWorkInput): EnqueueWorkOutc
     return { kind: "existing", work: existing };
   }
   return { kind: "refused", reason: "plan work could not be queued" };
+}
+
+function enqueueWork(db: DatabaseSync, input: EnqueueWorkInput): EnqueueWorkOutcome {
+  if (isResumeRefused(input)) {
+    return { kind: "refused", reason: "resume_from is not allowed for verifier or reviewer work" };
+  }
+  const replayed = readRequestedWork(db, input);
+  if (replayed !== null) {
+    return { kind: "existing", work: replayed };
+  }
+  return insertOrExisting(db, input);
 }
 
 function claimWorkRow(db: DatabaseSync, work: WorkRequest): boolean {
@@ -141,7 +150,7 @@ function releaseSessionHold(db: DatabaseSync, planId: PlanId, session: string): 
     "UPDATE plan_step_run SET session = NULL, status = CASE WHEN status = 'in_progress' THEN 'pending' ELSE status END, version = version + 1 WHERE plan_id = ? AND session = ?",
   ).run(planId, session);
   db.prepare(
-    "UPDATE plan_step_run SET review_session = NULL, version = version + 1 WHERE plan_id = ? AND review_session = ?",
+    "UPDATE plan_step_run SET review_session = NULL, status = CASE WHEN status = 'in_review' THEN 'ready_for_review' ELSE status END, version = version + 1 WHERE plan_id = ? AND review_session = ?",
   ).run(planId, session);
 }
 
@@ -242,9 +251,6 @@ function roleForbidden(run: WorkRun, input: RunTokenInput): boolean {
 
 function stepForbidden(run: WorkRun, input: RunTokenInput): boolean {
   if (typeof input.stepKey !== "string") {
-    return false;
-  }
-  if (run.stepKey === null) {
     return false;
   }
   return run.stepKey !== input.stepKey;

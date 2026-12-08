@@ -178,6 +178,20 @@ function readOpenWork(db: DatabaseSync, input: EnqueueWorkInput): WorkRequest | 
   return workFromRow(row);
 }
 
+function readRequestedWork(db: DatabaseSync, input: EnqueueWorkInput): WorkRequest | null {
+  const row = firstRow(
+    db
+      .prepare(
+        `SELECT ${WORK_COLUMNS} FROM plan_work WHERE requested_by = ? AND plan_id = ? AND role = ? AND coalesce(step_key, '') = coalesce(?, '') AND rev = ? ORDER BY requested_at ASC, id ASC LIMIT 1`,
+      )
+      .all(input.requestedBy, input.planId, input.role, input.stepKey, input.rev),
+  );
+  if (row === null) {
+    return null;
+  }
+  return workFromRow(row);
+}
+
 function readNextWork(db: DatabaseSync): WorkRequest | null {
   const row = firstRow(
     db
@@ -240,6 +254,7 @@ export {
   listWork,
   readNextWork,
   readOpenWork,
+  readRequestedWork,
   readRunById,
   readRunByToken,
   readWorkById,
