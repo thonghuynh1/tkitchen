@@ -1,5 +1,5 @@
 import { AT, HALF, ONE, PLAN, ZERO, openPlan } from "./plans-fixture.ts";
-import { DatabaseSync, seedDirectory, tryRemove } from "./plans-storage.ts";
+import { DatabaseSync, removeFailure, seedDirectory, tryRemove } from "./plans-storage.ts";
 import type { MoveSeedOptions, SeedPaths } from "./plans-move-options.ts";
 import {
   OTHER_PLAN,
@@ -11,8 +11,8 @@ import {
   scoped,
   tokenFindings,
 } from "./plans-move-auth.ts";
-import type { RunAuthOutcome, RunId, RunOutcome, RunTokenInput, WorkId, WorkRun } from "../../modules/plans/index.ts";
-import { isRunId, isWorkId } from "../../modules/plans/index.ts";
+import type { RunAuthOutcome, RunId, RunOutcome, RunTokenInput, WorkRun } from "../../modules/plans/index.ts";
+import { runId, workId } from "./plans-move-ids.ts";
 import { DEFAULT_OPTIONS } from "./plans-move-options.ts";
 import { SeededRandom } from "../world/rng.ts";
 import { SqlitePlanStore } from "../../modules/plans/adapters.ts";
@@ -28,20 +28,6 @@ type MoveOpKind = (typeof OP_KINDS)[number];
 
 type RawDb = InstanceType<typeof DatabaseSync>;
 type Row = Readonly<Record<string, unknown>>;
-
-function workId(value: string): WorkId {
-  if (!isWorkId(value)) {
-    throw new Error("bad work id in sim");
-  }
-  return value;
-}
-
-function runId(value: string): RunId {
-  if (!isRunId(value)) {
-    throw new Error("bad run id in sim");
-  }
-  return value;
-}
 
 function intValue(value: unknown): number {
   if (typeof value === "number") {
@@ -74,26 +60,40 @@ class MoveSeed {
     this.rng = new SeededRandom(seed);
   }
 
-  public runAndClose(): readonly string[] {
-    const violations = this.runOrRemove();
-    this.close();
+  public runAndClean(): readonly string[] {
+    const violations = this.attemptOrRemove();
+    const failure = removeFailure(this.dir);
+    if (failure !== null) {
+      return [...violations, `seed ${String(this.seed)}: temp dir was not removed: ${failure}`];
+    }
     return violations;
   }
 
-  private runOrRemove(): readonly string[] {
+  private attemptOrRemove(): readonly string[] {
     try {
-      openPlan(this.store, PLAN);
-      return this.runOps();
+      return this.attempt();
     } catch (error) {
-      this.close();
-      tryRemove(this.dir);
+      removeFailure(this.dir);
       throw error;
     }
   }
 
+  private attempt(): readonly string[] {
+    try {
+      openPlan(this.store, PLAN);
+      return this.runOps();
+    } finally {
+      this.close();
+    }
+  }
+
   private close(): void {
-    this.raw.close();
-    this.store.close();
+    try {
+      this.raw.close();
+      this.options.afterRawClose();
+    } finally {
+      this.store.close();
+    }
   }
 
   private runOps(): readonly string[] {
@@ -285,12 +285,7 @@ function openSeed(seed: number, options: MoveSeedOptions): MoveSeed {
 }
 
 function runMoveSeed(seed: number, options: Partial<MoveSeedOptions> = {}): readonly string[] {
-  const state = openSeed(seed, { ...DEFAULT_OPTIONS, ...options });
-  const violations = state.runAndClose();
-  if (!tryRemove(state.dir)) {
-    return [...violations, `seed ${String(seed)}: temp dir was not removed`];
-  }
-  return violations;
+  return openSeed(seed, { ...DEFAULT_OPTIONS, ...options }).runAndClean();
 }
 
 export { runMoveSeed };

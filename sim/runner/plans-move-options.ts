@@ -1,6 +1,8 @@
 import type { RunTokenInput } from "../../modules/plans/index.ts";
+import { ZERO } from "./plans-fixture.ts";
 
 interface MoveSeedOptions {
+  readonly afterRawClose: () => number;
   readonly beforeOp: (opIndex: number) => number;
   readonly shapeToken: (input: RunTokenInput) => RunTokenInput;
 }
@@ -11,6 +13,7 @@ interface SeedPaths {
 }
 
 const DEFAULT_OPTIONS: MoveSeedOptions = {
+  afterRawClose: () => ZERO,
   beforeOp: (opIndex) => opIndex,
   shapeToken: (input) => input,
 };

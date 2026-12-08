@@ -39,6 +39,17 @@ function verifyExceptionRemovesDirectory(): void {
   expect(plansSimRootEmpty()).toBe(true);
 }
 
+function verifyCloseFaultStillClosesAndRemoves(): void {
+  expect(() =>
+    runMoveSeed(BREAK_SEED, {
+      afterRawClose: () => {
+        throw new Error("injected close failure");
+      },
+    }),
+  ).toThrow("injected close failure");
+  expect(plansSimRootEmpty()).toBe(true);
+}
+
 vi.setConfig({ testTimeout: 300_000 });
 
 it("plans-move DST holds INV-023, INV-024 and INV-026 on real SQLite", () => {
@@ -54,4 +65,9 @@ it("plans-move DST fails when the role and step guard is relaxed", () => {
 it("plans-move DST removes its seed directory when an operation throws", () => {
   expect.hasAssertions();
   verifyExceptionRemovesDirectory();
+});
+
+it("plans-move DST closes both connections and removes its directory when a close throws", () => {
+  expect.hasAssertions();
+  verifyCloseFaultStillClosesAndRemoves();
 });
