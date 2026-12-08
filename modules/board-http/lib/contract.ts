@@ -1,5 +1,7 @@
 import type { CardId, CardService } from "../../cards/index.ts";
 import type { ChatEntry, ChatEntryId, ChatService } from "../../chat/index.ts";
+import type { PlanId, PlanStore } from "../../plans/index.ts";
+import type { Clock } from "../../platform/index.ts";
 import type { IdentityService } from "../../identities/index.ts";
 import type { LiveHub } from "../../live/index.ts";
 
@@ -21,4 +23,15 @@ export interface BoardServer {
   url: string;
   publicUrl: string;
   close(): Promise<void>;
+}
+
+export interface TkServerOptions {
+  readonly clock: Clock;
+  readonly onWrite: (planId: PlanId) => void;
+  readonly store: PlanStore;
+}
+
+export interface TkServer {
+  readonly close: () => Promise<void>;
+  readonly url: string;
 }

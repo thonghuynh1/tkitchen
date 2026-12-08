@@ -1,0 +1,167 @@
+import type { Actor, PlanId } from "../../plans/index.ts";
+import { expect, it, vi } from "vitest";
+import { isPlanId, isRunId, isWorkId } from "../../plans/index.ts";
+import { SqlitePlanStore } from "../../plans/adapters.ts";
+import type { TkServer } from "../../board-http/index.ts";
+import { cli } from "../../testing/adapters.ts";
+import { isCardId } from "../../cards/index.ts";
+import { startTkServer } from "../../board-http/adapters.ts";
+import { userIdFromGithub } from "../../identities/index.ts";
+
+const HOME = process.getBuiltinModule("node:os").tmpdir();
+const AT = "2026-12-08T00:00:00.000Z";
+const TOKEN = "cli-planner-token-0001-secret";
+const PLAN = "plan-0001";
+const EXIT_OK = 0;
+const EXIT_FAILED = 1;
+const EXIT_USAGE = 2;
+const MAX_RUNS = 3;
+const CLEANUP_RETRIES = 3;
+const FIRST_REV = 1;
+const NO_REV = 0;
+
+interface Outcome {
+  readonly code: number;
+  readonly json: Readonly<Record<string, unknown>>;
+}
+
+function recordOf(value: unknown): Readonly<Record<string, unknown>> {
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    return Object.fromEntries(Object.entries(value));
+  }
+  return {};
+}
+
+function jsonOf(text: string): Readonly<Record<string, unknown>> {
+  if (text.trim() === "") {
+    return {};
+  }
+  const value: unknown = JSON.parse(text);
+  return recordOf(value);
+}
+
+async function tkCli(dir: string, ...args: readonly string[]): Promise<Outcome> {
+  const output = await cli(dir, ...args);
+  return { code: output.code, json: jsonOf(output.stdout) };
+}
+
+function branded<Value extends string>(guard: (text: string) => text is Value, text: string): Value {
+  if (!guard(text)) {
+    throw new Error(`bad id in test: ${text}`);
+  }
+  return text;
+}
+
+function plannerStore(dir: string): SqlitePlanStore {
+  const store = new SqlitePlanStore(`${dir}/kitchen.db`);
+  const planId = branded(isPlanId, PLAN);
+  const owner: Actor = { id: userIdFromGithub(FIRST_REV), kind: "owner" };
+  store.open({ at: AT, by: owner, cardId: branded(isCardId, "card-0001"), id: planId, repo: null });
+  store.enqueueWork({
+    at: AT,
+    brief: null,
+    executor: null,
+    id: branded(isWorkId, "work-cli-0001"),
+    planId,
+    requestedBy: "judge-session-1",
+    resumeFrom: null,
+    rev: FIRST_REV,
+    role: "planner",
+    stepKey: null,
+  });
+  const runId = branded(isRunId, "runsessioncli0001");
+  store.claimNextWork({ at: AT, maxRuns: MAX_RUNS, runId, token: TOKEN });
+  return store;
+}
+
+async function openServer(store: SqlitePlanStore): Promise<TkServer> {
+  const wakes: PlanId[] = [];
+  return startTkServer({
+    clock: { now: () => new Date(AT) },
+    onWrite: (planId) => {
+      wakes.push(planId);
+    },
+    store,
+  });
+}
+
+async function withServer(body: (url: string, dir: string) => Promise<void>): Promise<void> {
+  const { mkdtemp, rm } = process.getBuiltinModule("node:fs/promises");
+  const dir = await mkdtemp(`${HOME}/tkitchen-tk-cli-`);
+  const store = plannerStore(dir);
+  const server = await openServer(store);
+  try {
+    await body(server.url, dir);
+  } finally {
+    vi.unstubAllEnvs();
+    await server.close();
+    store.close();
+    await rm(dir, { force: true, maxRetries: CLEANUP_RETRIES, recursive: true });
+  }
+}
+
+function useConnection(url: string): void {
+  vi.stubEnv("TK_PLAN_ID", PLAN);
+  vi.stubEnv("TK_RUN_TOKEN", TOKEN);
+  vi.stubEnv("TK_URL", url);
+}
+
+async function writeDraft(dir: string): Promise<string> {
+  const { writeFile } = process.getBuiltinModule("node:fs/promises");
+  const file = `${dir}/draft.json`;
+  const steps = [{ dependsOn: [], key: "alpha", substeps: [], title: "Alpha" }];
+  await writeFile(file, JSON.stringify({ body: "Plan body", steps }));
+  return file;
+}
+
+async function expectPlanFlow(dir: string): Promise<void> {
+  const saved = await tkCli(dir, "plan", "save", "--base-rev", String(NO_REV), "--file", await writeDraft(dir));
+  expect(saved).toStrictEqual({ code: EXIT_OK, json: { kind: "created", ok: true, rev: FIRST_REV } });
+  const asked = await tkCli(dir, "question", "add", "--text", "Ship it?", "--option", "yes", "--option", "no");
+  expect(asked.code).toBe(EXIT_OK);
+  const loaded = await tkCli(dir, "plan", "load");
+  expect(loaded.code).toBe(EXIT_OK);
+  expect(JSON.stringify(loaded.json)).toContain("Ship it?");
+}
+
+it("drives plan, question and work verbs end to end against the loopback server", { timeout: 60_000 }, async () => {
+  expect.hasAssertions();
+  await withServer(async (url, dir) => {
+    useConnection(url);
+    await expectPlanFlow(dir);
+    const finished = await tkCli(dir, "work", "finish", "--concern", "needs a look");
+    expect(finished.json).toMatchObject({ concern: "needs a look", ok: true, outcome: "concern" });
+    const revoked = await tkCli(dir, "plan", "load");
+    expect(revoked).toStrictEqual({ code: EXIT_FAILED, json: { error: "unauthorized", ok: false } });
+  });
+});
+
+it("reads the connection from flags and exits 1 with a JSON error on a refusal", { timeout: 60_000 }, async () => {
+  expect.hasAssertions();
+  await withServer(async (url) => {
+    const flags = ["--url", url, "--token", TOKEN, "--plan-id", PLAN];
+    const loaded = await tkCli(HOME, "plan", "load", ...flags);
+    expect(loaded.code).toBe(EXIT_OK);
+    const refused = await tkCli(HOME, "question", "answer", "--number", "1", "--answer", "yes", ...flags);
+    expect(refused.code).toBe(EXIT_FAILED);
+    expect(refused.json["ok"]).toBe(false);
+  });
+});
+
+it("exits 1 with a JSON error when the connection is missing or unreachable", { timeout: 60_000 }, async () => {
+  expect.hasAssertions();
+  vi.stubEnv("TK_URL", "");
+  const missing = await tkCli(HOME, "plan", "load");
+  useConnection("http://127.0.0.1:1");
+  const unreachable = await tkCli(HOME, "plan", "load");
+  vi.unstubAllEnvs();
+  expect([missing.code, unreachable.code]).toStrictEqual([EXIT_FAILED, EXIT_FAILED]);
+  expect([missing.json["ok"], unreachable.json["ok"]]).toStrictEqual([false, false]);
+});
+
+it("exits 2 for an unknown verb or a bad flag", { timeout: 60_000 }, async () => {
+  expect.hasAssertions();
+  const unknown = await tkCli(HOME, "plan", "nothing");
+  const badNumber = await tkCli(HOME, "plan", "save", "--base-rev", "x");
+  expect([unknown.code, badNumber.code]).toStrictEqual([EXIT_USAGE, EXIT_USAGE]);
+});

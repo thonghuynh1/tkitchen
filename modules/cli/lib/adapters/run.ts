@@ -31,6 +31,7 @@ import { Deliverer, waiterLabelOf } from "../../../waiter/index.ts";
 import type { JudgeRouter, JudgeStore } from "../../../judge/index.ts";
 import { closeStores, openJudgeStore } from "./board-stores.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
+import { runTk } from "./tk-client.ts";
 
 const EXIT_OK = 0;
 const EXIT_USAGE = 2;
@@ -460,12 +461,16 @@ async function runNotices(json: boolean, history: boolean): Promise<number> {
   }
 }
 
+function reportUsage(refused: { readonly complaint: string | null; readonly showUsage: boolean }): number {
+  if (refused.complaint !== null) console.error(refused.complaint);
+  if (refused.showUsage) console.error(USAGE);
+  return EXIT_USAGE;
+}
+
 export async function runCli(words: readonly string[]): Promise<number> {
   const parsed = parseCommand(words);
   if (!parsed.ok) {
-    if (parsed.complaint !== null) console.error(parsed.complaint);
-    if (parsed.showUsage) console.error(USAGE);
-    return EXIT_USAGE;
+    return reportUsage(parsed);
   }
   const command = parsed.command;
   switch (command.kind) {
@@ -482,5 +487,8 @@ export async function runCli(words: readonly string[]): Promise<number> {
       return runRoundCommand(command.onlyRepo);
     case "notices":
       return runNotices(command.json, command.history);
+    case "tk": {
+      return runTk(command.request, { env: envText, print: writeLine });
+    }
   }
 }

@@ -1,4 +1,5 @@
 import type { ParsedCommand } from "./contract.ts";
+import { parseTk } from "./parse-tk.ts";
 
 export const USAGE = [
   "Usage: tkitchen <command> [options]",
@@ -9,6 +10,10 @@ export const USAGE = [
   "  notices [--json] [--history]   show open Notices, or Trigger history with --history",
   "  export --json [--after <cursor>]   export Triggers for aiNho as NDJSON",
   "  board [--port <n>] [--host <addr>] [--public-url <url>]   serve the waiter board page",
+  "  plan load|checkout|save [--base-rev <n>] [--file <path>]   read or save the plan (TK_URL, TK_RUN_TOKEN, TK_PLAN_ID)",
+  "  question add|answer ...   ask or answer a plan question",
+  "  work start|finish [--concern <text>] [--session-file <path>]   start or finish this run",
+  "  step update|validate ...   record step progress, a review verdict or a plan validation",
   "  --help             show this help",
 ].join("\n");
 
@@ -117,15 +122,26 @@ function parseExport(words: readonly string[]): ParsedCommand {
   return { ok: true, command: { kind: "export", after } };
 }
 
+const PARSERS: Readonly<Record<string, (words: readonly string[]) => ParsedCommand>> = {
+  board: parseBoard,
+  export: parseExport,
+  plan: parseTk,
+  question: parseTk,
+  round: parseRound,
+  serve: parseServe,
+  step: parseTk,
+  work: parseTk,
+};
+
 export function parseCommand(words: readonly string[]): ParsedCommand {
   const word = words[0];
   if (word === undefined || word === "--help" || word === "-h" || word === "help") {
     return { ok: true, command: { kind: "help" } };
   }
-  if (word === "export") return parseExport(words);
-  if (word === "board") return parseBoard(words);
-  if (word === "serve") return parseServe(words);
-  if (word === "round") return parseRound(words);
+  const parse = PARSERS[word] ?? null;
+  if (parse !== null) {
+    return parse(words);
+  }
   if (word === "notices") {
     return {
       ok: true,
