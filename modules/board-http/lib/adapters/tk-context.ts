@@ -1,4 +1,5 @@
 import type { ActOutcome, Actor, PlanId, PlanStore, WorkRun } from "../../../plans/index.ts";
+import type { UserId } from "../../../identities/index.ts";
 import { isSessionId } from "../../../identities/index.ts";
 
 const STATUS_OK = 200;
@@ -83,5 +84,23 @@ function asAgent(ctx: TkContext, act: (by: Actor) => TkReply): TkReply {
   return act(by);
 }
 
-export { actReply, asAgent, badRequest, conflict, failure, forbidden, readReply, unprocessable, writeReply };
+function asJudgeFor(ctx: TkContext, member: UserId, act: (by: Actor) => TkReply): TkReply {
+  if (!isSessionId(ctx.run.id)) {
+    return internal("run id cannot hold a plan session");
+  }
+  return act({ kind: "judge", onBehalfOf: member, sessionId: ctx.run.id });
+}
+
+export {
+  actReply,
+  asAgent,
+  asJudgeFor,
+  badRequest,
+  conflict,
+  failure,
+  forbidden,
+  readReply,
+  unprocessable,
+  writeReply,
+};
 export type { Body, TkContext, TkOperation, TkReply };

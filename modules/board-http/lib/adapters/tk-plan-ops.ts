@@ -1,7 +1,18 @@
 import type { AnswerRead, PlanDraft, PlanView, SaveOutcome } from "../../../plans/index.ts";
 import type { Body, TkContext, TkReply } from "./tk-context.ts";
-import { actReply, asAgent, badRequest, conflict, readReply, unprocessable, writeReply } from "./tk-context.ts";
+import {
+  actReply,
+  asAgent,
+  asJudgeFor,
+  badRequest,
+  conflict,
+  readReply,
+  unprocessable,
+  writeReply,
+} from "./tk-context.ts";
 import { intField, listField, nonEmptyText, parseAnswersRead, parseDraft, parseNumbers, textField } from "./tk-body.ts";
+import type { UserId } from "../../../identities/index.ts";
+import { isUserId } from "../../../identities/index.ts";
 import { viewOf } from "./tk-view.ts";
 
 interface SaveParts {
@@ -109,13 +120,22 @@ function addQuestion(ctx: TkContext): TkReply {
   );
 }
 
+function memberOf(body: Body): UserId | null {
+  const member = nonEmptyText(body, "onBehalfOf");
+  if (member === null || !isUserId(member)) {
+    return null;
+  }
+  return member;
+}
+
 function answerQuestion(ctx: TkContext): TkReply {
   const number = intField(ctx.body, "number");
   const answer = nonEmptyText(ctx.body, "answer");
-  if (number === null || answer === null) {
-    return badRequest("answer needs a question number and an answer");
+  const member = memberOf(ctx.body);
+  if (number === null || answer === null || member === null) {
+    return badRequest("answer needs a question number, an answer and the member it is on behalf of (onBehalfOf)");
   }
-  return asAgent(ctx, (by) =>
+  return asJudgeFor(ctx, member, (by) =>
     actReply(ctx.store.act({ action: { answer, kind: "answer", number }, at: ctx.at, by, planId: ctx.planId })),
   );
 }

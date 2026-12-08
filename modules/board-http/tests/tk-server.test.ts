@@ -27,6 +27,7 @@ const PLANNER_TOKEN = "planner-token-0001-secret";
 const VERIFIER_TOKEN = "verifier-token-0001-secret";
 const IMPLEMENTER_TOKEN = "implementer-token-0001-secret";
 const REVIEWER_TOKEN = "reviewer-token-0001-secret";
+const MEMBER = "github:2";
 const STEP_KEY = "alpha";
 const SAVE_BODY = { baseRev: NO_REV, draft: DRAFT };
 const PR_URL = "https://example.test/pr/1";
@@ -77,12 +78,17 @@ async function expectQuestions(world: TkWorld): Promise<void> {
     token: PLANNER_TOKEN,
   });
   expect(asked.status).toBe(STATUS_OK);
-  const answered = await tk(world, {
+  const anonymous = await tk(world, {
     body: { answer: "yes", number: FIRST_REV },
     route: "question/answer",
     token: PLANNER_TOKEN,
   });
-  expect(answered.status).toBe(STATUS_CONFLICT);
+  expect(anonymous.status).toBe(STATUS_BAD_REQUEST);
+  const body = { answer: "yes", number: FIRST_REV, onBehalfOf: MEMBER };
+  const answered = await tk(world, { body, route: "question/answer", token: PLANNER_TOKEN });
+  expect(answered.status).toBe(STATUS_OK);
+  const again = await tk(world, { body, route: "question/answer", token: PLANNER_TOKEN });
+  expect(again.status).toBe(STATUS_CONFLICT);
 }
 
 async function expectLoads(world: TkWorld): Promise<void> {
@@ -90,6 +96,7 @@ async function expectLoads(world: TkWorld): Promise<void> {
   const checkout = await tk(world, { method: "GET", route: "plan/checkout", token: PLANNER_TOKEN });
   expect(loaded.body["ok"]).toBe(true);
   expect(JSON.stringify(loaded.body)).toContain("Ship it?");
+  expect(JSON.stringify(loaded.body)).toContain(MEMBER);
   expect(checkout.body).toStrictEqual(loaded.body);
 }
 
@@ -175,7 +182,7 @@ it("answers 403 and writes nothing for another plan, role or step", { timeout: 2
   });
 });
 
-it("lets the planner save, load, ask and see a refused answer", { timeout: 20_000 }, async () => {
+it("lets the planner save, load, ask and answer on behalf of a member", { timeout: 20_000 }, async () => {
   expect.hasAssertions();
   await withTk(async (world) => {
     grantPlanner(world);
@@ -187,7 +194,7 @@ it("lets the planner save, load, ask and see a refused answer", { timeout: 20_00
     });
     await expectQuestions(world);
     await expectLoads(world);
-    expect(world.wakes).toStrictEqual([PLAN, PLAN]);
+    expect(world.wakes).toStrictEqual([PLAN, PLAN, PLAN]);
   });
 });
 

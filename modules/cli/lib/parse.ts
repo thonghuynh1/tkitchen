@@ -11,7 +11,7 @@ export const USAGE = [
   "  export --json [--after <cursor>]   export Triggers for aiNho as NDJSON",
   "  board [--port <n>] [--host <addr>] [--public-url <url>]   serve the waiter board page",
   "  plan load|checkout|save [--base-rev <n>] [--file <path>]   read or save the plan (TK_URL, TK_RUN_TOKEN, TK_PLAN_ID)",
-  "  question add|answer ...   ask or answer a plan question",
+  "  question add|answer [--on-behalf-of <member>] ...   ask or answer a plan question",
   "  work start|finish [--concern <text>] [--session-file <path>]   start or finish this run",
   "  step update|validate ...   record step progress, a review verdict or a plan validation",
   "  --help             show this help",

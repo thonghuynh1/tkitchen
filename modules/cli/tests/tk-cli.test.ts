@@ -119,9 +119,21 @@ async function expectPlanFlow(dir: string): Promise<void> {
   expect(saved).toStrictEqual({ code: EXIT_OK, json: { kind: "created", ok: true, rev: FIRST_REV } });
   const asked = await tkCli(dir, "question", "add", "--text", "Ship it?", "--option", "yes", "--option", "no");
   expect(asked.code).toBe(EXIT_OK);
+  const answered = await tkCli(
+    dir,
+    "question",
+    "answer",
+    "--number",
+    "1",
+    "--answer",
+    "yes",
+    "--on-behalf-of",
+    "github:2",
+  );
+  expect(answered.code).toBe(EXIT_OK);
   const loaded = await tkCli(dir, "plan", "load");
   expect(loaded.code).toBe(EXIT_OK);
-  expect(JSON.stringify(loaded.json)).toContain("Ship it?");
+  expect(JSON.stringify(loaded.json)).toContain("github:2");
 }
 
 it("drives plan, question and work verbs end to end against the loopback server", { timeout: 60_000 }, async () => {
@@ -142,7 +154,18 @@ it("reads the connection from flags and exits 1 with a JSON error on a refusal",
     const flags = ["--url", url, "--token", TOKEN, "--plan-id", PLAN];
     const loaded = await tkCli(HOME, "plan", "load", ...flags);
     expect(loaded.code).toBe(EXIT_OK);
-    const refused = await tkCli(HOME, "question", "answer", "--number", "1", "--answer", "yes", ...flags);
+    const refused = await tkCli(
+      HOME,
+      "question",
+      "answer",
+      "--number",
+      "9",
+      "--answer",
+      "yes",
+      "--on-behalf-of",
+      "github:2",
+      ...flags,
+    );
     expect(refused.code).toBe(EXIT_FAILED);
     expect(refused.json["ok"]).toBe(false);
   });

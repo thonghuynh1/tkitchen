@@ -44,7 +44,11 @@ const ROUTES: Readonly<Record<string, RouteSpec>> = {
     path: "question/add",
   },
   "question answer": {
-    flags: { "--answer": { field: "answer", kind: "text" }, "--number": { field: "number", kind: "int" } },
+    flags: {
+      "--answer": { field: "answer", kind: "text" },
+      "--number": { field: "number", kind: "int" },
+      "--on-behalf-of": { field: "onBehalfOf", kind: "text" },
+    },
     method: "POST",
     path: "question/answer",
   },
