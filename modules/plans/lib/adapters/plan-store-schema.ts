@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { rowsOf } from "./plan-store-columns.ts";
 
-const PLAN_SCHEMA_VERSION = 1;
+const PLAN_SCHEMA_VERSION = 2;
 
 const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_schema (version INTEGER NOT NULL)",
@@ -17,6 +17,9 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_decision (plan_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('approve','reject','force_submit','hand_over','skip','close','decide_escalation')), rev INTEGER, by TEXT NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (plan_id, seq))",
   "CREATE TABLE IF NOT EXISTS plan_work (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, role TEXT NOT NULL, step_key TEXT, rev INTEGER NOT NULL, executor TEXT, resume_from TEXT, brief TEXT, requested_by TEXT NOT NULL, status TEXT NOT NULL, requested_at TEXT NOT NULL)",
   "CREATE UNIQUE INDEX IF NOT EXISTS plan_work_one_open ON plan_work (plan_id, role, coalesce(step_key, ''), rev) WHERE status IN ('requested','starting','running')",
+  "CREATE TABLE IF NOT EXISTS plan_run (id TEXT PRIMARY KEY, work_id TEXT NOT NULL REFERENCES plan_work(id), plan_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('planner','verifier','implementer','reviewer')), step_key TEXT, token_hash TEXT NOT NULL UNIQUE, handle TEXT, status TEXT NOT NULL CHECK (status IN ('starting','running','finished','failed')), outcome TEXT CHECK (outcome IN ('clean','concern','failed')), concern TEXT, session_file TEXT, started_at TEXT NOT NULL, ended_at TEXT, trigger_emitted_at TEXT)",
+  "CREATE INDEX IF NOT EXISTS plan_run_by_work ON plan_run(work_id)",
+  "CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status)",
 ];
 
 function ensureDatabaseDirectory(dbPath: string): void {
@@ -37,6 +40,7 @@ function initSchema(db: DatabaseSync): void {
   db.prepare("INSERT INTO plan_schema (version) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM plan_schema)").run(
     PLAN_SCHEMA_VERSION,
   );
+  db.prepare("UPDATE plan_schema SET version = ? WHERE version < ?").run(PLAN_SCHEMA_VERSION, PLAN_SCHEMA_VERSION);
 }
 
 export { ensureDatabaseDirectory, initSchema };

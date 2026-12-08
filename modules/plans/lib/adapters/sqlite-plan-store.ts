@@ -1,28 +1,47 @@
 import type {
   ActOutcome,
+  ClaimWorkInput,
+  ClaimWorkOutcome,
+  EnqueueWorkInput,
+  EnqueueWorkOutcome,
+  FinishRunInput,
   Plan,
   PlanActInput,
   PlanId,
   PlanLifecycle,
   PlanOpenInput,
   PlanSaveInput,
-  PlanStepDraft,
   PlanStore,
   PlanStoreFaults,
   PlanView,
+  RunAuthOutcome,
+  RunId,
+  RunTokenInput,
   SaveOutcome,
+  StartRunInput,
   StepActInput,
-  StepRun,
+  WorkRequest,
+  WorkRun,
 } from "../contract.ts";
+import {
+  authenticateRunToken,
+  claimNextWork,
+  enqueueWork,
+  failOrphanedRuns,
+  finishRun,
+  listRuns,
+  listWork,
+  markTriggerEmitted,
+  startRun,
+} from "./plan-work-store.ts";
+import { buildPlanView, insertPlan, writeIncorporations, writeLifecycle, writeRevision } from "./plan-store-writes.ts";
 import { currentStepVersion, readLifecycle, readOpenPlan, readPlan } from "./plan-store-rows.ts";
 import { ensureDatabaseDirectory, initSchema } from "./plan-store-schema.ts";
-import { insertPlan, writeIncorporations, writeLifecycle, writeRevision } from "./plan-store-writes.ts";
 import type { CardId } from "../../../cards/index.ts";
 import { DatabaseSync } from "node:sqlite";
 import { applyPlanAction } from "../plan-moves.ts";
 import { applySave } from "../revisions.ts";
 import { applyStepAction } from "../step-moves.ts";
-import { nextActions } from "../next-actions.ts";
 
 const BUSY_ERRCODE = 5;
 const BUSY_TIMEOUT_MS = 5000;
@@ -53,30 +72,6 @@ function retryBusy<Value>(attemptOnce: () => Value): Value {
     }
   }
   return attemptOnce();
-}
-
-function viewDefinitions(lifecycle: PlanLifecycle): readonly PlanStepDraft[] {
-  if (lifecycle.plan.handedOverRev !== null) {
-    return lifecycle.handedSteps;
-  }
-  const { revision } = lifecycle.plan;
-  if (revision !== null) {
-    return revision.steps;
-  }
-  return [];
-}
-function pendingRun(key: string): StepRun {
-  return {
-    key,
-    notes: null,
-    prUrl: null,
-    releases: ZERO,
-    reviewSession: null,
-    session: null,
-    status: "pending",
-    verdicts: ZERO,
-    version: ZERO,
-  };
 }
 
 class SqlitePlanStore implements PlanStore {
@@ -249,28 +244,43 @@ class SqlitePlanStore implements PlanStore {
   }
 
   public view(cardId: CardId): PlanView | null {
-    return this.inRead(() => this.buildView(cardId));
+    return this.inRead(() => buildPlanView(this.db, cardId, (plan) => this.readLifecycle(plan)));
   }
 
-  private buildView(cardId: CardId): PlanView | null {
-    const plan = readOpenPlan(this.db, cardId);
-    if (plan === null) {
-      return null;
-    }
-    const lifecycle = this.readLifecycle(plan);
-    const defs = viewDefinitions(lifecycle);
-    const steps = defs.map((def) => ({
-      def,
-      run: lifecycle.stepRuns.find((item) => item.key === def.key) ?? pendingRun(def.key),
-    }));
-    return {
-      actions: nextActions(lifecycle),
-      plan,
-      questions: lifecycle.questions,
-      revision: plan.revision,
-      steps,
-      validation: lifecycle.validations,
-    };
+  public enqueueWork(input: EnqueueWorkInput): EnqueueWorkOutcome {
+    return this.inTx(() => enqueueWork(this.db, input));
+  }
+
+  public claimNextWork(input: ClaimWorkInput): ClaimWorkOutcome {
+    return this.inTx(() => claimNextWork(this.db, input));
+  }
+
+  public startRun(runId: RunId, input: StartRunInput): boolean {
+    return this.inTx(() => startRun(this.db, runId, input));
+  }
+
+  public finishRun(input: FinishRunInput): boolean {
+    return this.inTx(() => finishRun(this.db, input));
+  }
+
+  public failOrphanedRuns(at: string): readonly WorkRun[] {
+    return this.inTx(() => failOrphanedRuns(this.db, at));
+  }
+
+  public authenticateRunToken(input: RunTokenInput): RunAuthOutcome {
+    return this.inRead(() => authenticateRunToken(this.db, input));
+  }
+
+  public markTriggerEmitted(runId: RunId, at: string): boolean {
+    return this.inTx(() => markTriggerEmitted(this.db, runId, at));
+  }
+
+  public listWork(planId: PlanId): readonly WorkRequest[] {
+    return this.inRead(() => listWork(this.db, planId));
+  }
+
+  public listRuns(planId: PlanId): readonly WorkRun[] {
+    return this.inRead(() => listRuns(this.db, planId));
   }
 
   public load(planId: PlanId): Plan | null {
