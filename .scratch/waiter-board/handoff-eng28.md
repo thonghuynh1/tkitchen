@@ -1,13 +1,13 @@
 # Handoff: eng28 (Issue 28 — PlanRouter, Judge Outbox, Board Wiring, and DST)
 
-Written from actual worktree state at `F:\MyWork\worktrees\tkitchen\tstack-f46e0df7` (branch `tstack-f46e0df7`, `HEAD` at `eb64cb3`).
+Written from actual worktree state at `F:\MyWork\worktrees\tkitchen\tstack-f46e0df7` (branch `tstack-f46e0df7`, pushed to `origin/feature/waiter-slice-5`).
 
 ## Overall Slice 5 State
 
 - **qa25**: pass (`a1d5066a`)
 - **qa26**: pass (`536f187`)
 - **qa27**: pass (`eb64cb34`)
-- **eng28**: implementation written and targeted unit/integration/300-seed DST/trace checks passing in the worktree (uncommitted); full `pnpm run check` gate and commit remain.
+- **eng28**: implementation committed cleanly through Lefthook (`637d81d`), all static gates (`lint`, `types`, `seams`, `structure`, `knip`, `format`, `canaries`, `web`) + targeted unit/integration/DST/trace conformance checks passing, pushed to `origin/feature/waiter-slice-5`. Full `worker.ts run-check -- pnpm run check` and `worker.ts complete` remain before `qa28`.
 - **qa28**: pending
 
 ## 1. What Issue 28 Asks For
@@ -22,27 +22,13 @@ Source: `F:/MyWork/tkitchen/.scratch/waiter-board/issues/28-plan-router-judge-ou
 
 ## 2. Current Worktree State
 
-- **Branch**: `tstack-f46e0df7`
-- **HEAD**: `eb64cb3` (`fix(dispatcher): launch visible Windows pwsh via Start-Process and strengthen DST (issue 27 QA)`)
-- **Commits added by eng28**: none yet (all changes are unstaged/untracked in the working tree; no partial commits).
-- **Modified files**:
-  - `docs/MODULES.md` (registered `router` module, removed "no `run.ts` wiring yet" notes on `plans` and `dispatcher`)
-  - `index.ts` (re-exported `modules/router/index.ts` and `modules/router/adapters.ts`)
-  - `modules/plans/lib/contract.ts`, `modules/plans/lib/adapters/sqlite-plan-store.ts` (added `loadState(planId): PlanState | null`)
-  - `modules/triggers/lib/disposition.ts`, `modules/triggers/index.ts`, `modules/triggers/lib/adapters/store.ts` (added `RouterDisposition`, `unhandledDispatcherTriggers()`, `eligibleDispatcherTriggers()`, and filtered `pingAnswers()` by `WHERE event.source = 'board'`)
-  - `modules/judge/index.ts`, `modules/judge/lib/contract.ts`, `modules/judge/lib/moves.ts`, `modules/judge/lib/prompt.ts`, `modules/judge/lib/router.ts` (790 lines, ≤ 800), `modules/judge/lib/adapters/pi-judge.ts`
-  - `modules/cli/adapters.ts`, `modules/cli/lib/adapters/board-judge.ts`, `modules/cli/lib/adapters/run.ts`
-  - `sim/plans-move.sim.ts`
-- **Untracked new files**:
-  - `modules/judge/lib/plan-outbox.ts`
-  - `modules/judge/tests/plan-moves-outbox.test.ts`
-  - `modules/router/{index.ts,adapters.ts,lib/contract.ts,lib/plan-router.ts,tests/plan-router.test.ts}`
-  - `modules/cli/lib/adapters/board-plans.ts`
-  - `modules/cli/tests/board-plans-wiring.test.ts`
-  - `sim/runner/plans-move-e2e-runner.ts`
-- **Evidence artifact written outside worktree**:
-  - `F:/MyWork/tkitchen/.verification-evidence/eng28/dst-trace-plans-move.jsonl`
-- **Soundness**: The uncommitted diff is coherent, modular, and all targeted unit, integration, 300-seed DST, and formal trace checks already pass. Full repo gates (`lint`, `types`, `seams`, `structure`, `knip`, `format`, `canaries`, full `tests`, full `sim`, `web`) have **not** been run yet, so minor lint/format/knip/context-terms adjustments may surface on the first `pnpm run check` pass.
+- **Branch**: `tstack-f46e0df7` (pushed to `origin/feature/waiter-slice-5`, fast-forward from `90d0c87`)
+- **Commits added by eng28**:
+  - `44917ae` (`docs(waiter-board): add eng28 handoff for issue 28`)
+  - `637d81d` (`feat(router,judge,cli): add PlanRouter, judge plan-move outbox, board wiring, and e2e DST (issue 28)`)
+  - Plus this handoff update commit.
+- **Working tree**: clean (`git status` empty, nothing uncommitted).
+- **Soundness**: Every static gate (`pnpm lint`, `pnpm types`, `pnpm seams`, `pnpm verify:structure`, `pnpm knip`, `pnpm format:check`, `pnpm run check --job=canaries`, `pnpm run check --job=web`) passed with 0 errors and Lefthook pre-commit hook passed cleanly on `637d81d`. All new unit/integration tests and the `DST_SEED=1` formal trace conformance against `plans-move.mjs` passed on `637d81d`.
 
 ## 3. Design Decisions and Why
 
@@ -55,14 +41,12 @@ Source: `F:/MyWork/tkitchen/.scratch/waiter-board/issues/28-plan-router-judge-ou
 
 ## 4. What Remains, In Order
 
-1. **Run `pnpm run check` (or job-by-job: `lint`, `types`, `seams`, `structure`, `knip`, `format`, `canaries`, `tests`, `sim`, `web`)** and fix any diagnostics (watch especially `local/context-terms` avoid-words, `oxfmt` formatting, `knip` unused exports, `oxlint` strict rules, and `structure` 800-line / no-clock-outside-adapters rules).
-2. **Re-run the required Slice 5 verification commands** after any fixes:
+1. **Run the full repo gate via `worker.ts run-check -- pnpm run check`** at `HEAD` so the gated repo records a proven `RESULT: PASS` across all 10 steps (`lint`, `types`, `seams`, `structure`, `knip`, `format`, `canaries`, `tests`, `sim`, `web`).
+2. **Re-run the 300-seed `plans-move` DST sweep** on `637d81d`:
    - `$env:DST_SEEDS="300"; pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts`
-   - `$env:DST_SEED="1"; $env:DST_TRACE_OUT="F:/MyWork/tkitchen/.verification-evidence/eng28/dst-trace-plans-move.jsonl"; pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` (verify running the whole file without `-t` works cleanly with `DST_TRACE_OUT`)
+   - `$env:DST_SEED="1"; $env:DST_TRACE_OUT="F:/MyWork/tkitchen/.verification-evidence/eng28/dst-trace-plans-move.jsonl"; pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts`
    - `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js F:/MyWork/tkitchen/.scratch/waiter-board/model/plans-move.mjs --trace F:/MyWork/tkitchen/.verification-evidence/eng28/dst-trace-plans-move.jsonl`
-3. **Record checks via `worker.ts run-check -- pnpm run check`** (gated repo requirement before `worker.ts complete`).
-4. **Commit all implementation files through Lefthook** (never `--no-verify`).
-5. **Re-run `worker.ts run-check -- pnpm run check` at final `HEAD`** so the proven check matches `HEAD`, write concise verification evidence under `F:/MyWork/tkitchen/.verification-evidence/eng28/`, check inbox, and call `worker.ts complete`.
+3. **Write final completion evidence** under `F:/MyWork/tkitchen/.verification-evidence/eng28/`, check inbox, and call `worker.ts complete` so `qa28` can run.
 
 ## 5. Checks and Tests Already Run (with Exact Results)
 
@@ -77,8 +61,6 @@ Source: `F:/MyWork/tkitchen/.scratch/waiter-board/issues/28-plan-router-judge-ou
 
 ## 6. Blockers and Risks
 
-- **No hard blockers.** All core implementation and Slice 5 formal/DST proofs are already green.
-- **Lint/Knip/Format pass not yet run**: `pnpm run check` may flag formatting (`oxfmt`), unused exports (`knip` — e.g. check if `modules/router/index.ts` or `modules/judge/index.ts` exports anything unused or if `modules/cli/adapters.ts` exports need adjusting), `oxlint` rules (e.g. `no-magic-numbers`, explicit return types, `local/context-terms` avoid-words like `result`/`event`/`worker`/`message`/`target`/`parent`/`sync`/`channel`), or `tsconfig` strictness (`exactOptionalPropertyTypes` / `noUncheckedIndexedAccess`).
-- **Pre-existing `sim/plans-move.sim.ts` when `DST_TRACE_OUT` is set without `-t`**: In `sim/plans-move.sim.ts`, only the `end-to-end DST` test populates `ctx.task.meta.dstTrace`, so running the whole file with `DST_TRACE_OUT` should emit 1 trace; verify that the earlier tests do not interfere and that `DST_SEED=1` finishes quickly.
-- **Line budgets**: `modules/judge/lib/router.ts` is at 790/800 lines and `modules/triggers/lib/adapters/store.ts` is at 744/800 lines. Keep any follow-up edits inside those limits.
-- **Handoff commit note**: `.scratch/waiter-board/handoff-eng28.md` follows the repo's `.scratch/waiter-board/captain-handoff-*.md` convention. The implementation diff itself remains uncommitted in the working tree until `pnpm run check` is green.
+- **No hard blockers.** All static gates (`lint`, `types`, `seams`, `structure`, `knip`, `format`, `canaries`, `web`), Lefthook, targeted unit/integration tests, and formal trace conformance are green on `637d81d`.
+- **Full `pnpm run check` (full `tests` + full `sim` in one run)** has not yet been executed via `worker.ts run-check`; run it before calling `worker.ts complete`.
+- **Line budgets**: `modules/judge/lib/router.ts` is at 796/800 lines and `modules/triggers/lib/adapters/store.ts` is at 767/800 lines. Keep any follow-up edits inside those limits.
