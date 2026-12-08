@@ -1,77 +1,8 @@
-import { ONE, PLAN, ZERO } from "./plans-fixture.ts";
-import type { RunId, WorkRequest, WorkRole, WorkRun } from "../../modules/plans/index.ts";
-import { runId, workId } from "./plans-move-ids.ts";
+import type { AnnouncedRun, DispatchCheckSnapshot } from "./plans-dispatch-helpers.ts";
+import { ONE, ZERO } from "./plans-dispatch-helpers.ts";
+import type { RunId, WorkRun } from "../../modules/plans/index.ts";
 import { DISPATCH_MAX_RUNS } from "./plans-dispatch-options.ts";
-import type { DatabaseSync } from "./plans-storage.ts";
 import type { RunSpec } from "../../modules/dispatcher/index.ts";
-
-const PAD = 6;
-type RawDb = InstanceType<typeof DatabaseSync>;
-
-function insertStepHold(raw: Readonly<RawDb>, stepKey: string, session: RunId): void {
-  raw
-    .prepare(
-      "INSERT INTO plan_step_run (plan_id, key, status, session, review_session, pr_url, notes) VALUES (?, ?, 'in_progress', ?, NULL, NULL, NULL) ON CONFLICT(plan_id, key) DO UPDATE SET session = excluded.session, status = 'in_progress'",
-    )
-    .run(PLAN, stepKey, session);
-}
-
-function countStepHolds(raw: Readonly<RawDb>, session: RunId): number {
-  return raw
-    .prepare("SELECT key FROM plan_step_run WHERE plan_id = ? AND (session = ? OR review_session = ?)")
-    .all(PLAN, session, session).length;
-}
-
-function simWorkInput(input: {
-  readonly at: string;
-  readonly rev: number;
-  readonly role: WorkRole;
-  readonly seed: number;
-}): {
-  readonly at: string;
-  readonly brief: string;
-  readonly executor: null;
-  readonly id: ReturnType<typeof workId>;
-  readonly planId: typeof PLAN;
-  readonly requestedBy: string;
-  readonly resumeFrom: null;
-  readonly rev: number;
-  readonly role: WorkRole;
-  readonly stepKey: string;
-} {
-  const serial = String(input.rev).padStart(PAD, "0");
-  return {
-    at: input.at,
-    brief: "sim brief",
-    executor: null,
-    id: workId(`work-${String(input.seed)}-${serial}`),
-    planId: PLAN,
-    requestedBy: "sim",
-    resumeFrom: null,
-    rev: input.rev,
-    role: input.role,
-    stepKey: `step-${serial}`,
-  };
-}
-
-interface DispatchCheckSnapshot {
-  readonly announcedRunIds: () => readonly string[];
-  readonly holdsOf: (runId: RunId) => number;
-  readonly isTokenValid: (token: string) => boolean;
-  readonly listRuns: () => readonly WorkRun[];
-  readonly listWork: () => readonly WorkRequest[];
-  readonly seed: number;
-  readonly startedSpecs: () => readonly RunSpec[];
-}
-
-function makeSimMint(seed: number): () => { readonly runId: RunId; readonly token: string } {
-  const state = { counter: ZERO };
-  return () => {
-    state.counter += ONE;
-    const serial = `${String(seed).padStart(PAD, "0")}${String(state.counter).padStart(PAD, "0")}`;
-    return { runId: runId(`simrun${serial}`), token: `simtoken-${serial}` };
-  };
-}
 
 function isActive(run: WorkRun): boolean {
   return run.status === "starting" || run.status === "running";
@@ -106,8 +37,8 @@ function checkDuplicateLaunches(seed: number, label: string, specs: readonly Run
 }
 
 function checkEndedToken(ctx: DispatchCheckSnapshot, label: string, run: WorkRun): readonly string[] {
-  const spec = ctx.startedSpecs().find((candidate) => candidate.runId === run.id) ?? null;
-  if (spec !== null && ctx.isTokenValid(spec.token)) {
+  const token = ctx.tokenFor(run.id);
+  if (token !== null && ctx.isTokenValid(token)) {
     return [formatNote(ctx.seed, label, `INV-026 ended run ${run.id} still accepts its token`)];
   }
   return [];
@@ -124,10 +55,10 @@ function checkEndedRun(ctx: DispatchCheckSnapshot, label: string, run: WorkRun):
   return found;
 }
 
-function countAnnouncements(ids: readonly string[]): ReadonlyMap<string, number> {
+function countAnnouncements(entries: readonly AnnouncedRun[]): ReadonlyMap<string, number> {
   const counts = new Map<string, number>();
-  for (const id of ids) {
-    counts.set(id, (counts.get(id) ?? ZERO) + ONE);
+  for (const entry of entries) {
+    counts.set(entry.runId, (counts.get(entry.runId) ?? ZERO) + ONE);
   }
   return counts;
 }
@@ -153,7 +84,7 @@ function checkOneAnnouncement(input: {
 
 function checkAnnounced(ctx: DispatchCheckSnapshot, label: string, runs: readonly WorkRun[]): readonly string[] {
   const found: string[] = [];
-  for (const entry of countAnnouncements(ctx.announcedRunIds())) {
+  for (const entry of countAnnouncements(ctx.announcedRuns())) {
     found.push(...checkOneAnnouncement({ entry, label, runs, seed: ctx.seed }));
   }
   return found;
@@ -176,29 +107,63 @@ function checkInvariants(ctx: DispatchCheckSnapshot, label: string): readonly st
   return found;
 }
 
-function checkOneSwept(input: {
-  readonly announced: ReadonlySet<string>;
+function isFailedRun(run: WorkRun | null): boolean {
+  if (run === null) {
+    return false;
+  }
+  return run.status === "failed" && run.outcome === "failed";
+}
+
+function checkFailedRunAndTrigger(input: {
+  readonly announced: readonly AnnouncedRun[];
   readonly id: RunId;
+  readonly label: string;
   readonly runs: readonly WorkRun[];
   readonly seed: number;
 }): readonly string[] {
-  const { announced, id, runs, seed } = input;
+  const { announced, id, label, runs, seed } = input;
   const run = runs.find((candidate) => candidate.id === id) ?? null;
-  if (run === null || isActive(run)) {
-    return [formatNote(seed, "restart", `INV-026 pre-crash run ${id} is still active after the startup sweep`)];
+  if (!isFailedRun(run)) {
+    return [formatNote(seed, label, `INV-026 run ${id} did not end failed`)];
   }
-  if (!announced.has(id)) {
-    return [formatNote(seed, "restart", `INV-026 pre-crash run ${id} has no failure Trigger after the startup sweep`)];
+  const matched = announced.filter((entry) => entry.runId === id && entry.outcome === "failed");
+  if (matched.length !== ONE) {
+    return [formatNote(seed, label, `INV-026 run ${id} expected 1 failure Trigger, got ${String(matched.length)}`)];
   }
   return [];
 }
 
-function checkSwept(ctx: DispatchCheckSnapshot, before: readonly RunId[]): readonly string[] {
-  const announced = new Set(ctx.announcedRunIds());
+function checkSwept(
+  ctx: DispatchCheckSnapshot,
+  input: { readonly before: readonly RunId[]; readonly wakesAdded: number },
+): readonly string[] {
+  const announced = ctx.announcedRuns();
   const runs = ctx.listRuns();
   const found: string[] = [];
-  for (const id of before) {
-    found.push(...checkOneSwept({ announced, id, runs, seed: ctx.seed }));
+  for (const id of input.before) {
+    found.push(...checkFailedRunAndTrigger({ announced, id, label: "restart", runs, seed: ctx.seed }));
+  }
+  if (input.before.length > ZERO && input.wakesAdded < input.before.length) {
+    found.push(formatNote(ctx.seed, "restart", "PRG-005 startup sweep did not wake for every failed pre-crash run"));
+  }
+  return found;
+}
+
+function checkKilledRun(
+  ctx: DispatchCheckSnapshot,
+  input: { readonly runId: RunId; readonly wakesAdded: number },
+): readonly string[] {
+  const found = [
+    ...checkFailedRunAndTrigger({
+      announced: ctx.announcedRuns(),
+      id: input.runId,
+      label: "kill",
+      runs: ctx.listRuns(),
+      seed: ctx.seed,
+    }),
+  ];
+  if (input.wakesAdded < ONE) {
+    found.push(formatNote(ctx.seed, "kill", `PRG-005 killed run ${input.runId} did not wake on failure`));
   }
   return found;
 }
@@ -211,82 +176,44 @@ function isUnannouncedEnd(run: WorkRun, announced: ReadonlySet<string>): boolean
   return !isActive(run) && (!announced.has(run.id) || run.triggerEmittedAt === null);
 }
 
-function checkProgress(ctx: DispatchCheckSnapshot): readonly string[] {
-  const announced = new Set(ctx.announcedRunIds());
+function checkUnfinishedWork(ctx: DispatchCheckSnapshot): readonly string[] {
   const found: string[] = [];
   for (const work of ctx.listWork()) {
     if (isOpenWork(work.status)) {
       found.push(formatNote(ctx.seed, "quiescent", `PRG-005 work ${work.id} never reached an end (${work.status})`));
     }
   }
+  return found;
+}
+
+function checkProgress(ctx: DispatchCheckSnapshot): readonly string[] {
+  const announced = new Set(ctx.announcedRuns().map((entry) => entry.runId));
+  const found = [...checkUnfinishedWork(ctx)];
   for (const run of ctx.listRuns()) {
     if (isUnannouncedEnd(run, announced)) {
       found.push(formatNote(ctx.seed, "quiescent", `PRG-005 ended run ${run.id} was never announced`));
     }
   }
+  if (ctx.wakeCount < announced.size) {
+    found.push(formatNote(ctx.seed, "quiescent", "PRG-005 fewer router wakes than announced runs"));
+  }
   return found;
 }
 
-function closeAll(
-  first: { readonly close: () => void },
-  second: { readonly close: () => void },
-  third: { readonly close: () => void },
-): void {
-  try {
-    first.close();
-  } finally {
-    try {
-      second.close();
-    } finally {
-      third.close();
-    }
-  }
-}
-
-function buildSnapshot(input: {
-  readonly kitchen: {
-    readonly listTriggers: (filter: {
-      readonly source: "dispatcher";
-    }) => readonly { readonly meta: { readonly runId: RunId } }[];
-  };
-  readonly launcher: { readonly started: readonly RunSpec[] };
-  readonly raw: Readonly<RawDb>;
-  readonly seed: number;
-  readonly store: {
-    readonly authenticateRunToken: (args: { readonly planId: typeof PLAN; readonly token: string }) => {
-      readonly kind: string;
-    };
-    readonly listRuns: (planId: typeof PLAN) => readonly WorkRun[];
-    readonly listWork: (planId: typeof PLAN) => readonly WorkRequest[];
-  };
-}): DispatchCheckSnapshot {
-  return {
-    announcedRunIds: () => {
-      const ids: string[] = [];
-      for (const trigger of input.kitchen.listTriggers({ source: "dispatcher" })) {
-        ids.push(trigger.meta.runId);
-      }
-      return ids;
-    },
-    holdsOf: (id) => countStepHolds(input.raw, id),
-    isTokenValid: (token) => input.store.authenticateRunToken({ planId: PLAN, token }).kind !== "unauthorized",
-    listRuns: () => input.store.listRuns(PLAN),
-    listWork: () => input.store.listWork(PLAN),
-    seed: input.seed,
-    startedSpecs: () => input.launcher.started,
-  };
-}
-
-export { ONE, PLAN, ZERO, openPlan } from "./plans-fixture.ts";
+export { checkInvariants, checkKilledRun, checkProgress, checkSwept };
 export {
+  ONE,
+  PLAN,
+  ZERO,
+  buildDispatcher,
   buildSnapshot,
-  checkInvariants,
-  checkProgress,
-  checkSwept,
   closeAll,
   insertStepHold,
   makeSimMint,
+  openPlan,
+  pickLiveRun,
+  quiesceRounds,
+  runFinishedTrigger,
   simWorkInput,
-};
-export { runFinishedTrigger } from "../../modules/triggers/index.ts";
-export type { DispatchCheckSnapshot };
+} from "./plans-dispatch-helpers.ts";
+export type { DispatchCheckSnapshot } from "./plans-dispatch-helpers.ts";

@@ -1,4 +1,6 @@
 import type { RunHandle, RunLauncher, RunLiveness, RunSpec } from "../contract.ts";
+import { cwd as currentWorkingDirectory, env as hostEnv, kill as killProcess, platform } from "node:process";
+import { Buffer } from "node:buffer";
 import { mkdir } from "node:fs/promises";
 import { once } from "node:events";
 import path from "node:path";
@@ -8,6 +10,9 @@ const PWSH_QUOTES = /['‘’‚‛]/gu;
 const NOT_PERMITTED = "EPERM";
 const NO_PROCESS = 0;
 const EXISTENCE_CHECK = 0;
+const ZERO = 0;
+const ONE = 1;
+const TWO = 2;
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -67,7 +72,7 @@ function buildTerminalLaunch(spec: RunSpec, options: LocalTerminalPiOptions): Te
     command: options.pwshCommand ?? "pwsh",
     cwd: options.cwd ?? null,
     env: {
-      ...options.env,
+      ...(options.env ?? hostEnv),
       TK_PLAN_ID: spec.planId,
       TK_RUN_TOKEN: spec.token,
       TK_URL: spec.tkUrl,
@@ -77,9 +82,71 @@ function buildTerminalLaunch(spec: RunSpec, options: LocalTerminalPiOptions): Te
   };
 }
 
+function encodeCommandArgs(args: readonly string[]): readonly string[] {
+  const lastIndex = args.length - ONE;
+  const flagIndex = args.length - TWO;
+  if (flagIndex >= ZERO && args[flagIndex] === "-Command") {
+    const script = args[lastIndex] ?? "";
+    const encoded = Buffer.from(script, "utf16le").toString("base64");
+    return [...args.slice(ZERO, flagIndex), "-EncodedCommand", encoded];
+  }
+  return args;
+}
+
+function startProcessScript(command: string, args: readonly string[], workingDir: string): string {
+  const quotedArgs = encodeCommandArgs(args).map((arg) => quotePwsh(arg));
+  let argClause = "";
+  if (quotedArgs.length > ZERO) {
+    argClause = ` -ArgumentList @(${quotedArgs.join(",")})`;
+  }
+  return `(Start-Process -FilePath ${quotePwsh(command)}${argClause} -WorkingDirectory ${quotePwsh(workingDir)} -PassThru).Id`;
+}
+
+function parseLaunchedPid(stdout: string, command: string): number {
+  const pid = Number(stdout.trim());
+  if (!Number.isSafeInteger(pid) || pid <= NO_PROCESS) {
+    throw new TypeError(`${command} started without a process id`);
+  }
+  return pid;
+}
+
+function captureText(stream: Readonly<NodeJS.ReadableStream>): () => string {
+  const chunks: string[] = [];
+  stream.setEncoding("utf8");
+  stream.on("data", (chunk: string) => {
+    chunks.push(chunk);
+  });
+  return () => chunks.join("");
+}
+
+async function startVisibleWindows(start: DetachedStart): Promise<number> {
+  const workingDir = start.cwd ?? currentWorkingDirectory();
+  const child = spawn(
+    start.command,
+    ["-NoLogo", "-NoProfile", "-Command", startProcessScript(start.command, start.args, workingDir)],
+    {
+      cwd: workingDir,
+      env: start.env,
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    },
+  );
+  const readStdout = captureText(child.stdout);
+  const readStderr = captureText(child.stderr);
+  const closed = await once(child, "close");
+  if (closed[ZERO] !== ZERO) {
+    const detail = readStderr().trim();
+    throw new Error(detail || `${start.command} failed to open visible terminal`);
+  }
+  return parseLaunchedPid(readStdout(), start.command);
+}
+
 async function startDetached(start: DetachedStart): Promise<number> {
+  if (platform === "win32" && start.visible) {
+    return startVisibleWindows(start);
+  }
   const child = spawn(start.command, [...start.args], {
-    cwd: start.cwd ?? process.cwd(),
+    cwd: start.cwd ?? currentWorkingDirectory(),
     detached: true,
     env: start.env,
     stdio: "ignore",
@@ -95,7 +162,7 @@ async function startDetached(start: DetachedStart): Promise<number> {
 
 function probeProcess(pid: number): RunLiveness {
   try {
-    process.kill(pid, EXISTENCE_CHECK);
+    killProcess(pid, EXISTENCE_CHECK);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === NOT_PERMITTED) {
       return "running";

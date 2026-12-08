@@ -4,14 +4,17 @@ import { expect, it } from "vitest";
 import type { DetachedStart } from "../adapters.ts";
 import { specOf } from "./spec-of.ts";
 
-const { mkdtemp, rm, stat } = process.getBuiltinModule("node:fs/promises");
+const { mkdtemp, readFile, rm, stat, writeFile } = process.getBuiltinModule("node:fs/promises");
 const nodeStreams = process.getBuiltinModule("node:events");
 const { env } = process;
 const { spawn } = process.getBuiltinModule("node:child_process");
+const { setTimeout: pause } = process.getBuiltinModule("node:timers/promises");
 const { tmpdir } = process.getBuiltinModule("node:os");
 const path = process.getBuiltinModule("node:path");
 
 const PID = 4242;
+const WAIT_ATTEMPTS = 60;
+const WAIT_MS = 100;
 const RETRIES = 3;
 const SESSION = path.join("/runs", "runlaunch00000001");
 
@@ -152,8 +155,57 @@ it("startDetached returns the process id of a real child", { timeout: 10_000 }, 
   expect(pid).toBeGreaterThan(ONE);
 });
 
+async function waitForFile(filePath: string, attemptsLeft: number): Promise<string> {
+  try {
+    return await readFile(filePath, "utf8");
+  } catch (error) {
+    if (attemptsLeft <= ONE) {
+      throw error;
+    }
+    await pause(WAIT_MS);
+    return waitForFile(filePath, attemptsLeft - ONE);
+  }
+}
+
 it("startDetached rejects when the command does not exist", { timeout: 10_000 }, async () => {
   expect.hasAssertions();
   const missing = startDetached({ args: [], command: "tkitchen-no-such-command", cwd: null, env, visible: false });
   await expect(missing).rejects.toThrow("ENOENT");
 });
+
+it("inherits the host environment when options.env is omitted", { timeout: 10_000 }, () => {
+  expect.hasAssertions();
+  const launch = buildTerminalLaunch(specOf(), { sessionRoot: "/runs" });
+  expect(Object.keys(launch.env).some((key) => key.toLowerCase() === "path")).toBe(true);
+  expect(launch.env["TK_RUN_TOKEN"]).toBe("secret-run-token");
+});
+
+it(
+  "launches a visible pwsh window that invokes the stand-in with env and unredirected console",
+  { timeout: 15_000 },
+  async () => {
+    expect.hasAssertions();
+    await inScratch(async (root) => {
+      const outFile = path.join(root, "observed.json");
+      const standIn = path.join(root, "fake-pi.ps1");
+      await writeFile(
+        standIn,
+        `@{ in = [Console]::IsInputRedirected; out = [Console]::IsOutputRedirected; args = @($args); plan = $env:TK_PLAN_ID; token = $env:TK_RUN_TOKEN; url = $env:TK_URL; work = $env:WORK_ID } | ConvertTo-Json -Compress | Set-Content -LiteralPath '${outFile.replaceAll("'", "''")}'\n`,
+      );
+      const launcher = new LocalTerminalPiLauncher({ piCommand: standIn, sessionRoot: root });
+      const { handle } = await launcher.startRun(specOf({ prompt: 'Check "quotes" and apostrophe\'s' }));
+      expect(Number(handle)).toBeGreaterThan(ONE);
+      const raw = await waitForFile(outFile, WAIT_ATTEMPTS);
+      const observed: unknown = JSON.parse(raw);
+      expect(observed).toMatchObject({
+        in: false,
+        out: false,
+        plan: "plan-launch-0001",
+        token: "secret-run-token",
+        url: "http://127.0.0.1:4321",
+        work: "work-launch-0001",
+      });
+      expect(raw).toContain(String.raw`Check \"quotes\" and apostrophe's`);
+    });
+  },
+);

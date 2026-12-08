@@ -7,35 +7,42 @@ import {
   OP_KINDS,
   ROLES,
   STEP_MS,
-  dormantSleep,
   emptyCoverage,
-  ignore,
 } from "./plans-dispatch-options.ts";
 import { DatabaseSync, removeFailure, seedDirectory, tryRemove } from "./plans-storage.ts";
-import type { DispatchCoverage, DispatchOp, DispatchSeedOptions, SeedInit } from "./plans-dispatch-options.ts";
+import type {
+  DispatchCoverage,
+  DispatchOp,
+  DispatchSeedOptions,
+  DispatchSeedRun,
+  SeedInit,
+} from "./plans-dispatch-options.ts";
+import type { Dispatcher, RunMint } from "../../modules/dispatcher/index.ts";
 import {
   ONE,
   PLAN,
   ZERO,
+  buildDispatcher,
   buildSnapshot,
   checkInvariants,
+  checkKilledRun,
   checkProgress,
   checkSwept,
   closeAll,
   insertStepHold,
   makeSimMint,
   openPlan,
+  pickLiveRun,
+  quiesceRounds,
   runFinishedTrigger,
   simWorkInput,
 } from "./plans-dispatch-checks.ts";
-import type { RunFinishedFacts, RunMint } from "../../modules/dispatcher/index.ts";
+import type { RunId, WorkRun } from "../../modules/plans/index.ts";
 import type { DispatchCheckSnapshot } from "./plans-dispatch-checks.ts";
-import { Dispatcher } from "../../modules/dispatcher/index.ts";
 import { FakeRunLauncher } from "../doubles/sim-run-launcher.ts";
 import { KitchenStore } from "../../modules/triggers/adapters.ts";
 import { SeededRandom } from "../world/rng.ts";
 import { SqlitePlanStore } from "../../modules/plans/adapters.ts";
-import type { WorkRun } from "../../modules/plans/index.ts";
 
 type RawDb = InstanceType<typeof DatabaseSync>;
 
@@ -45,6 +52,7 @@ class DispatchSeed {
   private readonly kitchen: KitchenStore;
   private readonly launcher = new FakeRunLauncher();
   private readonly mint: RunMint;
+  private readonly mintedTokens = new Map<RunId, string>();
   private readonly options: DispatchSeedOptions;
   private readonly raw: RawDb;
   private readonly rng: SeededRandom;
@@ -53,6 +61,7 @@ class DispatchSeed {
   private readonly violations: string[] = [];
   private clockSteps = ZERO;
   private dispatcher: Dispatcher;
+  private wakeCount = ZERO;
   private works = ZERO;
 
   public constructor(init: SeedInit) {
@@ -63,7 +72,9 @@ class DispatchSeed {
     this.kitchen = new KitchenStore(init.dbPath);
     this.raw = new DatabaseSync(init.dbPath);
     this.rng = new SeededRandom(init.seed);
-    this.mint = makeSimMint(init.seed);
+    this.mint = makeSimMint(init.seed, (id, token) => {
+      this.mintedTokens.set(id, token);
+    });
     this.dispatcher = this.newDispatcher();
   }
 
@@ -85,34 +96,32 @@ class DispatchSeed {
     return buildSnapshot({
       kitchen: this.kitchen,
       launcher: this.launcher,
+      mintedTokens: this.mintedTokens,
       raw: this.raw,
       seed: this.seed,
       store: this.store,
+      wakeCount: this.wakeCount,
     });
   }
 
+  private nextDate(): Date {
+    this.clockSteps += ONE;
+    return new Date(BASE_MS + this.clockSteps * STEP_MS);
+  }
+
   private newDispatcher(): Dispatcher {
-    return new Dispatcher({
-      announcer: {
-        announce: (facts: RunFinishedFacts) => {
-          this.kitchen.insertEvent(runFinishedTrigger(facts));
-        },
+    return buildDispatcher({
+      announce: (facts) => {
+        this.kitchen.insertEvent(runFinishedTrigger(facts));
       },
-      clock: {
-        now: () => {
-          this.clockSteps += ONE;
-          return new Date(BASE_MS + this.clockSteps * STEP_MS);
-        },
-      },
-      launcher: this.options.shapeLauncher(this.launcher),
-      machine: "sim",
-      maxRuns: this.options.dispatcherMaxRuns,
+      launcher: this.launcher,
       mint: this.mint,
-      onError: ignore,
-      onTrigger: ignore,
-      scheduler: { sleep: dormantSleep },
-      store: this.options.shapeStore(this.store),
-      tkUrl: "http://127.0.0.1:1",
+      now: () => this.nextDate(),
+      onTrigger: () => {
+        this.wakeCount += ONE;
+      },
+      options: this.options,
+      store: this.store,
     });
   }
 
@@ -120,7 +129,16 @@ class DispatchSeed {
     openPlan(this.store, PLAN);
     await this.dispatcher.start();
     await this.runOps(ZERO);
-    await this.quiesce();
+    this.launcher.failStart = null;
+    this.launcher.killAll();
+    await quiesceRounds(
+      this.works + this.options.dispatcherMaxRuns + ONE,
+      async () => this.dispatcher.round(),
+      () => {
+        this.launcher.killAll();
+      },
+    );
+    await this.dispatcher.round();
     const snap = this.snapshot();
     this.violations.push(...checkInvariants(snap, "quiescent"), ...checkProgress(snap));
     return this.violations;
@@ -142,7 +160,15 @@ class DispatchSeed {
         await Promise.all([this.dispatcher.round(), this.dispatcher.round()]);
       },
       enqueue: () => {
-        this.enqueue();
+        this.works += ONE;
+        this.store.enqueueWork(
+          simWorkInput({
+            at: this.nextDate().toISOString(),
+            rev: this.works,
+            role: this.rng.pick(ROLES),
+            seed: this.seed,
+          }),
+        );
       },
       finishClean: () => {
         this.finishActive("clean");
@@ -151,10 +177,13 @@ class DispatchSeed {
         this.finishActive("concern");
       },
       hold: () => {
-        this.hold();
+        const run = this.pickActive();
+        if (run !== null && run.stepKey !== null) {
+          insertStepHold(this.raw, run.stepKey, run.id);
+        }
       },
-      kill: () => {
-        this.kill();
+      kill: async () => {
+        await this.kill();
       },
       restart: async () => {
         await this.restart();
@@ -175,18 +204,6 @@ class DispatchSeed {
     return ops[kind]();
   }
 
-  private stamp(): string {
-    this.clockSteps += ONE;
-    return new Date(BASE_MS + this.clockSteps * STEP_MS).toISOString();
-  }
-
-  private enqueue(): void {
-    this.works += ONE;
-    this.store.enqueueWork(
-      simWorkInput({ at: this.stamp(), rev: this.works, role: this.rng.pick(ROLES), seed: this.seed }),
-    );
-  }
-
   private pickActive(): WorkRun | null {
     const active = this.store.listActiveRuns();
     if (active.length === ZERO) {
@@ -200,36 +217,43 @@ class DispatchSeed {
     if (run === null) {
       return;
     }
-    let concern: string | null = "sim concern";
+    const at = this.nextDate().toISOString();
     if (outcome === "clean") {
-      this.coverage.finishedClean += ONE;
-      concern = null;
-    } else {
+      if (this.store.finishRun({ at, concern: null, outcome, runId: run.id })) {
+        this.coverage.finishedClean += ONE;
+      }
+      return;
+    }
+    if (this.store.finishRun({ at, concern: "sim concern", outcome, runId: run.id })) {
       this.coverage.finishedConcern += ONE;
     }
-    this.store.finishRun({ at: this.stamp(), concern, outcome, runId: run.id });
   }
 
   private tkStart(): void {
     const starting = this.store.listActiveRuns().filter((run) => run.status === "starting");
     if (starting.length > ZERO) {
-      this.store.startRun(this.rng.pick(starting).id, { at: this.stamp(), handle: null, sessionFile: null });
+      this.store.startRun(this.rng.pick(starting).id, {
+        at: this.nextDate().toISOString(),
+        handle: null,
+        sessionFile: null,
+      });
     }
   }
 
-  private hold(): void {
-    const run = this.pickActive();
-    if (run !== null && run.stepKey !== null) {
-      insertStepHold(this.raw, run.stepKey, run.id);
+  private async kill(): Promise<void> {
+    const chosen = pickLiveRun(this.store.listActiveRuns(), this.launcher.liveHandles(), (items) =>
+      this.rng.pick(items),
+    );
+    if (chosen === null) {
+      return;
     }
-  }
-
-  private kill(): void {
-    const live = this.launcher.liveHandles();
-    if (live.length > ZERO) {
-      this.coverage.killed += ONE;
-      this.launcher.kill(this.rng.pick(live));
-    }
+    this.coverage.killed += ONE;
+    this.launcher.kill(chosen.handle);
+    const wakesBefore = this.wakeCount;
+    await this.dispatcher.round();
+    this.violations.push(
+      ...checkKilledRun(this.snapshot(), { runId: chosen.runId, wakesAdded: this.wakeCount - wakesBefore }),
+    );
   }
 
   private toggleLaunchFault(): void {
@@ -244,33 +268,12 @@ class DispatchSeed {
   private async restart(): Promise<void> {
     this.coverage.restarts += ONE;
     const before = this.store.listActiveRuns().map((run) => run.id);
+    const wakesBefore = this.wakeCount;
     this.dispatcher = this.newDispatcher();
     this.launcher.failStart = null;
-    this.dispatcher.startupSweep();
-    this.violations.push(...checkSwept(this.snapshot(), before));
     await this.dispatcher.start();
+    this.violations.push(...checkSwept(this.snapshot(), { before, wakesAdded: this.wakeCount - wakesBefore }));
   }
-
-  private async quiesce(): Promise<void> {
-    this.launcher.failStart = null;
-    this.launcher.killAll();
-    await this.quiesceRounds(this.works + this.options.dispatcherMaxRuns + ONE);
-    await this.dispatcher.round();
-  }
-
-  private async quiesceRounds(remaining: number): Promise<void> {
-    if (remaining <= ZERO) {
-      return;
-    }
-    await this.dispatcher.round();
-    this.launcher.killAll();
-    await this.quiesceRounds(remaining - ONE);
-  }
-}
-
-interface DispatchSeedRun {
-  readonly coverage: Readonly<DispatchCoverage>;
-  readonly violations: readonly string[];
 }
 
 async function runDispatchSeed(
@@ -293,4 +296,4 @@ async function runDispatchSeed(
 }
 
 export { runDispatchSeed };
-export type { DispatchSeedRun };
+export type { DispatchSeedRun } from "./plans-dispatch-options.ts";

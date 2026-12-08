@@ -77,6 +77,11 @@ function ignore(): void {
   ignored.count += ONE;
 }
 
+interface DispatchSeedRun {
+  readonly coverage: Readonly<DispatchCoverage>;
+  readonly violations: readonly string[];
+}
+
 export {
   BASE_MS,
   DEFAULT_DISPATCH_OPTIONS,
@@ -90,4 +95,4 @@ export {
   emptyCoverage,
   ignore,
 };
-export type { DispatchCoverage, DispatchOp, DispatchSeedOptions, SeedInit };
+export type { DispatchCoverage, DispatchOp, DispatchSeedOptions, DispatchSeedRun, SeedInit };
