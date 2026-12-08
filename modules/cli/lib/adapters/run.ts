@@ -28,10 +28,12 @@ import type { UserId } from "../../../identities/index.ts";
 import { LiveGitHubOAuth, SqliteIdentityStore } from "../../../identities/adapters.ts";
 import { InMemoryLiveHub } from "../../../live/index.ts";
 import { Deliverer, waiterLabelOf } from "../../../waiter/index.ts";
-import type { JudgeRouter, JudgeStore } from "../../../judge/index.ts";
+import type { JudgePlans, JudgeRouter, JudgeStore } from "../../../judge/index.ts";
 import { closeStores, openJudgeStore } from "./board-stores.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
+import { SqlitePlanStore } from "../../../plans/adapters.ts";
 import { runTk } from "./tk-client.ts";
+import { startBoardPlanRuntime } from "./board-plans.ts";
 
 const EXIT_OK = 0;
 const EXIT_USAGE = 2;
@@ -156,6 +158,7 @@ interface BoardChat {
 
 interface BoardJudgeOptions {
   store: JudgeStore;
+  plans?: JudgePlans;
   ownerLogin: () => string | null;
   log: (message: string) => void;
 }
@@ -282,6 +285,10 @@ async function runBoard(port: number, host: string, publicUrlWord: string | unde
   }
 }
 
+function logLine(text: string): void {
+  console.log(text);
+}
+
 async function runBoardLocked(port: number, host: string, publicUrlWord: string | undefined): Promise<number> {
   const webRoot = join(import.meta.dirname, "..", "..", "..", "..", "dist", "web");
   if (!existsSync(join(webRoot, "index.html"))) {
@@ -313,17 +320,39 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
     closeStores([cardStore, signIn.store]);
     return EXIT_OK;
   }
-  const log = (text: string): void => console.log(text);
+  const planStore = new SqlitePlanStore(storePath());
+  const { buildJudgePlans } = await import("./board-judge.ts");
+  let wakeDispatcher: (() => void) | null = null;
   const boardChatParts =
     cardStore === undefined || cards === undefined
       ? undefined
       : await boardChat(boardDb, cardStore, cards, live, {
           store: judgeStore,
+          plans: buildJudgePlans(planStore, () => {
+            if (wakeDispatcher !== null) {
+              wakeDispatcher();
+            }
+          }),
           ownerLogin: () => (signIn.ownerId === null ? null : (signIn.store?.getUser(signIn.ownerId)?.login ?? null)),
-          log,
+          log: logLine,
         });
   const { chatStore, kitchenStore, deliverer, chat, router, publishChatEntry, retryJudgePing, onCardArchived } =
     boardChatParts ?? {};
+  const planRuntime = await startBoardPlanRuntime({
+    cards,
+    chat,
+    chatStore,
+    kitchenStore: kitchenStore ?? judgeStore,
+    log: logLine,
+    planStore,
+    publishChatEntry,
+    wakeJudge: (): void => {
+      if (router) {
+        router.notify();
+      }
+    },
+  });
+  ({ wakeDispatcher } = planRuntime);
   const board = await startBoardServer({
     port,
     host,
@@ -341,6 +370,7 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
     deliverer?.wake();
     await Promise.race([router?.start(), stop.stopped]);
     if (!stop.isStopped()) {
+      await planRuntime.start();
       console.log("board at " + board.url);
       if (signIn.identities !== undefined) console.log("sign-in via " + board.publicUrl);
       await stop.stopped;
@@ -349,10 +379,12 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
     stop.dispose();
     try {
       await router?.stop();
+      await planRuntime.stop();
       deliverer?.stop();
       await router?.idle();
     } finally {
       await board.close();
+      planStore.close();
       chatStore?.close();
       cardStore?.close();
       kitchenStore?.close();

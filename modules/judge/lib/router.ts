@@ -1,6 +1,6 @@
 import { ProcessCrash } from "../../platform/index.ts";
 import type { Clock, Ids, Scheduler } from "../../platform/index.ts";
-import type { BoardTrigger, JudgeDisposition, JudgeSessionRow, PingAnswerRow } from "../../triggers/index.ts";
+import type { BoardTrigger, DispatcherTrigger, JudgeSessionRow, PingAnswerRow } from "../../triggers/index.ts";
 import type {
   JudgeCaps,
   JudgeCards,
@@ -10,15 +10,17 @@ import type {
   JudgeMove,
   JudgeOutcome,
   JudgeOwner,
+  JudgePlans,
   JudgeReadiness,
   JudgeReplies,
   JudgeRunner,
   JudgeStore,
 } from "./contract.ts";
-import { LabelProjector, commitJudgment, escalatedText, retryDelay, retryUntil } from "./label-projection.ts";
+import { LabelProjector, commitJudgment, retryDelay, retryUntil } from "./label-projection.ts";
 import { parseMoves, validateMoves } from "./moves.ts";
+import { buildSessionDispositions, groupTriggersByCard, postChatMoves } from "./session-outbox.ts";
 import { buildJudgePrompt } from "./prompt.ts";
-import { waiterReplyId } from "./reply-id.ts";
+import { replayPlanMoves } from "./plan-outbox.ts";
 
 export interface JudgeRouterDeps {
   store: JudgeStore;
@@ -34,6 +36,7 @@ export interface JudgeRouterDeps {
   caps: JudgeCaps;
   guide: string;
   pingIdFor: (cardKey: string, entryKey: string) => string;
+  plans?: JudgePlans;
   log?: (message: string) => void;
 }
 
@@ -50,6 +53,7 @@ interface LiveSession {
   task: Promise<void>;
   markIdle: () => void;
   pings: BoardTrigger[];
+  dispatcherTriggers: DispatcherTrigger[];
   linesBySeq: Map<number, JudgeChatEntry>;
 }
 
@@ -367,7 +371,17 @@ export class JudgeRouter {
   }
 
   private replayLines(cardKey: string): Map<number, JudgeChatEntry> {
-    return new Map(this.deps.chat.lines(cardKey).map((line): [number, JudgeChatEntry] => [line.seq, line]));
+    return new Map(
+      this.deps.chat.lines(cardKey).map((line: Readonly<JudgeChatEntry>): [number, JudgeChatEntry] => [line.seq, line]),
+    );
+  }
+
+  private loadPlanState(cardKey: string): ReturnType<NonNullable<JudgeRouterDeps["plans"]>["loadStateForCard"]> {
+    const plans = this.deps.plans ?? null;
+    if (plans === null) {
+      return null;
+    }
+    return plans.loadStateForCard(cardKey);
   }
 
   private async ensureReadiness(): Promise<JudgeReadiness> {
@@ -446,17 +460,15 @@ export class JudgeRouter {
     if (this.stopped) return;
     if (epoch !== this.readinessEpoch) return this.drainOnce();
     const eligible = this.deps.store.eligiblePings().filter((ping) => this.deps.cards.isLive(ping.meta.cardId));
+    const eligibleDispatcher = (this.deps.store.eligibleDispatcherTriggers?.() ?? []).filter((trigger) =>
+      this.deps.cards.isLive(trigger.meta.cardId),
+    );
     if (!readiness.ready) {
       this.markCardNotAnswered(eligible, "no waiter on this host");
       return;
     }
-    const byCard = new Map<string, BoardTrigger[]>();
-    for (const ping of eligible) {
-      const group = byCard.get(ping.meta.cardId) ?? [];
-      group.push(ping);
-      byCard.set(ping.meta.cardId, group);
-    }
-    for (const [cardKey, pings] of byCard) {
+    const byCard = groupTriggersByCard(eligible, eligibleDispatcher);
+    for (const [cardKey, { pings, dispatcherTriggers }] of byCard) {
       if (this.stopped) return;
       if (this.live.size >= this.deps.caps.maxParallel) return;
       if ([...this.live.values()].some((session) => session.cardKey === cardKey && session.phase === "settling"))
@@ -478,6 +490,7 @@ export class JudgeRouter {
         else pingLines.push(line);
       }
       if (missing) continue;
+      const planState = this.loadPlanState(cardKey);
       const built = buildJudgePrompt({
         guide: this.deps.guide,
         card: cardKey,
@@ -485,6 +498,8 @@ export class JudgeRouter {
         pings: pingLines,
         owner: this.deps.owner.login(),
         contextWindow: readiness.contextWindow,
+        planState,
+        dispatcherTriggers,
       });
       if (!built.ok) {
         this.markCardNotAnswered(pings, built.reason);
@@ -505,6 +520,7 @@ export class JudgeRouter {
         cardKey,
         deadlineAt,
         pings,
+        dispatcherTriggers,
         linesBySeq,
         controller: new AbortController(),
         phase: "running",
@@ -543,11 +559,12 @@ export class JudgeRouter {
         this.abandonStart(session);
         return;
       }
+      const triggerIds = [...pings.map((ping) => ping.id), ...dispatcherTriggers.map((trigger) => trigger.id)];
       this.guardStart(session, () => {
         this.deps.store.startSession({
           id: token,
           cardId: cardKey,
-          triggerIds: pings.map((ping) => ping.id),
+          triggerIds,
           startedAt,
           deadlineAt,
         });
@@ -625,6 +642,7 @@ export class JudgeRouter {
     const signal = session.controller.signal;
     try {
       let outcome: JudgeOutcome;
+      const planState = this.loadPlanState(session.cardKey);
       try {
         outcome = await this.deps.runner.run(
           {
@@ -632,6 +650,7 @@ export class JudgeRouter {
             cardId: session.cardKey,
             prompt,
             pingSeqs: session.pings.map((ping) => ping.meta.seq),
+            planState,
           },
           { signal },
         );
@@ -657,31 +676,27 @@ export class JudgeRouter {
         return;
       }
       const pingSeqs = session.pings.map((ping) => ping.meta.seq);
-      const validation = validateMoves(outcome.moves, pingSeqs);
+      const currentPlan = this.loadPlanState(session.cardKey);
+      const validation = validateMoves(outcome.moves, pingSeqs, currentPlan);
       if (!validation.ok) {
         if (now > session.deadlineAt) this.failSession(session, "timed out", "waiter timed out");
         else this.failSession(session, "invalid moves: " + validation.error, "waiter error");
         return;
       }
-      const bySeq = new Map<number, BoardTrigger>();
-      for (const ping of session.pings) bySeq.set(ping.meta.seq, ping);
-      const dispositions: JudgeDisposition[] = outcome.moves.map((move) => {
-        const ping = bySeq.get(move.to);
-        if (ping === undefined) throw new Error("move for unknown ping");
-        return {
-          eventId: ping.id,
-          thread: "board:" + session.cardKey,
-          consumer: "judge",
-          filtered: false,
-          outcome: move.kind === "reply" ? "replied" : "escalated",
-          outcomeEventId: null,
-          ruleId: "judge-v1",
-          policyVersion: 1,
-          handbacks: [],
-          at: now,
-          meta: { judgmentId: session.sessionKey, tokens: outcome.tokens, sessionFile: outcome.sessionFile },
-        };
+      const dispositions = buildSessionDispositions({
+        cardKey: session.cardKey,
+        dispatcherTriggers: session.dispatcherTriggers,
+        moves: outcome.moves,
+        now,
+        pings: session.pings,
+        sessionFile: outcome.sessionFile,
+        sessionKey: session.sessionKey,
+        tokens: outcome.tokens,
       });
+      const triggerIds = [
+        ...session.pings.map((ping) => ping.id),
+        ...session.dispatcherTriggers.map((trigger) => trigger.id),
+      ];
       const applied = await commitJudgment(
         { scheduler: this.deps.scheduler },
         {
@@ -695,7 +710,7 @@ export class JudgeRouter {
               sessionId: session.sessionKey,
               token: session.sessionKey,
               tokens: outcome.tokens,
-              triggerIds: session.pings.map((ping) => ping.id),
+              triggerIds,
             }),
           now: (): Date => this.deps.clock.now(),
         },
@@ -721,49 +736,32 @@ export class JudgeRouter {
     }
   }
 
-  private replyText(move: JudgeMove, line: JudgeChatEntry): string {
-    if (move.kind === "escalate") {
-      return escalatedText({
-        authorLogin: line.authorLogin,
-        ownerLogin: this.deps.owner.login(),
-        reason: move.reason,
-        replyToId: line.replyToId,
-      });
-    }
-    if (line.replyToId === null) {
-      return move.text;
-    }
-    return `@${line.authorLogin} ${move.text}`;
-  }
-
   private async postReplies(
     sessionKey: string,
     cardKey: string,
-    moves: JudgeMove[],
+    moves: readonly JudgeMove[],
     linesBySeq: Map<number, JudgeChatEntry>,
   ): Promise<void> {
     if (this.crash !== null) return;
     try {
-      for (let index = 0; index < moves.length; index += 1) {
-        const move = moves[index];
-        if (move === undefined) continue;
-        const line = linesBySeq.get(move.to);
-        if (line === undefined) throw new Error("no chat line for ping " + String(move.to));
-        const posted = this.deps.replies.post({
-          id: waiterReplyId(sessionKey, index),
-          cardId: cardKey,
-          replyToId: line.replyToId ?? line.entryId,
-          text: this.replyText(move, line),
-        });
-        if (posted === "archived") {
-          this.deps.store.markPosted(sessionKey, "suppressed", this.deps.clock.now().toISOString());
-          this.replyAttempts.delete(sessionKey);
-          return;
-        }
+      const now = this.deps.clock.now().toISOString();
+      replayPlanMoves({ at: now, cardKey, moves, plans: this.deps.plans, sessionKey });
+      const posted = postChatMoves({
+        cardKey,
+        linesBySeq,
+        moves,
+        owner: this.deps.owner,
+        replies: this.deps.replies,
+        sessionKey,
+      });
+      if (posted.archived) {
+        this.deps.store.markPosted(sessionKey, "suppressed", now);
+        this.replyAttempts.delete(sessionKey);
+        return;
       }
-      this.deps.store.markPosted(sessionKey, "posted", this.deps.clock.now().toISOString());
+      this.deps.store.markPosted(sessionKey, "posted", now);
       this.replyAttempts.delete(sessionKey);
-      for (const move of moves) {
+      for (const move of posted.chatMoves) {
         const line = linesBySeq.get(move.to);
         if (line !== undefined) this.projector.project(cardKey, line.entryId, { answer: "replied", reason: null });
       }

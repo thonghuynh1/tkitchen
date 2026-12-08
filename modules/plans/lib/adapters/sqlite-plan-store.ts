@@ -274,6 +274,16 @@ class SqlitePlanStore implements PlanStore {
     return readPlan(this.db, planId);
   }
 
+  public loadState(planId: PlanId): PlanLifecycle | null {
+    return this.inRead(() => {
+      const plan = readPlan(this.db, planId);
+      if (plan === null) {
+        return null;
+      }
+      return this.readLifecycle(plan);
+    });
+  }
+
   public openPlanFor(cardId: CardId): Plan | null {
     return readOpenPlan(this.db, cardId);
   }

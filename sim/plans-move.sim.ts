@@ -1,7 +1,10 @@
 import type { DispatchCoverage, DispatchSeedOptions } from "./runner/plans-dispatch-options.ts";
 import type { DispatcherStore, RunLauncher } from "../modules/dispatcher/index.ts";
-import { expect, it, vi } from "vitest";
+import type { E2eCoverage, TraceEntry } from "./runner/plans-move-e2e-runner.ts";
+import { TestRunner, expect, it, vi } from "vitest";
 import { plansSeedsFromEnv, plansSimRootEmpty } from "./runner/plans-runner.ts";
+import { readE2eTraceSeed, runE2eMoveSeed } from "./runner/plans-move-e2e-runner.ts";
+import type { RunnerTestCase } from "vitest";
 import { emptyCoverage } from "./runner/plans-dispatch-options.ts";
 import { runDispatchSeed } from "./runner/plans-dispatch-runner.ts";
 import { runMoveSeed } from "./runner/plans-move-runner.ts";
@@ -129,6 +132,76 @@ async function verifyDispatchGuardBreaksAreCaught(): Promise<void> {
   expect(plansSimRootEmpty()).toBe(true);
 }
 
+function sumE2eCoverage(total: Readonly<E2eCoverage>, part: Readonly<E2eCoverage>): E2eCoverage {
+  return {
+    cleanFlow: total.cleanFlow + part.cleanFlow,
+    concernFlow: total.concernFlow + part.concernFlow,
+    crashRecovered: total.crashRecovered + part.crashRecovered,
+    crossPlanRejected: total.crossPlanRejected + part.crossPlanRejected,
+    killRecovered: total.killRecovered + part.killRecovered,
+    staleRejected: total.staleRejected + part.staleRejected,
+  };
+}
+
+function zeroE2eCoverage(): E2eCoverage {
+  return {
+    cleanFlow: ZERO,
+    concernFlow: ZERO,
+    crashRecovered: ZERO,
+    crossPlanRejected: ZERO,
+    killRecovered: ZERO,
+    staleRejected: ZERO,
+  };
+}
+
+function assertPositiveE2eCoverage(counts: Readonly<Record<string, number>>): void {
+  for (const [name, count] of Object.entries(counts)) {
+    expect(count, `e2e coverage ${name}`).toBeGreaterThan(ZERO);
+  }
+}
+
+async function runE2eSweep(): Promise<{
+  readonly coverage: Readonly<Record<string, number>>;
+  readonly trace: readonly TraceEntry[] | null;
+  readonly violations: string;
+}> {
+  const seeds = plansSeedsFromEnv(DEFAULT_SEEDS);
+  const runs = await Promise.all(seeds.map(async (seed) => runE2eMoveSeed(seed)));
+  const failures = runs.flatMap((run) => run.violations);
+  let total = zeroE2eCoverage();
+  for (const run of runs) {
+    total = sumE2eCoverage(total, run.coverage);
+  }
+  process.stdout.write(
+    `plans-move e2e DST: seeds=${String(seeds.length)} violations=${String(failures.length)} ${JSON.stringify(total)}\n`,
+  );
+  return { coverage: { ...total }, trace: null, violations: failures.join("\n") };
+}
+
+async function runE2eMode(): Promise<{
+  readonly coverage: Readonly<Record<string, number>>;
+  readonly trace: readonly TraceEntry[] | null;
+  readonly violations: string;
+}> {
+  const traceSeed = readE2eTraceSeed();
+  if (traceSeed !== null) {
+    const outcome = await runE2eMoveSeed(traceSeed);
+    return { coverage: {}, trace: outcome.trace, violations: outcome.violations.join("\n") };
+  }
+  return runE2eSweep();
+}
+
+async function verifyE2ePlansMoveSweep(): Promise<void> {
+  const outcome = await runE2eMode();
+  if (outcome.trace !== null) {
+    const task = TestRunner.getCurrentTest<RunnerTestCase>();
+    task.meta.dstTrace = outcome.trace.map((entry) => ({ action: entry.action, state: entry.state }));
+  }
+  expect(outcome.violations).toBe("");
+  assertPositiveE2eCoverage(outcome.coverage);
+  expect(plansSimRootEmpty()).toBe(true);
+}
+
 vi.setConfig({ testTimeout: 300_000 });
 
 it("plans-move DST holds INV-023, INV-024 and INV-026 on real SQLite", () => {
@@ -159,4 +232,9 @@ it("plans-move dispatcher DST holds INV-023, INV-026, INV-027 and PRG-005 with a
 it("plans-move dispatcher DST fails when the cap, the startup sweep or the follow check is broken", async () => {
   expect.hasAssertions();
   await verifyDispatchGuardBreaksAreCaught();
+});
+
+it("plans-move end-to-end DST holds INV-023..INV-027 and PRG-005 on real SQLite and exports formal traces", async () => {
+  expect.hasAssertions();
+  await verifyE2ePlansMoveSweep();
 });

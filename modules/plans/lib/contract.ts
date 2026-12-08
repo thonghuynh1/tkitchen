@@ -280,6 +280,7 @@ export interface PlanStore {
   readonly listRunsToAnnounce: () => readonly WorkRun[];
   readonly listWork: (planId: PlanId) => readonly WorkRequest[];
   readonly load: (planId: PlanId) => Plan | null;
+  readonly loadState: (planId: PlanId) => PlanState | null;
   readonly markTriggerEmitted: (runId: RunId, at: string) => boolean;
   readonly open: (input: PlanOpenInput) => "opened" | "refused";
   readonly openPlanFor: (cardId: CardId) => Plan | null;

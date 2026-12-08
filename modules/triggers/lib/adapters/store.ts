@@ -2,14 +2,21 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { isBusyError } from "./busy.ts";
-import type { BoardTrigger, GitTrigger, Trigger, TriggerBySource } from "../trigger.ts";
+import type { BoardTrigger, DispatcherTrigger, GitTrigger, Trigger, TriggerBySource } from "../trigger.ts";
+import { isPlanId, isRunId } from "../../../plans/index.ts";
 import { parseTriggerMeta } from "../trigger.ts";
-import type { Disposition, JudgeDisposition, NoticeDisposition } from "../disposition.ts";
+import type { Disposition, JudgeDisposition, NoticeDisposition, RouterDisposition } from "../disposition.ts";
 import type { JudgeSessionRow, PingAnswerRow } from "../judge-rows.ts";
 import type { BranchState } from "../../../branches/index.ts";
 import type { RoundStatus } from "../contract.ts";
 
 type Row = Record<string, unknown>;
+type ReadonlyDisposition<T = Disposition> = T extends Disposition
+  ? Omit<Readonly<T>, "handbacks" | "meta"> & {
+      readonly handbacks: readonly string[];
+      readonly meta: Readonly<T["meta"]>;
+    }
+  : never;
 const JUDGE_SCHEMA_VERSION = 2;
 const DEFAULT_BUSY_TIMEOUT_MS = 5000;
 const INT32_BYTES = 4;
@@ -49,6 +56,42 @@ function intOrNull(row: Row, name: string): number | null {
   if (v === null || v === undefined) return null;
   if (typeof v !== "number") throw new Error("column " + name + " is not a number");
   return v;
+}
+function parseJson(text: string): unknown {
+  return JSON.parse(text) as unknown;
+}
+function parseStringArray(text: string): string[] {
+  const v = parseJson(text);
+  if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) {
+    throw new TypeError("expected a JSON string array");
+  }
+  return v.filter((x): x is string => typeof x === "string");
+}
+function readTrigger(r: Row): Trigger {
+  const source = textCol(r, "source");
+  const fields = {
+    id: textCol(r, "id"),
+    threads: parseStringArray(textCol(r, "threads")),
+    actor: textCol(r, "actor"),
+    human: intCol(r, "human") !== 0,
+    addressed: textOrNull(r, "addressed"),
+    at: textCol(r, "at"),
+    text: textOrNull(r, "text"),
+    channel: textOrNull(r, "channel"),
+    url: textOrNull(r, "url"),
+    machine: textCol(r, "machine"),
+  };
+  const metaText = textCol(r, "meta");
+  if (source === "git") {
+    return { ...fields, source, meta: parseTriggerMeta("git", metaText) };
+  }
+  if (source === "board") {
+    return { ...fields, source, meta: parseTriggerMeta("board", metaText) };
+  }
+  if (source === "dispatcher") {
+    return { ...fields, meta: parseTriggerMeta("dispatcher", metaText), source };
+  }
+  throw new Error("bad event source");
 }
 
 const DDL = [
@@ -257,7 +300,8 @@ export class KitchenStore {
   listDispositions(): Disposition[];
   listDispositions(filter: { consumer: "notice" }): NoticeDisposition[];
   listDispositions(filter: { consumer: "judge" }): JudgeDisposition[];
-  listDispositions(filter?: { consumer: "notice" | "judge" }): Disposition[] {
+  listDispositions(filter: { consumer: "router" }): RouterDisposition[];
+  listDispositions(filter?: { consumer: "notice" | "judge" | "router" }): Disposition[] {
     const found =
       filter === undefined
         ? rows(this.db.prepare("SELECT * FROM disposition ORDER BY event_id, thread, consumer").all())
@@ -393,6 +437,40 @@ export class KitchenStore {
     }
     return out;
   }
+  unhandledDispatcherTriggers(): DispatcherTrigger[] {
+    const found = rows(
+      this.db
+        .prepare(
+          "SELECT event.* FROM event LEFT JOIN disposition ON disposition.event_id = event.id AND disposition.consumer = 'router' WHERE event.source = 'dispatcher' AND disposition.event_id IS NULL ORDER BY event.seq",
+        )
+        .all(),
+    );
+    const out: DispatcherTrigger[] = [];
+    for (const row of found) {
+      const trigger = readTrigger(row);
+      if (trigger.source === "dispatcher") {
+        out.push(trigger);
+      }
+    }
+    return out;
+  }
+  eligibleDispatcherTriggers(): DispatcherTrigger[] {
+    const found = rows(
+      this.db
+        .prepare(
+          "SELECT event.* FROM event JOIN disposition ON disposition.event_id = event.id AND disposition.consumer = 'router' AND disposition.outcome = 'handed_to_judge' LEFT JOIN ping_answer ON ping_answer.trigger_id = event.id WHERE event.source = 'dispatcher' AND ping_answer.trigger_id IS NULL ORDER BY event.seq",
+        )
+        .all(),
+    );
+    const out: DispatcherTrigger[] = [];
+    for (const row of found) {
+      const trigger = readTrigger(row);
+      if (trigger.source === "dispatcher") {
+        out.push(trigger);
+      }
+    }
+    return out;
+  }
   unpostedSessions(): JudgeSessionRow[] {
     return rows(
       this.db
@@ -415,7 +493,7 @@ export class KitchenStore {
     const found = rows(
       this.db
         .prepare(
-          "SELECT ping_answer.*, event.meta AS event_meta, judge_session.post_result AS session_post_result FROM ping_answer JOIN event ON event.id = ping_answer.trigger_id LEFT JOIN judge_session ON judge_session.id = ping_answer.session_id ORDER BY event.seq",
+          "SELECT ping_answer.*, event.meta AS event_meta, judge_session.post_result AS session_post_result FROM ping_answer JOIN event ON event.id = ping_answer.trigger_id LEFT JOIN judge_session ON judge_session.id = ping_answer.session_id WHERE event.source = 'board' ORDER BY event.seq",
         )
         .all(),
     );
@@ -501,23 +579,23 @@ export class KitchenStore {
         JSON.stringify(trigger.meta),
       );
   }
-  insertDisposition(d: Disposition): void {
+  insertDisposition(disposition: ReadonlyDisposition): void {
     this.db
       .prepare(
         "INSERT OR IGNORE INTO disposition (event_id, thread, consumer, filtered, outcome, outcome_event_id, rule_id, policy_version, handbacks, at, meta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       )
       .run(
-        d.eventId,
-        d.thread,
-        d.consumer,
-        d.filtered ? 1 : 0,
-        d.outcome,
-        d.outcomeEventId,
-        d.ruleId,
-        d.policyVersion,
-        JSON.stringify(d.handbacks),
-        d.at,
-        JSON.stringify(d.meta),
+        disposition.eventId,
+        disposition.thread,
+        disposition.consumer,
+        disposition.filtered ? 1 : 0,
+        disposition.outcome,
+        disposition.outcomeEventId,
+        disposition.ruleId,
+        disposition.policyVersion,
+        JSON.stringify(disposition.handbacks),
+        disposition.at,
+        JSON.stringify(disposition.meta),
       );
   }
   applyRound(input: {
@@ -571,36 +649,6 @@ export class KitchenStore {
       .run(repo, detail);
   }
 }
-function readTrigger(r: Row): Trigger {
-  const source = textCol(r, "source");
-  const fields = {
-    id: textCol(r, "id"),
-    threads: parseStringArray(textCol(r, "threads")),
-    actor: textCol(r, "actor"),
-    human: intCol(r, "human") !== 0,
-    addressed: textOrNull(r, "addressed"),
-    at: textCol(r, "at"),
-    text: textOrNull(r, "text"),
-    channel: textOrNull(r, "channel"),
-    url: textOrNull(r, "url"),
-    machine: textCol(r, "machine"),
-  };
-  const metaText = textCol(r, "meta");
-  if (source === "git") return { ...fields, source, meta: parseTriggerMeta("git", metaText) };
-  if (source === "board") return { ...fields, source, meta: parseTriggerMeta("board", metaText) };
-  if (source === "dispatcher") {
-    return { ...fields, meta: parseTriggerMeta("dispatcher", metaText), source };
-  }
-  throw new Error("bad event source");
-}
-function parseJson(text: string): unknown {
-  return JSON.parse(text) as unknown;
-}
-function parseStringArray(text: string): string[] {
-  const v = parseJson(text);
-  if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) throw new Error("expected a JSON string array");
-  return v.filter((x): x is string => typeof x === "string");
-}
 function parseRecord(text: string): Record<string, unknown> {
   const v = parseJson(text);
   if (typeof v !== "object" || v === null || Array.isArray(v)) throw new Error("expected a JSON object");
@@ -623,6 +671,22 @@ function parseDispositionMeta(consumer: string, text: string): Disposition["meta
     if (tokens !== null && typeof tokens !== "number") throw new Error("bad disposition meta");
     if (sessionFile !== null && typeof sessionFile !== "string") throw new Error("bad disposition meta");
     return { judgmentId, tokens, sessionFile };
+  }
+  if (consumer === "router") {
+    const { noteEntryId, planId, role, runId, runOutcome } = v;
+    if (typeof planId !== "string" || !isPlanId(planId) || typeof runId !== "string" || !isRunId(runId)) {
+      throw new TypeError("bad disposition meta");
+    }
+    if (typeof role !== "string") {
+      throw new TypeError("bad disposition meta");
+    }
+    if (runOutcome !== "clean" && runOutcome !== "concern" && runOutcome !== "failed") {
+      throw new Error("bad disposition meta");
+    }
+    if (noteEntryId !== null && typeof noteEntryId !== "string") {
+      throw new TypeError("bad disposition meta");
+    }
+    return { noteEntryId, planId, role, runId, runOutcome };
   }
   throw new Error("bad disposition consumer");
 }
@@ -648,6 +712,16 @@ function readDisposition(r: Row): Disposition {
     if (outcome !== "replied" && outcome !== "escalated") throw new Error("bad disposition outcome");
     if (!("judgmentId" in meta)) throw new Error("bad disposition meta");
     return { ...fields, consumer, outcome, meta };
+  }
+  if (consumer === "router") {
+    const outcome = textCol(r, "outcome");
+    if (outcome !== "noted" && outcome !== "handed_to_judge" && outcome !== "advanced") {
+      throw new Error("bad disposition outcome");
+    }
+    if (!("planId" in meta)) {
+      throw new Error("bad disposition meta");
+    }
+    return { ...fields, consumer, meta, outcome };
   }
   throw new Error("bad disposition consumer");
 }
