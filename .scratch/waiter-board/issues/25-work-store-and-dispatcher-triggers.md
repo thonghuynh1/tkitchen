@@ -68,3 +68,21 @@ CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status);
 - [x] `DispatcherTrigger` (`source: "dispatcher"`, `runFinishedTriggerId(runId)`) round-trips through `KitchenStore` with `INSERT OR IGNORE` deduplication, while `tkitchen notices` and `tkitchen export` remain byte-identical.
 - [x] `sim/plans-move.sim.ts` runs seeded DST on real temp-dir SQLite (cleaning up its temp dir completely) and holds `INV-023`, `INV-024`, and `INV-026`; fails when guards are relaxed.
 - [x] `pnpm run check --job=lint`, `--job=types`, `--job=tests`, `--job=sim` exit 0.
+
+## QA evidence
+
+- Reviewed commit: `90d0c87503f1a88e60a65dadde9bdf48c9fde309`
+- Verdict: fail. Replaying a terminal request with a new ID queues it again, and clean-slate cleanup leaves an interrupted review stuck in `in_review` without a holder. Explicit step checks accept null-scoped tokens; the SQLite DST missed a relaxed role/step guard and leaked its directory on an injected exception.
+- Reproduction scripts, logs, and passing checks: `F:/MyWork/tkitchen/.verification-evidence/issue-25-qa-90d0c875/report.md`
+
+### Repair re-review
+
+- Reviewed commit: `29fa96f3c2ce3a772216e36742d967440946bc9c`
+- Verdict: fail. The prior replay, review hand-back, step-scope, and operation-exception probes now pass. DST still skips the second SQLite close and directory removal when the first close throws. Two unmodified baseline sweeps also recorded cleanup violations; later sweeps passed.
+- Reproduction and passing checks: `F:/MyWork/tkitchen/.verification-evidence/issue-25-qa-29fa96f3/report.md`
+
+### Second repair re-review
+
+- Reviewed commit: `a1d5066a96695a22e0d2fe95c6c34d173a137175`
+- Verdict: pass. The seed-42 close-fault replay closed both SQLite connections and left no seed files, with and without a preceding operation exception. The 300-seed SQLite sweep had zero violations and no sim leftovers. The proven gate and unit checks replayed successfully.
+- Evidence and replay commands: `F:/MyWork/tkitchen/.verification-evidence/issue-25-qa-a1d5066a/report.md`

@@ -44,3 +44,17 @@ Covers `09-plans-move-by-themselves/R2`, `R5`, `R7`, `R8 (INV-023)`, `R11 (INV-0
 - [ ] `LocalTerminalPiLauncher` builds the `pwsh` + interactive `pi` launch arguments (`WORK_ID`, `TK_PLAN_ID`, `TK_URL`, `TK_RUN_TOKEN`, `--session-dir`, `--tools`, optional `--session`), returns the PID handle, and `checkRun` accurately detects live vs exited PIDs.
 - [ ] `sim/plans-move.sim.ts` exercises `FakeRunLauncher` (clean finish, `--concern`, killed PID, concurrent rounds, host crash + restart) and holds `INV-023`, `INV-026`, `PRG-005`.
 - [ ] `pnpm run check --job=lint`, `--job=types`, `--job=seams`, `--job=structure`, `--job=tests`, `--job=sim` exit 0.
+
+## QA review
+
+- Verdict: fail at `ec0515181aab234be93a9d283e8436542a66d500`.
+- The detached Windows launcher exited without invoking the stand-in. The attached control invoked it with the expected arguments and environment.
+- The DST calls `startupSweep()` directly before `start()` and does not require the killed fake PID to belong to an active run. The isolated startup, overlap/cap, and real PID follow probes passed.
+- Evidence: `F:/MyWork/tkitchen/.verification-evidence/qa27/report.md`.
+
+## QA re-review
+
+- Verdict: pass at `eb64cb3402b4715cdf5a864c094c06fd7d66d268`. Supersedes the prior verdict.
+- The repaired Windows launcher invoked the stand-in with native TTY input/output, correct argv and environment, and the actual wrapper PID.
+- Independent DST seeds 42–45 passed; guard breaks exposed the missing sweep, blind PID follow, and excessive cap.
+- Evidence: `F:/MyWork/tkitchen/.verification-evidence/qa27-rereview/report.md`.
