@@ -64,3 +64,13 @@ Source: `F:/MyWork/tkitchen/.scratch/waiter-board/issues/28-plan-router-judge-ou
 - **No hard blockers.** All static gates (`lint`, `types`, `seams`, `structure`, `knip`, `format`, `canaries`, `web`), Lefthook, targeted unit/integration tests, and formal trace conformance are green on `637d81d`.
 - **Full `pnpm run check` (full `tests` + full `sim` in one run)** has not yet been executed via `worker.ts run-check`; run it before calling `worker.ts complete`.
 - **Line budgets**: `modules/judge/lib/router.ts` is at 796/800 lines and `modules/triggers/lib/adapters/store.ts` is at 767/800 lines. Keep any follow-up edits inside those limits.
+
+## 7. Merge of feature/waiter-board (m28)
+
+- Merge commit `0f49ffb` (parents `48e016b` slice 5 and `e4d2c95` waiter-board perf), through Lefthook.
+- Conflicts: issues 25 and 27 (kept closed status and the slice-5 status note, added waiter-board's checked criteria and QA review notes; 28 untouched and open), plus two code hunks approved by the captain as the union of both sides: `sqlite-plan-store.ts` imports and `plans-storage.ts` exports. The slice-5 `snapshots(dbPath)` helper was dropped because every caller already uses the Reader-based `snapshot`/`runsSnapshot` after the auto-merge.
+- Integration: `e4d2c95` statement caching (`prepareStatement`, per-connection) and slice 5's `retryBusy` plus the uncached `plan-work-store.ts` paths do not share statements. No code fix was needed beyond the dead helper.
+- Full `pnpm run check` at the merge: `RESULT: PASS` (3m41s). `brain-agreement.test.ts` 63.1s (timeout 180s). `sim/plans.sim.ts` 37.7s (timeout 300s). No timeouts, config untouched.
+- `DST_SEEDS=300 sim/plans-move.sim.ts`: 7 passed, `violations=0` on all three sweeps. `DST_SEED=1` trace conformance against `plans-move.mjs`: PASS (13 steps, 12/14 actions).
+- Line budgets: `router.ts` 796, `store.ts` 767.
+- Evidence: `C:/Hackathon/tkitchen/.verification-evidence/eng28/` (`merge-summary.md` and logs).
