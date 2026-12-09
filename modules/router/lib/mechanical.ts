@@ -1,6 +1,6 @@
 import type { AdvanceSummary, PlanRouterDeps } from "./contract.ts";
 import type { NextAction, PlanId, PlanState } from "../../plans/index.ts";
-import { mechanicalWorkRev, routerWorkId, workActionKey, workActionRole } from "./routing.ts";
+import { mechanicalWorkRev, routerRequester, routerWorkId, workActionKey, workActionRole } from "./routing.ts";
 import type { MechanicalWorkRole } from "./routing.ts";
 import { nextActions } from "../../plans/index.ts";
 
@@ -103,14 +103,21 @@ class MechanicalAdvancer {
     this.enqueuePlanWork({ at, rev, role, stepKey });
   }
 
+  private attemptsFor(spec: WorkRequestSpec): number {
+    return this.deps.plans
+      .listWork(this.planId)
+      .filter((work) => work.role === spec.role && work.stepKey === spec.stepKey && work.rev === spec.rev).length;
+  }
+
   private enqueuePlanWork(spec: WorkRequestSpec): void {
+    const attempt = this.attemptsFor(spec);
     const outcome = this.deps.plans.enqueueWork({
       at: spec.at,
       brief: null,
       executor: null,
-      id: routerWorkId({ planId: this.planId, rev: spec.rev, role: spec.role, stepKey: spec.stepKey }),
+      id: routerWorkId({ attempt, planId: this.planId, rev: spec.rev, role: spec.role, stepKey: spec.stepKey }),
       planId: this.planId,
-      requestedBy: "router",
+      requestedBy: routerRequester(attempt),
       resumeFrom: null,
       rev: spec.rev,
       role: spec.role,

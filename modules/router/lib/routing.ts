@@ -10,6 +10,7 @@ const INITIAL_REV = 0;
 const { createHash } = process.getBuiltinModule("node:crypto");
 
 interface RouterWorkSpec {
+  readonly attempt: number;
   readonly planId: PlanId;
   readonly rev: number;
   readonly role: WorkRole;
@@ -23,12 +24,16 @@ function sha256HexPrefix(payload: string): string {
 }
 
 function routerWorkId(spec: RouterWorkSpec): WorkId {
-  const payload = `router-work\0${spec.planId}\0${spec.role}\0${spec.stepKey ?? ""}\0${String(spec.rev)}`;
+  const payload = `router-work\0${spec.planId}\0${spec.role}\0${spec.stepKey ?? ""}\0${String(spec.rev)}\0${String(spec.attempt)}`;
   const raw = sha256HexPrefix(payload);
   if (!isWorkId(raw)) {
     throw new Error("generated router work id is invalid");
   }
   return raw;
+}
+
+function routerRequester(attempt: number): string {
+  return `router:${String(attempt)}`;
 }
 
 function routerNoteId(runId: RunId): ChatEntryId {
@@ -183,6 +188,7 @@ export {
   formatCleanNote,
   mechanicalWorkRev,
   routerNoteId,
+  routerRequester,
   routerWorkId,
   shouldWakeJudge,
   workActionKey,
