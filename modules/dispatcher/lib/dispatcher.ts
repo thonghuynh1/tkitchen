@@ -164,8 +164,17 @@ class Dispatcher {
       stepKey: run.stepKey,
       workId: run.workId,
     });
-    if (this.deps.store.markTriggerEmitted(run.id, this.stamp())) {
-      this.deps.onTrigger();
+    this.markEmitted(run);
+  }
+
+  private markEmitted(run: WorkRun): void {
+    let firstEmit = true;
+    try {
+      firstEmit = this.deps.store.markTriggerEmitted(run.id, this.stamp());
+    } finally {
+      if (firstEmit) {
+        this.deps.onTrigger();
+      }
     }
   }
 
