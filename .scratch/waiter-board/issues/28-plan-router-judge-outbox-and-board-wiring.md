@@ -49,3 +49,15 @@ Covers `09-plans-move-by-themselves/R1`, `R6`, `R10 (INV-025)`, `R12 (INV-027, P
 - [ ] `tkitchen board` wires `SqlitePlanStore`, loopback `startTkServer`, `Dispatcher`, `PlanRouter`, and `JudgeRouter` together cleanly and tears all of them down on close; `modules/judge/lib/router.ts` stays ≤ 800 lines.
 - [ ] `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` passes with 0 failures and empty temp root, holding `INV-023..INV-027` and `PRG-005`; `DST_SEED=1 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-plans-move.jsonl` passes `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/plans-move.mjs --trace .scratch/waiter-board/model/dst-trace-plans-move.jsonl`.
 - [ ] Full `pnpm run check` exits 0 with `RESULT: PASS`.
+
+## QA review at beefd86
+
+Verdict: fail; issue remains open. A clean planner finish with only an already-escalated open question wakes JudgeRouter again instead of posting its Waiter note (D75). The crash-boundary probe, 300-seed sweep, filtered seed-1 trace, board teardown, two timeout checks, and pinned full gate passed. See `C:/Hackathon/tkitchen/.verification-evidence/qa28/verdict.md`.
+
+## QA re-review at 29f2bd4
+
+Verdict: fail; issue remains open. The repair distinguishes questions already open at claim time, but a question opened after the planner's clean finish and before Dispatcher announces it still wakes JudgeRouter and suppresses the Waiter note (D75). All pinned gates and the regression checks passed. See `C:/Hackathon/tkitchen/.verification-evidence/qa28-r2/verdict.md`.
+
+## QA re-review at 1761d47
+
+Verdict: pass. The previously failing SQLite and Dispatcher probe now posts one Waiter note with no judge wake when the only open question was created after clean finish. The during-run case still wakes the judge. All regression checks and pinned gates passed. See `C:/Hackathon/tkitchen/.verification-evidence/qa28-r3/verdict.md`.
