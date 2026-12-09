@@ -1,4 +1,5 @@
 import type { Actor, PlanLifecycle, StepAction, StepRun } from "./contract.ts";
+import type { SessionId } from "../../identities/index.ts";
 import { dependenciesSettled } from "./next-actions.ts";
 
 const ONE = 1;
@@ -41,9 +42,19 @@ function bump(run: StepRun, patch: Partial<StepRun>): StepRun {
   return { ...run, ...patch, version: run.version + ONE };
 }
 
+function takeForRework(ctx: StepContext, sessionId: SessionId): StepMoveOutcome {
+  if (ctx.run.session !== null) {
+    return refused("another session already holds the step");
+  }
+  return replaceRun(ctx, bump(ctx.run, { session: sessionId }));
+}
+
 function start(ctx: StepContext): StepMoveOutcome {
   if (ctx.by.kind !== "agent") {
     return refused("only an agent can start a step");
+  }
+  if (ctx.run.status === "changes_requested") {
+    return takeForRework(ctx, ctx.by.sessionId);
   }
   if (ctx.run.status !== "pending") {
     return refused(`cannot start a ${ctx.run.status} step`);

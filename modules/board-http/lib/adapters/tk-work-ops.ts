@@ -18,8 +18,10 @@ interface HoldClaim {
   readonly step: StepRun;
 }
 
+const IMPLEMENTER_HOLDABLE: ReadonlySet<StepRun["status"]> = new Set(["changes_requested", "pending"]);
+
 function holdAction(ctx: TkContext, step: StepRun): StepAction | null {
-  if (ctx.run.role === "implementer" && step.status === "pending") {
+  if (ctx.run.role === "implementer" && IMPLEMENTER_HOLDABLE.has(step.status)) {
     return { kind: "start" };
   }
   if (ctx.run.role === "reviewer" && step.status === "ready_for_review") {

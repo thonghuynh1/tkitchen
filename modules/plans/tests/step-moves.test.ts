@@ -235,3 +235,21 @@ it("returns stale for a mismatched version and changes nothing", () => {
   expect(outcome).toStrictEqual({ kind: "stale", version: FOUR });
   expect(runOf(state, "alpha")).toMatchObject({ status: "pending", version: FOUR });
 });
+
+function awaitingRework(): PlanLifecycle {
+  return handedState([run("alpha", { status: "changes_requested", verdicts: ONE, version: FOUR })]);
+}
+
+it("lets an agent take the hold of an unheld changes_requested step and then rework it", () => {
+  expect.hasAssertions();
+  const taken = doneState(act(awaitingRework(), { kind: "start" }, AGENT));
+  expect(runOf(taken, "alpha")).toMatchObject({ session: AGENT_SESSION, status: "changes_requested", version: FIVE });
+  const reworked = doneState(act(taken, { kind: "rework" }, AGENT));
+  expect(runOf(reworked, "alpha")).toMatchObject({ session: AGENT_SESSION, status: "in_progress" });
+});
+
+it("refuses to take a changes_requested step that another session holds", () => {
+  expect.hasAssertions();
+  expect(act(heldForRework(), { kind: "start" }, THIRD_AGENT).kind).toBe("refused");
+  expect(act(awaitingRework(), { kind: "start" }, ROUTER).kind).toBe("refused");
+});
