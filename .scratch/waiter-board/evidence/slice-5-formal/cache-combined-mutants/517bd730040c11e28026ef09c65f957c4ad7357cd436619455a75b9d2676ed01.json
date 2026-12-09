@@ -1,0 +1,1 @@
+{"label":"router starts a session without taking the per-card hold or the host slot","expect":"INV-011","status":"killed","killed":true,"caughtBy":["INV-011"],"stateCount":652,"durationMs":275.7,"cached":false}

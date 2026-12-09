@@ -1,0 +1,1 @@
+{"label":"ownerRemoveAlice forgets to revoke the active invite link","expect":"INV-002","status":"killed","killed":true,"caughtBy":["INV-002"],"stateCount":68,"durationMs":19.68,"cached":false}

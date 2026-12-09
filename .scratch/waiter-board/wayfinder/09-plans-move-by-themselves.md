@@ -82,4 +82,4 @@ Feature: Plans move by themselves on the waiter board
   - Mechanical steps with zero judge calls → `25`, `28`
   - Killed terminal / concern / findings / open question wakes judge → `27`, `28`
   - Host restart cleanup & git-only readers → `25`, `27`, `28`
-- Indicate outcome: Pending — no delivery claim yet
+- Indicate outcome: In progress (2026-12-09, `25e3c58`): [verification](../verification-slice-5.md) found 11 confirmed defects plus 1 formal gap ([feedback](../feedback-slice-5.md), FB-1..FB-12 proposed) and one tier decision (D-1); awaiting the user's triage.

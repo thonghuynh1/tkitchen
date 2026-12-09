@@ -186,10 +186,11 @@ async function boardChat(
     mailbox: chatStore,
   });
   const publishChatEntry = live === undefined ? undefined : buildPublishChatEntry(cards, live);
+  const { env } = process;
   const router = buildBoardJudge({
     ...judge,
-    runner: judgeRunnerFromEnv(process.env),
-    caps: parseJudgeCaps(process.env, judge.log),
+    runner: judgeRunnerFromEnv(env),
+    caps: parseJudgeCaps(env, judge.log),
     chat,
     chatStore,
     cardStore,
@@ -356,6 +357,8 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
     log: logLine,
     planStore,
     publishChatEntry,
+    env: process.env,
+    sessionRoot: join(kitchenHome(), "sessions", "runs"),
     wakeJudge: (): void => {
       if (router) {
         router.notify();

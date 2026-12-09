@@ -1,0 +1,16 @@
+$ env DST_SEED=42 DST_TRACE_OUT=C:/Hackathon/tkitchen/.scratch/waiter-board/evidence/slice-5-formal/replay-trace-1.jsonl pnpm exec vitest run --config vitest.sim.config.ts --configLoader runner --no-cache --no-fsModuleCache sim/plans-move.sim.ts -t end-to-end
+The `runner` config loader is deprecated and will be removed in Vite 9. Use `bundle` or `native` instead.
+
+ RUN  v5.1.2 C:/Hackathon/tkitchen
+
+(node:45552) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ sim/plans-move.sim.ts (7 tests | 6 skipped) 279ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+   Start at  09:32:01
+   Duration  1.54s (transform 65%, tests 21%, import 13%)
+
+
+EXIT=0 WALL_SECONDS=3

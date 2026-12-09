@@ -1,0 +1,27 @@
+{
+  "summary": "Indicate for waiter-board slice 5 (Plans move by themselves, issues 25-28) at 25e3c58 on feature/waiter-board (code identical to 1761d47, Base 7879b83): NOT ACCEPTED, AWAITING_FEEDBACK_FIXES. Review (Spec, Standards, State Bugs) found 11 defects, each confirmed by a probe that fails at HEAD, plus 1 formal gap: FB-1 verifier verdict without seen rev accepted (D70); FB-2 replacement implementer cannot take rework hold; FB-3 mechanical dedupe blocks replacement work after release/failure (D75); FB-4 judge outbox replay after coalesced enqueue queues a 2nd work row (D74/INV-025); FB-5 failed startup replay does not gate same-card judge/mechanical moves (D74); FB-6 escalated handbacks can be consumed with no visible Waiter reply (AC3); FB-7 a throw after committed work finish skips wake and crashes the host with ERR_STREAM_WRITE_AFTER_END; FB-8 dispatcher marker failure delays routing to the 60 s tick; FB-9 judge wakes dispatcher before reply publication; FB-10 ProcessCrash swallowed at 3 boundaries; FB-11 plans-move sim drops SQLite close failures (D77); FB-12 combined waiter-board mutant gate targets none of INV-023..027/PRG-005. The user picked fix now for all 12 (Jev fix-now on all; FB-5 low confidence 0.42). Passing: pnpm run check RESULT: PASS; plans-move.mjs 87 states, 7/7 mutants; combined model 60,633 states PASS; DST 2000 seeds x 3 sweeps 0 violations; trace conformance seeds 1,7,11,42,1234; plans/judge regression 300 seeds 0 violations; restart cleanup and git-only readers verified (integration + DST). Real-CLI drive of P1-P4 is blocked past loopback isolation (no scripted judge, headless launcher override, or owner plan verbs); P1-P4 are proven at integration tier only. Still open for the user: D-1 (accept the integration tier and ticket the seams under ticket 11 / issue 21, recommended, or add the seams now), the repo-wide .oxfmtrc LF pin as scope creep, and process.getBuiltinModule in board-plans.ts:12-13.",
+  "recommendations": [
+    "Run a fix session: pick-flow: fix feedback .scratch/waiter-board/feedback-slice-5.md (12 open items, 7 blockers: FB-1..FB-7).",
+    "FB-12 edits a model mutants file, which judges fixes; the fix session may add mutants only (no property, bound or coverage changes), or it returns to indicate as a decision.",
+    "After fixes, return to the indicate session and say re-verify; probes are .scratch/waiter-board/evidence/slice-5-probes/s5-p<n>.ts (s5-p8 per site via S5_P8_SITE=marker|mechanical|publication).",
+    "Decide D-1: accept the Tier 2 integration proof for P1-P4 and ticket the scripted judge and headless launcher seams (recommended), or add them now.",
+    "Decide the two judgement calls: the repo-wide .oxfmtrc LF pin, and process.getBuiltinModule in modules/cli/lib/adapters/board-plans.ts:12-13.",
+    "Clear the stale fixed markers in feedback-slice-4.md (slice 4 was accepted on 2026-12-07); flow-cli status still routes to slice 4 re-verify."
+  ],
+  "evidenceRefs": [
+    { "path": ".scratch/waiter-board/verification-slice-5.md" },
+    { "path": ".scratch/waiter-board/feedback-slice-5.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-5-probes/" },
+    { "path": ".scratch/waiter-board/evidence/slice-5-probes/jev-triage-1.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-5-formal/" },
+    { "path": ".scratch/waiter-board/evidence/slice-5-drive/summary.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-5-review/state-leads.txt" },
+    { "path": ".verification-skills/verify-tkitchen/scripts/journeys/plans-move.mjs" },
+    { "path": ".verification-skills/verify-tkitchen/features/waiter-board.md" },
+    { "path": ".verification-skills/verify-waiter-board-formal/SKILL.md" }
+  ],
+  "kind": "review",
+  "feedbackPath": ".scratch/waiter-board/feedback-slice-5.md",
+  "blockerCount": 7,
+  "implementationAuthorized": false
+}

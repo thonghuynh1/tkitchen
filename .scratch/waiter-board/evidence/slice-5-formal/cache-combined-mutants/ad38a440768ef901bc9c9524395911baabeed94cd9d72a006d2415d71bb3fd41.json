@@ -1,0 +1,1 @@
+{"label":"the brain lists submit before verify","expect":"INV-017","status":"killed","killed":true,"caughtBy":["INV-017"],"stateCount":705,"durationMs":283.71,"cached":false}

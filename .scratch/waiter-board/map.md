@@ -55,8 +55,8 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 ## Not yet specified
 
 - Notifications when someone is mentioned or the waiter replies (e-mail, browser, none).
-- Workers in containers: the plan runner's phase 0 spike (Dockerfile, entrypoint, one step to a draft PR, Pi and Claude Code). Deferred by the user (2026-12-04); this machine has no Docker. Ticket 09 decides what runs work rows meanwhile.
-- The GitHub loop (plan runner phase 6: PR watcher, `pr_reply`, rework from comments), the trail into aiNho (phase 7), and the one cloud host (phase 8). Past tickets 08 to 11; they graduate once ticket 11 is resolved.
+- Workers in containers & token brokering: graduated 2026-12-09 (from Mimer architecture transfer) into [Local Docker worker, sandbox boundary & token broker](wayfinder/13-docker-worker-and-token-broker.md) (replaces `LocalTerminalPiRunner` behind `WorkerRunner` once Ticket 11 lands).
+- The GitHub & ADO loop (plan runner phase 6): graduated 2026-12-09 into [GitHub & ADO reconciliation poller, PR ownership & FIFO outbox](wayfinder/14-github-ado-poller-and-fifo-outbox.md). The trail into aiNho (phase 7) and the one cloud host (phase 8) remain parked past Ticket 11.
 - tstack as an executor for big steps (plan runner 5.3 and open decision 1).
 - Whether board threads become trail in aiNho (through the kitchen export, tkitchen K7). The plan runner's phase 7 imports judge and worker sessions.
 - One board that moves between hosts (store over R2 + a host lock), instead of one board per host (D8).

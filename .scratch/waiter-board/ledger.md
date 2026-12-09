@@ -507,3 +507,7 @@ Final model check: PASS (60633 states, 27 INV, 5 PRG, mutants 39/39, ledger ids 
   - Formal & DST (D77): `INV-023..INV-027`, `PRG-005`; model `.scratch/waiter-board/model/plans-move.mjs` + `plans-move-mutants.mjs` (7/7 killed) + `waiter-board.mjs` (27 INV, 5 PRG, PASS); seams: `VirtualClock`, `SeededIds`, `SeededRandom`, `FakeWorkerRunner`, real temp-dir SQLite (`kitchen.db` + `board.db`, strict close + cleanup); sweep `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` + `--trace` conformance against `plans-move.mjs`.
 Size check: open=0 closed=8 waits=[] deliveries=1 modules=5 contract=y trend=-
 
+### Slice 5 indicate decisions (2026-12-09)
+- **D78 (user, 2026-12-09, slice 5 indicate D-1):** Slice 5 scenarios P1–P4 are accepted at Tier 2: integration tests on real SQLite and HTTP plus `model+dst`. On the real CLI only loopback isolation is proven. A full real-CLI drive (`@waiter` → plan → worker → judge) needs a scripted judge for `tkitchen board` (`modules/cli/lib/adapters/board-judge.ts:42`), a headless worker-launcher override on the CLI (`board-plans.ts:86-94`) and owner plan verbs (`run.ts:341-356`). These seams belong to [11 The board runs a plan](wayfinder/11-the-board-runs-a-plan.md); the real-model run is HITL issue 21. Amends the slice 5 proof requirement "waiter-board.md Drive scenario 9 (P1–P5)".
+
+

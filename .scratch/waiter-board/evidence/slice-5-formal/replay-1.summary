@@ -1,0 +1,3 @@
+plans-move DST: seeds=1 violations=0
+plans-move dispatcher DST: seeds=1 violations=0 {"capReached":1,"concurrentRounds":0,"finishedClean":2,"finishedConcern":1,"killed":1,"launchFailures":0,"restarts":5}
+plans-move e2e DST: seeds=1 violations=0 {"cleanFlow":0,"concernFlow":0,"crashRecovered":1,"crossPlanRejected":0,"killRecovered":1,"staleRejected":0}

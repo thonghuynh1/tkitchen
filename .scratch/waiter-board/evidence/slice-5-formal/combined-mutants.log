@@ -1,0 +1,77 @@
+$ node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/waiter-board.mjs --mutants .scratch/waiter-board/model/waiter-board-mutants.mjs --cache C:/Hackathon/tkitchen/.scratch/waiter-board/evidence/slice-5-formal/cache-combined-mutants
+Model: waiter-board-map — PASS (60633 states, 188729 transitions, max depth 52, 9382.75ms)
+
+Invariants:
+  PASS INV-001: Only the host owner may create cards; non-members may never hold an open live stream for a card
+  PASS INV-002: A removed member can never rejoin using an invite link created before or at their removal
+  PASS INV-003: A non-member never receives messages posted after removal (neither via SSE nor via catch-up)
+  PASS INV-004: A soft-deleted (archived) card has no active invite, no non-owner members, and no open live streams
+  PASS INV-005: One @waiter chat entry makes at most one Trigger in kitchen.db, across retries and board crashes
+  PASS INV-006: A saved @waiter chat entry always has its mailbox letter (both commit in one board.db transaction)
+  PASS INV-008: One Send (one Order slip) saves at most one chat entry, however many times the browser POSTs it
+  PASS INV-009: A letter shown as not delivered has no Trigger in kitchen.db
+  PASS INV-007: A letter is marked delivered only after kitchen.db holds its Trigger
+  PASS INV-010: A Waiter ping is judged at most once, and a judged ping stays judged
+  PASS INV-011: At most one judge session runs per card, and while an aborted session is still running upstream no other session starts on the host
+  PASS INV-012: Each judgment move posts at most one Chat entry, across crashes, retries and re-posts
+  PASS INV-013: A waiter-authored Chat entry never has a mailbox letter
+  PASS INV-014: A ping labelled replied has a judged ping_answer and its reply entry in board.db
+  PASS INV-015: A decide after the deadline or after the hold moved changes nothing
+  PASS INV-016: A save on a stale base revision changes nothing
+  PASS INV-017: Every action the brain lists can be carried out by its taker, and the router acts only on listed actions
+  PASS INV-019: A card never has two plans that are neither closed nor skipped
+  PASS INV-020: No session verifies a revision it wrote or reviews a step it implemented
+  PASS INV-022: A plan in approved has approved_rev = current_rev
+  PASS INV-018: No save changes or deletes a plan_step_run row
+  PASS INV-021: A step update with a stale version changes nothing
+  PASS INV-023: Active runs never exceed MAX_RUNS and never go negative
+  PASS INV-024: A revoked RUN_TOKEN or cross-plan route call is never accepted by /v1/tk/plans/:planId/...
+  PASS INV-025: A committed judge work move produces at most one open work row across crashes and outbox replays
+  PASS INV-026: Every ended or failed run has its token revoked and its step hold released
+  PASS INV-027: Mechanical transitions never wake a judge session and run-finished:<runId> is emitted at most once
+
+Progress (a pending item can always still finish):
+  PASS PRG-001: An active member who missed messages during a disconnect can always catch up (or be removed/archived)
+  PASS PRG-002: A pending letter always ends delivered or failed (never stuck pending) once the board runs
+  PASS PRG-003: While the board runs, every ping in kitchen.db on a live card can still end replied or not answered
+  PASS PRG-004: While a plan is approved and handed over, every handed-over step can still reach done
+  PASS PRG-005: Every committed judge work request eventually reaches pending_approval or wakes the judge on concern/failure
+
+Mutants (each relaxes one guard; the named property must catch it):
+  KILLED ownerRemoveAlice forgets to close Alice's SSE stream → expects INV-001 [24.8ms]
+  KILLED ownerRemoveAlice forgets to revoke the active invite link → expects INV-002 [19.68ms]
+  KILLED aliceCatchUp skips membership check after removal → expects INV-003 [95.07ms]
+  KILLED ownerArchiveCard forgets to revoke active invite link → expects INV-004 [3.13ms]
+  KILLED aliceCatchUp disabled while member is offline (no catch-up path) → expects PRG-001 [27.48ms]
+  KILLED retry makes a fresh Trigger id (plain INSERT, no fixed id) → expects INV-005 [110.27ms]
+  KILLED chat entry and mailbox letter saved in two transactions → expects INV-006 [6.54ms]
+  KILLED letter marked delivered before the kitchen write → expects INV-007 [15.52ms]
+  KILLED server ignores the Order slip: a resent POST saves a second entry → expects INV-008 [17.46ms]
+  KILLED board start does not wake the deliverer → expects PRG-002 [18368.83ms]
+  KILLED deliverer gives up without reading kitchen.db first → expects INV-009 [197.92ms]
+  KILLED router starts a session without taking the per-card hold or the host slot → expects INV-011 [275.7ms]
+  KILLED router frees the host slot when it aborts, before the aborted session is idle → expects INV-011 [397.63ms]
+  KILLED start-up rebuild treats judged-but-unposted pings as new → expects INV-010 [270.11ms]
+  KILLED outbox posts replies with fresh ids (no skip for an existing entry) → expects INV-012 [297.1ms]
+  KILLED waiter reply goes through parseMentionsWaiter and writes a letter → expects INV-013 [269.66ms]
+  KILLED replied is projected when decide commits, before the outbox posts → expects INV-014 [179.66ms]
+  KILLED applyJudgment checks hold and row but not deadline_at (decide after the deadline, before the timer) → expects INV-015 [213.85ms]
+  KILLED a late decide from an aborted session is applied without the fence → expects INV-015 [328.86ms]
+  KILLED board start keeps judging rows from the crashed session → expects PRG-003 [17507.07ms]
+  KILLED the store opens a second plan while one is open → expects INV-019 [241.34ms]
+  KILLED a save skips the base-revision check → expects INV-016 [350.65ms]
+  KILLED the writer of a revision may verify it → expects INV-020 [343.13ms]
+  KILLED the router submits a revision its verifier found not ready → expects INV-017 [341.22ms]
+  KILLED a save on an approved plan keeps it approved → expects INV-022 [967.76ms]
+  KILLED the brain lists submit before verify → expects INV-017 [283.71ms]
+  KILLED a save resets the step progress rows → expects INV-018 [610.59ms]
+  KILLED the implementer of a step may review it → expects INV-020 [1628.62ms]
+  KILLED a step update skips the version check → expects INV-021 [551.9ms]
+  KILLED the router starts a step before its dependency settles → expects INV-017 [0.57ms]
+  KILLED the judge cannot rework a step that has changes requested → expects INV-017 [2212.84ms]
+  KILLED a merged PR leaves its step awaiting merge → expects PRG-004 [16048.68ms]
+  KILLED a save beside running steps keeps the plan approved → expects INV-022 [399.39ms]
+Mutants: 33/33 killed, 0 survived, 0 too big
+Mutant coverage FAIL: modeled properties not targeted by any mutant: INV-023, INV-024, INV-025, INV-026, INV-027, PRG-005
+
+EXIT=1 WALL_SECONDS=72

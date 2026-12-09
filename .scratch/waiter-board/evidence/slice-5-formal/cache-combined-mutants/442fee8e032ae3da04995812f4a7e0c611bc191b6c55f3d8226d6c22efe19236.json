@@ -1,0 +1,1 @@
+{"label":"a late decide from an aborted session is applied without the fence","expect":"INV-015","status":"killed","killed":true,"caughtBy":["INV-015"],"stateCount":866,"durationMs":328.86,"cached":false}

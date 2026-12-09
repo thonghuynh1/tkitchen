@@ -1,0 +1,1 @@
+{"label":"start-up rebuild treats judged-but-unposted pings as new","expect":"INV-010","status":"killed","killed":true,"caughtBy":["INV-010"],"stateCount":878,"durationMs":270.11,"cached":false}

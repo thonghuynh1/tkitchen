@@ -1,0 +1,1 @@
+{"label":"letter marked delivered before the kitchen write","expect":"INV-007","status":"killed","killed":true,"caughtBy":["INV-007"],"stateCount":50,"durationMs":15.52,"cached":false}

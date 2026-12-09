@@ -1,0 +1,1 @@
+{"label":"replied is projected when decide commits, before the outbox posts","expect":"INV-014","status":"killed","killed":true,"caughtBy":["INV-014"],"stateCount":504,"durationMs":179.66,"cached":false}

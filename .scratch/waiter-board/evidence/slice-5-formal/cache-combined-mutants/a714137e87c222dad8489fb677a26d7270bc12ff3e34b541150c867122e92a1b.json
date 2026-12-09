@@ -1,0 +1,1 @@
+{"label":"retry makes a fresh Trigger id (plain INSERT, no fixed id)","expect":"INV-005","status":"killed","killed":true,"caughtBy":["INV-005"],"stateCount":255,"durationMs":110.27,"cached":false}

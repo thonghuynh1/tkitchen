@@ -1,6 +1,6 @@
 # tkitchen feature map
 
-Each feature has one journey under `../scripts/journeys/`. Run it from the repo root with `bash .verification-skills/verify-tkitchen/scripts/journeys/<journey>`.
+Journeys live under `../scripts/journeys/`. From the repo root, run `.sh` journeys with `bash` and `.mjs` journeys with `node`.
 
 | Feature                                                              | Spec                     | Journey                                        |
 | -------------------------------------------------------------------- | ------------------------ | ---------------------------------------------- |
@@ -13,3 +13,4 @@ Each feature has one journey under `../scripts/journeys/`. Run it from the repo 
 | [Windows sign-in task scripts](sign-in-task.md)                      | Issue 08                 | `sign-in-task.sh`                              |
 | [Board page and health route](board.md)                              | kitchen-modules phase 10 | `board.sh`                                     |
 | [Waiter board (board and card chat)](waiter-board.md)                | waiter-board ticket 01   | `node …/waiter-board.mjs` + Playwright drive 5 |
+| [Plans move by themselves](waiter-board.md#9-plans-move-by-themselves-executable-partial-cli--integration) | waiter-board slice 5 | `node …/plans-move.mjs` (partial CLI + integration) |

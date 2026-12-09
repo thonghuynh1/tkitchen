@@ -1,0 +1,9 @@
+TMP=C:/Hackathon/tkitchen/.scratch/waiter-board/evidence/slice-5-formal/tmp-replay-AQxpII
+TEMP=C:/Hackathon/tkitchen/.scratch/waiter-board/evidence/slice-5-formal/tmp-replay-AQxpII
+LEFTOVERS:
+C:/Hackathon/tkitchen/.scratch/waiter-board/evidence/slice-5-formal/tmp-replay-AQxpII/tkitchen-plans-sim-diH0FZ
+C:/Hackathon/tkitchen/.scratch/waiter-board/evidence/slice-5-formal/tmp-replay-AQxpII/tkitchen-plans-sim-Jet3B0
+$ rmdir (two empty replay roots recorded above)
+EXIT=0
+$ find evidence -type d -name tkitchen-*-sim-*
+EXIT=0

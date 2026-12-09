@@ -1,0 +1,148 @@
+Profile: thorough (.scratch/waiter-board/model/plans-move.mjs:90 worker; .scratch/waiter-board/model/plans-move.mjs:113 worker; modules/board-http/lib/adapters/tk-plan-ops.ts:101 store; modules/board-http/lib/adapters/tk-step-ops.ts:53 store; modules/board-http/lib/adapters/tk-work-ops.ts:81 store)
+Code files (118): .scratch/waiter-board/model/plans-move-mutants.mjs, .scratch/waiter-board/model/plans-move.mjs, .scratch/waiter-board/model/waiter-board.mjs, index.ts, modules/board-http/adapters.ts, modules/board-http/index.ts, modules/board-http/lib/adapters/server.ts, modules/board-http/lib/adapters/tk-body.ts, modules/board-http/lib/adapters/tk-context.ts, modules/board-http/lib/adapters/tk-http.ts, modules/board-http/lib/adapters/tk-plan-ops.ts, modules/board-http/lib/adapters/tk-routes.ts, modules/board-http/lib/adapters/tk-server.ts, modules/board-http/lib/adapters/tk-step-ops.ts, modules/board-http/lib/adapters/tk-view.ts, modules/board-http/lib/adapters/tk-work-ops.ts, modules/board-http/lib/contract.ts, modules/board-http/tests/tk-fixture.ts, modules/board-http/tests/tk-server.test.ts, modules/cli/adapters.ts, modules/cli/lib/adapters/board-judge.ts, modules/cli/lib/adapters/board-plans-router.ts, modules/cli/lib/adapters/board-plans.ts, modules/cli/lib/adapters/run.ts, modules/cli/lib/adapters/tk-client.ts, modules/cli/lib/contract.ts, modules/cli/lib/parse-tk.ts, modules/cli/lib/parse.ts, modules/cli/tests/board-plans-wiring-helpers.ts, modules/cli/tests/board-plans-wiring.test.ts, modules/cli/tests/parse-tk.test.ts, modules/cli/tests/tk-cli.test.ts, modules/dispatcher/adapters.ts, modules/dispatcher/index.ts, modules/dispatcher/lib/adapters/local-terminal-pi.ts, modules/dispatcher/lib/adapters/run-mint.ts, modules/dispatcher/lib/contract.ts, modules/dispatcher/lib/dispatcher.ts, modules/dispatcher/lib/run-spec.ts, modules/dispatcher/tests/dispatcher-world.ts, modules/dispatcher/tests/dispatcher.test.ts, modules/dispatcher/tests/fake-launcher.ts, modules/dispatcher/tests/ids.ts, modules/dispatcher/tests/local-terminal-pi.test.ts, modules/dispatcher/tests/run-spec.test.ts, modules/dispatcher/tests/spec-of.ts, modules/dispatcher/tests/timer-scheduler.ts, modules/judge/index.ts, modules/judge/lib/adapters/pi-judge.ts, modules/judge/lib/contract.ts, modules/judge/lib/moves.ts, modules/judge/lib/plan-moves.ts, modules/judge/lib/plan-outbox.ts, modules/judge/lib/prompt.ts, modules/judge/lib/router.ts, modules/judge/lib/session-outbox.ts, modules/judge/tests/plan-moves-outbox.test.ts, modules/plans/adapters.ts, modules/plans/index.ts, modules/plans/lib/adapters/plan-store-columns.ts, modules/plans/lib/adapters/plan-store-rows.ts, modules/plans/lib/adapters/plan-store-schema.ts, modules/plans/lib/adapters/plan-store-writes.ts, modules/plans/lib/adapters/plan-work-rows.ts, modules/plans/lib/adapters/plan-work-store.ts, modules/plans/lib/adapters/sqlite-plan-store.ts, modules/plans/lib/contract.ts, modules/plans/lib/ids.ts, modules/plans/lib/work-contract.ts, modules/plans/tests/seeded-store.ts, modules/plans/tests/sqlite-plan-store.test.ts, modules/plans/tests/work-runs-dispatch.test.ts, modules/plans/tests/work-runs-fixture.ts, modules/plans/tests/work-runs-repair.test.ts, modules/plans/tests/work-runs.test.ts, modules/router/adapters.ts, modules/router/index.ts, modules/router/lib/contract.ts, modules/router/lib/mechanical.ts, modules/router/lib/plan-router.ts, modules/router/lib/routing.ts, modules/router/tests/plan-router-fixture.ts, modules/router/tests/plan-router-questions.test.ts, modules/router/tests/plan-router.test.ts, modules/triggers/index.ts, modules/triggers/lib/adapters/store.ts, modules/triggers/lib/contract.ts, modules/triggers/lib/disposition.ts, modules/triggers/lib/trigger.ts, modules/triggers/tests/dispatcher-trigger.test.ts, sim/doubles/sim-run-launcher.ts, sim/doubles/sim-store.ts, sim/faults/crash.ts, sim/plans-move.sim.ts, sim/runner/plans-db.ts, sim/runner/plans-dispatch-checks.ts, sim/runner/plans-dispatch-helpers.ts, sim/runner/plans-dispatch-options.ts, sim/runner/plans-dispatch-runner.ts, sim/runner/plans-drive.ts, sim/runner/plans-invariants.ts, sim/runner/plans-move-auth.ts, sim/runner/plans-move-e2e-actions.ts, sim/runner/plans-move-e2e-board.ts, sim/runner/plans-move-e2e-enabled.ts, sim/runner/plans-move-e2e-runner.ts, sim/runner/plans-move-e2e-state.ts, sim/runner/plans-move-e2e-stations.ts, sim/runner/plans-move-e2e-types.ts, sim/runner/plans-move-ids.ts, sim/runner/plans-move-options.ts, sim/runner/plans-move-runner.ts, sim/runner/plans-ops.ts, sim/runner/plans-oracle.ts, sim/runner/plans-races.ts, sim/runner/plans-runner.ts, sim/runner/plans-state.ts, sim/runner/plans-storage.ts
+
+Exit-parity hints (early exit between busy set and happy-path reset):
+  modules/dispatcher/lib/dispatcher.ts:86 (again set at L60, reset at L93): throw error;
+  modules/router/lib/plan-router.ts:97 (drainScheduled set at L90, reset at L105): return;
+  modules/router/lib/plan-router.ts:128 (drainAgain set at L114, reset at L173): return { noteEntryId: null, route: "handed_to_judge", runId: meta.runId };
+  modules/router/lib/plan-router.ts:128 (drainAgain set at L84, reset at L173): return { noteEntryId: null, route: "handed_to_judge", runId: meta.runId };
+  modules/router/lib/plan-router.ts:144 (drainAgain set at L114, reset at L173): return { noteEntryId, route: "noted", runId: meta.runId };
+  modules/router/lib/plan-router.ts:144 (drainScheduled set at L90, reset at L209): return { noteEntryId, route: "noted", runId: meta.runId };
+  modules/router/lib/plan-router.ts:144 (drainAgain set at L84, reset at L173): return { noteEntryId, route: "noted", runId: meta.runId };
+
+Removed guards / resets:
+  [guard] modules/judge/lib/adapters/pi-judge.ts:184: if (!isRecord(move) || typeof move["to"] !== "number") {
+  [guard] modules/judge/lib/moves.ts:56: if (!Array.isArray(parsed)) {
+  [guard] modules/plans/lib/adapters/sqlite-plan-store.ts:49: if (!isBusyError(error)) {
+  [guard] modules/triggers/lib/adapters/store.ts:599: if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) throw new Error("expected a JSON string array");
+  [guard] modules/triggers/lib/trigger.ts:40: if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) throw new Error("bad event meta");
+  [guard] modules/triggers/lib/trigger.ts:54: if (typeof cardId !== "string" || typeof entryId !== "string" || typeof seq !== "number" || !Number.isInteger(seq))
+  [reset] sim/runner/plans-invariants.ts:92: db.close();
+  [guard] sim/runner/plans-invariants.ts:124: if (op === "saveStale" && snapshot(state.dbPath) !== before) {
+  [guard] sim/runner/plans-invariants.ts:127: if (op === "saveFresh" && !runsKept(beforeRuns, runsSnapshot(state.dbPath))) {
+  [guard] sim/runner/plans-races.ts:66: if (lost.kind === "created" || snapshot(state.dbPath) !== afterWinner) {
+  [guard] sim/runner/plans-races.ts:84: if (!runsKept(beforeRuns, runsSnapshot(state.dbPath))) {
+  [guard] sim/runner/plans-races.ts:128: if (lost.kind === "done" || snapshot(state.dbPath) !== afterWinner) {
+  [guard] sim/runner/plans-runner.ts:83: if (snapshot(state.dbPath) !== before && snapshot(state.dbPath) !== before) {
+  [reset] sim/runner/plans-storage.ts:65: db.close();
+  [reset] sim/runner/plans-storage.ts:72: db.close();
+
+Touched state identifiers (103): CLEANUP_RETRIES, E2ePlanStatus, E2eRunStatus, E2eTriggerOutcome, E2eWorkRole, E2eWorkStatus, EMPTY_COUNT, FIRST_ATTEMPT, FlagKind, HANDLE, HASH_LENGTH, HASH_START, MAILBOX_WIRE_KEY, MailboxStatus, MechanicalWorkRole, NOT_PERMITTED, PLAN_SCHEMA_VERSION, POLICY_VERSION, RECORDED_ANSWER, RETRIES, RM_MAX_RETRIES, ROUTER_POLICY_VERSION, RunLiveness, RunOutcome, RunStatus, STEP_KEY, TX_ATTEMPTS, UNUSED_STEP, WAIT_ATTEMPTS, WorkRole, WorkStatus, active, activeRun, again, answerMoveSchema, attempt, badTokenAccepted, baseVersion, blind, checkCrash, closed, config, count, crossPlanAccepted, dispatcherWakeCount, drainAgain, drainScheduled, draining, duplicateTrigger, encoding, escalateMoveSchema, expectedVersion, finalState, finished, firstPhase, firstStep, hadInFlight, ignoreDeath, inFlight, instructMoveSchema, judgeWokenValue, lastJudgeSessionId, lastPostedNoteCount, mechanicalWokeJudge, nullableStringSchema, optionalBriefSchema, optionalNullableStringSchema, outcome, pending, planMoveSchema, planState, planStatus, questionMoveSchema, queuedAny, raw, replanMoveSchema, replyAttempts, replyMoveSchema, reviseMoveSchema, reworkMoveSchema, runStatus, seen, seenWork, setActiveRun, setConfig, setEncoding, setLastJudgeSessionId, setTimeout, setUp, shouldCrash, shouldWakeDispatcher, startCrash, started, state, status, step, stopped, stringArraySchema, timeout, version, wakeCount, workCount, workStatus
+  CLEANUP_RETRIES (2 writer(s), 2 reader(s)):
+    [writer] sim/runner/plans-storage.ts:7: const CLEANUP_RETRIES = 10;
+    [reader] sim/runner/plans-storage.ts:40: remove(path, { force: true, maxRetries: CLEANUP_RETRIES, recursive: true, retryDelay: CLEANUP_DELAY_MS });
+    [writer] sim/runner/plans-trace-world.ts:15: const CLEANUP_RETRIES = 10;
+    [reader] sim/runner/plans-trace-world.ts:79: maxRetries: CLEANUP_RETRIES,
+  E2ePlanStatus (1 writer(s), 4 reader(s)):
+    [reader] sim/runner/plans-move-e2e-state.ts:3: E2ePlanStatus,
+    [reader] sim/runner/plans-move-e2e-state.ts:111: function projectPlanStatus(planState: Readonly<PlanState> | null): E2ePlanStatus {
+    [writer] sim/runner/plans-move-e2e-types.ts:38: type E2ePlanStatus = "draft" | "verified_ready" | "pending_approval";
+    [reader] sim/runner/plans-move-e2e-types.ts:72: readonly planStatus: E2ePlanStatus;
+    [reader] sim/runner/plans-move-e2e-types.ts:209: E2ePlanStatus,
+  E2eRunStatus (1 writer(s), 8 reader(s)):
+    [reader] sim/runner/plans-move-e2e-enabled.ts:1: import type { E2eActionName, E2eCoverage, E2eRunStatus, ModelState } from "./plans-move-e2e-types.ts";
+    [reader] sim/runner/plans-move-e2e-enabled.ts:9: function isActiveRunStatus(status: E2eRunStatus): boolean {
+    [reader] sim/runner/plans-move-e2e-state.ts:4: E2eRunStatus,
+    [reader] sim/runner/plans-move-e2e-state.ts:68: function projectFinishedRunStatus(latestRun: Readonly<WorkRun>): E2eRunStatus {
+    [reader] sim/runner/plans-move-e2e-state.ts:86: function projectRunStatus(latestWork: Readonly<WorkRequest> | null, latestRun: Readonly<WorkRun> | null): E2eRunStatus {
+    [reader] sim/runner/plans-move-e2e-state.ts:200: function isEndedRunStatus(status: E2eRunStatus): boolean {
+    [writer] sim/runner/plans-move-e2e-types.ts:39: type E2eRunStatus = "none" | "starting" | "running" | "finished_clean" | "finished_concern" | "failed";
+    [reader] sim/runner/plans-move-e2e-types.ts:75: readonly runStatus: E2eRunStatus;
+  E2eTriggerOutcome (1 writer(s), 4 reader(s)):
+    [reader] sim/runner/plans-move-e2e-state.ts:5: E2eTriggerOutcome,
+    [reader] sim/runner/plans-move-e2e-state.ts:133: readonly outcome: E2eTriggerOutcome;
+    [writer] sim/runner/plans-move-e2e-types.ts:40: type E2eTriggerOutcome = "none" | "clean" | "concern" | "failed";
+    [reader] sim/runner/plans-move-e2e-types.ts:79: readonly triggerOutcome: E2eTriggerOutcome;
+    [reader] sim/runner/plans-move-e2e-types.ts:212: E2eTriggerOutcome,
+  E2eWorkRole (1 writer(s), 4 reader(s)):
+    [reader] sim/runner/plans-move-e2e-state.ts:6: E2eWorkRole,
+    [reader] sim/runner/plans-move-e2e-state.ts:58: function projectWorkRole(latestWork: Readonly<WorkRequest> | null): E2eWorkRole {
+    [writer] sim/runner/plans-move-e2e-types.ts:41: type E2eWorkRole = "none" | "planner" | "verifier";
+    [reader] sim/runner/plans-move-e2e-types.ts:83: readonly workRole: E2eWorkRole;
+    [reader] sim/runner/plans-move-e2e-types.ts:213: E2eWorkRole,
+  E2eWorkStatus (1 writer(s), 4 reader(s)):
+    [reader] sim/runner/plans-move-e2e-state.ts:7: E2eWorkStatus,
+    [reader] sim/runner/plans-move-e2e-state.ts:48: function projectWorkStatus(latestWork: Readonly<WorkRequest> | null): E2eWorkStatus {
+    [writer] sim/runner/plans-move-e2e-types.ts:42: type E2eWorkStatus = "none" | "requested" | "starting" | "running" | "done" | "failed";
+    [reader] sim/runner/plans-move-e2e-types.ts:84: readonly workStatus: E2eWorkStatus;
+    [reader] sim/runner/plans-move-e2e-types.ts:214: E2eWorkStatus,
+  EMPTY_COUNT (5 writer(s), 7 reader(s)):
+    [writer] modules/judge/lib/moves.ts:5: const EMPTY_COUNT = 0;
+    [reader] modules/judge/lib/moves.ts:146: if (pingSeqs.length === EMPTY_COUNT) {
+    [reader] modules/judge/lib/moves.ts:157: if (pingSeqs.length === EMPTY_COUNT && moves.length === EMPTY_COUNT) {
+    [writer] modules/judge/lib/plan-moves.ts:5: const EMPTY_COUNT = 0;
+    [reader] modules/judge/lib/plan-moves.ts:205: if (planMoves.length === EMPTY_COUNT) {
+    [writer] modules/judge/lib/plan-outbox.ts:8: const EMPTY_COUNT = 0;
+    [reader] modules/judge/lib/plan-outbox.ts:261: if (indexed.length === EMPTY_COUNT) {
+    [writer] modules/router/lib/mechanical.ts:7: const EMPTY_COUNT = 0;
+  FIRST_ATTEMPT (3 writer(s), 6 reader(s)):
+    [writer] modules/judge/lib/label-projection.ts:33: const FIRST_ATTEMPT = 0;
+    [reader] modules/judge/lib/label-projection.ts:77: await attemptRun(FIRST_ATTEMPT);
+    [reader] modules/judge/lib/label-projection.ts:160: const attempt = this.attempts.get(key) ?? FIRST_ATTEMPT;
+    [writer] modules/judge/lib/router.ts:60: const FIRST_ATTEMPT = 0;
+    [reader] modules/judge/lib/router.ts:90: private readinessEpoch = FIRST_ATTEMPT;
+    [reader] modules/judge/lib/router.ts:551: for (let turn = FIRST_ATTEMPT; turn < CRASH_SETTLE_TURNS; turn += ATTEMPT_STEP) await Promise.resolve();
+    [reader] modules/judge/lib/router.ts:717: FIRST_ATTEMPT,
+    [writer] modules/plans/lib/adapters/plan-store-schema.ts:8: const FIRST_ATTEMPT = 1;
+  FlagKind (1 writer(s), 1 reader(s)):
+    [writer] modules/cli/lib/parse-tk.ts:3: type FlagKind = "int" | "list" | "text";
+    [reader] modules/cli/lib/parse-tk.ts:7: readonly kind: FlagKind;
+  HASH_START (1 writer(s), 1 reader(s)):
+    [writer] modules/judge/lib/plan-outbox.ts:7: const HASH_START = 0;
+    [reader] modules/judge/lib/plan-outbox.ts:19: return cryptoBuiltin.createHash("sha256").update(value, "utf8").digest("hex").slice(HASH_START, length);
+  MAILBOX_WIRE_KEY (1 writer(s), 8 reader(s)):
+    [reader] sim/runner/plans-move-e2e-enabled.ts:2: import { MAILBOX_WIRE_KEY, MAX_CRASHES, MAX_RUNS, ZERO, isDoneState } from "./plans-move-e2e-types.ts";
+    [reader] sim/runner/plans-move-e2e-enabled.ts:78: if (state[MAILBOX_WIRE_KEY] === "none") {
+    [reader] sim/runner/plans-move-e2e-enabled.ts:81: if (state[MAILBOX_WIRE_KEY] === "pending") {
+    [reader] sim/runner/plans-move-e2e-enabled.ts:101: if (state.crashes < MAX_CRASHES && state[MAILBOX_WIRE_KEY] !== "none" && !isDoneState(state)) {
+    [reader] sim/runner/plans-move-e2e-state.ts:13: import { MAILBOX_WIRE_KEY, MAX_RUNS, ONE, PLAN_A, ZERO } from "./plans-move-e2e-types.ts";
+    [reader] sim/runner/plans-move-e2e-state.ts:173: [MAILBOX_WIRE_KEY]: projectMailboxStatus(input.lastJudgeSessionId, stores.kitchen().unpostedSessions().length),
+    [writer] sim/runner/plans-move-e2e-types.ts:26: const MAILBOX_WIRE_KEY = "outbox" as const;
+    [reader] sim/runner/plans-move-e2e-types.ts:70: readonly [MAILBOX_WIRE_KEY]: MailboxStatus;
+  MailboxStatus (1 writer(s), 4 reader(s)):
+    [reader] sim/runner/plans-move-e2e-state.ts:9: MailboxStatus,
+    [reader] sim/runner/plans-move-e2e-state.ts:38: function projectMailboxStatus(lastSessionId: JudgeSessionKey, unpostedCount: number): MailboxStatus {
+    [writer] sim/runner/plans-move-e2e-types.ts:37: type MailboxStatus = "none" | "pending" | "done";
+    [reader] sim/runner/plans-move-e2e-types.ts:70: readonly [MAILBOX_WIRE_KEY]: MailboxStatus;
+    [reader] sim/runner/plans-move-e2e-types.ts:216: MailboxStatus,
+  MechanicalWorkRole (1 writer(s), 7 reader(s)):
+    [reader] modules/router/lib/mechanical.ts:4: import type { MechanicalWorkRole } from "./routing.ts";
+    [reader] modules/router/lib/mechanical.ts:15: readonly role: MechanicalWorkRole;
+    [reader] modules/router/lib/mechanical.ts:23: private readonly queued: { readonly role: MechanicalWorkRole; readonly stepKey: string | null }[] = [];
+    [writer] modules/router/lib/routing.ts:19: type MechanicalWorkRole = "verifier" | "implementer" | "reviewer";
+    [reader] modules/router/lib/routing.ts:157: function workActionRole(action: Readonly<NextAction>): MechanicalWorkRole | null {
+    [reader] modules/router/lib/routing.ts:170: function workActionKey(role: MechanicalWorkRole, stepKey: string | null, rev: number): string {
+    [reader] modules/router/lib/routing.ts:174: function mechanicalWorkRev(role: MechanicalWorkRole, state: PlanState): number {
+    [reader] modules/router/lib/routing.ts:181: export type { MechanicalWorkRole };
+
+Tagged changed lines (2294, showing up to 30):
+  .scratch/waiter-board/model/plans-move-mutants.mjs:11 guard: (s) => s.up && (s.workStatus === "requested" || s.workStatus === "starting") && s.runId < 2,
+  .scratch/waiter-board/model/plans-move-mutants.mjs:35 [guard] guard: (s) => s.up && (s.outbox === "pending" || s.outbox === "done") && s.workCount < 2,
+  .scratch/waiter-board/model/plans-move-mutants.mjs:40 [error] label: "dispatcher follow marks killed run failed without releasing step hold",
+  .scratch/waiter-board/model/plans-move-mutants.mjs:55 [exit] return { ...next, mechanicalWokeJudge: true };
+  .scratch/waiter-board/model/plans-move-mutants.mjs:57 [exit] return next;
+  .scratch/waiter-board/model/plans-move.mjs:11 [lifecycle] "Ticket 09: judge work-move outbox replay, dispatcher round (follow/release/finish/start), token-gated tk CLI,
+  .scratch/waiter-board/model/plans-move.mjs:25 [lifecycle] init: () => ({
+  .scratch/waiter-board/model/plans-move.mjs:41 [error] runStatus: "none", // none | starting | running | finished_clean | finished_concern | failed
+  .scratch/waiter-board/model/plans-move.mjs:54 [error] triggerOutcome: "none", // none | clean | concern | failed
+  .scratch/waiter-board/model/plans-move.mjs:66 [guard] guard: (s) => s.up && s.outbox === "pending",
+  .scratch/waiter-board/model/plans-move.mjs:71 workStatus: s.workStatus === "none" ? "requested" : s.workStatus,
+  .scratch/waiter-board/model/plans-move.mjs:76 [async,lifecycle] label: "dispatcher start: CAS requested -> starting, mint RUN_TOKEN, spawn pwsh+pi (respects MAX_RUNS)",
+  .scratch/waiter-board/model/plans-move.mjs:77 guard: (s) => s.up && s.workStatus === "requested" && s.activeRuns < MAX_RUNS,
+  .scratch/waiter-board/model/plans-move.mjs:90 [lifecycle] label: "worker calls POST /v1/tk/plans/planA/work/start with active RUN_TOKEN on live ephemeral port",
+  .scratch/waiter-board/model/plans-move.mjs:91 guard: (s) => s.up && s.runStatus === "starting" && s.tokenActive && s.pidAlive && s.runPort === s.hostPort,
+  .scratch/waiter-board/model/plans-move.mjs:101 [guard] guard: (s) => s.up && s.runStatus === "running" && s.tokenActive && s.pidAlive && s.runPort === s.hostPort,
+  .scratch/waiter-board/model/plans-move.mjs:113 [pair] label: "worker calls tk work finish --concern: revokes token, frees hold",
+  .scratch/waiter-board/model/plans-move.mjs:115 s.up && s.runStatus === "running" && s.tokenActive && s.pidAlive && s.runPort === s.hostPort && s.workRole ===
+  .scratch/waiter-board/model/plans-move.mjs:127 [guard] guard: (s) => s.up && (s.runStatus === "starting" || s.runStatus === "running") && s.pidAlive && s.runPort ===
+  .scratch/waiter-board/model/plans-move.mjs:131 [error] label: "dispatcher follow+release sees PID gone: marks run failed, revokes token, frees hold",
+  .scratch/waiter-board/model/plans-move.mjs:132 [guard] guard: (s) => s.up && (s.runStatus === "starting" || s.runStatus === "running") && !s.pidAlive,
+  .scratch/waiter-board/model/plans-move.mjs:135 [error] workStatus: "failed",
+  .scratch/waiter-board/model/plans-move.mjs:136 [error] runStatus: "failed",
+  .scratch/waiter-board/model/plans-move.mjs:156 [error] (s.runStatus === "finished_clean" || s.runStatus === "finished_concern" || s.runStatus === "failed") &&
+  .scratch/waiter-board/model/plans-move.mjs:163 [error] s.runStatus === "finished_clean" ? "clean" : s.runStatus === "finished_concern" ? "concern" : "failed",
+  .scratch/waiter-board/model/plans-move.mjs:171 [exit] return {
+  .scratch/waiter-board/model/plans-move.mjs:181 if (s.triggerOutcome === "clean" && s.workRole === "verifier" && s.planStatus === "verified_ready") {
+  .scratch/waiter-board/model/plans-move.mjs:182 [exit] return {
+  .scratch/waiter-board/model/plans-move.mjs:190 [exit] return {
+  .scratch/waiter-board/model/plans-move.mjs:200 [guard] guard: (s) => s.up && s.crashes < MAX_CRASHES && s.outbox !== "none" && !isDone(s),

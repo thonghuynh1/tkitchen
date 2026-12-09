@@ -1,0 +1,23 @@
+$ env DST_SEEDS=2000 pnpm exec vitest run --config vitest.sim.config.ts --configLoader runner --no-cache --no-fsModuleCache sim/plans-move.sim.ts
+The `runner` config loader is deprecated and will be removed in Vite 9. Use `bundle` or `native` instead.
+
+ RUN  v5.1.2 C:/Hackathon/tkitchen
+
+(node:7112) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+plans-move DST: seeds=2000 violations=0
+plans-move dispatcher DST: seeds=2000 violations=0 {"capReached":3482,"concurrentRounds":6593,"finishedClean":2235,"finishedConcern":2220,"killed":2119,"launchFailures":1205,"restarts":6630}
+plans-move e2e DST: seeds=2000 violations=0 {"cleanFlow":76,"concernFlow":297,"crashRecovered":1959,"crossPlanRejected":1264,"killRecovered":1335,"staleRejected":1564}
+ ✓ sim/plans-move.sim.ts (7 tests) 480926ms
+   ✓ plans-move DST holds INV-023, INV-024 and INV-026 on real SQLite 102562ms
+   ✓ plans-move dispatcher DST holds INV-023, INV-026, INV-027 and PRG-005 with a fake launcher 173981ms
+   ✓ plans-move dispatcher DST fails when the cap, the startup sweep or the follow check is broken 620ms
+   ✓ plans-move end-to-end DST holds INV-023..INV-027 and PRG-005 on real SQLite and exports formal traces 203614ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  09:31:47
+   Duration  482.17s (tests 100%)
+
+
+EXIT=0 WALL_SECONDS=483

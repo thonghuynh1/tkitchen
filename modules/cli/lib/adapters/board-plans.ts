@@ -1,4 +1,4 @@
-import { BackgroundScheduler, SystemClock, kitchenHome, machineName } from "../../../platform/adapters.ts";
+import { BackgroundScheduler, SystemClock, machineName } from "../../../platform/adapters.ts";
 import type { BoardPlanChatDeps, PlanRouter } from "./board-plans-router.ts";
 import type { Clock, Scheduler } from "../../../platform/index.ts";
 import { Dispatcher, maxRunsFrom } from "../../../dispatcher/index.ts";
@@ -10,9 +10,6 @@ import { ProcessCrash } from "../../../platform/index.ts";
 import type { TkServer } from "../../../board-http/index.ts";
 import { runFinishedTrigger } from "../../../triggers/index.ts";
 import { startTkServer } from "../../../board-http/adapters.ts";
-
-const paths = process.getBuiltinModule("node:path");
-const runtimeProcess = process.getBuiltinModule("node:process");
 
 interface BoardPlanRuntimeOptions extends BoardPlanChatDeps {
   readonly clock?: Readonly<Clock> | undefined;
@@ -95,8 +92,10 @@ function resolveLauncher(
   if (options.launcher) {
     return options.launcher;
   }
-  const sessionRoot = options.sessionRoot ?? paths.join(kitchenHome(), "sessions", "runs");
-  return new LocalTerminalPiLauncher({ env, sessionRoot });
+  if (!options.env || typeof options.sessionRoot !== "string") {
+    throw new TypeError("board plans: a local terminal launcher needs env and sessionRoot");
+  }
+  return new LocalTerminalPiLauncher({ env, sessionRoot: options.sessionRoot });
 }
 
 interface BuildDispatcherInput {
@@ -170,7 +169,7 @@ function afterPlanWrite(
 async function startBoardPlanRuntime(options: BoardPlanRuntimeOptions): Promise<BoardPlanRuntime> {
   const clock = options.clock ?? new SystemClock();
   const scheduler = options.scheduler ?? new BackgroundScheduler();
-  const env = options.env ?? runtimeProcess.env;
+  const env = options.env ?? {};
   const onError = buildErrorLogger(options.log);
   const wakeBridge = createWakeBridge(onError);
   const planRouter = buildBoardPlanRouter({

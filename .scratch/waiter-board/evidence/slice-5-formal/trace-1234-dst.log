@@ -1,0 +1,17 @@
+$ env DST_SEED=1234 DST_TRACE_OUT=C:/Hackathon/tkitchen/.scratch/waiter-board/evidence/slice-5-formal/trace-1234.jsonl pnpm exec vitest run --config vitest.sim.config.ts --configLoader runner --no-cache --no-fsModuleCache sim/plans-move.sim.ts -t end-to-end
+The `runner` config loader is deprecated and will be removed in Vite 9. Use `bundle` or `native` instead.
+
+ RUN  v5.1.2 C:/Hackathon/tkitchen
+
+(node:39136) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ sim/plans-move.sim.ts (7 tests | 6 skipped) 392ms
+   ✓ plans-move end-to-end DST holds INV-023..INV-027 and PRG-005 on real SQLite and exports formal traces 391ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+   Start at  09:31:57
+   Duration  2.40s (transform 74%, tests 18%, import 8%)
+
+
+EXIT=0 WALL_SECONDS=4

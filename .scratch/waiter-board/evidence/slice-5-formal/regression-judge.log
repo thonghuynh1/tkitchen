@@ -1,0 +1,20 @@
+$ env DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts --configLoader runner --no-cache --no-fsModuleCache sim/judge.sim.ts
+The `runner` config loader is deprecated and will be removed in Vite 9. Use `bundle` or `native` instead.
+
+ RUN  v5.1.2 C:/Hackathon/tkitchen
+
+(node:33136) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+judge DST: seeds=300 violations=0 crashPoints={"after-hold":50,"after-session-start":50,"after-judgment-commit":50,"after-reply-post":50,"before-mark-posted":50} faults={"error":30,"no-decide":30,"deadline":30,"late-decide":30,"before-timer":30,"cap-retry":30,"archive-before":30,"archive-during":30,"archive-after":30,"readiness-retry":30,"graceful-stop":30} busyBursts=100 midSessionPings=200
+ ✓ sim/judge.sim.ts (2 tests) 56465ms
+   ✓ judge DST (2)
+     ✓ judge DST holds INV-010..015 and PRG-003 across crashes and busy posts 55772ms
+     ✓ harness catches broken judge guards 691ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  09:31:47
+   Duration  57.30s (tests 99%, transform 1%)
+
+
+EXIT=0 WALL_SECONDS=58

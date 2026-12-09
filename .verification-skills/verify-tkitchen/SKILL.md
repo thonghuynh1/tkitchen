@@ -5,7 +5,7 @@ description: Drive the tkitchen CLI (round, notices, notices --history, serve, e
 
 # Verify tkitchen
 
-tkitchen is a Node CLI (`modules/cli/lib/adapters/main.ts`, no build step). A user touches it in four ways: `tkitchen round` and `tkitchen serve` read git remotes and write `~/.tkitchen/kitchen.db`; `tkitchen notices` and `tkitchen export` read that store; `deploy/windows/*.ps1` register the sign-in task. Everything here drives that real CLI against real git. The only stand-in is `gh`. A fake `gh` on `PATH` returns the PR list from a JSON file. That is the production boundary: the kitchen only ever runs `gh pr list --json ...`.
+tkitchen is a Node CLI (`modules/cli/lib/adapters/main.ts`, no build step). A user touches it in four ways: `tkitchen round` and `tkitchen serve` read git remotes and write `~/.tkitchen/kitchen.db`; `tkitchen notices` and `tkitchen export` read that store; `deploy/windows/*.ps1` register the sign-in task. The git journeys drive that real CLI against real git. Their only stand-in is `gh`. A fake `gh` on `PATH` returns the PR list from a JSON file. That is the production boundary: the kitchen only ever runs `gh pr list --json ...`.
 
 ## Launch
 
@@ -52,7 +52,7 @@ Ready-made journeys, one per feature, run every check and print `PASS`/`FAIL` li
 bash .verification-skills/verify-tkitchen/scripts/journeys/<feature>.sh
 ```
 
-The journeys are `round-and-notices`, `automatic-base`, `pr-base`, `git-failure`, `serve-and-lock`, `export`, `board`, and `sign-in-task` (Windows only). Set `VT_STAMP` to share one timestamp across a batch. See `features/README.md`.
+The journeys are `round-and-notices`, `automatic-base`, `pr-base`, `git-failure`, `serve-and-lock`, `export`, `board`, and `sign-in-task` (Windows only). Run `waiter-board.mjs` and `plans-move.mjs` with Node instead of bash. Both use the GitHub OAuth fetch stand-in for board sign-in. The plans journey reports partial real CLI proof and named integration fallbacks; a `BLOCKED` CLI line is not a pass. Set `VT_STAMP` to share one timestamp across a batch. See `features/README.md`.
 
 ## Evidence
 

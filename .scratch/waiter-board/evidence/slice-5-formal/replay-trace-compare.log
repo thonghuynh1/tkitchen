@@ -1,0 +1,3 @@
+$ cmp C:/Hackathon/tkitchen/.scratch/waiter-board/evidence/slice-5-formal/replay-trace-1.jsonl C:/Hackathon/tkitchen/.scratch/waiter-board/evidence/slice-5-formal/replay-trace-2.jsonl
+
+EXIT=0 WALL_SECONDS=0

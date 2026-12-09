@@ -1,0 +1,1 @@
+{"label":"a merged PR leaves its step awaiting merge","expect":"PRG-004","status":"killed","killed":true,"caughtBy":["PRG-004"],"stateCount":50337,"durationMs":16048.68,"cached":false}

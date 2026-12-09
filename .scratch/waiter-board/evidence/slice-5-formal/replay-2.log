@@ -1,0 +1,57 @@
+$ env DST_SEED=42 pnpm exec vitest run --config vitest.sim.config.ts --configLoader runner --no-cache --no-fsModuleCache sim/plans-move.sim.ts
+The `runner` config loader is deprecated and will be removed in Vite 9. Use `bundle` or `native` instead.
+
+ RUN  v5.1.2 C:/Hackathon/tkitchen
+
+(node:46224) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+plans-move DST: seeds=1 violations=0
+plans-move dispatcher DST: seeds=1 violations=0 {"capReached":1,"concurrentRounds":0,"finishedClean":2,"finishedConcern":1,"killed":1,"launchFailures":0,"restarts":5}
+plans-move e2e DST: seeds=1 violations=0 {"cleanFlow":0,"concernFlow":0,"crashRecovered":1,"crossPlanRejected":0,"killRecovered":1,"staleRejected":0}
+ ❯ sim/plans-move.sim.ts (7 tests | 2 failed) 2190ms
+   ✓ plans-move DST holds INV-023, INV-024 and INV-026 on real SQLite 74ms
+   ✓ plans-move DST fails when the role and step guard is relaxed 64ms
+   ✓ plans-move DST removes its seed directory when an operation throws 27ms
+   ✓ plans-move DST closes both connections and removes its directory when a close throws 62ms
+   × plans-move dispatcher DST holds INV-023, INV-026, INV-027 and PRG-005 with a fake launcher 165ms
+   ✓ plans-move dispatcher DST fails when the cap, the startup sweep or the follow check is broken 1667ms
+   × plans-move end-to-end DST holds INV-023..INV-027 and PRG-005 on real SQLite and exports formal traces 130ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sim/plans-move.sim.ts > plans-move dispatcher DST holds INV-023, INV-026, INV-027 and PRG-005 with a fake launcher
+AssertionError: coverage concurrentRounds: expected 0 to be greater than 0
+ ❯ assertPositiveCoverage sim/plans-move.sim.ts:94:39
+     92| function assertPositiveCoverage(total: Readonly<DispatchCoverage>): vo…
+     93|   for (const [name, count] of Object.entries(total)) {
+     94|     expect(count, `coverage ${name}`).toBeGreaterThan(ZERO);
+       |                                       ^
+     95|   }
+     96| }
+ ❯ verifyDispatchSweep sim/plans-move.sim.ts:110:3
+ ❯ sim/plans-move.sim.ts:229:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  sim/plans-move.sim.ts > plans-move end-to-end DST holds INV-023..INV-027 and PRG-005 on real SQLite and exports formal traces
+AssertionError: e2e coverage cleanFlow: expected 0 to be greater than 0
+ ❯ assertPositiveE2eCoverage sim/plans-move.sim.ts:159:43
+    157| function assertPositiveE2eCoverage(counts: Readonly<Record<string, num…
+    158|   for (const [name, count] of Object.entries(counts)) {
+    159|     expect(count, `e2e coverage ${name}`).toBeGreaterThan(ZERO);
+       |                                           ^
+    160|   }
+    161| }
+ ❯ verifyE2ePlansMoveSweep sim/plans-move.sim.ts:201:3
+ ❯ sim/plans-move.sim.ts:239:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+   Start at  09:30:02
+   Duration  3.26s (tests 71%, transform 24%, import 5%)
+
+
+EXIT=1 WALL_SECONDS=5

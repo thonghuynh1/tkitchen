@@ -1,0 +1,1 @@
+{"label":"router frees the host slot when it aborts, before the aborted session is idle","expect":"INV-011","status":"killed","killed":true,"caughtBy":["INV-011"],"stateCount":1125,"durationMs":397.63,"cached":false}
