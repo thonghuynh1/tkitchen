@@ -1,0 +1,19 @@
+{
+  "summary": "Slice 5 (Plans move by themselves) re-verified at 166824f and accepted by the user on 2026-12-10. FB-1..FB-14 verified: probes p1-p9 exit 0 (p8 count assertion amended with user OK), pnpm run check RESULT: PASS, DST 300 seeds 0 violations, model + mutants (8/8, 41/41) and traces for seeds 1, 7, 11, 42, 1234 conform after the D79 model update (INV-028, replacement work per D75). P1-P4 stand at Tier 2 (D78).",
+  "recommendations": [
+    "Next /trek: pick the next frontier ticket; real-CLI seams (scripted judge, headless launcher, owner plan verbs) belong to ticket 11, the real-model run to HITL issue 21.",
+    "Run /retro: a probe asserted an internal call count, and an FB-3 routing fix silently broke model trace conformance.",
+    "Parked: sim/runner/seed-profile.ts uses process.getBuiltinModule (the FB-13 pattern), outside this slice."
+  ],
+  "evidenceRefs": [
+    { "path": ".scratch/waiter-board/verification-slice-5.md" },
+    { "path": ".scratch/waiter-board/feedback-slice-5.md" },
+    { "path": ".scratch/waiter-board/evidence/slice-5-reverify/summary.txt" },
+    { "path": ".scratch/waiter-board/journal.md" },
+    { "path": ".scratch/waiter-board/wayfinder/09-plans-move-by-themselves.md" }
+  ],
+  "kind": "review",
+  "feedbackPath": ".scratch/waiter-board/feedback-slice-5.md",
+  "blockerCount": 0,
+  "implementationAuthorized": false
+}
