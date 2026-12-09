@@ -20,7 +20,7 @@ const ZERO = 0;
 const WORK_COLUMNS =
   "id, plan_id, role, step_key, rev, executor, resume_from, brief, requested_by, status, requested_at";
 const RUN_COLUMNS =
-  "id, work_id, plan_id, role, step_key, handle, status, outcome, concern, session_file, started_at, ended_at, trigger_emitted_at";
+  "id, work_id, plan_id, role, step_key, handle, status, outcome, concern, session_file, questions_at_start, started_at, ended_at, trigger_emitted_at";
 const WORK_ROW_ERROR = "stored plan work row is malformed";
 const RUN_ROW_ERROR = "stored plan run row is malformed";
 
@@ -138,6 +138,7 @@ function runFromRow(row: Row): WorkRun {
     id: runIdCol(row, RUN_ROW_ERROR),
     outcome: runOutcomeCol(row, RUN_ROW_ERROR),
     planId: planIdCol(row, RUN_ROW_ERROR),
+    questionsAtStart: intCol(row, "questions_at_start"),
     role: workRoleCol(row, RUN_ROW_ERROR),
     sessionFile: nullableTextCol(row, "session_file"),
     startedAt: textCol(row, "started_at"),

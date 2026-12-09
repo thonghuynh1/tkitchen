@@ -23,7 +23,7 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_decision (plan_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('approve','reject','force_submit','hand_over','skip','close','decide_escalation')), rev INTEGER, by TEXT NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (plan_id, seq))",
   "CREATE TABLE IF NOT EXISTS plan_work (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, role TEXT NOT NULL, step_key TEXT, rev INTEGER NOT NULL, executor TEXT, resume_from TEXT, brief TEXT, requested_by TEXT NOT NULL, status TEXT NOT NULL, requested_at TEXT NOT NULL)",
   "CREATE UNIQUE INDEX IF NOT EXISTS plan_work_one_open ON plan_work (plan_id, role, coalesce(step_key, ''), rev) WHERE status IN ('requested','starting','running')",
-  "CREATE TABLE IF NOT EXISTS plan_run (id TEXT PRIMARY KEY, work_id TEXT NOT NULL REFERENCES plan_work(id), plan_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('planner','verifier','implementer','reviewer')), step_key TEXT, token_hash TEXT NOT NULL UNIQUE, handle TEXT, status TEXT NOT NULL CHECK (status IN ('starting','running','finished','failed')), outcome TEXT CHECK (outcome IN ('clean','concern','failed')), concern TEXT, session_file TEXT, started_at TEXT NOT NULL, ended_at TEXT, trigger_emitted_at TEXT)",
+  "CREATE TABLE IF NOT EXISTS plan_run (id TEXT PRIMARY KEY, work_id TEXT NOT NULL REFERENCES plan_work(id), plan_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('planner','verifier','implementer','reviewer')), step_key TEXT, token_hash TEXT NOT NULL UNIQUE, handle TEXT, status TEXT NOT NULL CHECK (status IN ('starting','running','finished','failed')), outcome TEXT CHECK (outcome IN ('clean','concern','failed')), concern TEXT, session_file TEXT, questions_at_start INTEGER NOT NULL DEFAULT 0, started_at TEXT NOT NULL, ended_at TEXT, trigger_emitted_at TEXT)",
   "CREATE INDEX IF NOT EXISTS plan_run_by_work ON plan_run(work_id)",
   "CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status)",
 ];
@@ -32,17 +32,28 @@ function ensureDatabaseDirectory(dbPath: string): void {
   mkdirSync(path.dirname(dbPath), { recursive: true });
 }
 
+function columnNames(db: DatabaseSync, table: string): string[] {
+  return rowsOf(db.prepare(`PRAGMA table_info(${table})`).all()).map((column) => String(column["name"]));
+}
+
+function addMissingColumns(db: DatabaseSync): void {
+  const questionColumns = columnNames(db, "plan_question");
+  if (!questionColumns.includes("answered_rev")) {
+    db.exec("ALTER TABLE plan_question ADD COLUMN answered_rev INTEGER");
+    if (questionColumns.includes("replaced_rev")) {
+      db.exec("UPDATE plan_question SET answered_rev = replaced_rev WHERE replaced_rev IS NOT NULL");
+    }
+  }
+  if (!columnNames(db, "plan_run").includes("questions_at_start")) {
+    db.exec("ALTER TABLE plan_run ADD COLUMN questions_at_start INTEGER NOT NULL DEFAULT 0");
+  }
+}
+
 function initSchema(db: DatabaseSync): void {
   for (const stmt of DDL) {
     db.exec(stmt);
   }
-  const columns = rowsOf(db.prepare("PRAGMA table_info(plan_question)").all());
-  if (!columns.some((column) => column["name"] === "answered_rev")) {
-    db.exec("ALTER TABLE plan_question ADD COLUMN answered_rev INTEGER");
-    if (columns.some((column) => column["name"] === "replaced_rev")) {
-      db.exec("UPDATE plan_question SET answered_rev = replaced_rev WHERE replaced_rev IS NOT NULL");
-    }
-  }
+  addMissingColumns(db);
   db.prepare("INSERT INTO plan_schema (version) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM plan_schema)").run(
     PLAN_SCHEMA_VERSION,
   );

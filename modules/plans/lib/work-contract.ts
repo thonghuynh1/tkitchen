@@ -29,6 +29,7 @@ export interface WorkRun {
   readonly id: RunId;
   readonly outcome: RunOutcome | null;
   readonly planId: PlanId;
+  readonly questionsAtStart: number;
   readonly role: WorkRole;
   readonly sessionFile: string | null;
   readonly startedAt: string;

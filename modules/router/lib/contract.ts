@@ -9,7 +9,7 @@ type ReadonlyRouterDisposition = Omit<Readonly<RouterDisposition>, "handbacks" |
   readonly meta: Readonly<RouterDisposition["meta"]>;
 };
 
-export type PlanRouterPlans = Pick<PlanStore, "act" | "enqueueWork" | "loadState">;
+export type PlanRouterPlans = Pick<PlanStore, "act" | "enqueueWork" | "listRuns" | "loadState">;
 
 export interface PlanRouterTriggers {
   readonly insertDisposition: (disposition: ReadonlyRouterDisposition) => void;

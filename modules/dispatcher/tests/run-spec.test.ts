@@ -32,6 +32,7 @@ function runFor(work: WorkRequest): WorkRun {
     id: runOf("runprompt00000001"),
     outcome: null,
     planId: planOf("plan-dispatcher-1"),
+    questionsAtStart: 0,
     role: work.role,
     sessionFile: null,
     startedAt: AT,

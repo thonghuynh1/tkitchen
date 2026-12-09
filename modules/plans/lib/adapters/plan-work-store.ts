@@ -100,8 +100,8 @@ function claimWorkRow(db: DatabaseSync, work: WorkRequest): boolean {
 
 function insertClaimedRun(db: DatabaseSync, input: ClaimWorkInput, work: WorkRequest): void {
   db.prepare(
-    "INSERT INTO plan_run (id, work_id, plan_id, role, step_key, token_hash, handle, status, outcome, concern, session_file, started_at, ended_at, trigger_emitted_at) VALUES (?, ?, ?, ?, ?, ?, NULL, 'starting', NULL, NULL, NULL, ?, NULL, NULL)",
-  ).run(input.runId, work.id, work.planId, work.role, work.stepKey, hashRunToken(input.token), input.at);
+    "INSERT INTO plan_run (id, work_id, plan_id, role, step_key, token_hash, handle, status, outcome, concern, session_file, questions_at_start, started_at, ended_at, trigger_emitted_at) VALUES (?, ?, ?, ?, ?, ?, NULL, 'starting', NULL, NULL, NULL, COALESCE((SELECT MAX(number) FROM plan_question WHERE plan_id = ?), 0), ?, NULL, NULL)",
+  ).run(input.runId, work.id, work.planId, work.role, work.stepKey, hashRunToken(input.token), work.planId, input.at);
 }
 
 function claimedOutcome(db: DatabaseSync, input: ClaimWorkInput, next: WorkRequest): ClaimWorkOutcome {

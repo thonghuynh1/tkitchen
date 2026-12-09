@@ -74,3 +74,10 @@ Source: `F:/MyWork/tkitchen/.scratch/waiter-board/issues/28-plan-router-judge-ou
 - `DST_SEEDS=300 sim/plans-move.sim.ts`: 7 passed, `violations=0` on all three sweeps. `DST_SEED=1` trace conformance against `plans-move.mjs`: PASS (13 steps, 12/14 actions).
 - Line budgets: `router.ts` 796, `store.ts` 767.
 - Evidence: `C:/Hackathon/tkitchen/.verification-evidence/eng28/` (`merge-summary.md` and logs).
+
+## 8. Repair round 1 (qa28 D75 finding)
+
+- Finding: `PlanRouter` woke the judge for any clean planner finish while the plan had *any* open question, so a question that was already open before the run (and already escalated) woke the judge again and posted no Waiter note.
+- Fix: `plan_run.questions_at_start` (additive column with idempotent `ALTER` migration, `INTEGER NOT NULL DEFAULT 0`) records the highest question number when `claimNextWork` creates the run. `WorkRun.questionsAtStart` exposes it. `PlanRouter` looks the run up with `plans.listRuns` and treats a planner finish as escalating only when an open question numbered above `questionsAtStart` exists. A trigger whose run row cannot be found keeps the old conservative behaviour (any open question escalates).
+- Tests: `modules/router/tests/plan-router-questions.test.ts` covers the old-question note and the new-question handoff through real `claimNextWork` runs. The router test helpers moved to `plan-router-fixture.ts` to stay under the file-size lint.
+- Note for re-review: a probe that inserts a `"dispatcher"` Trigger without a claimed run cannot tell old from new and still escalates; drive the run through `enqueueWork` + `claimNextWork` as the new tests do.

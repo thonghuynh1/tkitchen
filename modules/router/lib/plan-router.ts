@@ -52,10 +52,18 @@ class PlanRouter {
     const state = this.deps.plans.loadState(meta.planId);
     const at = this.deps.clock.now().toISOString();
 
-    if (shouldWakeJudge(meta, state)) {
+    if (shouldWakeJudge(meta, state, this.questionsAtStart(meta))) {
       return this.handToJudge(trigger, at);
     }
     return this.postCleanNote(trigger, state, at);
+  }
+
+  private questionsAtStart(meta: Readonly<RunFinishedMeta>): number | null {
+    const run = this.deps.plans.listRuns(meta.planId).find((candidate) => candidate.id === meta.runId);
+    if (run) {
+      return run.questionsAtStart;
+    }
+    return null;
   }
 
   public drain(): TriggerRoutingOutcome[] {

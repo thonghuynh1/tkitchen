@@ -1,8 +1,8 @@
 import type { NextAction, PlanId, PlanState, RunId, WorkId, WorkRole } from "../../plans/index.ts";
-import { hasOpenQuestion, isWorkId } from "../../plans/index.ts";
 import type { ChatEntryId } from "../../chat/index.ts";
 import type { RunFinishedMeta } from "../../triggers/index.ts";
 import { isChatEntryId } from "../../chat/index.ts";
+import { isWorkId } from "../../plans/index.ts";
 
 const ID_HEX_START = 0;
 const ID_HEX_LENGTH = 32;
@@ -56,7 +56,12 @@ function stepRequestedChanges(state: PlanState, stepKey: string | null): boolean
   return false;
 }
 
-function roleHasFindings(meta: Readonly<RunFinishedMeta>, state: PlanState): boolean {
+function leftNewOpenQuestion(state: PlanState, questionsAtStart: number | null): boolean {
+  const known = questionsAtStart ?? INITIAL_REV;
+  return state.questions.some((question) => question.answer === null && question.number > known);
+}
+
+function roleHasFindings(meta: Readonly<RunFinishedMeta>, state: PlanState, questionsAtStart: number | null): boolean {
   if (meta.role === "verifier") {
     return hasNotReadyValidation(state);
   }
@@ -64,19 +69,23 @@ function roleHasFindings(meta: Readonly<RunFinishedMeta>, state: PlanState): boo
     return stepRequestedChanges(state, meta.stepKey);
   }
   if (meta.role === "planner") {
-    return hasOpenQuestion(state);
+    return leftNewOpenQuestion(state, questionsAtStart);
   }
   return false;
 }
 
-function shouldWakeJudge(meta: Readonly<RunFinishedMeta>, state: PlanState | null): boolean {
+function shouldWakeJudge(
+  meta: Readonly<RunFinishedMeta>,
+  state: PlanState | null,
+  questionsAtStart: number | null,
+): boolean {
   if (meta.outcome === "failed" || meta.outcome === "concern") {
     return true;
   }
   if (state === null) {
     return false;
   }
-  return roleHasFindings(meta, state);
+  return roleHasFindings(meta, state, questionsAtStart);
 }
 
 function stepLabel(stepKey: string | null): string {
