@@ -1,9 +1,11 @@
 ---
 name: verify-waiter-board-formal
-description: Re-run the waiter board's formal checks (TS design model, seeded DST sweep, model-to-code trace conformance, and the guard-break probe) whenever code under modules/identities, modules/cards, modules/chat, modules/live, modules/board-http, modules/waiter, modules/judge, modules/triggers, modules/plans or sim/ changes.
+description: Re-run the waiter board's formal checks (TS design model, seeded DST sweep, model-to-code trace conformance, and the guard-break probe) whenever code under modules/identities, modules/cards, modules/chat, modules/live, modules/board-http, modules/waiter, modules/judge, modules/triggers, modules/plans, modules/router, modules/dispatcher, modules/cli or sim/ changes, including a feedback fix that changes routing.
 ---
 
 # Verify the waiter board formally
+
+A fix that changes routing or a run's lifecycle (router, dispatcher, judge outbox, CLI wiring) reruns the trace conformance below, not only its own probe. Slice 5's FB-3 passed its probe while breaking the seed-1234 trace (FB-14).
 
 Promoted from Slice 1 indicate (2026-12-01, `f0d0db5`). Model: `.scratch/waiter-board/model/model.mjs` (INV-001..INV-004, PRG-001); mutants: `.scratch/waiter-board/model/mutants.mjs`. Formal CLI: `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js`.
 
@@ -79,14 +81,14 @@ Limits: no trace export yet (slice 4 FB-11), so model-to-code trace conformance 
 
 ## Plans move by themselves (slice 5)
 
-Added at slice 5 indicate (2026-12-09, `25e3c58`). Model: `.scratch/waiter-board/model/plans-move.mjs`, mutants `plans-move-mutants.mjs`, composed in `waiter-board.mjs`. INV-023..INV-027 and PRG-005 with their harms are in `.scratch/waiter-board/ledger.md` (Ticket 09) and `plans/09-plans-move-by-themselves.md`. Harm: a duplicate work row after a crash, a leaked token or step hold, a cross-plan call, a judge woken wrongly or never.
+Added at slice 5 indicate (2026-12-09, `25e3c58`); updated at re-verify (2026-12-10, `166824f`, D79). Model: `.scratch/waiter-board/model/plans-move.mjs`, mutants `plans-move-mutants.mjs`, composed in `waiter-board.mjs`. INV-023..INV-028 and PRG-005 with their harms are in `.scratch/waiter-board/ledger.md` (Ticket 09) and `plans/09-plans-move-by-themselves.md`. Harm: a duplicate work row after a crash, a leaked token or step hold, a cross-plan call, a judge woken wrongly or never.
 
-1. Model: `node "$cli" .scratch/waiter-board/model/plans-move.mjs` → 87 states, PASS, no dead branch; `--mutants plans-move-mutants.mjs` 7/7. Combined `waiter-board.mjs` → 60,633 states, 27 INV + 5 PRG, PASS. `--mutants waiter-board-mutants.mjs` exits 1 at `25e3c58`: no mutant targets INV-023..INV-027 or PRG-005 (slice-5 FB-12). Do not bypass the coverage gate.
+1. Model: `node "$cli" .scratch/waiter-board/model/plans-move.mjs` → 113 states, PASS, no dead branch; `--mutants plans-move-mutants.mjs` 8/8. Combined `waiter-board.mjs` → 60,659 states, PASS; `--mutants waiter-board-mutants.mjs` 41/41 killed. Do not bypass the coverage gate.
 2. Sweep (private `TMP`/`TEMP` outside the git checkout): `DST_SEEDS=2000 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` → 0 violations, every batch coverage counter > 0, about 480 s. Regression: `DST_SEEDS=300` for `sim/plans.sim.ts` and `sim/judge.sim.ts`.
-3. Trace conformance, per seed in 1, 7, 11, 42, 1234: `DST_SEED=<n> DST_TRACE_OUT=<dir>/trace-<n>.jsonl pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts -t end-to-end`, then `node "$cli" .scratch/waiter-board/model/plans-move.mjs --trace <file>` → exit 0 (13/12, 11/10, 10/9, 10/9 and 18/13 steps/actions at `25e3c58`). Seed 42 twice gives byte-identical JSONL.
+3. Trace conformance, per seed in 1, 7, 11, 42, 1234: `DST_SEED=<n> DST_TRACE_OUT=<dir>/trace-<n>.jsonl pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts -t end-to-end`, then `node "$cli" .scratch/waiter-board/model/plans-move.mjs --trace <file>` → exit 0 (13, 11, 10, 10 and 18 steps at `166824f`). Seed 42 twice gives byte-identical JSONL.
 4. Probes: `node .scratch/waiter-board/evidence/slice-5-probes/s5-p<n>.ts` → exit 0 when the rule holds (rules in `feedback-slice-5.md`).
 
-Limits: one plan, one cross-plan attempt, one crash and one active run in the model. The DST uses real SQLite and a fake launcher, not a live terminal or Pi. The five traces never hit `workerFinishConcern`. A single seed without `-t end-to-end` fails the batch-only coverage assertions (`concurrentRounds=0`); that is not a clean replay.
+Limits: one plan, one cross-plan attempt, one crash and one active run in the model. The DST uses real SQLite and a fake launcher, not a live terminal or Pi. The five traces never hit `workerFinishConcern`. Replacement of a failed verifier run is modelled only while `runId < 3` (D79). A single seed without `-t end-to-end` fails the batch-only coverage assertions (`concurrentRounds=0`); that is not a clean replay.
 
 ## Coverage record
 
