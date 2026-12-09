@@ -20,6 +20,7 @@ import { parseMoves, validateMoves } from "./moves.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { ReplyPoster } from "./reply-poster.ts";
 import { buildJudgePrompt } from "./prompt.ts";
+import { withVisibleNote } from "./handback-note.ts";
 import { recoverStore } from "./start-recovery.ts";
 
 export interface JudgeRouterDeps {
@@ -723,10 +724,11 @@ export class JudgeRouter {
         else this.failSession(session, "invalid moves: " + validation.error, "waiter error");
         return;
       }
+      const moves = withVisibleNote(outcome.moves, session.dispatcherTriggers);
       const dispositions = buildSessionDispositions({
         cardKey: session.cardKey,
         dispatcherTriggers: session.dispatcherTriggers,
-        moves: outcome.moves,
+        moves,
         now,
         pings: session.pings,
         sessionFile: outcome.sessionFile,
@@ -744,7 +746,7 @@ export class JudgeRouter {
           applyAt: (commitAt: string): "applied" | "refused" =>
             this.deps.store.applyJudgment({
               dispositions,
-              movesJson: JSON.stringify(outcome.moves),
+              movesJson: JSON.stringify(moves),
               now: commitAt,
               sessionFile: outcome.sessionFile,
               sessionId: session.sessionKey,
@@ -762,7 +764,7 @@ export class JudgeRouter {
         await this.poster.post({
           cardKey: session.cardKey,
           linesBySeq: session.linesBySeq,
-          moves: outcome.moves,
+          moves,
           sessionKey: session.sessionKey,
         });
       } else if (this.deps.clock.now().toISOString() > session.deadlineAt) {

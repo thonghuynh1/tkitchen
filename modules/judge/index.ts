@@ -17,6 +17,7 @@ export type {
   JudgeStore,
 } from "./lib/contract.ts";
 export { isChatMove, isPlanMove, validateMoves } from "./lib/moves.ts";
+export { withVisibleNote } from "./lib/handback-note.ts";
 export { judgeWorkId, replayPlanMoves } from "./lib/plan-outbox.ts";
 export { buildJudgePrompt } from "./lib/prompt.ts";
 export type { JudgePromptOutcome } from "./lib/prompt.ts";
