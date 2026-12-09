@@ -1,5 +1,6 @@
 import type { Actor, PlanId, WorkId } from "../../plans/index.ts";
 import type { JudgeMove, JudgePlanMove, JudgePlans } from "./contract.ts";
+import { createHash } from "node:crypto";
 import { isPlanMove } from "./moves.ts";
 import { isSessionId } from "../../identities/index.ts";
 import { isWorkId } from "../../plans/index.ts";
@@ -9,14 +10,12 @@ const EMPTY_COUNT = 0;
 const WORK_ID_LENGTH = 32;
 const SESSION_PAD_LENGTH = 16;
 
-const cryptoBuiltin = process.getBuiltinModule("node:crypto");
-
 type WorkPlanMove = Extract<JudgePlanMove, { readonly kind: "plan" | "revise" | "replan" | "instruct" | "rework" }>;
 type QuestionPlanMove = Extract<JudgePlanMove, { readonly kind: "question" }>;
 type AnswerPlanMove = Extract<JudgePlanMove, { readonly kind: "answer" }>;
 
 function sha256Hex(value: string, length: number): string {
-  return cryptoBuiltin.createHash("sha256").update(value, "utf8").digest("hex").slice(HASH_START, length);
+  return createHash("sha256").update(value, "utf8").digest("hex").slice(HASH_START, length);
 }
 
 function judgeWorkId(sessionKey: string, moveIndex: number): WorkId {

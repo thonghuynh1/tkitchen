@@ -25,11 +25,13 @@ Every Oxlint category is `"error"` in `.oxlintrc.json` ([ADR 0006](adr/0006-ever
 
 ## Off in some files
 
+- `local/no-builtin-module-loophole` is off in every file where `import/no-nodejs-modules` is off: both rules guard the same thing, and those files may load Node built-ins.
+
 - `modules/plans/lib/adapters/*.ts`, the plan store's SQLite edge:
   - `import/no-nodejs-modules`: the store's job is `node:sqlite`, plus `node:fs` and `node:path` to create the folder of `kitchen.db`.
   - `node/no-sync`: `node:sqlite` is a synchronous API, and the store's write transactions rely on it (one locked transaction per command). `mkdirSync` runs once in the constructor, before the first read.
-- `modules/plans/lib/revisions.ts`:
-  - `import/no-nodejs-modules`: a revision's identity is the SHA-256 of its canonical text (`createHash` from `node:crypto`). Web Crypto is async and would make the pure save check async; the hash does no I/O.
+- `modules/plans/lib/revisions.ts`, `modules/router/lib/routing.ts`, `modules/judge/lib/plan-outbox.ts`:
+  - `import/no-nodejs-modules` and `local/no-builtin-module-loophole`: each derives a stable ID from the SHA-256 of its input (`createHash` from `node:crypto`): a revision's identity, a router work ID, a judge work ID. Web Crypto is async and would make these pure functions async; the hash does no I/O.
 - `modules/board-http/lib/adapters/server.ts`, the board’s HTTP platform edge:
   - `import/no-nodejs-modules`: the server is the one file whose job is `node:http`.
   - `typescript/prefer-readonly-parameter-types`: `IncomingMessage` and `ServerResponse` are mutable by design and the handler can't change that.

@@ -1,13 +1,13 @@
 import type { NextAction, PlanId, PlanState, RunId, WorkId, WorkRole, WorkRun } from "../../plans/index.ts";
 import type { ChatEntryId } from "../../chat/index.ts";
 import type { RunFinishedMeta } from "../../triggers/index.ts";
+import { createHash } from "node:crypto";
 import { isChatEntryId } from "../../chat/index.ts";
 import { isWorkId } from "../../plans/index.ts";
 
 const ID_HEX_START = 0;
 const ID_HEX_LENGTH = 32;
 const INITIAL_REV = 0;
-const { createHash } = process.getBuiltinModule("node:crypto");
 
 interface RouterWorkSpec {
   readonly attempt: number;

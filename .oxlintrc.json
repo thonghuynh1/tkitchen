@@ -35,6 +35,7 @@
     "unicorn/no-null": "off",
     "vitest/require-top-level-describe": "off",
     "local/no-boolean-flags": "error",
+    "local/no-builtin-module-loophole": "error",
     "local/no-comments": "error",
     "local/allowed-directives": [
       "error",
@@ -134,6 +135,7 @@
       "files": ["scripts/**", "lint/**", "*.mjs", "vitest.config.ts", "vitest.sim.config.ts", "vite.config.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",
+        "local/no-builtin-module-loophole": "off",
         "no-console": "off",
         "node/no-sync": "off",
         "node/no-top-level-await": "off"
@@ -209,25 +211,29 @@
       "files": ["modules/plans/lib/adapters/*.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",
+        "local/no-builtin-module-loophole": "off",
         "node/no-sync": "off"
       }
     },
     {
-      "files": ["modules/plans/lib/revisions.ts"],
+      "files": ["modules/plans/lib/revisions.ts", "modules/router/lib/routing.ts", "modules/judge/lib/plan-outbox.ts"],
       "rules": {
-        "import/no-nodejs-modules": "off"
+        "import/no-nodejs-modules": "off",
+        "local/no-builtin-module-loophole": "off"
       }
     },
     {
       "files": ["modules/dispatcher/lib/adapters/*.ts"],
       "rules": {
-        "import/no-nodejs-modules": "off"
+        "import/no-nodejs-modules": "off",
+        "local/no-builtin-module-loophole": "off"
       }
     },
     {
       "files": ["modules/board-http/lib/adapters/server.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",
+        "local/no-builtin-module-loophole": "off",
         "typescript/prefer-readonly-parameter-types": "off",
         "promise/prefer-await-to-then": "off"
       }
@@ -236,13 +242,15 @@
       "files": ["modules/board-http/lib/adapters/tk-http.ts", "modules/board-http/lib/adapters/tk-server.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",
+        "local/no-builtin-module-loophole": "off",
         "typescript/prefer-readonly-parameter-types": "off"
       }
     },
     {
       "files": ["modules/cli/lib/adapters/tk-client.ts"],
       "rules": {
-        "import/no-nodejs-modules": "off"
+        "import/no-nodejs-modules": "off",
+        "local/no-builtin-module-loophole": "off"
       }
     },
     {
