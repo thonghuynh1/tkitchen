@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 5
 parent_tickets: [09-plans-move-by-themselves]
 covers_decisions: [D72, D75, D76, D77]
-status: open
+status: closed
 blocked_by: [25-work-store-and-dispatcher-triggers, 26-loopback-tk-api-and-cli]
 labels: [ready-for-agent]
 ---
@@ -44,3 +44,7 @@ Covers `09-plans-move-by-themselves/R2`, `R5`, `R7`, `R8 (INV-023)`, `R11 (INV-0
 - [ ] `LocalTerminalPiLauncher` builds the `pwsh` + interactive `pi` launch arguments (`WORK_ID`, `TK_PLAN_ID`, `TK_URL`, `TK_RUN_TOKEN`, `--session-dir`, `--tools`, optional `--session`), returns the PID handle, and `checkRun` accurately detects live vs exited PIDs.
 - [ ] `sim/plans-move.sim.ts` exercises `FakeRunLauncher` (clean finish, `--concern`, killed PID, concurrent rounds, host crash + restart) and holds `INV-023`, `INV-026`, `PRG-005`.
 - [ ] `pnpm run check --job=lint`, `--job=types`, `--job=seams`, `--job=structure`, `--job=tests`, `--job=sim` exit 0.
+
+## Status update (eng28, 2026-12-09)
+
+Closed on independent QA pass: qa27 passed at `eb64cb34` (see `.scratch/waiter-board/handoff-eng28.md`). At eng28 HEAD the dispatcher DST re-ran clean (`DST_SEEDS=300`, `violations=0`, INV-023/INV-026/PRG-005 counters identical to the handoff) and the full test suite passed. Evidence: `C:/Hackathon/tkitchen/.verification-evidence/eng28/`.

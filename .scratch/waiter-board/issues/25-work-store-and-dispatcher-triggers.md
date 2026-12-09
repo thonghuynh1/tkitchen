@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 5
 parent_tickets: [09-plans-move-by-themselves]
 covers_decisions: [D73, D75, D76, D77]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -68,3 +68,7 @@ CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status);
 - [ ] `DispatcherTrigger` (`source: "dispatcher"`, `runFinishedTriggerId(runId)`) round-trips through `KitchenStore` with `INSERT OR IGNORE` deduplication, while `tkitchen notices` and `tkitchen export` remain byte-identical.
 - [ ] `sim/plans-move.sim.ts` runs seeded DST on real temp-dir SQLite (cleaning up its temp dir completely) and holds `INV-023`, `INV-024`, and `INV-026`; fails when guards are relaxed.
 - [ ] `pnpm run check --job=lint`, `--job=types`, `--job=tests`, `--job=sim` exit 0.
+
+## Status update (eng28, 2026-12-09)
+
+Closed on independent QA pass: qa25 passed at `a1d5066a` (see `.scratch/waiter-board/handoff-eng28.md`). At eng28 HEAD the plans-move DST re-ran clean (`DST_SEEDS=300`, `violations=0`, INV-023/INV-024/INV-026 counters identical to the handoff) and the full test suite passed. Evidence: `C:/Hackathon/tkitchen/.verification-evidence/eng28/`.
