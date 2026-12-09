@@ -13,6 +13,10 @@ import {
   runJudgeSeed,
 } from "./runner/judge-runner.ts";
 import type { JudgeBrokenGuard } from "./runner/judge-runner.ts";
+import { profileSeedCount } from "./runner/seed-profile.ts";
+
+const FAST_SEEDS = 60;
+const DEEP_SEEDS = 300;
 
 describe("judge DST", () => {
   it("judge DST holds INV-010..015 and PRG-003 across crashes and busy posts", async () => {
@@ -47,7 +51,7 @@ describe("judge DST", () => {
       expect(judgeSimRootEmpty()).toBe(true);
       return;
     }
-    const seeds = judgeSeedsFromEnv(300);
+    const seeds = judgeSeedsFromEnv(profileSeedCount(FAST_SEEDS, DEEP_SEEDS));
     const failures: string[] = [];
     const crashPoints: Record<string, number> = {};
     const faults: Record<string, number> = {};

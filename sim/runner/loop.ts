@@ -13,6 +13,7 @@ import type { Violation } from "../oracles/oracle.ts";
 import { formatTrace } from "../world/trace.ts";
 import type { TraceEntry } from "../world/trace.ts";
 import { SimWorld } from "../world/world.ts";
+import { profileSeedCount } from "./seed-profile.ts";
 
 export interface SeedResult {
   seed: number;
@@ -37,6 +38,8 @@ const STEP_SPAN = 41;
 const TRACE_TAIL = 20;
 const INTERLEAVE_CHANCE = 0.1;
 const MAX_PUMP_SPINS = 1000000;
+const FAST_ROUND_SEEDS = 60;
+const DEEP_ROUND_SEEDS = 200;
 
 export async function runSeed(seed: number, options: SeedOptions = {}): Promise<SeedResult> {
   const world = new SimWorld(seed);
@@ -244,6 +247,9 @@ export function seedsFromEnv(): number[] {
   const single = process.env["SIM_SEED"];
   if (single !== undefined && single !== "") return [Number.parseInt(single, 10)];
   const countRaw = process.env["SIM_SEEDS"];
-  const count = countRaw === undefined || countRaw === "" ? 200 : Number.parseInt(countRaw, 10);
+  const count =
+    countRaw === undefined || countRaw === ""
+      ? profileSeedCount(FAST_ROUND_SEEDS, DEEP_ROUND_SEEDS)
+      : Number.parseInt(countRaw, 10);
   return Array.from({ length: count }, (_, i) => i + 1);
 }

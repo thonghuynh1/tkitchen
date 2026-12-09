@@ -6,10 +6,12 @@ import { plansSeedsFromEnv, plansSimRootEmpty } from "./runner/plans-runner.ts";
 import { readE2eTraceSeed, runE2eMoveSeed } from "./runner/plans-move-e2e-runner.ts";
 import type { RunnerTestCase } from "vitest";
 import { emptyCoverage } from "./runner/plans-dispatch-options.ts";
+import { profileSeedCount } from "./runner/seed-profile.ts";
 import { runDispatchSeed } from "./runner/plans-dispatch-runner.ts";
 import { runMoveSeed } from "./runner/plans-move-runner.ts";
 
-const DEFAULT_SEEDS = 50;
+const FAST_SEEDS = 25;
+const DEEP_SEEDS = 50;
 const BREAK_SEED = 42;
 const BREAK_AT_OP = 3;
 const ONE = 1;
@@ -19,8 +21,12 @@ const BREAK_SEEDS: readonly number[] = [BREAK_SEED, BREAK_SEED + ONE, BREAK_SEED
 const OVER_CAP_MAX_RUNS = 3;
 const ZERO = 0;
 
+function defaultSeedCount(): number {
+  return profileSeedCount(FAST_SEEDS, DEEP_SEEDS);
+}
+
 function verifySweep(): void {
-  const seeds = plansSeedsFromEnv(DEFAULT_SEEDS);
+  const seeds = plansSeedsFromEnv(defaultSeedCount());
   const failures: string[] = [];
   for (const seed of seeds) {
     failures.push(...runMoveSeed(seed));
@@ -96,7 +102,7 @@ function assertPositiveCoverage(total: Readonly<DispatchCoverage>): void {
 }
 
 async function verifyDispatchSweep(): Promise<void> {
-  const seeds = plansSeedsFromEnv(DEFAULT_SEEDS);
+  const seeds = plansSeedsFromEnv(defaultSeedCount());
   const runs = await Promise.all(seeds.map(async (seed) => runDispatchSeed(seed)));
   const failures = runs.flatMap((run) => run.violations);
   let total = emptyCoverage();
@@ -165,7 +171,7 @@ async function runE2eSweep(): Promise<{
   readonly trace: readonly TraceEntry[] | null;
   readonly violations: string;
 }> {
-  const seeds = plansSeedsFromEnv(DEFAULT_SEEDS);
+  const seeds = plansSeedsFromEnv(defaultSeedCount());
   const runs = await Promise.all(seeds.map(async (seed) => runE2eMoveSeed(seed)));
   const failures = runs.flatMap((run) => run.violations);
   let total = zeroE2eCoverage();

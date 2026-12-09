@@ -9,6 +9,10 @@ import {
   writeWaiterTraceJsonl,
 } from "./runner/waiter-runner.ts";
 import type { WaiterBrokenGuard } from "./runner/waiter-runner.ts";
+import { profileSeedCount } from "./runner/seed-profile.ts";
+
+const FAST_SEEDS = 60;
+const DEEP_SEEDS = 300;
 
 describe("waiter DST", () => {
   it("waiter DST holds INV-005..INV-009 and PRG-002 across crashes, lock bursts and retries", async () => {
@@ -20,7 +24,7 @@ describe("waiter DST", () => {
       expect(waiterSimRootEmpty()).toBe(true);
       return;
     }
-    const seeds = waiterSeedsFromEnv(300);
+    const seeds = waiterSeedsFromEnv(profileSeedCount(FAST_SEEDS, DEEP_SEEDS));
     const failures: string[] = [];
     let delivered = 0;
     let gaveUp = 0;

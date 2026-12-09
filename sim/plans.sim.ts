@@ -1,12 +1,14 @@
 import { expect, it, vi } from "vitest";
 import { formatPlansFailure, plansSeedsFromEnv, plansSimRootEmpty, runPlansSeed } from "./runner/plans-runner.ts";
 import { planningTrace, writeRunningTrace } from "./runner/plans-trace.ts";
+import { profileSeedCount } from "./runner/seed-profile.ts";
 import { stopLockHolder } from "./runner/plans-contention.ts";
 
 const { env } = process.getBuiltinModule("node:process");
 const ZERO = 0;
 const COVERAGE_FLOOR_SEEDS = 30;
-const DEFAULT_SEEDS = 300;
+const FAST_SEEDS = 60;
+const DEEP_SEEDS = 300;
 const DEFAULT_TRACE_SEED = 7;
 const DECIMAL = 10;
 
@@ -56,7 +58,7 @@ function checkCoverage(
 }
 
 function verifySweep(): void {
-  const seeds = plansSeedsFromEnv(DEFAULT_SEEDS);
+  const seeds = plansSeedsFromEnv(profileSeedCount(FAST_SEEDS, DEEP_SEEDS));
   const { crashPoints, failures, races } = runSweep(seeds);
   process.stdout.write(
     `plans DST: seeds=${String(seeds.length)} violations=${String(failures.length)} crashPoints=${JSON.stringify(
