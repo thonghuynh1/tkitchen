@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 5
 parent_tickets: [09-plans-move-by-themselves]
 covers_decisions: [D73, D76]
-status: QA passed (536f187 re-review)
+status: closed (QA passed at 536f187 re-review)
 blocked_by: [25-work-store-and-dispatcher-triggers]
 labels: [ready-for-agent]
 ---

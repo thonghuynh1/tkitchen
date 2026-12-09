@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 5
 parent_tickets: [09-plans-move-by-themselves]
 covers_decisions: [D72, D73, D74, D75, D76, D77]
-status: open
+status: closed (QA passed at 1761d47)
 blocked_by: [25-work-store-and-dispatcher-triggers, 26-loopback-tk-api-and-cli, 27-dispatcher-and-local-terminal-pi-launcher]
 labels: [ready-for-agent]
 ---
@@ -48,7 +48,7 @@ Covers `09-plans-move-by-themselves/R1`, `R6`, `R10 (INV-025)`, `R12 (INV-027, P
 - [x] `PlanRouter` wakes `JudgeRouter` when a run ends `failed`, with `--concern`, with verify `not_ready` / review `changes_requested`, or when a planner finishes cleanly leaving a new open question (`PRG-005`).
 - [x] `tkitchen board` wires `SqlitePlanStore`, loopback `startTkServer`, `Dispatcher`, `PlanRouter`, and `JudgeRouter` together cleanly and tears all of them down on close; `modules/judge/lib/router.ts` stays ≤ 800 lines.
 - [x] `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` passes with 0 failures and empty temp root, holding `INV-023..INV-027` and `PRG-005`; `DST_SEED=1 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-plans-move.jsonl` passes `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/plans-move.mjs --trace .scratch/waiter-board/model/dst-trace-plans-move.jsonl`.
-- [ ] Full `pnpm run check` exits 0 with `RESULT: PASS`.
+- [x] Full `pnpm run check` exits 0 with `RESULT: PASS`.
 
 ## Status update (eng28 gate run, 2026-12-09)
 
