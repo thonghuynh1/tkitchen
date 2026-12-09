@@ -4,21 +4,28 @@ import type { Reader } from "./plans-db-rows.ts";
 
 const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
 
+function lifecycleFromReader(db: Reader, plan: PlanLifecycle["plan"] | null): PlanLifecycle | null {
+  if (plan === null) {
+    return null;
+  }
+  return {
+    currentWrittenBySession: traceWriter(db, plan.id, plan.currentRev),
+    decisions: decisions(db, plan.id),
+    handedSteps: handedSteps(db, plan.id, plan.handedOverRev),
+    plan,
+    questions: questions(db, plan.id),
+    stepRuns: stepRuns(db, plan.id),
+    validations: validations(db, plan.id),
+  };
+}
+
 function lifecycleFromDb(dbPath: string, plan: PlanLifecycle["plan"] | null): PlanLifecycle | null {
   if (plan === null) {
     return null;
   }
   const db = new DatabaseSync(dbPath, { readOnly: true });
   try {
-    return {
-      currentWrittenBySession: traceWriter(db, plan.id, plan.currentRev),
-      decisions: decisions(db, plan.id),
-      handedSteps: handedSteps(db, plan.id, plan.handedOverRev),
-      plan,
-      questions: questions(db, plan.id),
-      stepRuns: stepRuns(db, plan.id),
-      validations: validations(db, plan.id),
-    };
+    return lifecycleFromReader(db, plan);
   } finally {
     db.close();
   }
@@ -171,4 +178,4 @@ function traceProjection(dbPath: string, state: PlanLifecycle, sessions: Session
     db.close();
   }
 }
-export { lifecycleFromDb, traceProjection };
+export { lifecycleFromDb, lifecycleFromReader, traceProjection };

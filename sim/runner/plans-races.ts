@@ -6,7 +6,7 @@ import { runsSnapshot, snapshot } from "./plans-storage.ts";
 import type { SeedState } from "./plans-state.ts";
 import type { SimStore } from "./plans-storage.ts";
 import { holdWriteLock } from "./plans-contention.ts";
-import { lifecycleFromDb } from "./plans-db.ts";
+import { lifecycleFromReader } from "./plans-db.ts";
 
 const LOCK_HOLD_MS = 5;
 const BUSY_RETRY_FLOOR_MS = 20;
@@ -63,7 +63,7 @@ function checkRacingSaves(state: Readonly<SeedState>, { won, lost, afterWinner }
   if (won.kind !== "created") {
     state.note("INV-016", `the first of two racing saves did not commit: ${won.kind}`);
   }
-  if (lost.kind === "created" || snapshot(state.dbPath) !== afterWinner) {
+  if (lost.kind === "created" || snapshot(state.reader) !== afterWinner) {
     state.note(
       "INV-016",
       `a save from a snapshot taken before the other connection committed went through: ${lost.kind}`,
@@ -75,13 +75,13 @@ function checkRacingSaves(state: Readonly<SeedState>, { won, lost, afterWinner }
 
 function commitRacingSaves(state: Readonly<SeedState>, stores: RaceStores, baseRev: number): void {
   const [winner, loser] = commitOrder(state, stores);
-  const beforeRuns = runsSnapshot(state.dbPath);
+  const beforeRuns = runsSnapshot(state.reader);
   const attempt = { baseRev, stepIndex: state.stepIndex };
   const won = racingSave(winner, attempt, "winner");
-  const afterWinner = snapshot(state.dbPath);
+  const afterWinner = snapshot(state.reader);
   const lost = racingSave(loser, attempt, "loser");
   checkRacingSaves(state, { afterWinner, lost, won });
-  if (!runsKept(beforeRuns, runsSnapshot(state.dbPath))) {
+  if (!runsKept(beforeRuns, runsSnapshot(state.reader))) {
     state.note("INV-018", "a racing save deleted or changed an existing step run");
   }
 }
@@ -125,7 +125,7 @@ function racingStep(state: Readonly<SeedState>, stores: RaceStores): StepActInpu
 }
 
 function checkRacingSteps(state: Readonly<SeedState>, lost: ActOutcome, afterWinner: string): void {
-  if (lost.kind === "done" || snapshot(state.dbPath) !== afterWinner) {
+  if (lost.kind === "done" || snapshot(state.reader) !== afterWinner) {
     state.note("INV-021", `two step writes read at one version both reached the store: ${lost.kind}`);
   } else if (lost.kind === "stale") {
     state.record("sameVersionStepRace");
@@ -135,13 +135,13 @@ function checkRacingSteps(state: Readonly<SeedState>, lost: ActOutcome, afterWin
 function commitRacingSteps(state: Readonly<SeedState>, stores: RaceStores, input: StepActInput): void {
   const [first] = stores;
   function readState(): PlanLifecycle | null {
-    return lifecycleFromDb(state.dbPath, first.load(PLAN));
+    return lifecycleFromReader(state.reader, first.load(PLAN));
   }
   const [winner, loser] = commitOrder(state, stores);
   if (guardStore(winner, readState, state.note).stepAct(input).kind !== "done") {
     return;
   }
-  const afterWinner = snapshot(state.dbPath);
+  const afterWinner = snapshot(state.reader);
   const lost = guardStore(loser, readState, state.note).stepAct(input);
   checkRacingSteps(state, lost, afterWinner);
 }

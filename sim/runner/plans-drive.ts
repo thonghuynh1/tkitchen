@@ -19,8 +19,8 @@ import type { StepEntry, StepMove } from "./plans-fixture.ts";
 import { RACE_OPS } from "./plans-races.ts";
 import type { SeedState } from "./plans-state.ts";
 import { checkInvariants } from "./plans-invariants.ts";
-import { lifecycleFromDb } from "./plans-db.ts";
-import { snapshots } from "./plans-storage.ts";
+import { lifecycleFromReader } from "./plans-db.ts";
+import { runsSnapshot } from "./plans-storage.ts";
 
 const DRIVE_LIMIT = 80;
 const ID_WIDTH = 4;
@@ -217,8 +217,8 @@ function driveToClosed(state: Readonly<SeedState>): void {
       checkInvariants(state, { before, beforeRuns }, op);
     },
     note: state.note,
-    readState: () => lifecycleFromDb(state.dbPath, store.openPlanFor(CARD)),
-    snapshots: () => snapshots(state.dbPath),
+    readState: () => lifecycleFromReader(state.reader, store.openPlanFor(CARD)),
+    runsSnapshot: () => runsSnapshot(state.reader),
   });
   runDrive({ driven, state, store });
 }

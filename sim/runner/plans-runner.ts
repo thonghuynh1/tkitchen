@@ -1,7 +1,7 @@
 import { NORMAL_OPS, prepareOp } from "./plans-ops.ts";
 import { ONE, PLAN, ZERO, openPlan } from "./plans-fixture.ts";
 import type { PlansSeedRun, PlansViolation, StoreIndex } from "./plans-state.ts";
-import { seedDirectory, snapshot, snapshots, tryRemove } from "./plans-storage.ts";
+import { runsSnapshot, seedDirectory, snapshot, tryRemove } from "./plans-storage.ts";
 import { CrashError } from "../faults/crash.ts";
 import { RACE_OPS } from "./plans-races.ts";
 import { SeedState } from "./plans-state.ts";
@@ -80,14 +80,29 @@ function attemptNormal(state: Readonly<SeedState>, op: NormalOp): boolean {
 }
 
 function checkStaleStep(state: Readonly<SeedState>, before: string): void {
-  if (snapshot(state.dbPath) !== before && snapshot(state.dbPath) !== before) {
+  if (snapshot(state.reader) !== before) {
     state.note("INV-021", "a stale step write changed rows");
   }
 }
 
+function capturePrior(
+  state: Readonly<SeedState>,
+  op: NormalOp | RaceOp,
+): { readonly before: string; readonly beforeRuns: string } {
+  let before = "";
+  if (op === "saveStale" || op.startsWith("step")) {
+    before = snapshot(state.reader);
+  }
+  let beforeRuns = "";
+  if (op === "saveFresh") {
+    beforeRuns = runsSnapshot(state.reader);
+  }
+  return { before, beforeRuns };
+}
+
 function runOp(state: Readonly<SeedState>, op: NormalOp | RaceOp): void {
   state.begin(op);
-  const prior = snapshots(state.dbPath);
+  const prior = capturePrior(state, op);
   if (isRace(op)) {
     RACE_OPS[op](state);
   } else if (attemptNormal(state, op)) {

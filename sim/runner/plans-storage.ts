@@ -55,26 +55,39 @@ function plansSimRootEmpty(): boolean {
   return true;
 }
 
-function snapshot(dbPath: string): string {
-  const db = new DatabaseSync(dbPath, { readOnly: true });
+type Reader = InstanceType<typeof DatabaseSync>;
+type Prepared = ReturnType<Reader["prepare"]>;
+
+const STATEMENT_CACHE = new WeakMap<Reader, Map<string, Prepared>>();
+
+function cachedStatement(reader: Reader, sql: string): Prepared {
+  let cache = STATEMENT_CACHE.get(reader);
+  if (!cache) {
+    cache = new Map();
+    STATEMENT_CACHE.set(reader, cache);
+  }
+  const existing = cache.get(sql);
+  if (existing) {
+    return existing;
+  }
+  const statement = reader.prepare(sql);
+  cache.set(sql, statement);
+  return statement;
+}
+
+function snapshot(reader: Reader): string {
   const parts: string[] = [];
   for (const table of TABLES) {
-    const rows = db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2, 3`).all();
+    const rows = cachedStatement(reader, `SELECT * FROM ${table} ORDER BY 1, 2, 3`).all();
     parts.push(`${table}:${JSON.stringify(rows)}`);
   }
-  db.close();
   return parts.join("\n");
 }
 
-function runsSnapshot(dbPath: string): string {
-  const db = new DatabaseSync(dbPath, { readOnly: true });
-  const rows = db.prepare("SELECT * FROM plan_step_run ORDER BY plan_id, key").all();
-  db.close();
+function runsSnapshot(reader: Reader): string {
+  const rows = cachedStatement(reader, "SELECT * FROM plan_step_run ORDER BY plan_id, key").all();
   return JSON.stringify(rows);
 }
 
-function snapshots(dbPath: string): { readonly before: string; readonly beforeRuns: string } {
-  return { before: snapshot(dbPath), beforeRuns: runsSnapshot(dbPath) };
-}
-
-export { DatabaseSync, SimStore, plansSimRootEmpty, runsSnapshot, seedDirectory, snapshot, snapshots, tryRemove };
+export { DatabaseSync, SimStore, cachedStatement, plansSimRootEmpty, runsSnapshot, seedDirectory, snapshot, tryRemove };
+export type { Reader };

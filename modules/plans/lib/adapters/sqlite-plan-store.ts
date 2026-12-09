@@ -14,7 +14,7 @@ import type {
   StepActInput,
   StepRun,
 } from "../contract.ts";
-import { currentStepVersion, readLifecycle, readOpenPlan, readPlan } from "./plan-store-rows.ts";
+import { currentStepVersion, prepareStatement, readLifecycle, readOpenPlan, readPlan } from "./plan-store-rows.ts";
 import { ensureDatabaseDirectory, initSchema } from "./plan-store-schema.ts";
 import { insertPlan, writeIncorporations, writeLifecycle, writeRevision } from "./plan-store-writes.ts";
 import type { CardId } from "../../../cards/index.ts";
@@ -149,23 +149,22 @@ class SqlitePlanStore implements PlanStore {
     if (!run) {
       throw new Error("step move produced no run");
     }
-    const written = this.db
-      .prepare(
-        "UPDATE plan_step_run SET status = ?, session = ?, review_session = ?, pr_url = ?, notes = ?, releases = ?, verdicts = ?, version = ? WHERE plan_id = ? AND key = ? AND version = ?",
-      )
-      .run(
-        run.status,
-        run.session,
-        run.reviewSession,
-        run.prUrl,
-        run.notes,
-        run.releases,
-        run.verdicts,
-        run.version,
-        next.plan.id,
-        run.key,
-        expectedVersion,
-      );
+    const written = prepareStatement(
+      this.db,
+      "UPDATE plan_step_run SET status = ?, session = ?, review_session = ?, pr_url = ?, notes = ?, releases = ?, verdicts = ?, version = ? WHERE plan_id = ? AND key = ? AND version = ?",
+    ).run(
+      run.status,
+      run.session,
+      run.reviewSession,
+      run.prUrl,
+      run.notes,
+      run.releases,
+      run.verdicts,
+      run.version,
+      next.plan.id,
+      run.key,
+      expectedVersion,
+    );
     return written.changes === ONE_ROW;
   }
 

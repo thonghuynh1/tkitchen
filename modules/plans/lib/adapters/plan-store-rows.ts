@@ -12,7 +12,15 @@ import type {
   StepRun,
   StepStatus,
 } from "../contract.ts";
-import { firstRow, intCol, nullableIntCol, nullableTextCol, rowsOf, textCol } from "./plan-store-columns.ts";
+import {
+  firstRow,
+  intCol,
+  nullableIntCol,
+  nullableTextCol,
+  prepareStatement,
+  rowsOf,
+  textCol,
+} from "./plan-store-columns.ts";
 import type { CardId } from "../../../cards/index.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { Row } from "./plan-store-columns.ts";
@@ -124,16 +132,17 @@ function decisionFromRow(row: Row): PlanDecision {
 }
 
 function readRevision(db: DatabaseSync, planId: PlanId, rev: number): PlanDraft {
-  const row = firstRow(db.prepare("SELECT body FROM plan_revision WHERE plan_id = ? AND number = ?").all(planId, rev));
+  const row = firstRow(
+    prepareStatement(db, "SELECT body FROM plan_revision WHERE plan_id = ? AND number = ?").all(planId, rev),
+  );
   if (row === null) {
     throw new Error("stored plan revision is missing");
   }
   const stepRows = rowsOf(
-    db
-      .prepare(
-        "SELECT key, title, repo, depends_on, substeps FROM plan_step WHERE plan_id = ? AND rev = ? ORDER BY position ASC",
-      )
-      .all(planId, rev),
+    prepareStatement(
+      db,
+      "SELECT key, title, repo, depends_on, substeps FROM plan_step WHERE plan_id = ? AND rev = ? ORDER BY position ASC",
+    ).all(planId, rev),
   );
   return {
     body: textCol(row, "body"),
@@ -177,7 +186,7 @@ function planFromRow(db: DatabaseSync, row: Row): Plan {
 }
 
 function readPlan(db: DatabaseSync, planId: PlanId): Plan | null {
-  const row = firstRow(db.prepare(`SELECT ${PLAN_COLUMNS} FROM plan WHERE id = ?`).all(planId));
+  const row = firstRow(prepareStatement(db, `SELECT ${PLAN_COLUMNS} FROM plan WHERE id = ?`).all(planId));
   if (row === null) {
     return null;
   }
@@ -186,11 +195,10 @@ function readPlan(db: DatabaseSync, planId: PlanId): Plan | null {
 
 function readQuestions(db: DatabaseSync, planId: PlanId): PlanQuestion[] {
   const rows = rowsOf(
-    db
-      .prepare(
-        "SELECT number, text, options, recommended, assumption, answer, answered_by, answered_at, incorporated_in FROM plan_question WHERE plan_id = ? ORDER BY number ASC",
-      )
-      .all(planId),
+    prepareStatement(
+      db,
+      "SELECT number, text, options, recommended, assumption, answer, answered_by, answered_at, incorporated_in FROM plan_question WHERE plan_id = ? ORDER BY number ASC",
+    ).all(planId),
   );
   return rows.map((row) => ({
     answer: nullableTextCol(row, "answer"),
@@ -207,41 +215,29 @@ function readQuestions(db: DatabaseSync, planId: PlanId): PlanQuestion[] {
 
 function readValidations(db: DatabaseSync, planId: PlanId): PlanValidation[] {
   const validationRows = rowsOf(
-    db
-      .prepare(
-        "SELECT rev, session, verdict, concerns, at FROM plan_validation WHERE plan_id = ? ORDER BY rev ASC, at ASC, session ASC",
-      )
-      .all(planId),
+    prepareStatement(
+      db,
+      "SELECT rev, session, verdict, concerns, at FROM plan_validation WHERE plan_id = ? ORDER BY rev ASC, at ASC, session ASC",
+    ).all(planId),
   );
   return validationRows.map((row) => validationFromRow(row));
 }
 
 function readDecisionRows(db: DatabaseSync, planId: PlanId): Row[] {
-  return rowsOf(
-    db
-      .prepare("SELECT seq, kind, rev, by, reason, at FROM plan_decision WHERE plan_id = ? ORDER BY seq ASC")
-      .all(planId),
-  );
+  const sql = "SELECT seq, kind, rev, by, reason, at FROM plan_decision WHERE plan_id = ? ORDER BY seq ASC";
+  return rowsOf(prepareStatement(db, sql).all(planId));
 }
 
 function readRuns(db: DatabaseSync, planId: PlanId): StepRun[] {
-  const runRows = rowsOf(
-    db
-      .prepare(
-        "SELECT key, status, session, review_session, pr_url, notes, releases, verdicts, version FROM plan_step_run WHERE plan_id = ? ORDER BY key ASC",
-      )
-      .all(planId),
-  );
-  return runRows.map((row) => runFromRow(row));
+  const sql =
+    "SELECT key, status, session, review_session, pr_url, notes, releases, verdicts, version FROM plan_step_run WHERE plan_id = ? ORDER BY key ASC";
+  return rowsOf(prepareStatement(db, sql).all(planId)).map((row) => runFromRow(row));
 }
 
 function writtenBySession(db: DatabaseSync, plan: Plan): string | null {
   if (plan.currentRev > ZERO) {
-    const row = firstRow(
-      db
-        .prepare("SELECT written_by_session FROM plan_revision WHERE plan_id = ? AND number = ?")
-        .all(plan.id, plan.currentRev),
-    );
+    const sql = "SELECT written_by_session FROM plan_revision WHERE plan_id = ? AND number = ?";
+    const row = firstRow(prepareStatement(db, sql).all(plan.id, plan.currentRev));
     if (row === null) {
       throw new Error("stored plan revision is missing");
     }
@@ -253,6 +249,9 @@ function writtenBySession(db: DatabaseSync, plan: Plan): string | null {
 function handedSteps(db: DatabaseSync, plan: Plan): readonly PlanStepDraft[] {
   if (plan.handedOverRev === null) {
     return [];
+  }
+  if (plan.handedOverRev === plan.currentRev && plan.revision !== null) {
+    return plan.revision.steps;
   }
   return readRevision(db, plan.id, plan.handedOverRev).steps;
 }
@@ -274,7 +273,8 @@ function readLifecycle(db: DatabaseSync, plan: Plan): PlanLifecycle {
 }
 
 function currentStepVersion(db: DatabaseSync, planId: PlanId, key: string): number {
-  const row = firstRow(db.prepare("SELECT version FROM plan_step_run WHERE plan_id = ? AND key = ?").all(planId, key));
+  const sql = "SELECT version FROM plan_step_run WHERE plan_id = ? AND key = ?";
+  const row = firstRow(prepareStatement(db, sql).all(planId, key));
   if (row === null) {
     throw new Error("step run is missing");
   }
@@ -282,11 +282,8 @@ function currentStepVersion(db: DatabaseSync, planId: PlanId, key: string): numb
 }
 
 function readOpenPlan(db: DatabaseSync, cardId: CardId): Plan | null {
-  const row = firstRow(
-    db
-      .prepare(`SELECT ${PLAN_COLUMNS} FROM plan WHERE card_id = ? AND status NOT IN ('closed','skipped') LIMIT 1`)
-      .all(cardId),
-  );
+  const sql = `SELECT ${PLAN_COLUMNS} FROM plan WHERE card_id = ? AND status NOT IN ('closed','skipped') LIMIT 1`;
+  const row = firstRow(prepareStatement(db, sql).all(cardId));
   if (row === null) {
     return null;
   }
@@ -294,3 +291,4 @@ function readOpenPlan(db: DatabaseSync, cardId: CardId): Plan | null {
 }
 
 export { currentStepVersion, readLifecycle, readOpenPlan, readPlan, readQuestions };
+export { prepareStatement } from "./plan-store-columns.ts";
