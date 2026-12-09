@@ -1,5 +1,5 @@
 import type { AdvanceSummary, PlanRouterDeps } from "./contract.ts";
-import type { NextAction, PlanId, PlanState } from "../../plans/index.ts";
+import type { NextAction, PlanId, PlanState, WorkRequest, WorkStatus } from "../../plans/index.ts";
 import { mechanicalWorkRev, routerRequester, routerWorkId, workActionKey, workActionRole } from "./routing.ts";
 import type { MechanicalWorkRole } from "./routing.ts";
 import { nextActions } from "../../plans/index.ts";
@@ -8,6 +8,7 @@ const EMPTY_COUNT = 0;
 const FIRST_PASS = 0;
 const MAX_MECHANICAL_PASSES = 16;
 const PASS_INCREMENT = 1;
+const OPEN_WORK: ReadonlySet<WorkStatus> = new Set(["requested", "running", "starting"]);
 
 interface WorkRequestSpec {
   readonly at: string;
@@ -103,14 +104,18 @@ class MechanicalAdvancer {
     this.enqueuePlanWork({ at, rev, role, stepKey });
   }
 
-  private attemptsFor(spec: WorkRequestSpec): number {
+  private workFor(spec: WorkRequestSpec): readonly WorkRequest[] {
     return this.deps.plans
       .listWork(this.planId)
-      .filter((work) => work.role === spec.role && work.stepKey === spec.stepKey && work.rev === spec.rev).length;
+      .filter((work) => work.role === spec.role && work.stepKey === spec.stepKey && work.rev === spec.rev);
   }
 
   private enqueuePlanWork(spec: WorkRequestSpec): void {
-    const attempt = this.attemptsFor(spec);
+    const earlier = this.workFor(spec);
+    if (earlier.some((work) => OPEN_WORK.has(work.status))) {
+      return;
+    }
+    const attempt = earlier.length;
     const outcome = this.deps.plans.enqueueWork({
       at: spec.at,
       brief: null,

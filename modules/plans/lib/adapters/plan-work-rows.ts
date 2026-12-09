@@ -194,6 +194,20 @@ function readRequestedWork(db: DatabaseSync, input: EnqueueWorkInput): WorkReque
   return workFromRow(row);
 }
 
+function readMatchedWork(db: DatabaseSync, requestId: WorkId): WorkRequest | null {
+  const row = firstRow(
+    db
+      .prepare(
+        `SELECT ${WORK_COLUMNS} FROM plan_work WHERE EXISTS (SELECT 1 FROM json_each(matched_requests) WHERE value = ?) ORDER BY requested_at ASC, id ASC LIMIT 1`,
+      )
+      .all(requestId),
+  );
+  if (row === null) {
+    return null;
+  }
+  return workFromRow(row);
+}
+
 function readNextWork(db: DatabaseSync): WorkRequest | null {
   const row = firstRow(
     db
@@ -272,6 +286,7 @@ export {
   hashRunToken,
   listRuns,
   listWork,
+  readMatchedWork,
   readNextWork,
   readOpenWork,
   readRequestedWork,

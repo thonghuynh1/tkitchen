@@ -18,6 +18,7 @@ import {
   activeRunCount,
   activeRuns,
   hashRunToken,
+  readMatchedWork,
   readNextWork,
   readOpenWork,
   readRequestedWork,
@@ -80,15 +81,26 @@ function insertOrExisting(db: DatabaseSync, input: EnqueueWorkInput): EnqueueWor
   return { kind: "refused", reason: "plan work could not be queued" };
 }
 
+function rememberMatch(db: DatabaseSync, input: EnqueueWorkInput, outcome: EnqueueWorkOutcome): void {
+  if (outcome.kind === "existing" && outcome.work.id !== input.id) {
+    db.prepare("UPDATE plan_work SET matched_requests = json_insert(matched_requests, '$[#]', ?) WHERE id = ?").run(
+      input.id,
+      outcome.work.id,
+    );
+  }
+}
+
 function enqueueWork(db: DatabaseSync, input: EnqueueWorkInput): EnqueueWorkOutcome {
   if (isResumeRefused(input)) {
     return { kind: "refused", reason: "resume_from is not allowed for verifier or reviewer work" };
   }
-  const replayed = readRequestedWork(db, input);
+  const replayed = readRequestedWork(db, input) ?? readMatchedWork(db, input.id);
   if (replayed !== null) {
     return { kind: "existing", work: replayed };
   }
-  return insertOrExisting(db, input);
+  const outcome = insertOrExisting(db, input);
+  rememberMatch(db, input, outcome);
+  return outcome;
 }
 
 function claimWorkRow(db: DatabaseSync, work: WorkRequest): boolean {

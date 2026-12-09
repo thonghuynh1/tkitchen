@@ -11,6 +11,8 @@ const PLAN_SCHEMA_VERSION = 2;
 const TX_ATTEMPTS = 200;
 const ZERO = 0;
 
+const WORK_MATCH_COLUMN = "matched_requests";
+
 const RUN_QUESTION_COLUMNS = [
   ["questions_at_start", "INTEGER NOT NULL DEFAULT 0"],
   ["questions_at_end", "INTEGER"],
@@ -26,7 +28,7 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_question (plan_id TEXT NOT NULL, number INTEGER NOT NULL, text TEXT NOT NULL, options TEXT NOT NULL, recommended TEXT, assumption TEXT, answer TEXT, answered_by TEXT, answered_at TEXT, incorporated_in INTEGER, answered_rev INTEGER, PRIMARY KEY (plan_id, number))",
   "CREATE TABLE IF NOT EXISTS plan_validation (plan_id TEXT NOT NULL, rev INTEGER NOT NULL, session TEXT NOT NULL, verdict TEXT NOT NULL CHECK (verdict IN ('ready','not_ready')), concerns TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (plan_id, rev, session))",
   "CREATE TABLE IF NOT EXISTS plan_decision (plan_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('approve','reject','force_submit','hand_over','skip','close','decide_escalation')), rev INTEGER, by TEXT NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (plan_id, seq))",
-  "CREATE TABLE IF NOT EXISTS plan_work (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, role TEXT NOT NULL, step_key TEXT, rev INTEGER NOT NULL, executor TEXT, resume_from TEXT, brief TEXT, requested_by TEXT NOT NULL, status TEXT NOT NULL, requested_at TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS plan_work (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, role TEXT NOT NULL, step_key TEXT, rev INTEGER NOT NULL, executor TEXT, resume_from TEXT, brief TEXT, requested_by TEXT NOT NULL, status TEXT NOT NULL, requested_at TEXT NOT NULL, matched_requests TEXT NOT NULL DEFAULT '[]')",
   "CREATE UNIQUE INDEX IF NOT EXISTS plan_work_one_open ON plan_work (plan_id, role, coalesce(step_key, ''), rev) WHERE status IN ('requested','starting','running')",
   "CREATE TABLE IF NOT EXISTS plan_run (id TEXT PRIMARY KEY, work_id TEXT NOT NULL REFERENCES plan_work(id), plan_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('planner','verifier','implementer','reviewer')), step_key TEXT, token_hash TEXT NOT NULL UNIQUE, handle TEXT, status TEXT NOT NULL CHECK (status IN ('starting','running','finished','failed')), outcome TEXT CHECK (outcome IN ('clean','concern','failed')), concern TEXT, session_file TEXT, questions_at_start INTEGER NOT NULL DEFAULT 0, questions_at_end INTEGER, started_at TEXT NOT NULL, ended_at TEXT, trigger_emitted_at TEXT)",
   "CREATE INDEX IF NOT EXISTS plan_run_by_work ON plan_run(work_id)",
@@ -41,7 +43,7 @@ function columnNames(db: DatabaseSync, table: string): string[] {
   return rowsOf(db.prepare(`PRAGMA table_info(${table})`).all()).map((column) => String(column["name"]));
 }
 
-function addMissingColumns(db: DatabaseSync): void {
+function addQuestionColumns(db: DatabaseSync): void {
   const questionColumns = columnNames(db, "plan_question");
   if (!questionColumns.includes("answered_rev")) {
     db.exec("ALTER TABLE plan_question ADD COLUMN answered_rev INTEGER");
@@ -49,12 +51,27 @@ function addMissingColumns(db: DatabaseSync): void {
       db.exec("UPDATE plan_question SET answered_rev = replaced_rev WHERE replaced_rev IS NOT NULL");
     }
   }
+}
+
+function addWorkColumns(db: DatabaseSync): void {
+  if (!columnNames(db, "plan_work").includes(WORK_MATCH_COLUMN)) {
+    db.exec(`ALTER TABLE plan_work ADD COLUMN ${WORK_MATCH_COLUMN} TEXT NOT NULL DEFAULT '[]'`);
+  }
+}
+
+function addRunColumns(db: DatabaseSync): void {
   const runColumns = columnNames(db, "plan_run");
   for (const [name, definition] of RUN_QUESTION_COLUMNS) {
     if (!runColumns.includes(name)) {
       db.exec(`ALTER TABLE plan_run ADD COLUMN ${name} ${definition}`);
     }
   }
+}
+
+function addMissingColumns(db: DatabaseSync): void {
+  addQuestionColumns(db);
+  addWorkColumns(db);
+  addRunColumns(db);
 }
 
 function initSchema(db: DatabaseSync): void {
