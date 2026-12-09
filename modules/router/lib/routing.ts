@@ -1,4 +1,4 @@
-import type { NextAction, PlanId, PlanState, RunId, WorkId, WorkRole } from "../../plans/index.ts";
+import type { NextAction, PlanId, PlanState, RunId, WorkId, WorkRole, WorkRun } from "../../plans/index.ts";
 import type { ChatEntryId } from "../../chat/index.ts";
 import type { RunFinishedMeta } from "../../triggers/index.ts";
 import { isChatEntryId } from "../../chat/index.ts";
@@ -56,12 +56,20 @@ function stepRequestedChanges(state: PlanState, stepKey: string | null): boolean
   return false;
 }
 
-function leftNewOpenQuestion(state: PlanState, questionsAtStart: number | null): boolean {
-  const known = questionsAtStart ?? INITIAL_REV;
-  return state.questions.some((question) => question.answer === null && question.number > known);
+type RunQuestionWindow = Pick<WorkRun, "questionsAtEnd" | "questionsAtStart">;
+
+function openedDuringRun(number: number, run: RunQuestionWindow | null): boolean {
+  if (run === null) {
+    return true;
+  }
+  return number > run.questionsAtStart && (run.questionsAtEnd === null || number <= run.questionsAtEnd);
 }
 
-function roleHasFindings(meta: Readonly<RunFinishedMeta>, state: PlanState, questionsAtStart: number | null): boolean {
+function leftNewOpenQuestion(state: PlanState, run: RunQuestionWindow | null): boolean {
+  return state.questions.some((question) => question.answer === null && openedDuringRun(question.number, run));
+}
+
+function roleHasFindings(meta: Readonly<RunFinishedMeta>, state: PlanState, run: RunQuestionWindow | null): boolean {
   if (meta.role === "verifier") {
     return hasNotReadyValidation(state);
   }
@@ -69,7 +77,7 @@ function roleHasFindings(meta: Readonly<RunFinishedMeta>, state: PlanState, ques
     return stepRequestedChanges(state, meta.stepKey);
   }
   if (meta.role === "planner") {
-    return leftNewOpenQuestion(state, questionsAtStart);
+    return leftNewOpenQuestion(state, run);
   }
   return false;
 }
@@ -77,7 +85,7 @@ function roleHasFindings(meta: Readonly<RunFinishedMeta>, state: PlanState, ques
 function shouldWakeJudge(
   meta: Readonly<RunFinishedMeta>,
   state: PlanState | null,
-  questionsAtStart: number | null,
+  run: RunQuestionWindow | null,
 ): boolean {
   if (meta.outcome === "failed" || meta.outcome === "concern") {
     return true;
@@ -85,7 +93,7 @@ function shouldWakeJudge(
   if (state === null) {
     return false;
   }
-  return roleHasFindings(meta, state, questionsAtStart);
+  return roleHasFindings(meta, state, run);
 }
 
 function stepLabel(stepKey: string | null): string {

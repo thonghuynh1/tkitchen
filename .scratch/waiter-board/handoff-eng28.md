@@ -81,3 +81,9 @@ Source: `F:/MyWork/tkitchen/.scratch/waiter-board/issues/28-plan-router-judge-ou
 - Fix: `plan_run.questions_at_start` (additive column with idempotent `ALTER` migration, `INTEGER NOT NULL DEFAULT 0`) records the highest question number when `claimNextWork` creates the run. `WorkRun.questionsAtStart` exposes it. `PlanRouter` looks the run up with `plans.listRuns` and treats a planner finish as escalating only when an open question numbered above `questionsAtStart` exists. A trigger whose run row cannot be found keeps the old conservative behaviour (any open question escalates).
 - Tests: `modules/router/tests/plan-router-questions.test.ts` covers the old-question note and the new-question handoff through real `claimNextWork` runs. The router test helpers moved to `plan-router-fixture.ts` to stay under the file-size lint.
 - Note for re-review: a probe that inserts a `"dispatcher"` Trigger without a claimed run cannot tell old from new and still escalates; drive the run through `enqueueWork` + `claimNextWork` as the new tests do.
+
+## 9. Repair round 2 (qa28-r2 D75 window finding)
+
+- Finding: a question opened after the planner run finished but before the Dispatcher announced it still woke the judge, because round 1 recorded only a lower bound.
+- Fix: `plan_run.questions_at_end` (nullable, additive `ALTER` migration beside `questions_at_start`) is written in the same `UPDATE` as `finishRun`. `WorkRun.questionsAtEnd` exposes it. A planner finish now escalates only for an open question numbered in `(questionsAtStart, questionsAtEnd]`. A missing run row or an unfinished run (no end bound) keeps the conservative behaviour.
+- Tests: `plan-router-questions.test.ts` now has three cases: question before the run (note), during the run (judge), after the run ended (note). QA's `routing-window.mjs` passes all three orderings against this tree.

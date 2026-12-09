@@ -1,6 +1,6 @@
 import type { AdvanceSummary, PlanRouterDeps, TriggerRoutingOutcome } from "./contract.ts";
 import type { DispatcherTrigger, RunFinishedMeta } from "../../triggers/index.ts";
-import type { PlanId, PlanState } from "../../plans/index.ts";
+import type { PlanId, PlanState, WorkRun } from "../../plans/index.ts";
 import { formatCleanNote, routerNoteId, shouldWakeJudge } from "./routing.ts";
 import type { ChatEntryId } from "../../chat/index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
@@ -52,18 +52,14 @@ class PlanRouter {
     const state = this.deps.plans.loadState(meta.planId);
     const at = this.deps.clock.now().toISOString();
 
-    if (shouldWakeJudge(meta, state, this.questionsAtStart(meta))) {
+    if (shouldWakeJudge(meta, state, this.runOf(meta))) {
       return this.handToJudge(trigger, at);
     }
     return this.postCleanNote(trigger, state, at);
   }
 
-  private questionsAtStart(meta: Readonly<RunFinishedMeta>): number | null {
-    const run = this.deps.plans.listRuns(meta.planId).find((candidate) => candidate.id === meta.runId);
-    if (run) {
-      return run.questionsAtStart;
-    }
-    return null;
+  private runOf(meta: Readonly<RunFinishedMeta>): WorkRun | null {
+    return this.deps.plans.listRuns(meta.planId).find((candidate) => candidate.id === meta.runId) ?? null;
   }
 
   public drain(): TriggerRoutingOutcome[] {

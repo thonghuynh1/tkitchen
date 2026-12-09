@@ -236,6 +236,10 @@ function startPlannerRun(env: RouterEnv, tag: string, rev: number): void {
   env.plans.claimNextWork({ at: AT, maxRuns: THREE, runId: requireId(`run-${tag}`, isRunId), token: `token-${tag}` });
 }
 
+function finishPlannerRun(env: RouterEnv, tag: string): void {
+  env.plans.finishRun({ at: AT, concern: null, outcome: "clean", runId: requireId(`run-${tag}`, isRunId) });
+}
+
 function askQuestion(env: RouterEnv, text: string): void {
   planAct(env, { kind: "question", options: ["A", "B"], text }, { kind: "judge", sessionId: PLANNER_SESSION });
 }
@@ -261,6 +265,7 @@ export {
   completeImplementation,
   completeReviewAndMerge,
   emitFinishedRun,
+  finishPlannerRun,
   firstStepVersion,
   planAct,
   planSummary,

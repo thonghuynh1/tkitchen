@@ -11,6 +11,11 @@ const PLAN_SCHEMA_VERSION = 2;
 const TX_ATTEMPTS = 200;
 const ZERO = 0;
 
+const RUN_QUESTION_COLUMNS = [
+  ["questions_at_start", "INTEGER NOT NULL DEFAULT 0"],
+  ["questions_at_end", "INTEGER"],
+] as const;
+
 const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_schema (version INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS plan (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, repo TEXT, status TEXT NOT NULL CHECK (status IN ('draft','pending_approval','approved','skipped','closed')), current_rev INTEGER NOT NULL DEFAULT 0, current_hash TEXT, approved_rev INTEGER, handed_over_rev INTEGER, skip_reason TEXT, opened_by TEXT NOT NULL, opened_at TEXT NOT NULL, ended_at TEXT, CHECK ((status = 'skipped') = (skip_reason IS NOT NULL)))",
@@ -23,7 +28,7 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_decision (plan_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('approve','reject','force_submit','hand_over','skip','close','decide_escalation')), rev INTEGER, by TEXT NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (plan_id, seq))",
   "CREATE TABLE IF NOT EXISTS plan_work (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, role TEXT NOT NULL, step_key TEXT, rev INTEGER NOT NULL, executor TEXT, resume_from TEXT, brief TEXT, requested_by TEXT NOT NULL, status TEXT NOT NULL, requested_at TEXT NOT NULL)",
   "CREATE UNIQUE INDEX IF NOT EXISTS plan_work_one_open ON plan_work (plan_id, role, coalesce(step_key, ''), rev) WHERE status IN ('requested','starting','running')",
-  "CREATE TABLE IF NOT EXISTS plan_run (id TEXT PRIMARY KEY, work_id TEXT NOT NULL REFERENCES plan_work(id), plan_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('planner','verifier','implementer','reviewer')), step_key TEXT, token_hash TEXT NOT NULL UNIQUE, handle TEXT, status TEXT NOT NULL CHECK (status IN ('starting','running','finished','failed')), outcome TEXT CHECK (outcome IN ('clean','concern','failed')), concern TEXT, session_file TEXT, questions_at_start INTEGER NOT NULL DEFAULT 0, started_at TEXT NOT NULL, ended_at TEXT, trigger_emitted_at TEXT)",
+  "CREATE TABLE IF NOT EXISTS plan_run (id TEXT PRIMARY KEY, work_id TEXT NOT NULL REFERENCES plan_work(id), plan_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('planner','verifier','implementer','reviewer')), step_key TEXT, token_hash TEXT NOT NULL UNIQUE, handle TEXT, status TEXT NOT NULL CHECK (status IN ('starting','running','finished','failed')), outcome TEXT CHECK (outcome IN ('clean','concern','failed')), concern TEXT, session_file TEXT, questions_at_start INTEGER NOT NULL DEFAULT 0, questions_at_end INTEGER, started_at TEXT NOT NULL, ended_at TEXT, trigger_emitted_at TEXT)",
   "CREATE INDEX IF NOT EXISTS plan_run_by_work ON plan_run(work_id)",
   "CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status)",
 ];
@@ -44,8 +49,11 @@ function addMissingColumns(db: DatabaseSync): void {
       db.exec("UPDATE plan_question SET answered_rev = replaced_rev WHERE replaced_rev IS NOT NULL");
     }
   }
-  if (!columnNames(db, "plan_run").includes("questions_at_start")) {
-    db.exec("ALTER TABLE plan_run ADD COLUMN questions_at_start INTEGER NOT NULL DEFAULT 0");
+  const runColumns = columnNames(db, "plan_run");
+  for (const [name, definition] of RUN_QUESTION_COLUMNS) {
+    if (!runColumns.includes(name)) {
+      db.exec(`ALTER TABLE plan_run ADD COLUMN ${name} ${definition}`);
+    }
   }
 }
 

@@ -8,7 +8,7 @@ import type {
   WorkStatus,
 } from "../work-contract.ts";
 import type { PlanId, RunId, WorkId } from "../ids.ts";
-import { firstRow, intCol, nullableTextCol, rowsOf, textCol } from "./plan-store-columns.ts";
+import { firstRow, intCol, nullableIntCol, nullableTextCol, rowsOf, textCol } from "./plan-store-columns.ts";
 import { isPlanId, isRunId, isWorkId } from "../ids.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { Row } from "./plan-store-columns.ts";
@@ -20,7 +20,7 @@ const ZERO = 0;
 const WORK_COLUMNS =
   "id, plan_id, role, step_key, rev, executor, resume_from, brief, requested_by, status, requested_at";
 const RUN_COLUMNS =
-  "id, work_id, plan_id, role, step_key, handle, status, outcome, concern, session_file, questions_at_start, started_at, ended_at, trigger_emitted_at";
+  "id, work_id, plan_id, role, step_key, handle, status, outcome, concern, session_file, questions_at_start, questions_at_end, started_at, ended_at, trigger_emitted_at";
 const WORK_ROW_ERROR = "stored plan work row is malformed";
 const RUN_ROW_ERROR = "stored plan run row is malformed";
 
@@ -138,6 +138,7 @@ function runFromRow(row: Row): WorkRun {
     id: runIdCol(row, RUN_ROW_ERROR),
     outcome: runOutcomeCol(row, RUN_ROW_ERROR),
     planId: planIdCol(row, RUN_ROW_ERROR),
+    questionsAtEnd: nullableIntCol(row, "questions_at_end"),
     questionsAtStart: intCol(row, "questions_at_start"),
     role: workRoleCol(row, RUN_ROW_ERROR),
     sessionFile: nullableTextCol(row, "session_file"),

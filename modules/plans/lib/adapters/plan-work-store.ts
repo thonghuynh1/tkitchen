@@ -193,7 +193,7 @@ function writeFinishedRun(db: DatabaseSync, input: FinishRunInput, sessionFile: 
   const terminal = terminalStatus(input.outcome);
   const written = db
     .prepare(
-      "UPDATE plan_run SET status = ?, outcome = ?, concern = ?, ended_at = ?, session_file = ? WHERE id = ? AND status IN ('starting','running')",
+      "UPDATE plan_run SET status = ?, outcome = ?, concern = ?, ended_at = ?, session_file = ?, questions_at_end = COALESCE((SELECT MAX(number) FROM plan_question WHERE plan_id = plan_run.plan_id), 0) WHERE id = ? AND status IN ('starting','running')",
     )
     .run(terminal, input.outcome, input.concern, input.at, sessionFile, input.runId);
   if (written.changes !== ONE_ROW) {
