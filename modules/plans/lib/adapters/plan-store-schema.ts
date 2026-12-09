@@ -3,7 +3,18 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { rowsOf } from "./plan-store-columns.ts";
 
-const PLAN_SCHEMA_VERSION = 1;
+const BUSY_ERRCODE = 5;
+const BUSY_WAIT_MS = 25;
+const FIRST_ATTEMPT = 1;
+const INT32_BYTES = 4;
+const PLAN_SCHEMA_VERSION = 2;
+const TX_ATTEMPTS = 200;
+const ZERO = 0;
+
+const RUN_QUESTION_COLUMNS = [
+  ["questions_at_start", "INTEGER NOT NULL DEFAULT 0"],
+  ["questions_at_end", "INTEGER"],
+] as const;
 
 const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_schema (version INTEGER NOT NULL)",
@@ -17,26 +28,66 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_decision (plan_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('approve','reject','force_submit','hand_over','skip','close','decide_escalation')), rev INTEGER, by TEXT NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (plan_id, seq))",
   "CREATE TABLE IF NOT EXISTS plan_work (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, role TEXT NOT NULL, step_key TEXT, rev INTEGER NOT NULL, executor TEXT, resume_from TEXT, brief TEXT, requested_by TEXT NOT NULL, status TEXT NOT NULL, requested_at TEXT NOT NULL)",
   "CREATE UNIQUE INDEX IF NOT EXISTS plan_work_one_open ON plan_work (plan_id, role, coalesce(step_key, ''), rev) WHERE status IN ('requested','starting','running')",
+  "CREATE TABLE IF NOT EXISTS plan_run (id TEXT PRIMARY KEY, work_id TEXT NOT NULL REFERENCES plan_work(id), plan_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('planner','verifier','implementer','reviewer')), step_key TEXT, token_hash TEXT NOT NULL UNIQUE, handle TEXT, status TEXT NOT NULL CHECK (status IN ('starting','running','finished','failed')), outcome TEXT CHECK (outcome IN ('clean','concern','failed')), concern TEXT, session_file TEXT, questions_at_start INTEGER NOT NULL DEFAULT 0, questions_at_end INTEGER, started_at TEXT NOT NULL, ended_at TEXT, trigger_emitted_at TEXT)",
+  "CREATE INDEX IF NOT EXISTS plan_run_by_work ON plan_run(work_id)",
+  "CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status)",
 ];
 
 function ensureDatabaseDirectory(dbPath: string): void {
   mkdirSync(path.dirname(dbPath), { recursive: true });
 }
 
+function columnNames(db: DatabaseSync, table: string): string[] {
+  return rowsOf(db.prepare(`PRAGMA table_info(${table})`).all()).map((column) => String(column["name"]));
+}
+
+function addMissingColumns(db: DatabaseSync): void {
+  const questionColumns = columnNames(db, "plan_question");
+  if (!questionColumns.includes("answered_rev")) {
+    db.exec("ALTER TABLE plan_question ADD COLUMN answered_rev INTEGER");
+    if (questionColumns.includes("replaced_rev")) {
+      db.exec("UPDATE plan_question SET answered_rev = replaced_rev WHERE replaced_rev IS NOT NULL");
+    }
+  }
+  const runColumns = columnNames(db, "plan_run");
+  for (const [name, definition] of RUN_QUESTION_COLUMNS) {
+    if (!runColumns.includes(name)) {
+      db.exec(`ALTER TABLE plan_run ADD COLUMN ${name} ${definition}`);
+    }
+  }
+}
+
 function initSchema(db: DatabaseSync): void {
   for (const stmt of DDL) {
     db.exec(stmt);
   }
-  const columns = rowsOf(db.prepare("PRAGMA table_info(plan_question)").all());
-  if (!columns.some((column) => column["name"] === "answered_rev")) {
-    db.exec("ALTER TABLE plan_question ADD COLUMN answered_rev INTEGER");
-    if (columns.some((column) => column["name"] === "replaced_rev")) {
-      db.exec("UPDATE plan_question SET answered_rev = replaced_rev WHERE replaced_rev IS NOT NULL");
-    }
-  }
+  addMissingColumns(db);
   db.prepare("INSERT INTO plan_schema (version) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM plan_schema)").run(
     PLAN_SCHEMA_VERSION,
   );
+  db.prepare("UPDATE plan_schema SET version = ? WHERE version < ?").run(PLAN_SCHEMA_VERSION, PLAN_SCHEMA_VERSION);
 }
 
-export { ensureDatabaseDirectory, initSchema };
+function isBusyError(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "errcode" in error && error.errcode === BUSY_ERRCODE;
+}
+
+function waitBriefly(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), ZERO, ZERO, ms);
+}
+
+function retryBusy<Value>(attemptOnce: () => Value): Value {
+  for (let attempt = FIRST_ATTEMPT; attempt < TX_ATTEMPTS; attempt += FIRST_ATTEMPT) {
+    try {
+      return attemptOnce();
+    } catch (error) {
+      if (!isBusyError(error)) {
+        throw error;
+      }
+      waitBriefly(BUSY_WAIT_MS);
+    }
+  }
+  return attemptOnce();
+}
+
+export { ensureDatabaseDirectory, initSchema, retryBusy };

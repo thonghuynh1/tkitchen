@@ -1,0 +1,100 @@
+import type { Body, TkReply } from "./tk-context.ts";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { PlanId } from "../../../plans/index.ts";
+import { isPlanId } from "../../../plans/index.ts";
+import { isRecord } from "./tk-body.ts";
+import { once } from "node:events";
+
+const MAX_BODY_BYTES = 1_048_576;
+const STATUS_BAD_REQUEST = 400;
+const STATUS_PAYLOAD_TOO_LARGE = 413;
+const TK_PREFIX = "/v1/tk/plans/";
+const BEARER_PREFIX = "Bearer ";
+const ROUTE_PARTS = 2;
+
+type RawBody = { readonly kind: "ok"; readonly text: string } | { readonly kind: "too-large" };
+
+type BodyOutcome = { readonly body: Body; readonly kind: "ok" } | { readonly kind: "refused"; readonly reply: TkReply };
+
+type JsonOutcome = { readonly kind: "invalid" } | { readonly kind: "json"; readonly value: unknown };
+
+interface TkPath {
+  readonly planId: PlanId;
+  readonly route: string;
+}
+
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
+function pathOf(pathname: string): TkPath | null {
+  if (!pathname.startsWith(TK_PREFIX)) {
+    return null;
+  }
+  const [planId = "", ...route] = pathname.slice(TK_PREFIX.length).split("/");
+  if (!isPlanId(planId) || route.length !== ROUTE_PARTS) {
+    return null;
+  }
+  return { planId, route: route.join("/") };
+}
+
+function bearerToken(req: IncomingMessage): string | null {
+  const header = req.headers.authorization ?? "";
+  if (!header.startsWith(BEARER_PREFIX)) {
+    return null;
+  }
+  const token = header.slice(BEARER_PREFIX.length).trim();
+  if (token === "") {
+    return null;
+  }
+  return token;
+}
+
+async function readRawBody(req: IncomingMessage): Promise<RawBody> {
+  const chunks: Buffer[] = [];
+  let total = 0;
+  req.on("data", (chunk: Buffer) => {
+    total += chunk.length;
+    if (total <= MAX_BODY_BYTES) {
+      chunks.push(chunk);
+    }
+  });
+  await once(req, "end");
+  if (total > MAX_BODY_BYTES) {
+    return { kind: "too-large" };
+  }
+  return { kind: "ok", text: Buffer.concat(chunks).toString("utf8") };
+}
+
+function refusedBody(status: number, error: string): BodyOutcome {
+  return { kind: "refused", reply: { body: { error, ok: false }, status, wrote: false } };
+}
+
+function parseJson(text: string): JsonOutcome {
+  try {
+    return { kind: "json", value: JSON.parse(text) };
+  } catch {
+    return { kind: "invalid" };
+  }
+}
+
+function parseBody(raw: RawBody): BodyOutcome {
+  if (raw.kind === "too-large") {
+    return refusedBody(STATUS_PAYLOAD_TOO_LARGE, "request body too large");
+  }
+  if (raw.text.trim() === "") {
+    return { body: {}, kind: "ok" };
+  }
+  const parsed = parseJson(raw.text);
+  if (parsed.kind === "invalid") {
+    return refusedBody(STATUS_BAD_REQUEST, "invalid json");
+  }
+  if (!isRecord(parsed.value)) {
+    return refusedBody(STATUS_BAD_REQUEST, "json body must be an object");
+  }
+  return { body: parsed.value, kind: "ok" };
+}
+
+export { bearerToken, parseBody, pathOf, readRawBody, sendJson };
+export type { BodyOutcome, TkPath };

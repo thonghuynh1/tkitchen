@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 5
 parent_tickets: [09-plans-move-by-themselves]
 covers_decisions: [D73, D75, D76, D77]
-status: open
+status: closed
 labels: [ready-for-agent]
 ---
 
@@ -86,3 +86,7 @@ CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status);
 - Reviewed commit: `a1d5066a96695a22e0d2fe95c6c34d173a137175`
 - Verdict: pass. The seed-42 close-fault replay closed both SQLite connections and left no seed files, with and without a preceding operation exception. The 300-seed SQLite sweep had zero violations and no sim leftovers. The proven gate and unit checks replayed successfully.
 - Evidence and replay commands: `F:/MyWork/tkitchen/.verification-evidence/issue-25-qa-a1d5066a/report.md`
+
+## Status update (eng28, 2026-12-09)
+
+Closed on independent QA pass: qa25 passed at `a1d5066a` (see `.scratch/waiter-board/handoff-eng28.md`). At eng28 HEAD the plans-move DST re-ran clean (`DST_SEEDS=300`, `violations=0`, INV-023/INV-024/INV-026 counters identical to the handoff) and the full test suite passed. Evidence: `C:/Hackathon/tkitchen/.verification-evidence/eng28/`.

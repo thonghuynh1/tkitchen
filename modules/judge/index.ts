@@ -3,17 +3,21 @@ export type {
   JudgeCards,
   JudgeChat,
   JudgeChatEntry,
+  JudgeChatMove,
   JudgeInput,
   JudgeLabels,
   JudgeMove,
   JudgeOutcome,
   JudgeOwner,
+  JudgePlanMove,
+  JudgePlans,
   JudgeReadiness,
   JudgeReplies,
   JudgeRunner,
   JudgeStore,
 } from "./lib/contract.ts";
-export { validateMoves } from "./lib/moves.ts";
+export { isChatMove, isPlanMove, validateMoves } from "./lib/moves.ts";
+export { judgeWorkId, replayPlanMoves } from "./lib/plan-outbox.ts";
 export { buildJudgePrompt } from "./lib/prompt.ts";
 export type { JudgePromptOutcome } from "./lib/prompt.ts";
 export { waiterReplyId } from "./lib/reply-id.ts";

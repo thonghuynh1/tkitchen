@@ -15,6 +15,7 @@ import { isStreamPath, routeStream } from "./live-routes.ts";
 import type { BoardServer, BoardServerOptions } from "../contract.ts";
 
 const HEALTH_PATH = "/v1/health";
+const TK_PREFIX = "/v1/tk/";
 const INDEX_FILE = "index.html";
 const STATUS_OK = 200;
 const STATUS_NOT_FOUND = 404;
@@ -51,6 +52,10 @@ async function respond(
   res: ServerResponse,
 ): Promise<void> {
   const url = new URL(req.url ?? "/", "http://board");
+  if (url.pathname.startsWith(TK_PREFIX)) {
+    sendJson(res, STATUS_NOT_FOUND, JSON.stringify({ error: "not found", ok: false }));
+    return;
+  }
   if (isAuthPath(url.pathname)) {
     await routeAuth(auth, req, res, url, live);
     return;

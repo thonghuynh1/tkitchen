@@ -7,6 +7,7 @@ import {
   NONE,
   OWNER,
   PLAN,
+  SECOND_NUMBER,
   cardId,
   planId,
   present,
@@ -119,6 +120,7 @@ it("two SqlitePlanStore opened in turn on a fresh file create the tables once", 
       "plan_decision",
       "plan_question",
       "plan_revision",
+      "plan_run",
       "plan_schema",
       "plan_step",
       "plan_step_run",
@@ -126,7 +128,7 @@ it("two SqlitePlanStore opened in turn on a fresh file create the tables once", 
       "plan_work",
     ]);
     const schemaRows = sandbox.rows("SELECT version FROM plan_schema");
-    expect(schemaRows.map((row) => plainRow(row))).toStrictEqual([{ version: FIRST_NUMBER }]);
+    expect(schemaRows.map((row) => plainRow(row))).toStrictEqual([{ version: SECOND_NUMBER }]);
   });
 });
 

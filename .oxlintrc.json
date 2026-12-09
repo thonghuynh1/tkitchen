@@ -219,10 +219,36 @@
       }
     },
     {
+      "files": ["modules/dispatcher/lib/adapters/*.ts"],
+      "rules": {
+        "import/no-nodejs-modules": "off"
+      }
+    },
+    {
       "files": ["modules/board-http/lib/adapters/server.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",
         "typescript/prefer-readonly-parameter-types": "off",
+        "promise/prefer-await-to-then": "off"
+      }
+    },
+    {
+      "files": ["modules/board-http/lib/adapters/tk-http.ts", "modules/board-http/lib/adapters/tk-server.ts"],
+      "rules": {
+        "import/no-nodejs-modules": "off",
+        "typescript/prefer-readonly-parameter-types": "off"
+      }
+    },
+    {
+      "files": ["modules/cli/lib/adapters/tk-client.ts"],
+      "rules": {
+        "import/no-nodejs-modules": "off"
+      }
+    },
+    {
+      "files": ["modules/board-http/lib/adapters/tk-server.ts"],
+      "rules": {
+        "promise/prefer-await-to-callbacks": "off",
         "promise/prefer-await-to-then": "off"
       }
     }

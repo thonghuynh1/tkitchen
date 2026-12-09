@@ -134,6 +134,29 @@ export type {
   StepStatus,
 } from "./modules/plans/index.ts";
 export { SqlitePlanStore } from "./modules/plans/adapters.ts";
+export { Dispatcher, maxRunsFrom } from "./modules/dispatcher/index.ts";
+export type {
+  DispatcherDeps,
+  DispatcherStore,
+  RunAnnouncer,
+  RunFinishedFacts,
+  RunHandle,
+  RunLauncher,
+  RunLiveness,
+  RunMint,
+  RunSpec,
+} from "./modules/dispatcher/index.ts";
+export { LocalTerminalPiLauncher, mintRandomRun } from "./modules/dispatcher/adapters.ts";
+export { PlanRouter, formatCleanNote, routerNoteId, routerWorkId, shouldWakeJudge } from "./modules/router/index.ts";
+export type {
+  AdvanceSummary,
+  PlanRouterDeps,
+  PlanRouterNotes,
+  PlanRouterPlans,
+  PlanRouterTriggers,
+  TriggerRoutingOutcome,
+} from "./modules/router/index.ts";
+export { chatRouterNotes } from "./modules/router/adapters.ts";
 export { parseCommand, USAGE } from "./modules/cli/index.ts";
 export type { Command, ParsedCommand } from "./modules/cli/index.ts";
 export { runCli } from "./modules/cli/adapters.ts";

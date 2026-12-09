@@ -1,83 +1,53 @@
 import type {
   ActOutcome,
+  ClaimWorkInput,
+  ClaimWorkOutcome,
+  EnqueueWorkInput,
+  EnqueueWorkOutcome,
+  FinishRunInput,
   Plan,
   PlanActInput,
   PlanId,
   PlanLifecycle,
   PlanOpenInput,
   PlanSaveInput,
-  PlanStepDraft,
   PlanStore,
   PlanStoreFaults,
   PlanView,
+  RunAuthOutcome,
+  RunId,
+  RunTokenInput,
   SaveOutcome,
+  StartRunInput,
   StepActInput,
-  StepRun,
+  WorkRequest,
+  WorkRun,
 } from "../contract.ts";
+import {
+  activeRuns,
+  authenticateRunToken,
+  claimNextWork,
+  endedRunsToAnnounce,
+  enqueueWork,
+  failOrphanedRuns,
+  finishRun,
+  listRuns,
+  listWork,
+  markTriggerEmitted,
+  recordRunHandle,
+  startRun,
+} from "./plan-work-store.ts";
+import { buildPlanView, insertPlan, writeIncorporations, writeLifecycle, writeRevision } from "./plan-store-writes.ts";
 import { currentStepVersion, prepareStatement, readLifecycle, readOpenPlan, readPlan } from "./plan-store-rows.ts";
-import { ensureDatabaseDirectory, initSchema } from "./plan-store-schema.ts";
-import { insertPlan, writeIncorporations, writeLifecycle, writeRevision } from "./plan-store-writes.ts";
+import { ensureDatabaseDirectory, initSchema, retryBusy } from "./plan-store-schema.ts";
 import type { CardId } from "../../../cards/index.ts";
 import { DatabaseSync } from "node:sqlite";
 import { applyPlanAction } from "../plan-moves.ts";
 import { applySave } from "../revisions.ts";
 import { applyStepAction } from "../step-moves.ts";
-import { nextActions } from "../next-actions.ts";
 
-const BUSY_ERRCODE = 5;
 const BUSY_TIMEOUT_MS = 5000;
-const BUSY_WAIT_MS = 25;
-const FIRST_ATTEMPT = 1;
-const INT32_BYTES = 4;
 const ONE_ROW = 1;
-const TX_ATTEMPTS = 200;
-const ZERO = 0;
-
-function isBusyError(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "errcode" in error && error.errcode === BUSY_ERRCODE;
-}
-
-function waitBriefly(ms: number): void {
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(INT32_BYTES)), ZERO, ZERO, ms);
-}
-
-function retryBusy<Value>(attemptOnce: () => Value): Value {
-  for (let attempt = FIRST_ATTEMPT; attempt < TX_ATTEMPTS; attempt += FIRST_ATTEMPT) {
-    try {
-      return attemptOnce();
-    } catch (error) {
-      if (!isBusyError(error)) {
-        throw error;
-      }
-      waitBriefly(BUSY_WAIT_MS);
-    }
-  }
-  return attemptOnce();
-}
-
-function viewDefinitions(lifecycle: PlanLifecycle): readonly PlanStepDraft[] {
-  if (lifecycle.plan.handedOverRev !== null) {
-    return lifecycle.handedSteps;
-  }
-  const { revision } = lifecycle.plan;
-  if (revision !== null) {
-    return revision.steps;
-  }
-  return [];
-}
-function pendingRun(key: string): StepRun {
-  return {
-    key,
-    notes: null,
-    prUrl: null,
-    releases: ZERO,
-    reviewSession: null,
-    session: null,
-    status: "pending",
-    verdicts: ZERO,
-    version: ZERO,
-  };
-}
 
 class SqlitePlanStore implements PlanStore {
   protected readonly db: DatabaseSync;
@@ -248,32 +218,69 @@ class SqlitePlanStore implements PlanStore {
   }
 
   public view(cardId: CardId): PlanView | null {
-    return this.inRead(() => this.buildView(cardId));
+    return this.inRead(() => buildPlanView(this.db, cardId, (plan) => this.readLifecycle(plan)));
   }
 
-  private buildView(cardId: CardId): PlanView | null {
-    const plan = readOpenPlan(this.db, cardId);
-    if (plan === null) {
-      return null;
-    }
-    const lifecycle = this.readLifecycle(plan);
-    const defs = viewDefinitions(lifecycle);
-    const steps = defs.map((def) => ({
-      def,
-      run: lifecycle.stepRuns.find((item) => item.key === def.key) ?? pendingRun(def.key),
-    }));
-    return {
-      actions: nextActions(lifecycle),
-      plan,
-      questions: lifecycle.questions,
-      revision: plan.revision,
-      steps,
-      validation: lifecycle.validations,
-    };
+  public enqueueWork(input: EnqueueWorkInput): EnqueueWorkOutcome {
+    return this.inTx(() => enqueueWork(this.db, input));
+  }
+
+  public claimNextWork(input: ClaimWorkInput): ClaimWorkOutcome {
+    return this.inTx(() => claimNextWork(this.db, input));
+  }
+
+  public startRun(runId: RunId, input: StartRunInput): boolean {
+    return this.inTx(() => startRun(this.db, runId, input));
+  }
+
+  public finishRun(input: FinishRunInput): boolean {
+    return this.inTx(() => finishRun(this.db, input));
+  }
+
+  public failOrphanedRuns(at: string): readonly WorkRun[] {
+    return this.inTx(() => failOrphanedRuns(this.db, at));
+  }
+
+  public authenticateRunToken(input: RunTokenInput): RunAuthOutcome {
+    return this.inRead(() => authenticateRunToken(this.db, input));
+  }
+
+  public markTriggerEmitted(runId: RunId, at: string): boolean {
+    return this.inTx(() => markTriggerEmitted(this.db, runId, at));
+  }
+
+  public listWork(planId: PlanId): readonly WorkRequest[] {
+    return this.inRead(() => listWork(this.db, planId));
+  }
+
+  public listRuns(planId: PlanId): readonly WorkRun[] {
+    return this.inRead(() => listRuns(this.db, planId));
+  }
+
+  public listActiveRuns(): readonly WorkRun[] {
+    return this.inRead(() => activeRuns(this.db));
+  }
+
+  public listRunsToAnnounce(): readonly WorkRun[] {
+    return this.inRead(() => endedRunsToAnnounce(this.db));
+  }
+
+  public recordRunHandle(runId: RunId, handle: string): boolean {
+    return this.inTx(() => recordRunHandle(this.db, runId, handle));
   }
 
   public load(planId: PlanId): Plan | null {
     return readPlan(this.db, planId);
+  }
+
+  public loadState(planId: PlanId): PlanLifecycle | null {
+    return this.inRead(() => {
+      const plan = readPlan(this.db, planId);
+      if (plan === null) {
+        return null;
+      }
+      return this.readLifecycle(plan);
+    });
   }
 
   public openPlanFor(cardId: CardId): Plan | null {

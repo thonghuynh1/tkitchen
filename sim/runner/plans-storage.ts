@@ -35,13 +35,17 @@ function seedDirectory(seed: number): { readonly dir: string; readonly dbPath: s
   return { dbPath: paths.join(dir, "kitchen.db"), dir };
 }
 
-function tryRemove(path: string): boolean {
+function removeFailure(path: string): string | null {
   try {
     remove(path, { force: true, maxRetries: CLEANUP_RETRIES, recursive: true, retryDelay: CLEANUP_DELAY_MS });
-  } catch {
-    return false;
+  } catch (error) {
+    return String(error);
   }
-  return true;
+  return null;
+}
+
+function tryRemove(path: string): boolean {
+  return removeFailure(path) === null;
 }
 
 function plansSimRootEmpty(): boolean {
@@ -89,5 +93,15 @@ function runsSnapshot(reader: Reader): string {
   return JSON.stringify(rows);
 }
 
-export { DatabaseSync, SimStore, cachedStatement, plansSimRootEmpty, runsSnapshot, seedDirectory, snapshot, tryRemove };
+export {
+  DatabaseSync,
+  SimStore,
+  cachedStatement,
+  plansSimRootEmpty,
+  removeFailure,
+  runsSnapshot,
+  seedDirectory,
+  snapshot,
+  tryRemove,
+};
 export type { Reader };

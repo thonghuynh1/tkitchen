@@ -1,8 +1,43 @@
-import type { BoardTrigger, JudgeDisposition, JudgeSessionRow, PingAnswerRow } from "../../triggers/index.ts";
+import type { ActOutcome, EnqueueWorkInput, EnqueueWorkOutcome, PlanActInput, PlanState } from "../../plans/index.ts";
+import type {
+  BoardTrigger,
+  DispatcherTrigger,
+  JudgeDisposition,
+  JudgeSessionRow,
+  PingAnswerRow,
+} from "../../triggers/index.ts";
 
-export type JudgeMove =
+export type JudgeChatMove =
   | { readonly kind: "reply"; readonly to: number; readonly text: string }
   | { readonly kind: "escalate"; readonly to: number; readonly reason: string };
+
+export type JudgePlanMove =
+  | { readonly kind: "plan"; readonly brief?: string }
+  | { readonly kind: "revise"; readonly brief?: string }
+  | { readonly kind: "replan"; readonly brief?: string }
+  | { readonly kind: "instruct"; readonly stepKey: string; readonly brief?: string }
+  | { readonly kind: "rework"; readonly stepKey: string; readonly brief?: string }
+  | {
+      readonly kind: "question";
+      readonly text: string;
+      readonly options: readonly string[];
+      readonly recommended?: string | null;
+      readonly assumption?: string | null;
+    }
+  | {
+      readonly kind: "answer";
+      readonly number: number;
+      readonly answer: string;
+    };
+
+export type JudgeMove = JudgeChatMove | JudgePlanMove;
+
+export interface JudgePlans {
+  readonly act: (input: PlanActInput) => ActOutcome;
+  readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
+  readonly loadStateForCard: (card: string) => PlanState | null;
+  readonly onWorkQueued?: () => void;
+}
 
 export type JudgeReadiness = { ready: true; model: string; contextWindow: number } | { ready: false; reason: string };
 
@@ -11,6 +46,7 @@ export interface JudgeInput {
   readonly cardId: string;
   readonly prompt: string;
   readonly pingSeqs: number[];
+  readonly planState?: PlanState | null;
 }
 
 export type JudgeOutcome =
@@ -57,6 +93,7 @@ export interface JudgeStore {
   markNotAnswered(input: { readonly triggerIds: string[]; readonly cardId: string; readonly reason: string }): void;
   clearNotAnswered(trigger: string): boolean;
   eligiblePings(): BoardTrigger[];
+  readonly eligibleDispatcherTriggers?: () => DispatcherTrigger[];
   unpostedSessions(): JudgeSessionRow[];
   markPosted(session: string, posted: "posted" | "suppressed", at: string): void;
   startsSince(card: string, since: string): number;

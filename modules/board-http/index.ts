@@ -1,1 +1,1 @@
-export type { BoardServer, BoardServerOptions } from "./lib/contract.ts";
+export type { BoardServer, BoardServerOptions, TkAnswerClaim, TkServer, TkServerOptions } from "./lib/contract.ts";

@@ -43,12 +43,22 @@ Covers `09-plans-move-by-themselves/R1`, `R6`, `R10 (INV-025)`, `R12 (INV-027, P
 
 ## Acceptance criteria
 
-- [ ] `@waiter` on a card with a plan validates judge plan moves via `checkMoves`, commits `judge_session` (`pending`), replays into `plan_work` idempotently, and wakes `Dispatcher`; crashing right after `judge_session` commit and restarting still produces exactly 1 `plan_work` row and 1 chat reply (`INV-025`).
-- [ ] `PlanRouter` executes `verify` after planner save, `submit` after verifier `ready`, `review` after `ready_for_review`, `implement` after hand-over, and `close` when all steps settle with **0 judge calls**, posting one idempotent short Waiter note per clean run (`INV-027`).
-- [ ] `PlanRouter` wakes `JudgeRouter` when a run ends `failed`, with `--concern`, with verify `not_ready` / review `changes_requested`, or when a planner finishes cleanly leaving a new open question (`PRG-005`).
-- [ ] `tkitchen board` wires `SqlitePlanStore`, loopback `startTkServer`, `Dispatcher`, `PlanRouter`, and `JudgeRouter` together cleanly and tears all of them down on close; `modules/judge/lib/router.ts` stays ≤ 800 lines.
-- [ ] `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` passes with 0 failures and empty temp root, holding `INV-023..INV-027` and `PRG-005`; `DST_SEED=1 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-plans-move.jsonl` passes `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/plans-move.mjs --trace .scratch/waiter-board/model/dst-trace-plans-move.jsonl`.
+- [x] `@waiter` on a card with a plan validates judge plan moves via `checkMoves`, commits `judge_session` (`pending`), replays into `plan_work` idempotently, and wakes `Dispatcher`; crashing right after `judge_session` commit and restarting still produces exactly 1 `plan_work` row and 1 chat reply (`INV-025`).
+- [x] `PlanRouter` executes `verify` after planner save, `submit` after verifier `ready`, `review` after `ready_for_review`, `implement` after hand-over, and `close` when all steps settle with **0 judge calls**, posting one idempotent short Waiter note per clean run (`INV-027`).
+- [x] `PlanRouter` wakes `JudgeRouter` when a run ends `failed`, with `--concern`, with verify `not_ready` / review `changes_requested`, or when a planner finishes cleanly leaving a new open question (`PRG-005`).
+- [x] `tkitchen board` wires `SqlitePlanStore`, loopback `startTkServer`, `Dispatcher`, `PlanRouter`, and `JudgeRouter` together cleanly and tears all of them down on close; `modules/judge/lib/router.ts` stays ≤ 800 lines.
+- [x] `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` passes with 0 failures and empty temp root, holding `INV-023..INV-027` and `PRG-005`; `DST_SEED=1 DST_TRACE_OUT=.scratch/waiter-board/model/dst-trace-plans-move.jsonl` passes `node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/plans-move.mjs --trace .scratch/waiter-board/model/dst-trace-plans-move.jsonl`.
 - [ ] Full `pnpm run check` exits 0 with `RESULT: PASS`.
+
+## Status update (eng28 gate run, 2026-12-09)
+
+Implementation landed in `637d81d`. This gate run re-verified it at HEAD on this machine and fixed the one failure found.
+
+- Format gate root cause: this worktree sits under `C:/GitRepos/`, whose parent `.editorconfig` sets `end_of_line = crlf` for TS/JS. The repo had no pin, so oxfmt inherited CRLF and flagged 388 LF files (repo `.gitattributes` mandates `eol=lf`). Fix: pin `"endOfLine": "lf"` in `.oxfmtrc.json` (schema: overrides `.editorconfig`). The remaining 15 flagged files held CRLF in the working copy only; `git restore` rewrote them LF with no content diff. No lint, seam, tsconfig or test was loosened.
+- `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts`: 7 passed, `violations=0` on all three DSTs, counters identical to the handoff, no `tkitchen-plans-move*` temp leftovers. Log: `C:/Hackathon/tkitchen/.verification-evidence/eng28/dst300.log`.
+- Trace: `DST_SEED=1 DST_TRACE_OUT=C:/Hackathon/tkitchen/.verification-evidence/eng28/dst-trace-plans-move.jsonl` via the end-to-end DST test, then `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/plans-move.mjs --trace <file>` (the F:/ path above is stale on this machine): `Trace conformance PASS: plans-move (1 run(s), 13 steps, action coverage 12/14 (86%), 10/12 non-self-loop transitions)`. A whole-file single-seed run fails only the batch coverage assertion (`launchFailures=0`), the same known limit the formal skill records for the other sims.
+- Line budgets: `modules/judge/lib/router.ts` 796 lines, `modules/triggers/lib/adapters/store.ts` 767 lines. Both under 800.
+- First full `pnpm run check` at HEAD: `RESULT: FAIL (format, sim)`. Format is fixed above. Sim failed on `sim/plans.sim.ts` test timeout (300 s) while the 300-seed sweep ran concurrently on the same machine. The final full check runs alone via `worker.ts run-check` at the committed HEAD. Its verdict and HEAD SHA are recorded in `C:/Hackathon/tkitchen/.verification-evidence/eng28/evidence.md`. The last AC stays unticked here for qa28 to confirm.
 
 ## QA review at beefd86
 

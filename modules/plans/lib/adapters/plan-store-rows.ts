@@ -25,7 +25,7 @@ import type { CardId } from "../../../cards/index.ts";
 import type { DatabaseSync } from "node:sqlite";
 import type { Row } from "./plan-store-columns.ts";
 import { isCardId } from "../../../cards/index.ts";
-import { isPlanId } from "../contract.ts";
+import { isPlanId } from "../ids.ts";
 
 const ZERO = 0;
 

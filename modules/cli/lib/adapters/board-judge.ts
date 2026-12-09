@@ -1,13 +1,3 @@
-import type { SqliteCardStore } from "../../../cards/adapters.ts";
-import { isCardId } from "../../../cards/index.ts";
-import type { CardId, CardService } from "../../../cards/index.ts";
-import type { SqliteChatStore } from "../../../chat/adapters.ts";
-import { isChatEntryId } from "../../../chat/index.ts";
-import type { ChatEntry, ChatEntryId, ChatService } from "../../../chat/index.ts";
-import { PiJudgeRunner, loadJudgeGuide } from "../../../judge/adapters.ts";
-import { JudgeRouter, NotReadyJudgeRunner } from "../../../judge/index.ts";
-import type { JudgeCaps, JudgeRunner, JudgeStore } from "../../../judge/index.ts";
-import type { InMemoryLiveHub } from "../../../live/index.ts";
 import {
   BackgroundScheduler,
   PATH_DELIMITER,
@@ -15,6 +5,17 @@ import {
   SystemIds,
   kitchenHome,
 } from "../../../platform/adapters.ts";
+import type { CardId, CardService } from "../../../cards/index.ts";
+import type { ChatEntry, ChatEntryId, ChatService } from "../../../chat/index.ts";
+import type { JudgeCaps, JudgePlans, JudgeRunner, JudgeStore } from "../../../judge/index.ts";
+import { JudgeRouter, NotReadyJudgeRunner } from "../../../judge/index.ts";
+import { PiJudgeRunner, loadJudgeGuide } from "../../../judge/adapters.ts";
+import type { InMemoryLiveHub } from "../../../live/index.ts";
+import type { PlanStore } from "../../../plans/index.ts";
+import type { SqliteCardStore } from "../../../cards/adapters.ts";
+import type { SqliteChatStore } from "../../../chat/adapters.ts";
+import { isCardId } from "../../../cards/index.ts";
+import { isChatEntryId } from "../../../chat/index.ts";
 import { waiterPingId } from "../../../waiter/index.ts";
 
 const DEFAULT_MAX_PARALLEL = 1;
@@ -22,7 +23,7 @@ const DEFAULT_MAX_PER_HOUR = 10;
 const DEFAULT_TIMEOUT_S = 180;
 const MS_PER_SECOND = 1000;
 
-export function parseJudgeCaps(env: NodeJS.ProcessEnv, log?: (message: string) => void): JudgeCaps {
+function parseJudgeCaps(env: NodeJS.ProcessEnv, log?: (message: string) => void): JudgeCaps {
   const positiveInt = (name: string, fallback: number): number => {
     const raw = env[name];
     if (raw === undefined) return fallback;
@@ -38,7 +39,7 @@ export function parseJudgeCaps(env: NodeJS.ProcessEnv, log?: (message: string) =
   };
 }
 
-export function judgeRunnerFromEnv(env: NodeJS.ProcessEnv): JudgeRunner {
+function judgeRunnerFromEnv(env: NodeJS.ProcessEnv): JudgeRunner {
   const modelId = env["TKITCHEN_JUDGE_MODEL"];
   if (modelId === undefined || modelId === "") {
     return new NotReadyJudgeRunner("TKITCHEN_JUDGE_MODEL is not set");
@@ -60,13 +61,32 @@ interface BoardJudgeDeps {
   chatStore: SqliteChatStore;
   cardStore: SqliteCardStore;
   cards: CardService;
-  live: InMemoryLiveHub | undefined;
-  publishChatEntry: ((entry: ChatEntry) => void) | undefined;
+  live?: InMemoryLiveHub | undefined;
+  publishChatEntry?: ((entry: ChatEntry) => void) | undefined;
   ownerLogin: () => string | null;
   runner: JudgeRunner;
   caps: JudgeCaps;
+  plans?: JudgePlans;
   guide?: string;
   log?: (message: string) => void;
+}
+
+function buildJudgePlans(planStore: PlanStore, onWorkQueued: () => void): JudgePlans {
+  return {
+    act: (input) => planStore.act(input),
+    enqueueWork: (input) => planStore.enqueueWork(input),
+    loadStateForCard: (cardKey) => {
+      if (!isCardId(cardKey)) {
+        return null;
+      }
+      const open = planStore.openPlanFor(cardKey);
+      if (open === null) {
+        return null;
+      }
+      return planStore.loadState(open.id);
+    },
+    onWorkQueued,
+  };
 }
 
 function requireCardId(raw: string): CardId {
@@ -79,14 +99,21 @@ function requireEntryId(raw: string): ChatEntryId {
   return raw;
 }
 
-export function buildBoardJudge(deps: BoardJudgeDeps): JudgeRouter {
+function buildBoardJudge(deps: BoardJudgeDeps): JudgeRouter {
+  const extra: { plans?: JudgePlans; log?: (message: string) => void } = {};
+  if (deps.plans) {
+    extra.plans = deps.plans;
+  }
+  if (deps.log) {
+    extra.log = deps.log;
+  }
   return new JudgeRouter({
     store: deps.store,
     pingIdFor: (card, entry) => waiterPingId(requireCardId(card), entry),
     runner: deps.runner,
     caps: deps.caps,
     guide: deps.guide ?? loadJudgeGuide(),
-    ...(deps.log === undefined ? {} : { log: deps.log }),
+    ...extra,
     clock: new SystemClock(),
     scheduler: new BackgroundScheduler(),
     ids: new SystemIds(),
@@ -134,3 +161,5 @@ export function buildBoardJudge(deps: BoardJudgeDeps): JudgeRouter {
     },
   });
 }
+
+export { buildBoardJudge, buildJudgePlans, judgeRunnerFromEnv, parseJudgeCaps };

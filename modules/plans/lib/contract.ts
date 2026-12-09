@@ -1,9 +1,36 @@
+import type {
+  ClaimWorkInput,
+  ClaimWorkOutcome,
+  EnqueueWorkInput,
+  EnqueueWorkOutcome,
+  FinishRunInput,
+  RunAuthOutcome,
+  RunTokenInput,
+  StartRunInput,
+  WorkRequest,
+  WorkRun,
+} from "./work-contract.ts";
+import type { PlanId, RunId } from "./ids.ts";
 import type { SessionId, UserId } from "../../identities/index.ts";
 import type { CardId } from "../../cards/index.ts";
 
-const PLAN_ID_PATTERN = /^[A-Za-z0-9-]{8,}$/u;
-
-export type PlanId = string & { readonly planIdBrand: "PlanId" };
+export type { PlanId, RunId, WorkId } from "./ids.ts";
+export type {
+  ClaimWorkInput,
+  ClaimWorkOutcome,
+  EnqueueWorkInput,
+  EnqueueWorkOutcome,
+  FinishRunInput,
+  RunAuthOutcome,
+  RunOutcome,
+  RunStatus,
+  RunTokenInput,
+  StartRunInput,
+  WorkRequest,
+  WorkRole,
+  WorkRun,
+  WorkStatus,
+} from "./work-contract.ts";
 
 export type PlanStatus = "draft" | "pending_approval" | "approved" | "skipped" | "closed";
 
@@ -243,18 +270,27 @@ export interface PlanView {
 
 export interface PlanStore {
   readonly act: (input: PlanActInput) => ActOutcome;
+  readonly authenticateRunToken: (input: RunTokenInput) => RunAuthOutcome;
+  readonly claimNextWork: (input: ClaimWorkInput) => ClaimWorkOutcome;
+  readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
+  readonly failOrphanedRuns: (at: string) => readonly WorkRun[];
+  readonly finishRun: (input: FinishRunInput) => boolean;
+  readonly listActiveRuns: () => readonly WorkRun[];
+  readonly listRuns: (planId: PlanId) => readonly WorkRun[];
+  readonly listRunsToAnnounce: () => readonly WorkRun[];
+  readonly listWork: (planId: PlanId) => readonly WorkRequest[];
   readonly load: (planId: PlanId) => Plan | null;
+  readonly loadState: (planId: PlanId) => PlanState | null;
+  readonly markTriggerEmitted: (runId: RunId, at: string) => boolean;
   readonly open: (input: PlanOpenInput) => "opened" | "refused";
   readonly openPlanFor: (cardId: CardId) => Plan | null;
+  readonly recordRunHandle: (runId: RunId, handle: string) => boolean;
   readonly save: (input: PlanSaveInput) => SaveOutcome;
+  readonly startRun: (runId: RunId, input: StartRunInput) => boolean;
   readonly stepAct: (input: StepActInput) => ActOutcome;
   readonly view: (cardId: CardId) => PlanView | null;
 }
 
 export interface PlanStoreFaults {
   readonly at: (point: "after-begin" | "before-commit" | "after-commit") => void;
-}
-
-export function isPlanId(value: string): value is PlanId {
-  return PLAN_ID_PATTERN.test(value);
 }

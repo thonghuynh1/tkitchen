@@ -9,11 +9,15 @@ import type {
   PlanSaveInput,
   PlanStepDraft,
   PlanValidation,
+  PlanView,
+  StepRun,
 } from "../contract.ts";
 import { actorLabel, answerChanged, incorporateQuestions, isCreditable } from "../questions.ts";
 import { intCol, nullableIntCol, rowsOf } from "./plan-store-columns.ts";
+import { readOpenPlan, readQuestions } from "./plan-store-rows.ts";
+import type { CardId } from "../../../cards/index.ts";
 import type { DatabaseSync } from "node:sqlite";
-import { readQuestions } from "./plan-store-rows.ts";
+import { nextActions } from "../next-actions.ts";
 
 const ZERO = 0;
 
@@ -175,4 +179,50 @@ function insertPlan(db: DatabaseSync, input: PlanOpenInput): void {
   ).run(input.id, input.cardId, input.repo, actorLabel(input.by), input.at);
 }
 
-export { insertPlan, writeIncorporations, writeLifecycle, writeRevision };
+function viewDefinitions(lifecycle: PlanLifecycle): readonly PlanStepDraft[] {
+  if (lifecycle.plan.handedOverRev !== null) {
+    return lifecycle.handedSteps;
+  }
+  const { revision } = lifecycle.plan;
+  if (revision !== null) {
+    return revision.steps;
+  }
+  return [];
+}
+
+function pendingRun(key: string): StepRun {
+  return {
+    key,
+    notes: null,
+    prUrl: null,
+    releases: ZERO,
+    reviewSession: null,
+    session: null,
+    status: "pending",
+    verdicts: ZERO,
+    version: ZERO,
+  };
+}
+
+function buildPlanView(db: DatabaseSync, cardId: CardId, lifecycleOf: (plan: Plan) => PlanLifecycle): PlanView | null {
+  const plan = readOpenPlan(db, cardId);
+  if (plan === null) {
+    return null;
+  }
+  const lifecycle = lifecycleOf(plan);
+  const defs = viewDefinitions(lifecycle);
+  const steps = defs.map((def) => ({
+    def,
+    run: lifecycle.stepRuns.find((item) => item.key === def.key) ?? pendingRun(def.key),
+  }));
+  return {
+    actions: nextActions(lifecycle),
+    plan,
+    questions: lifecycle.questions,
+    revision: plan.revision,
+    steps,
+    validation: lifecycle.validations,
+  };
+}
+
+export { buildPlanView, insertPlan, writeIncorporations, writeLifecycle, writeRevision };

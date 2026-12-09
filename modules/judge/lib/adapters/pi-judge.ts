@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { Type } from "typebox";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { validateMoves } from "../moves.ts";
+import { parseMoveList, validateMoves } from "../moves.ts";
 import { runJudgeSession } from "./judge-turn.ts";
 import { openUnlessAborted } from "./open-race.ts";
 import type { JudgeSessionLike } from "./judge-turn.ts";
@@ -43,17 +43,57 @@ interface PiJudgeRunnerOptions {
   readonly guide?: string | undefined;
 }
 
+const optionalBriefSchema = Type.Optional(Type.String());
+const nullableStringSchema = Type.Union([Type.String(), Type.Null()]);
+const optionalNullableStringSchema = Type.Optional(nullableStringSchema);
+const stringArraySchema = Type.Array(Type.String());
+
+const replyMoveSchema = Type.Object({
+  kind: Type.Literal("reply"),
+  text: Type.String({ description: "The reply text to post on the card" }),
+  to: Type.Number({ description: "The ping sequence this move answers" }),
+});
+const escalateMoveSchema = Type.Object({
+  kind: Type.Literal("escalate"),
+  reason: Type.String({ description: "Why a person must look at this ping" }),
+  to: Type.Number({ description: "The ping sequence this move answers" }),
+});
+const planMoveSchema = Type.Object({ brief: optionalBriefSchema, kind: Type.Literal("plan") });
+const reviseMoveSchema = Type.Object({ brief: optionalBriefSchema, kind: Type.Literal("revise") });
+const replanMoveSchema = Type.Object({ brief: optionalBriefSchema, kind: Type.Literal("replan") });
+const instructMoveSchema = Type.Object({
+  brief: optionalBriefSchema,
+  kind: Type.Literal("instruct"),
+  stepKey: Type.String(),
+});
+const reworkMoveSchema = Type.Object({
+  brief: optionalBriefSchema,
+  kind: Type.Literal("rework"),
+  stepKey: Type.String(),
+});
+const questionMoveSchema = Type.Object({
+  assumption: optionalNullableStringSchema,
+  kind: Type.Literal("question"),
+  options: stringArraySchema,
+  recommended: optionalNullableStringSchema,
+  text: Type.String(),
+});
+const answerMoveSchema = Type.Object({
+  answer: Type.String(),
+  kind: Type.Literal("answer"),
+  number: Type.Number(),
+});
+
 const moveSchema = Type.Union([
-  Type.Object({
-    kind: Type.Literal("reply"),
-    text: Type.String({ description: "The reply text to post on the card" }),
-    to: Type.Number({ description: "The ping sequence this move answers" }),
-  }),
-  Type.Object({
-    kind: Type.Literal("escalate"),
-    reason: Type.String({ description: "Why a person must look at this ping" }),
-    to: Type.Number({ description: "The ping sequence this move answers" }),
-  }),
+  replyMoveSchema,
+  escalateMoveSchema,
+  planMoveSchema,
+  reviseMoveSchema,
+  replanMoveSchema,
+  instructMoveSchema,
+  reworkMoveSchema,
+  questionMoveSchema,
+  answerMoveSchema,
 ]);
 
 const decideSchema = Type.Object({
@@ -180,30 +220,13 @@ function bridgeNotReadyReason(env: Readonly<Record<string, string | undefined>>,
   return `Claude bridge profile for ${provider} is not logged in (${dir}); log in with CLAUDE_CONFIG_DIR set to that folder (claude auth login)`;
 }
 
-function parseMove(move: unknown): JudgeMove | string {
-  if (!isRecord(move) || typeof move["to"] !== "number") {
-    return "each move needs a ping seq in its to field";
-  }
-  if (move["kind"] === "reply" && typeof move["text"] === "string") {
-    return { kind: "reply", text: move["text"], to: move["to"] };
-  }
-  if (move["kind"] === "escalate" && typeof move["reason"] === "string") {
-    return { kind: "escalate", reason: move["reason"], to: move["to"] };
-  }
-  return "each move must be a reply with text or an escalate with a reason";
-}
-
 function parseMoves(moves: unknown): JudgeMove[] | string {
   if (!Array.isArray(moves)) {
-    return "decide must carry exactly one move per ping";
+    return "decide must carry an array of moves";
   }
-  const parsed: JudgeMove[] = [];
-  for (const move of moves) {
-    const item = parseMove(move);
-    if (typeof item === "string") {
-      return item;
-    }
-    parsed.push(item);
+  const parsed = parseMoveList(moves);
+  if (parsed === null) {
+    return "each move must be a valid chat move or plan move";
   }
   return parsed;
 }
@@ -320,6 +343,7 @@ async function openRealSession(request: JudgeSessionRequest): Promise<JudgeSessi
 
 interface DecideForInput {
   readonly pingSeqs: readonly number[];
+  readonly planState?: JudgeInput["planState"];
   readonly control: { readonly signal: AbortSignal };
   readonly record: (moves: JudgeMove[]) => void;
   readonly accepted: () => boolean;
@@ -337,7 +361,7 @@ function decideFor(args: DecideForInput): (moves: unknown) => string {
     if (typeof parsed === "string") {
       return parsed;
     }
-    const validation = validateMoves(parsed, [...args.pingSeqs]);
+    const validation = validateMoves(parsed, [...args.pingSeqs], args.planState);
     if (!validation.ok) {
       return validation.error;
     }
@@ -471,6 +495,7 @@ class PiJudgeRunner implements JudgeRunner {
         accepted: () => accepted !== null,
         control,
         pingSeqs: input.pingSeqs,
+        planState: input.planState,
         record: (moves) => {
           accepted = moves;
           acceptedGate.resolve("accepted");
