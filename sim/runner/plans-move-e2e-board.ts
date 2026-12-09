@@ -12,6 +12,7 @@ import type { CardId, ChatEntryId, TriggerKey } from "./plans-move-e2e-types.ts"
 import { CardService } from "../../modules/cards/index.ts";
 import { ChatService } from "../../modules/chat/index.ts";
 import { KitchenStore } from "../../modules/triggers/adapters.ts";
+import { ProcessCrash } from "../../modules/platform/index.ts";
 import { SqliteCardStore } from "../../modules/cards/adapters.ts";
 import { SqliteChatStore } from "../../modules/chat/adapters.ts";
 import { SqliteIdentityStore } from "../../modules/identities/adapters.ts";
@@ -77,21 +78,34 @@ function openE2eStores(paths: Readonly<StorePaths>, clock: BoardClock): StoreBun
   };
 }
 
-function closeSingleStore(store: Readonly<{ close: () => void }>): boolean {
-  try {
-    store.close();
-    return true;
-  } catch {
-    return false;
+function closeE2eStores(stores: StoreBundle): void {
+  const failures: unknown[] = [];
+  const open = [stores.plans(), stores.kitchen(), stores.chatStore(), stores.cardStore(), stores.identities()];
+  for (const store of open) {
+    try {
+      store.close();
+    } catch (error) {
+      if (error instanceof ProcessCrash) {
+        throw error;
+      }
+      failures.push(error);
+    }
+  }
+  if (failures.length > ZERO) {
+    throw new AggregateError(failures, "a store failed to close");
   }
 }
 
-function closeE2eStores(stores: StoreBundle): void {
-  closeSingleStore(stores.plans());
-  closeSingleStore(stores.kitchen());
-  closeSingleStore(stores.chatStore());
-  closeSingleStore(stores.cardStore());
-  closeSingleStore(stores.identities());
+function closeSeedStores(stores: StoreBundle, seed: number): string | null {
+  try {
+    closeE2eStores(stores);
+  } catch (error) {
+    if (error instanceof ProcessCrash) {
+      throw error;
+    }
+    return `seed ${String(seed)}: a store failed to close: ${String(error)}`;
+  }
+  return null;
 }
 
 function createSeedCard(stores: StoreBundle, seed: number, clock: BoardClock): CardId {
@@ -160,5 +174,5 @@ function bootstrapE2eBoard(stores: StoreBundle, seed: number, clock: BoardClock)
   return { cardId, pingEntryId, pingTriggerId };
 }
 
-export { bootstrapE2eBoard, closeE2eStores, makeBoardClock, openE2eStores };
+export { bootstrapE2eBoard, closeE2eStores, closeSeedStores, makeBoardClock, openE2eStores };
 export type { BoardBootstrap, BoardClock, StoreBundle, StorePaths };

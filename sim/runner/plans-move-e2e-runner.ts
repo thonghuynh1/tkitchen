@@ -11,7 +11,7 @@ import type {
   TraceEntry,
   TriggerKey,
 } from "./plans-move-e2e-types.ts";
-import { bootstrapE2eBoard, closeE2eStores, openE2eStores } from "./plans-move-e2e-board.ts";
+import { bootstrapE2eBoard, closeSeedStores, openE2eStores } from "./plans-move-e2e-board.ts";
 import { checkE2eInvariants, projectE2eState } from "./plans-move-e2e-state.ts";
 import { removeFailure, seedDirectory } from "./plans-storage.ts";
 import type { ActionContext } from "./plans-move-e2e-actions.ts";
@@ -98,7 +98,7 @@ class E2eMoveWorld implements ActionContext {
   }
 
   public closeForCrash(): void {
-    closeE2eStores(this.storeBundle);
+    this.closeStores();
   }
 
   public hostPort(): number {
@@ -187,7 +187,7 @@ class E2eMoveWorld implements ActionContext {
         );
       }
     } finally {
-      closeE2eStores(this.storeBundle);
+      this.closeStores();
     }
     this.recordCleanupFailure();
     return { coverage: this.coverage, trace: this.trace, violations: this.violations };
@@ -260,6 +260,13 @@ class E2eMoveWorld implements ActionContext {
     const chosen = this.rng.pick(enabled);
     await stepE2eAction(this, { action: chosen, at: this.nextIso(), state });
     return this.driveLoop(step + ONE, this.record(chosen));
+  }
+
+  private closeStores(): void {
+    const failure = closeSeedStores(this.storeBundle, this.seedValue);
+    if (failure !== null) {
+      this.violations.push(failure);
+    }
   }
 
   private recordCleanupFailure(): void {
