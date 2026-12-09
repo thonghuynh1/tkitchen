@@ -90,6 +90,7 @@ function buildRouterEnv(dbPath: string): RouterEnv {
   const judgeWakeCards: CardId[] = [];
   const router = new PlanRouter({
     clock: makeClock(),
+    isHeld: (): boolean => false,
     notes: {
       post: (input): void => {
         notes.set(input.id, input.text);

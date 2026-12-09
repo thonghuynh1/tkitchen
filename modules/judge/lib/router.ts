@@ -1,13 +1,11 @@
-import { ProcessCrash } from "../../platform/index.ts";
-import type { Clock, Ids, Scheduler } from "../../platform/index.ts";
 import type { BoardTrigger, DispatcherTrigger, JudgeSessionRow, PingAnswerRow } from "../../triggers/index.ts";
+import type { Clock, Ids, Scheduler } from "../../platform/index.ts";
 import type {
   JudgeCaps,
   JudgeCards,
   JudgeChat,
   JudgeChatEntry,
   JudgeLabels,
-  JudgeMove,
   JudgeOutcome,
   JudgeOwner,
   JudgePlans,
@@ -17,10 +15,12 @@ import type {
   JudgeStore,
 } from "./contract.ts";
 import { LabelProjector, commitJudgment, retryDelay, retryUntil } from "./label-projection.ts";
+import { buildSessionDispositions, groupTriggersByCard } from "./session-outbox.ts";
 import { parseMoves, validateMoves } from "./moves.ts";
-import { buildSessionDispositions, groupTriggersByCard, postChatMoves } from "./session-outbox.ts";
+import { ProcessCrash } from "../../platform/index.ts";
+import { ReplyPoster } from "./reply-poster.ts";
 import { buildJudgePrompt } from "./prompt.ts";
-import { replayPlanMoves } from "./plan-outbox.ts";
+import { recoverStore } from "./start-recovery.ts";
 
 export interface JudgeRouterDeps {
   store: JudgeStore;
@@ -62,21 +62,10 @@ const ATTEMPT_STEP = 1;
 const ABORT_GRACE_MS = 10_000;
 const SHUTDOWN_GRACE_MS = 5_000;
 const HOUR_MS = 3_600_000;
-const BUSY_ERRCODE = 5;
 const CRASH_SETTLE_TURNS = 28;
 
 function isProcessCrash(error: unknown): boolean {
   return error instanceof ProcessCrash;
-}
-
-function isBusyError(error: unknown): boolean {
-  if (typeof error === "object" && error !== null) {
-    if ("errcode" in error && error.errcode === BUSY_ERRCODE) return true;
-    if ("code" in error && error.code === "SQLITE_BUSY") return true;
-  }
-  return (
-    error instanceof Error && (error.message.includes("SQLITE_BUSY") || error.message.includes("database is locked"))
-  );
 }
 
 export class JudgeRouter {
@@ -84,7 +73,7 @@ export class JudgeRouter {
   private readonly projector: LabelProjector;
   private readonly live = new Map<string, LiveSession>();
   private readonly pending = new Set<Promise<void>>();
-  private readonly replyAttempts = new Map<string, number>();
+  private readonly poster: ReplyPoster;
   private readonly startRetryAttempts = new Map<string, number>();
   private readiness: JudgeReadiness | null = null;
   private readinessEpoch = FIRST_ATTEMPT;
@@ -110,6 +99,68 @@ export class JudgeRouter {
       scheduler: deps.scheduler,
       stopped: (): boolean => this.stopped,
     });
+    this.poster = new ReplyPoster({
+      clock: deps.clock,
+      host: {
+        crashed: (): boolean => this.crash !== null,
+        generation: (): number => this.generation,
+        noteError: (error): void => {
+          this.noteError(error);
+        },
+        released: (cardKey): void => {
+          this.released(cardKey);
+        },
+        stopped: (): boolean => this.stopped,
+        track: this.track.bind(this),
+      },
+      owner: deps.owner,
+      plans: deps.plans,
+      project: (cardKey, entryKey): void => {
+        this.projector.project(cardKey, entryKey, { answer: "replied", reason: null });
+      },
+      replies: deps.replies,
+      scheduler: deps.scheduler,
+      store: deps.store,
+    });
+  }
+
+  private holdsReplay(cardKey: string): boolean {
+    for (const row of this.deps.store.unpostedSessions()) {
+      if (row.cardId === cardKey) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private released(cardKey: string): void {
+    try {
+      this.announceReplayed(cardKey);
+    } catch (error) {
+      this.replayFailed(error);
+    } finally {
+      this.notify();
+    }
+  }
+
+  private announceReplayed(cardKey: string): void {
+    const plans = this.deps.plans ?? null;
+    if (plans !== null && typeof plans.onReplayed === "function") {
+      plans.onReplayed(cardKey);
+    }
+  }
+
+  private replayFailed(error: unknown): void {
+    if (isProcessCrash(error)) {
+      throw error;
+    }
+    this.noteLog(`waiter: the plan did not resume after a replay (${String(error)})`);
+  }
+
+  private noteLog(text: string): void {
+    if (typeof this.deps.log === "function") {
+      this.deps.log(text);
+    }
   }
 
   sessionSlots(): { sessionKey: string; cardKey: string }[] {
@@ -146,31 +197,14 @@ export class JudgeRouter {
     this.readinessEpoch += ATTEMPT_STEP;
     const generation = this.generation;
     const now = this.deps.clock.now().toISOString();
-    let failedError: unknown = null;
-    let hasFailed = false;
-    const attempt = (): boolean => {
-      try {
+    const recovery = await recoverStore({
+      isCurrent: (): boolean => this.isCurrent(generation),
+      recover: (): void => {
         this.deps.store.recoverAtStart(now);
-        return true;
-      } catch (error) {
-        if (isProcessCrash(error) || !isBusyError(error)) {
-          failedError = error;
-          hasFailed = true;
-          return true;
-        }
-        return false;
-      }
-    };
-    if (!attempt()) {
-      await this.retryLater(attempt);
-      if (!this.isCurrent(generation)) return;
-    }
-    if (hasFailed) {
-      if (failedError instanceof Error) {
-        throw failedError;
-      }
-      throw new Error("store recovery failed");
-    }
+      },
+      retryLater: async (task): Promise<void> => this.retryLater(task),
+    });
+    if (recovery === "superseded") return;
     this.projector.rebuildAll();
     await this.ensureReadiness();
     if (!this.isCurrent(generation)) return;
@@ -365,7 +399,12 @@ export class JudgeRouter {
     }
     const moves = parseMoves(next.value.movesJson);
     if (moves !== null) {
-      await this.postReplies(next.value.id, next.value.cardId, moves, this.replayLines(next.value.cardId));
+      await this.poster.post({
+        cardKey: next.value.cardId,
+        linesBySeq: this.replayLines(next.value.cardId),
+        moves,
+        sessionKey: next.value.id,
+      });
     }
     await this.replayUnposted(sessions.slice(ATTEMPT_STEP), generation);
   }
@@ -473,6 +512,7 @@ export class JudgeRouter {
       if (this.live.size >= this.deps.caps.maxParallel) return;
       if ([...this.live.values()].some((session) => session.cardKey === cardKey && session.phase === "settling"))
         continue;
+      if (this.holdsReplay(cardKey)) continue;
       const now = this.deps.clock.now();
       const since = new Date(now.getTime() - HOUR_MS).toISOString();
       if (this.deps.store.startsSince(cardKey, since) >= this.deps.caps.maxPerHour) {
@@ -719,7 +759,12 @@ export class JudgeRouter {
       if (applied === "applied") {
         session.durable = true;
         session.phase = "posting";
-        await this.postReplies(session.sessionKey, session.cardKey, outcome.moves, session.linesBySeq);
+        await this.poster.post({
+          cardKey: session.cardKey,
+          linesBySeq: session.linesBySeq,
+          moves: outcome.moves,
+          sessionKey: session.sessionKey,
+        });
       } else if (this.deps.clock.now().toISOString() > session.deadlineAt) {
         this.failSession(session, "timed out", "waiter timed out");
       } else {
@@ -733,64 +778,6 @@ export class JudgeRouter {
     } finally {
       session.settled = true;
       this.releaseSlot(session);
-    }
-  }
-
-  private async postReplies(
-    sessionKey: string,
-    cardKey: string,
-    moves: readonly JudgeMove[],
-    linesBySeq: Map<number, JudgeChatEntry>,
-  ): Promise<void> {
-    if (this.crash !== null) return;
-    try {
-      const now = this.deps.clock.now().toISOString();
-      replayPlanMoves({ at: now, cardKey, moves, plans: this.deps.plans, sessionKey });
-      const posted = postChatMoves({
-        cardKey,
-        linesBySeq,
-        moves,
-        owner: this.deps.owner,
-        replies: this.deps.replies,
-        sessionKey,
-      });
-      if (posted.archived) {
-        this.deps.store.markPosted(sessionKey, "suppressed", now);
-        this.replyAttempts.delete(sessionKey);
-        return;
-      }
-      this.deps.store.markPosted(sessionKey, "posted", now);
-      this.replyAttempts.delete(sessionKey);
-      for (const move of posted.chatMoves) {
-        const line = linesBySeq.get(move.to);
-        if (line !== undefined) this.projector.project(cardKey, line.entryId, { answer: "replied", reason: null });
-      }
-    } catch (error) {
-      if (isProcessCrash(error)) {
-        this.noteError(error);
-        throw error;
-      }
-      if (this.stopped) return;
-      const attempts = (this.replyAttempts.get(sessionKey) ?? 0) + 1;
-      this.replyAttempts.set(sessionKey, attempts);
-      const delay = retryDelay(attempts - 1);
-      const generation = this.generation;
-      let sleeping: Promise<void>;
-      try {
-        sleeping = this.deps.scheduler.sleep(delay);
-      } catch (sleepError) {
-        this.noteError(sleepError);
-        return;
-      }
-      const task = sleeping
-        .then(async () => {
-          if (this.stopped || generation !== this.generation) return;
-          await this.postReplies(sessionKey, cardKey, moves, linesBySeq);
-        })
-        .catch((sleepError: unknown) => {
-          this.noteError(sleepError);
-        });
-      this.track(task);
     }
   }
 }

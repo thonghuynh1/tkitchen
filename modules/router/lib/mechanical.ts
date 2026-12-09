@@ -51,7 +51,7 @@ class MechanicalAdvancer {
 
   private runSinglePass(): boolean {
     const state = this.deps.plans.loadState(this.planId);
-    if (state === null) {
+    if (state === null || this.deps.isHeld(state.plan.cardId)) {
       return false;
     }
     const routerActions = nextActions(state).filter((action) => action.takenBy === "router");

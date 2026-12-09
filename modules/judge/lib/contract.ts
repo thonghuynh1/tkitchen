@@ -36,6 +36,7 @@ export interface JudgePlans {
   readonly act: (input: PlanActInput) => ActOutcome;
   readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
   readonly loadStateForCard: (card: string) => PlanState | null;
+  readonly onReplayed?: (card: string) => void;
   readonly onWorkQueued?: () => void;
 }
 

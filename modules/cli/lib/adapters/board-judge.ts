@@ -71,8 +71,21 @@ interface BoardJudgeDeps {
   log?: (message: string) => void;
 }
 
-function buildJudgePlans(planStore: PlanStore, onWorkQueued: () => void): JudgePlans {
+function buildJudgePlans(
+  planStore: PlanStore,
+  onWorkQueued: () => void,
+  onReplayed?: (card: CardId) => void,
+): JudgePlans {
+  const replayed: { onReplayed?: (card: string) => void } = {};
+  if (onReplayed) {
+    replayed.onReplayed = (card: string): void => {
+      if (isCardId(card)) {
+        onReplayed(card);
+      }
+    };
+  }
   return {
+    ...replayed,
     act: (input) => planStore.act(input),
     enqueueWork: (input) => planStore.enqueueWork(input),
     loadStateForCard: (cardKey) => {

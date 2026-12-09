@@ -2,6 +2,7 @@ import type { AdvanceSummary, PlanRouterDeps, TriggerRoutingOutcome } from "./co
 import type { DispatcherTrigger, RunFinishedMeta } from "../../triggers/index.ts";
 import type { PlanId, PlanState, WorkRun } from "../../plans/index.ts";
 import { formatCleanNote, routerNoteId, shouldWakeJudge } from "./routing.ts";
+import type { CardId } from "../../cards/index.ts";
 import type { ChatEntryId } from "../../chat/index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { advanceMechanicalPlan } from "./mechanical.ts";
@@ -44,6 +45,14 @@ class PlanRouter {
       return { applied: [], queued: [] };
     }
     return this.advanceMechanical(planId);
+  }
+
+  public onCardReleased(cardId: CardId): AdvanceSummary {
+    const plan = this.deps.plans.openPlanFor(cardId);
+    if (plan === null) {
+      return { applied: [], queued: [] };
+    }
+    return this.onPlanWrite(plan.id);
   }
 
   public routeTrigger(trigger: ReadonlyDispatcherTrigger): TriggerRoutingOutcome {
@@ -227,4 +236,4 @@ class PlanRouter {
 }
 
 export { PlanRouter };
-export { formatCleanNote, routerNoteId, routerRequester, routerWorkId, shouldWakeJudge } from "./routing.ts";
+export { formatCleanNote, routerNoteId, routerWorkId, shouldWakeJudge } from "./routing.ts";

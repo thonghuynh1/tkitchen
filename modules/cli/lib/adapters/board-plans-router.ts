@@ -1,6 +1,6 @@
+import type { CardId, CardService } from "../../../cards/index.ts";
 import type { ChatEntry, ChatService } from "../../../chat/index.ts";
 import type { Clock, Scheduler } from "../../../platform/index.ts";
-import type { CardService } from "../../../cards/index.ts";
 import type { KitchenStore } from "../../../triggers/adapters.ts";
 import { PlanRouter } from "../../../router/index.ts";
 import type { PlanRouterNotes } from "../../../router/index.ts";
@@ -77,9 +77,19 @@ function buildMemberAnswerCheck(
   };
 }
 
+function hasUnpostedSession(store: Readonly<KitchenStore>, cardId: CardId): boolean {
+  for (const session of store.unpostedSessions()) {
+    if (session.cardId === cardId) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function buildBoardPlanRouter(input: BuildBoardPlanRouterInput): PlanRouter {
   return new PlanRouter({
     clock: input.clock,
+    isHeld: (cardId): boolean => hasUnpostedSession(input.kitchenStore, cardId),
     notes: notesFor(input.chat, input.publishChatEntry),
     onError: input.onError,
     plans: input.planStore,

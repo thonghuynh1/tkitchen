@@ -5,6 +5,7 @@ import { MAX_RUNS, PAD_FOUR, PORT_BASE, ZERO, asChatEntryId, asRunId, tryCardId 
 import { replayPlanMoves, waiterReplyId } from "../../modules/judge/index.ts";
 import { Dispatcher } from "../../modules/dispatcher/index.ts";
 import type { FakeRunLauncher } from "../doubles/sim-run-launcher.ts";
+import type { KitchenStore } from "../../modules/triggers/adapters.ts";
 import { PlanRouter } from "../../modules/router/index.ts";
 import type { RunMint } from "../../modules/dispatcher/index.ts";
 import { chatRouterNotes } from "../../modules/router/adapters.ts";
@@ -59,9 +60,19 @@ function buildMint(callbacks: StationCallbacks): RunMint {
   };
 }
 
+function hasUnpostedSession(kitchen: Readonly<KitchenStore>, cardId: CardId): boolean {
+  for (const session of kitchen.unpostedSessions()) {
+    if (session.cardId === cardId) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function buildE2eStations(stores: StoreBundle, callbacks: StationCallbacks): StationBundle {
   const planRouter = new PlanRouter({
     clock: makeBoardClock(callbacks.clock()),
+    isHeld: (cardId): boolean => hasUnpostedSession(stores.kitchen(), cardId),
     notes: chatRouterNotes(stores.chat()),
     plans: stores.plans(),
     scheduler: makeNoopScheduler(),

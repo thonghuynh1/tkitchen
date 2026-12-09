@@ -18,6 +18,7 @@ import { getNotices, formatNotices, getHistory, formatHistory } from "../../../n
 import { exportLines, serializeExportLines, InvalidCursorError } from "../../../export/index.ts";
 import { ReadOnlyExportStore } from "../../../export/adapters.ts";
 import { startBoardServer } from "../../../board-http/adapters.ts";
+import type { CardId } from "../../../cards/index.ts";
 import { CardService } from "../../../cards/index.ts";
 import { SqliteCardStore } from "../../../cards/adapters.ts";
 import { ChatService, wireChatEntry } from "../../../chat/index.ts";
@@ -323,16 +324,25 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
   const planStore = new SqlitePlanStore(storePath());
   const { buildJudgePlans } = await import("./board-judge.ts");
   let wakeDispatcher: (() => void) | null = null;
+  let releaseCard: ((card: CardId) => void) | null = null;
   const boardChatParts =
     cardStore === undefined || cards === undefined
       ? undefined
       : await boardChat(boardDb, cardStore, cards, live, {
           store: judgeStore,
-          plans: buildJudgePlans(planStore, () => {
-            if (wakeDispatcher !== null) {
-              wakeDispatcher();
-            }
-          }),
+          plans: buildJudgePlans(
+            planStore,
+            () => {
+              if (wakeDispatcher !== null) {
+                wakeDispatcher();
+              }
+            },
+            (card) => {
+              if (releaseCard !== null) {
+                releaseCard(card);
+              }
+            },
+          ),
           ownerLogin: () => (signIn.ownerId === null ? null : (signIn.store?.getUser(signIn.ownerId)?.login ?? null)),
           log: logLine,
         });
@@ -353,6 +363,9 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
     },
   });
   ({ wakeDispatcher } = planRuntime);
+  releaseCard = (card: CardId): void => {
+    planRuntime.planRouter.onCardReleased(card);
+  };
   const board = await startBoardServer({
     port,
     host,
