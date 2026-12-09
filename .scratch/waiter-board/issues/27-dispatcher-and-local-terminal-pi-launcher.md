@@ -48,3 +48,17 @@ Covers `09-plans-move-by-themselves/R2`, `R5`, `R7`, `R8 (INV-023)`, `R11 (INV-0
 ## Status update (eng28, 2026-12-09)
 
 Closed on independent QA pass: qa27 passed at `eb64cb34` (see `.scratch/waiter-board/handoff-eng28.md`). At eng28 HEAD the dispatcher DST re-ran clean (`DST_SEEDS=300`, `violations=0`, INV-023/INV-026/PRG-005 counters identical to the handoff) and the full test suite passed. Evidence: `C:/Hackathon/tkitchen/.verification-evidence/eng28/`.
+
+## QA review
+
+- Verdict: fail at `ec0515181aab234be93a9d283e8436542a66d500`.
+- The detached Windows launcher exited without invoking the stand-in. The attached control invoked it with the expected arguments and environment.
+- The DST calls `startupSweep()` directly before `start()` and does not require the killed fake PID to belong to an active run. The isolated startup, overlap/cap, and real PID follow probes passed.
+- Evidence: `F:/MyWork/tkitchen/.verification-evidence/qa27/report.md`.
+
+## QA re-review
+
+- Verdict: pass at `eb64cb3402b4715cdf5a864c094c06fd7d66d268`. Supersedes the prior verdict.
+- The repaired Windows launcher invoked the stand-in with native TTY input/output, correct argv and environment, and the actual wrapper PID.
+- Independent DST seeds 42–45 passed; guard breaks exposed the missing sweep, blind PID follow, and excessive cap.
+- Evidence: `F:/MyWork/tkitchen/.verification-evidence/qa27-rereview/report.md`.

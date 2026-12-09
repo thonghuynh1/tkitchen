@@ -1,8 +1,9 @@
+import { DatabaseSync, SimStore } from "./plans-storage.ts";
 import { ONE, ZERO } from "./plans-fixture.ts";
 import { CrashError } from "../faults/crash.ts";
 import type { PlanStoreFaults } from "../../modules/plans/index.ts";
+import type { Reader } from "./plans-storage.ts";
 import { SeededRandom } from "../world/rng.ts";
-import { SimStore } from "./plans-storage.ts";
 
 const CRASH_RATE = 0.15;
 const CRASH_POINTS = ["after-begin", "before-commit", "after-commit"] as const;
@@ -43,6 +44,7 @@ function tryClose(store: Readonly<SimStore>): boolean {
 
 class SeedState {
   public readonly dbPath: string;
+  public readonly reader: Reader;
   public readonly rng: Pick<SeededRandom, "next" | "nextInt">;
   public readonly note = (invariant: InvariantLabel, detail: string): void => {
     this.violations.push({
@@ -80,6 +82,7 @@ class SeedState {
     this.dbPath = dbPath;
     this.rng = new SeededRandom(seed);
     this.stores = [this.openStore(), this.openStore()];
+    this.reader = new DatabaseSync(dbPath, { readOnly: true });
   }
 
   public get stepIndex(): number {
@@ -139,6 +142,7 @@ class SeedState {
   public close(): void {
     this.closeStore(ZERO);
     this.closeStore(ONE);
+    this.reader.close();
   }
 
   private openStore(): SimStore {

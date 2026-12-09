@@ -34,6 +34,8 @@ export function canonical(state: PlanLifecycle | null): string {
 }
 
 export class SeededStore extends SqlitePlanStore {
+  private readonly statements = new Map<string, ReturnType<SqlitePlanStore["db"]["prepare"]>>();
+
   public constructor() {
     super(":memory:");
   }
@@ -61,7 +63,12 @@ export class SeededStore extends SqlitePlanStore {
   }
 
   private run(sql: string, ...params: readonly Param[]): void {
-    this.db.prepare(sql).run(...params);
+    let statement = this.statements.get(sql);
+    if (!statement) {
+      statement = this.db.prepare(sql);
+      this.statements.set(sql, statement);
+    }
+    statement.run(...params);
   }
 
   private seedPlan(state: PlanLifecycle): void {

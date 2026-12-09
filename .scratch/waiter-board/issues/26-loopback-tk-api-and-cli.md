@@ -3,7 +3,7 @@ repo: F:/MyWork/tkitchen
 slice: 5
 parent_tickets: [09-plans-move-by-themselves]
 covers_decisions: [D73, D76]
-status: open
+status: QA passed (536f187 re-review)
 blocked_by: [25-work-store-and-dispatcher-triggers]
 labels: [ready-for-agent]
 ---
@@ -54,9 +54,36 @@ Covers `09-plans-move-by-themselves/R3`, `R4`, `R9 (INV-024)`.
 
 ## Acceptance criteria
 
-- [ ] `startTkServer` binds strictly to `127.0.0.1:0` and `startBoardServer` exposes zero `/v1/tk/*` routes.
-- [ ] Requests with missing, invalid, or revoked `RUN_TOKEN` return `401` and write nothing (`INV-024`).
-- [ ] Requests where `:planId` does not match the token's `plan_id`, or where role/step scope is violated (e.g. `verifier` calling `plan/save`, or `implementer` for `step-a` touching `step-b`), return `403` and write nothing (`INV-024`).
-- [ ] `POST .../work/finish` revokes the token immediately (a subsequent call with the same token returns `401`), releases any step hold, and fires `onWrite`.
-- [ ] `tkitchen plan|work|question|step` CLI commands work end-to-end against `startTkServer`, printing valid JSON and exiting 0 on success / 1 on error.
-- [ ] `pnpm run check --job=lint`, `--job=types`, `--job=tests` exit 0.
+- [x] `startTkServer` binds strictly to `127.0.0.1:0` and `startBoardServer` exposes zero `/v1/tk/*` routes.
+- [x] Requests with missing, invalid, or revoked `RUN_TOKEN` return `401` and write nothing (`INV-024`).
+- [x] Requests where `:planId` does not match the token's `plan_id`, or where role/step scope is violated (e.g. `verifier` calling `plan/save`, or `implementer` for `step-a` touching `step-b`), return `403` and write nothing (`INV-024`).
+- [x] `POST .../work/finish` revokes the token immediately (a subsequent call with the same token returns `401`), releases any step hold, and fires `onWrite`.
+- [x] `tkitchen plan|work|question|step` CLI commands work end-to-end against `startTkServer`, printing valid JSON and exiting 0 on success / 1 on error.
+- [x] `pnpm run check --job=lint`, `--job=types`, `--job=tests` exit 0.
+
+## Implementation notes (eng26, 83bbad5)
+
+- Server: `modules/board-http/lib/adapters/tk-*.ts`; `startTkServer({ store, clock, onWrite })` binds `127.0.0.1` port 0. `startBoardServer` answers 404 for any `/v1/tk/` path.
+- Roles per route: plan/save, question/add, question/answer = planner (answer needs onBehalfOf); step/update = implementer (start, submit_for_review, rework, fail, release) or reviewer (review_start); step/validate = verifier (ready|not_ready plan validation) or reviewer (approve|request_changes|comment); work/start, work/finish, plan/load, plan/checkout = any role. A body `stepKey` that differs from the run step gives 403.
+- CLI: `tkitchen plan|question|work|step ...`; env TK_URL, TK_RUN_TOKEN, TK_PLAN_ID or flags --url --token --plan-id. WORK_ID is not read (the token already names the work). Errors print `{ok:false,error}` on stdout and exit 1; usage errors exit 2.
+- Findings for later steps: (1) `question/answer` acts as the judge for the member named in `onBehalfOf` (a `github:<id>` user id, required) only when the host-supplied `hasMemberAnswer({ planId, run, member, number, answer })` returns true; `startTkServer` requires that port, so a planner token alone can never attribute an answer to a member (403 otherwise, nothing written). Issue 28 must supply it from the judge store (a member chat answer the judge recorded for this card and question). (2) Run ids must match the session id pattern (alphanumeric, 16+ chars, no hyphens) because the run id is the step session; the Dispatcher must mint ids that way, else tk calls needing an agent return 500. (3) `work/start` moves a `starting` run to `running` with a null handle; the Dispatcher should record its handle before the launched pi can call it, since `startRun` only works from `starting`. (4) `finishRun` nulls `session` on every step it held, including `ready_for_review` and `changes_requested`, so a later `rework` by a new run has no holder; this is issue 25 store behaviour.
+- Opt-outs added in .oxlintrc.json and docs/lint-opt-outs.md for tk-http.ts, tk-server.ts, tk-client.ts.
+- Evidence: .verification-evidence/issue-26-eng-83bbad5/. Gate: `pnpm run check` RESULT: PASS at 83bbad5 via run-check.
+
+## QA (83bbad5)
+
+Verdict: fail. `question answer` exits 1 with HTTP 409 for an open question under a valid planner run. The route admits only planners, which it maps to agents, while the plan store only permits the owner or a judge answering for a member. The other acceptance criteria passed in the focused tests, the independent CLI probe, or the proven gate.
+
+Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue-26-qa-83bbad5/report.md` and sibling `transcript.jsonl`.
+
+## QA re-review (98fbbe7)
+
+Verdict: fail. The real CLI now records an answer with the known fixture owner's attribution and wakes the plan once. Code review found that the route makes a judge actor from a planner token and a format-validated request field, without trusted proof of whose answer it is. This does not preserve Q5/D58's owner-or-judge-for-a-member rule. The pinned full gate replayed green.
+
+Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue-26-qa-98fbbe7/report.md` and sibling `transcript.jsonl`.
+
+## QA re-review (536f187)
+
+Verdict: pass. The same answer request was denied without host evidence (HTTP 403, CLI exit 1, no mutation or wake) and accepted once the host fixture supplied an exact matching record (CLI exit 0, attribution persisted, one wake). The pinned full gate replayed green. Issue 28 still owns production wiring of the evidence port.
+
+Evidence: `F:/MyWork/tkitchen/.verification-evidence/issue-26-qa-536f187/report.md` and sibling `transcript.jsonl`.

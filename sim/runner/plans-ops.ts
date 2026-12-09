@@ -17,7 +17,7 @@ import {
 import type { Plan, PlanStore, PlanView } from "../../modules/plans/index.ts";
 import type { SeedState } from "./plans-state.ts";
 import type { StepMove } from "./plans-fixture.ts";
-import { lifecycleFromDb } from "./plans-db.ts";
+import { lifecycleFromReader } from "./plans-db.ts";
 
 const VALID_READY_RATE = 0.7;
 const STALE_STEP_RATE = 0.25;
@@ -38,7 +38,7 @@ type StoreOp = (context: OpContext) => void;
 function prepareOp(state: Readonly<SeedState>, store: PlanStore, markStale: () => void): OpContext {
   const loaded = store.load(PLAN);
   const view = store.view(CARD);
-  const guarded = guardStore(store, () => lifecycleFromDb(state.dbPath, loaded), state.note);
+  const guarded = guardStore(store, () => lifecycleFromReader(state.reader, loaded), state.note);
   return { guarded, loaded, markStale, rng: state.rng, store, view };
 }
 

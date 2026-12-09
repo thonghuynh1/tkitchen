@@ -1,6 +1,25 @@
+import type { DatabaseSync, StatementSync } from "node:sqlite";
+
 const ZERO = 0;
 
 type Row = Readonly<Record<string, unknown>>;
+
+const STATEMENT_CACHE = new WeakMap<DatabaseSync, Map<string, StatementSync>>();
+
+function prepareStatement(db: DatabaseSync, sql: string): StatementSync {
+  let cache = STATEMENT_CACHE.get(db);
+  if (!cache) {
+    cache = new Map();
+    STATEMENT_CACHE.set(db, cache);
+  }
+  const existing = cache.get(sql);
+  if (existing) {
+    return existing;
+  }
+  const statement = db.prepare(sql);
+  cache.set(sql, statement);
+  return statement;
+}
 
 function rowsOf(value: unknown): Row[] {
   if (Array.isArray(value)) {
@@ -55,5 +74,5 @@ function nullableIntCol(row: Row, name: string): number | null {
   return value;
 }
 
-export { firstRow, intCol, nullableIntCol, nullableTextCol, rowsOf, textCol };
+export { firstRow, intCol, nullableIntCol, nullableTextCol, prepareStatement, rowsOf, textCol };
 export type { Row };

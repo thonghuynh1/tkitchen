@@ -29,7 +29,7 @@ interface DriveHooks {
   readonly check: (before: string, beforeRuns: string, op: DriveOp) => void;
   readonly note: NoteViolation;
   readonly readState: () => PlanLifecycle | null;
-  readonly snapshots: () => { readonly before: string; readonly beforeRuns: string };
+  readonly runsSnapshot: () => string;
 }
 
 interface Trial {
@@ -192,9 +192,12 @@ function guardStore(
 }
 
 function checked<Value>(hooks: DriveHooks, op: DriveOp, run: () => Value): Value {
-  const snapshots = hooks.snapshots();
+  let beforeRuns = "";
+  if (op === "saveFresh") {
+    beforeRuns = hooks.runsSnapshot();
+  }
   const value = run();
-  hooks.check(snapshots.before, snapshots.beforeRuns, op);
+  hooks.check("", beforeRuns, op);
   return value;
 }
 

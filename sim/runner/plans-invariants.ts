@@ -1,12 +1,12 @@
 import type { Actor, NextAction, PlanCommand, PlanLifecycle, PlanView } from "../../modules/plans/index.ts";
 import { CARD, ONE, ZERO } from "./plans-fixture.ts";
-import { DatabaseSync, runsSnapshot, snapshot } from "./plans-storage.ts";
 import { JUDGE, OWNER, ROUTER, runsKept } from "./plans-oracle.ts";
+import { cachedStatement, runsSnapshot, snapshot } from "./plans-storage.ts";
 import { isLegal, nextActions } from "../../modules/plans/index.ts";
 import type { Note } from "./plans-fixture.ts";
+import type { Reader } from "./plans-storage.ts";
 import type { SeedState } from "./plans-state.ts";
-import { lifecycleFromDb } from "./plans-db.ts";
-import type { snapshots } from "./plans-storage.ts";
+import { lifecycleFromReader } from "./plans-db.ts";
 
 const TODO_ACTORS: Readonly<Record<NextAction["takenBy"], Actor>> = { judge: JUDGE, person: OWNER, router: ROUTER };
 type Row = Readonly<Record<string, unknown>>;
@@ -80,16 +80,14 @@ function todoCommand(state: PlanLifecycle, action: NextAction): PlanCommand {
   return actionCommand(action.kind, action);
 }
 
-function checkRows(dbPath: string, note: Note): void {
-  const db = new DatabaseSync(dbPath, { readOnly: true });
+function checkRows(reader: Reader, note: Note): void {
   for (const check of ROW_CHECKS) {
-    for (const row of db.prepare(check.query).all()) {
+    for (const row of cachedStatement(reader, check.query).all()) {
       if (check.violates(row)) {
         note(check.invariant, check.detail);
       }
     }
   }
-  db.close();
 }
 
 function checkTodos(view: PlanView, lifecycle: PlanLifecycle, note: Note): void {
@@ -109,22 +107,23 @@ function checkView(state: Readonly<SeedState>): void {
   if (view === null) {
     return;
   }
-  const lifecycle = lifecycleFromDb(state.dbPath, view.plan);
+  const lifecycle = lifecycleFromReader(state.reader, view.plan);
   if (lifecycle !== null) {
     checkTodos(view, lifecycle, state.note);
   }
 }
 
-function checkInvariants(
-  state: Readonly<SeedState>,
-  { before, beforeRuns }: ReturnType<typeof snapshots>,
-  op: string,
-): void {
-  checkRows(state.dbPath, state.note);
-  if (op === "saveStale" && snapshot(state.dbPath) !== before) {
+interface PriorSnapshots {
+  readonly before: string;
+  readonly beforeRuns: string;
+}
+
+function checkInvariants(state: Readonly<SeedState>, { before, beforeRuns }: PriorSnapshots, op: string): void {
+  checkRows(state.reader, state.note);
+  if (op === "saveStale" && snapshot(state.reader) !== before) {
     state.note("INV-016", "a stale save changed rows");
   }
-  if (op === "saveFresh" && !runsKept(beforeRuns, runsSnapshot(state.dbPath))) {
+  if (op === "saveFresh" && !runsKept(beforeRuns, runsSnapshot(state.reader))) {
     state.note("INV-018", "a save deleted or changed an existing step run");
   }
   checkView(state);
