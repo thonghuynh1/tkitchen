@@ -1,0 +1,14 @@
+$ priv env DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts --no-cache sim/plans-move-close.sim.ts
+
+ RUN  v5.1.2 F:/MyWork/tkitchen
+
+ ✓ sim/plans-move-close.sim.ts (1 test) 516ms
+   ✓ attempts every store close and surfaces a failed one 515ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  00:34:36
+   Duration  1.15s (tests 75%, transform 15%, import 9%, worker 1%)
+
+
+EXIT=0 WALL_SECONDS=5

@@ -157,3 +157,40 @@
 ### Map updates
 - Confirmed: [08 A card holds a plan](wayfinder/08-a-card-holds-a-plan.md) — delivered and accepted.
 - Merged: `tstack-1119f8ae` fast-forwarded into `feature/waiter-board` (2026-12-07, `pnpm run check` PASS); `tstack-3eabe9e3` and `feat/dst-hegel` were already contained.
+
+## Slice 5 — Plans move by themselves
+
+### What was built
+- Issues 25–28 (all closed): `plan_work` store and dispatcher Triggers; loopback `/v1/tk/plans/:planId/...` API and `tkitchen plan|work|question|step` CLI with `sha256(RUN_TOKEN)` scope; dispatcher with `LocalTerminalPiLauncher`; `PlanRouter` mechanical-first routing, judge plan-move outbox replay and board wiring; `sim/plans-move.sim.ts` and model `plans-move.mjs`.
+
+### Drift
+- D78: P1–P4 accepted at Tier 2; the real-CLI drive needs seams owned by ticket 11 (amends the "Drive scenario 9" proof requirement).
+- D79: model follows D75 replacement work (INV-028); probe `s5-p8` count assertion fixed.
+
+### Review
+- 11 code-review findings and 1 formal gap (FB-1..FB-12), all picked fix now and fixed in one session (`fda47a7`..`769a5df`, FB-12 in `c1a5cb0`); FB-13 (`getBuiltinModule` in `board-plans.ts`) fixed in indicate; FB-14 (model drift after FB-3) fixed in indicate. All verified in one re-verify round.
+
+### Verification and acceptance
+- Report: [Slice 5 verification](verification-slice-5.md)
+- Acceptance brief: all 5 scenarios verified at `166824f`; P1–P4 at Tier 2 + model+dst, loopback isolation on the real CLI.
+- Required checks: probes p1–p9 exit 0 (p8 amended, fails at `25e3c58` per site); `pnpm run check` RESULT: PASS; DST 300 seeds plans-move/judge/plans 0 violations; 2000-seed sweep 0 (first indicate); model PASS, mutants 8/8 and 41/41, traces 1, 7, 11, 42, 1234 conform.
+- Jev: triage only (`evidence/slice-5-probes/jev-triage-1.md`); verdicts were deterministic hard_pass.
+- Feedback: [Slice 5 feedback](feedback-slice-5.md) — 14 verified, 0 ticketed, 0 residual.
+- Waived or unchecked: no real model, no real `pwsh`/`pi` worker, no full real-CLI run (D78); router retry cap beyond 3 attempts unmodelled.
+- User reaction: "FB-14 A and accept it" (2026-12-10).
+
+### What surprised us
+- A probe asserted an exact call count that only the buggy code could meet; three correct fixes looked unfixable until indicate amended it.
+- Fixing FB-3 to match D75 silently broke model trace conformance for one seed; FB-3's own checks could not see it.
+- The checkout moved hosts (`C:/Hackathon` → `F:/MyWork`) mid-slice, and the formal CLI path moved with it.
+- A Windows EPERM on one seed's temp dir failed a 300-seed run once; the rerun was clean.
+
+### What we learned
+- A probe should assert outcomes, not internal call counts.
+- A fix that changes routing must rerun the model traces, not only its own probe.
+- On Windows, rerun a sim failure alone before filing it.
+
+### Map updates
+- Confirmed: [09 Plans move by themselves](wayfinder/09-plans-move-by-themselves.md) — delivered and accepted at Tier 2 (D78).
+- Feedback routed: real-CLI seams → [11 The board runs a plan](wayfinder/11-the-board-runs-a-plan.md); real-model run → issue 21.
+- Parked: `sim/runner/seed-profile.ts` uses `process.getBuiltinModule` (the FB-13 pattern), outside this slice.

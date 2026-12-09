@@ -1,0 +1,18 @@
+$ priv pnpm run check
+
+> tkitchen@0.1.0 check F:\MyWork\tkitchen
+> node scripts/check.ts
+
+lint: PASS
+types: PASS
+seams: PASS
+structure: PASS
+knip: PASS
+format: PASS
+canaries: PASS
+tests: PASS
+sim: PASS
+web: PASS
+RESULT: PASS
+
+EXIT=0 WALL_SECONDS=396

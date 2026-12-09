@@ -1,0 +1,25 @@
+$ priv env S5_P8_SITE=mechanical node .scratch/waiter-board/evidence/slice-5-probes/s5-p8.ts
+{"point":"marker","immediate":{"triggers":1,"notes":1},"afterTimer":{"triggers":1,"notes":1},"errors":["injected marker failure"],"uncaught":[]}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: setup: ordinary fault hit
+
+3 !== 1
+
+    at file:///F:/MyWork/tkitchen/.scratch/waiter-board/evidence/slice-5-probes/s5-p8.ts:36:14
+    at async withWorld (file:///F:/MyWork/tkitchen/.scratch/waiter-board/evidence/slice-5-probes/s5-fixture-b.ts:59:9)
+    at async file:///F:/MyWork/tkitchen/.scratch/waiter-board/evidence/slice-5-probes/s5-p8.ts:7:3 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: 3,
+  expected: 1,
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.3.0
+Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c, line 94
+
+EXIT=127 WALL_SECONDS=3

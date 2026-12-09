@@ -9,7 +9,7 @@ Probes live in `.scratch/waiter-board/evidence/slice-5-probes/`. Run each from t
 Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` → 0 violations.
 
 ## FB-1 — A verifier verdict without a seen revision is accepted
-- Status: fixed
+- Status: verified
 - Reopens: 0
 - Severity: blocker
 - Source: code-review
@@ -24,10 +24,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.98 (fix 0.99 / ticket 0.01 / residual 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Self-check: s5-p1 exit 1 at 25e3c58 → exit 0. Must-not-break: vitest modules/board-http modules/cli modules/plans pass (new: tk-validate-rev.test.ts, parse-tk.test.ts); an explicit current-rev verdict validates; reviewer verdicts carry no revision and are unchanged. DST_SEEDS=300 sim/plans-move, sim/judge and sim/plans: 0 violations, no tkitchen-*-sim-* left; `pnpm run check` RESULT: PASS at 769a5df.
 - Fix: 5ba4158: step validate for ready/not_ready needs a whole-number rev (400 when missing or malformed, 409 when stale, nothing written or woken); the CLI refuses a plan verdict without --rev.
-- Verified:
+- Verified: s5-p1 exit 0 (evidence/slice-5-reverify/probe-p1.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left. Proof exit 1 at 25e3c58 (first indicate).
 
 ## FB-2 — A replacement implementer cannot take over rework
-- Status: fixed
+- Status: verified
 - Reopens: 0
 - Severity: blocker
 - Source: code-review
@@ -42,10 +42,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.97 (0.98 / 0.02 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Self-check: s5-p2 exit 1 at 25e3c58 → exit 0 (fresh and resumed). Must-not-break: vitest modules/board-http modules/plans modules/dispatcher pass (new: tk-rework-hold.test.ts, step-moves tests: first-implementer and reviewer holds, release on finish, a held step refused to a second session). DST_SEEDS=300 sim/plans-move, sim/judge and sim/plans: 0 violations, no tkitchen-*-sim-* left; `pnpm run check` RESULT: PASS at 769a5df. Note: step start now also takes an unheld changes_requested step (status unchanged).
 - Fix: 28a9c7a: start takes an unheld changes_requested step; the holder then moves it with rework.
-- Verified:
+- Verified: s5-p2 exit 0 (evidence/slice-5-reverify/probe-p2.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left. Proof exit 1 at 25e3c58 (first indicate).
 
 ## FB-3 — Released or failed work is never replaced by the router
-- Status: fixed
+- Status: verified
 - Reopens: 0
 - Severity: blocker
 - Source: code-review
@@ -60,10 +60,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.82 (0.88 / 0.12 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Self-check: s5-p3 exit 1 at 25e3c58 → exit 0 (all three scenarios, repeat pass queues nothing). Must-not-break: vitest modules/router modules/plans pass (new: plan-router-replacement.test.ts); zero judge calls on mechanical passes; a failed run still hands over to the judge. DST_SEEDS=300 sim/plans-move, sim/judge and sim/plans: 0 violations, no tkitchen-*-sim-* left; `pnpm run check` RESULT: PASS at 769a5df. Out of contract: a worker that keeps failing is re-queued on every pass (D75); only the step's release counter caps it.
 - Fix: b3ed1fb: router work id and requester carry the attempt number; the router queues nothing while work for the step is open.
-- Verified:
+- Verified: s5-p3 exit 0 (evidence/slice-5-reverify/probe-p3.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left. Proof exit 1 at 25e3c58 (first indicate). The plans-move model does not model the replacement work, so trace conformance for seed 1234 fails from b3ed1fb on: new item FB-14.
 
 ## FB-4 — Replaying a judge decision can launch a second worker
-- Status: fixed
+- Status: verified
 - Reopens: 0
 - Severity: blocker
 - Source: code-review
@@ -78,10 +78,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.92 (0.95 / 0.05 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Self-check: s5-p4 exit 1 at 25e3c58 → exit 0 (all four scenarios). Must-not-break: vitest modules/judge modules/plans pass incl. plan-moves-outbox.test.ts (new: work-replay.test.ts). DST_SEEDS=300 sim/plans-move, sim/judge and sim/plans: 0 violations, no tkitchen-*-sim-* left; `pnpm run check` RESULT: PASS at 769a5df. Out of contract: plan_work gains a matched_requests column (ALTER TABLE at open, no new table).
 - Fix: c16c281: a judge request that coalesced onto another request's open work is remembered on that row, so a replay returns it instead of queueing again.
-- Verified:
+- Verified: s5-p4 exit 0 (evidence/slice-5-reverify/probe-p4.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left. Proof exit 1 at 25e3c58 (first indicate).
 
 ## FB-5 — A failed startup replay does not hold back the card
-- Status: fixed
+- Status: verified
 - Reopens: 0
 - Severity: blocker
 - Source: code-review
@@ -96,10 +96,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.42, low confidence (0.61 / 0.37 / 0.02); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Self-check: s5-p5 exit 1 at 25e3c58 → exit 0. Must-not-break: vitest modules/judge modules/cli modules/router pass (new: router-replay-hold.test.ts, plan-router-held.test.ts). DST_SEEDS=300 sim/plans-move, sim/judge and sim/plans: 0 violations, no tkitchen-*-sim-* left; `pnpm run check` RESULT: PASS at 769a5df. Out of contract: the hold covers any committed-but-unposted judgment on the card, and the plan side is told when it lifts (JudgePlans.onReplayed → PlanRouter.onCardReleased, wired in run.ts).
 - Fix: edebbfe (with FB-9): the judge starts no session on a card with an unposted judgment; PlanRouter takes isHeld and runs no mechanical pass on a held card; the held pass runs when the replay lands.
-- Verified:
+- Verified: s5-p5 exit 0 (evidence/slice-5-reverify/probe-p5.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left. Proof exit 1 at 25e3c58 (first indicate).
 
 ## FB-6 — A worker failure can end with no Waiter reply on the card
-- Status: fixed
+- Status: verified
 - Reopens: 0
 - Severity: blocker
 - Source: code-review
@@ -114,10 +114,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.97 (0.98 / 0.02 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Self-check: s5-p6 exit 1 at 25e3c58 → exit 0 (all five routes, one entry each). Must-not-break: vitest modules/judge modules/router pass (new: handback-note.test.ts, handback-visible-entry.test.ts: crash after commit then restart posts one entry); replies to ordinary pings unchanged. DST_SEEDS=300 sim/plans-move, sim/judge and sim/plans: 0 violations, no tkitchen-*-sim-* left; `pnpm run check` RESULT: PASS at 769a5df.
 - Fix: 46302fb: a decision on a handback with no chat move gets one deterministic reply prepended at commit time, so the stored moves, dispositions and replays agree.
-- Verified:
+- Verified: s5-p6 exit 0 (evidence/slice-5-reverify/probe-p6.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left. Proof exit 1 at 25e3c58 (first indicate).
 
 ## FB-7 — A worker's finish can crash the board host
-- Status: open
+- Status: verified
 - Reopens: 0
 - Severity: blocker
 - Source: code-review
@@ -132,10 +132,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.97 (0.98 / 0.02 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Code committed, self-check NOT passed: S5_P8_SITE=mechanical s5-p8.ts still exits 1. The probe runs its marker and mechanical loops before applying S5_P8_SITE, and the mechanical loop asserts injected === 1 (calls of the faulted loadState). A correct fix wakes the dispatcher, after which routing calls loadState twice more, so injected is 3; the same probe also requires one Trigger and one note at that instant, which need those calls. No implementation satisfies both. A copy with only that assertion relaxed to injected >= 1 exits 0 for marker, mechanical and publication, uncaught [] (recreate: see captain-handoff-slice-5-feedback.md). Needs an indicate decision to fix the assertion. vitest modules/board-http modules/cli pass.
 - Fix: fda47a7 (with FB-10): onWrite wakes the dispatcher in a finally, logs ordinary errors and rethrows ProcessCrash; the tk server answers once and never writes a second response. Status left open for the probe reason.
-- Verified:
+- Verified: Probe amended by the user's call on 2026-12-10 ("a fix it"): s5-p8.ts:36 `injected === 1` → `injected >= 1` (the exact count contradicted the probe's own Trigger and note requirement). S5_P8_SITE=mechanical exit 0 at 166824f (evidence/slice-5-reverify/probe-p8fixed-mechanical.log); exit 1 at 25e3c58 with ERR_STREAM_WRITE_AFTER_END and no immediate Trigger (evidence/slice-5-reverify/probe-p8fixed-pre-mechanical.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left.
 
 ## FB-8 — A failed marker write delays card updates by up to a minute
-- Status: open
+- Status: verified
 - Reopens: 0
 - Severity: hardening
 - Source: code-review
@@ -150,10 +150,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.96 (0.97 / 0.03 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Code committed, self-check NOT passed: S5_P8_SITE=marker s5-p8.ts exits 1 only because of the same unsatisfiable mechanical assertion (see FB-7); the marker loop itself passes (immediate and after-timer {triggers 1, notes 1}). vitest modules/dispatcher passes (new: dispatcher-marker.test.ts, fails on the old code).
 - Fix: 5cf07dc: the router wake runs in a finally after the emitted-marker write. Status left open for the probe reason.
-- Verified:
+- Verified: Amended s5-p8 (see FB-7). S5_P8_SITE=marker exit 0 at 166824f (evidence/slice-5-reverify/probe-p8fixed-marker.log); exit 1 at 25e3c58, immediate notes 0 (evidence/slice-5-reverify/probe-p8fixed-pre-marker.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left.
 
 ## FB-9 — Work starts before the Waiter's reply is published
-- Status: open
+- Status: verified
 - Reopens: 0
 - Severity: hardening
 - Source: code-review
@@ -168,10 +168,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.98 (0.99 / 0.01 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Code committed, self-check NOT passed: S5_P8_SITE=publication s5-p8.ts exits 1 only because of the same unsatisfiable mechanical assertion (see FB-7); with it relaxed the publication loop passes (publish attempt, then wake, then launch; work launches when publishing fails). vitest modules/judge passes (new: plan-moves-wake-order.test.ts, fails on the old code); DST_SEEDS=300 sim/judge 0 violations.
 - Fix: edebbfe (with FB-5): ReplyPoster posts the reply first and wakes the dispatcher in a finally; replays stay idempotent. Status left open for the probe reason.
-- Verified:
+- Verified: Amended s5-p8 (see FB-7). S5_P8_SITE=publication exit 0 at 166824f (evidence/slice-5-reverify/probe-p8fixed-publication.log); exit 1 at 25e3c58, wake before publish (evidence/slice-5-reverify/probe-p8fixed-pre-publication.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left.
 
 ## FB-10 — Simulated crashes are swallowed at three places
-- Status: fixed
+- Status: verified
 - Reopens: 0
 - Severity: hardening
 - Source: code-review
@@ -186,10 +186,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.97 (0.98 / 0.02 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Self-check: s5-p7 exit 1 at 25e3c58 → exit 0 (board-plans, tk-server, tk-client). Must-not-break: vitest modules/board-http modules/cli pass (new: board-plans-wiring and tk-cli tests); ordinary errors keep their log line, HTTP 500 and exit 1. DST_SEEDS=300 sim/plans-move, sim/judge and sim/plans: 0 violations, no tkitchen-*-sim-* left; `pnpm run check` RESULT: PASS at 769a5df.
 - Fix: fda47a7 (with FB-7): the original ProcessCrash is rethrown at the three boundaries.
-- Verified:
+- Verified: s5-p7 exit 0 (evidence/slice-5-reverify/probe-p7.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left. Proof exit 1 at 25e3c58 (first indicate).
 
 ## FB-11 — The plans-move simulation hides database close failures
-- Status: fixed
+- Status: verified
 - Reopens: 0
 - Severity: hardening
 - Source: code-review
@@ -204,10 +204,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.98 (0.99 / 0.01 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Self-check: s5-p9 exit 1 at 25e3c58 → exit 0. Must-not-break: DST_SEEDS=300 sim/plans-move.sim.ts 0 violations, no tkitchen-*-sim-* left (new: sim/plans-move-close.sim.ts, fails on the old code). pnpm run check RESULT: PASS at 769a5df.
 - Fix: 769a5df: closeE2eStores attempts all five closes and raises an AggregateError; the runner records a close failure as a seed violation and still runs the cleanup.
-- Verified:
+- Verified: s5-p9 exit 0 (evidence/slice-5-reverify/probe-p9.log); `pnpm run check` RESULT: PASS at 166824f (evidence/slice-5-reverify/check.log); must-not-break vitest (board-http, cli, plans, router, judge, dispatcher) pass (evidence/slice-5-reverify/vitest-mnb.log); DST_SEEDS=300 plans-move 0 violations (evidence/slice-5-reverify/dst300-plans-move-rerun.log; first run hit a Windows EPERM on seed 10's temp dir, 0 violations on rerun), judge 0, plans 0, plans-move-close pass; no tkitchen-*-sim-* left. Proof exit 1 at 25e3c58 (first indicate).
 
 ## FB-12 — The combined design model's mutant gate misses the slice-5 rules
-- Status: open
+- Status: verified
 - Reopens: 0
 - Severity: hardening
 - Source: indicate
@@ -222,10 +222,10 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: fix-now 0.98 (0.99 / 0.01 / 0); user: fix now, 2026-12-09 ("feel like all this look legit")
 - Triage: Note for the fix session: this item edits a model mutants file, a judge file. Per the header rule, it returns to indicate as a decision unless the user allows the fix session to add mutants (no property changes).
 - Fix: not started: the user asked the fix session to wrap up; see captain-handoff-slice-5-feedback.md.
-- Verified:
+- Verified: Fix c1a5cb0 (add-only: plansMove mutants joined to the combined suite; no property, bound or model edited). Combined --mutants exit 0 (evidence/slice-5-reverify/formal-combined-mutants.log); plans-move mutants pass (evidence/slice-5-reverify/formal-pm-mutants.log); waiter-board.mjs PASS (evidence/slice-5-reverify/formal-combined.log); traces conform for seeds 1, 7, 11, 42; seed 1234 fails because of FB-3's code, not this change → FB-14.
 
 ## FB-13 — board-plans.ts loads Node built-ins through process.getBuiltinModule
-- Status: fixed-in-indicate (unreviewed)
+- Status: verified
 - Reopens: 0
 - Severity: hardening
 - Source: code-review
@@ -240,7 +240,27 @@ Standard checks for every item: `pnpm run check` → `RESULT: PASS`; `DST_SEEDS=
 - Worth fixing: skipped: user asked to fix it here; user: fix here, 2026-12-09
 - Triage: small-fix escape hatch (indicate).
 - Fix: uncommitted on `feature/waiter-board`. `board-plans.ts` dropped both `getBuiltinModule` calls; the local-terminal launcher now needs `env` and `sessionRoot` from its caller (`TypeError` otherwise), and env defaults to `{}` for `TKITCHEN_MAX_RUNS`. `run.ts` passes `env: process.env` and `sessionRoot: join(kitchenHome(), "sessions", "runs")`, and `boardChat` reads `process.env` once, so `run.ts` stays at its `no-process-env` baseline of 4. Results: grep 0; lint PASS; `modules/cli` 59/59; full `pnpm run check` RESULT: PASS (first full run had a web-e2e DevTools timeout that passed 12/12 on its own; rerun PASS).
-- Verified:
+- Verified: grep getBuiltinModule board-plans.ts → 0 (evidence/slice-5-reverify/grep-fb13.log); lint inside `pnpm run check` RESULT: PASS at 166824f, no baseline change (evidence/slice-5-reverify/check.log); vitest modules/cli pass.
+
+## FB-14 — The plans-move model rejects the replacement work FB-3 added
+- Status: verified
+- Reopens: 0
+- Severity: hardening
+- Source: indicate
+- Follows: FB-3
+- User impact: No user sees this. The design model still says a failed verifier run leaves its work failed, while the code (per D75) queues a replacement, so the model check no longer matches the code on that path.
+- Said: —
+- Finding: Formal: trace conformance, seed 1234: `routerHandleTrigger` at step 17 gives runStatus none / workStatus requested where `.scratch/waiter-board/model/plans-move.mjs:166` expects failed (evidence/slice-5-reverify/trace-1234-formal.log). PASS at 28a9c7a, FAIL from b3ed1fb (FB-3) on.
+- Expected: D77 + D75. The model says what the code does: on a failed (or released) run, the router wakes the judge and also queues one replacement for the step while none is open. Traces conform for seeds 1, 7, 11, 42 and 1234, and no INV/PRG is weakened.
+- Re-verify probes: `node <cli> .scratch/waiter-board/model/plans-move.mjs --trace <trace-1234.jsonl>` → PASS (trace from `DST_SEED=1234 DST_TRACE_OUT=… vitest … sim/plans-move.sim.ts -t end-to-end`); `--mutants plans-move-mutants.mjs` all killed, plus one mutant that drops the replacement.
+- Must not break: `waiter-board.mjs` PASS; combined `--mutants` exit 0; traces for seeds 1, 7, 11, 42.
+- Proof: the seed-1234 trace check, FAIL at 166824f.
+- Scenario: P5 DST & model conformance
+- Options: (a) update the model to D75 (model edit, needs your OK) [recommended]; (b) roll FB-3 back and ticket replacement work; (c) accept as residual with the gap named in the proof limits.
+- Worth fixing: skipped: user picked option (a); user: "FB-14 A and accept it", 2026-12-10
+- Triage: fixed in indicate (model edit approved by the user, recorded as D79).
+- Fix: `plans-move.mjs`: `routerHandleTrigger` on a failed verifier run wakes the judge and requests a replacement while `runId < MAX_ATTEMPTS` (3); new INV-028; `plans-move-mutants.mjs` adds a mutant that drops the replacement. No existing property, bound or action edited.
+- Verified: seed-1234 trace conformance PASS (evidence/slice-5-reverify/fb14-trace-1234.log; FAIL before, evidence/slice-5-reverify/trace-1234-formal.log); traces 1, 7, 11, 42 PASS; plans-move PASS 113 states; plans-move mutants 8/8 killed; waiter-board.mjs PASS 60,659 states; combined --mutants 41/41 killed (evidence/slice-5-reverify/fb14-*.log).
 
 ## D-1 — Real-CLI drive of P1–P4 is blocked: accept the integration tier, or add seams now?
 - Status: resolved — user: "accept D-1" (2026-12-09) → option (a), recorded as D78 in ledger.md; seams commented on ticket 11, real-model run stays with issue 21

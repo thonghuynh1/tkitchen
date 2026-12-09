@@ -1,0 +1,6 @@
+$ node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/plans-move.mjs --trace F:/MyWork/tkitchen/.scratch/waiter-board/evidence/slice-5-reverify/trace-1234.jsonl
+Trace conformance FAIL: plans-move (1 violation(s); 1 run(s), 18 steps, action coverage 13/14 (93%), 15/17 non-self-loop transitions).
+  Missing actions: workerFinishConcern
+  step 17 [illegal_transition]: Action "routerHandleTrigger" at step 17 produced a state not allowed by the model. (runStatus: expected "failed", got "none"; workStatus: expected "failed", got "requested")
+
+EXIT=1 WALL_SECONDS=0

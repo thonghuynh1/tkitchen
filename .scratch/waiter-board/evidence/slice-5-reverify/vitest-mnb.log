@@ -1,0 +1,146 @@
+$ priv pnpm exec vitest run modules/board-http modules/cli modules/plans modules/router modules/judge modules/dispatcher
+
+ RUN  v5.1.2 F:/MyWork/tkitchen
+
+ ✓ |app| modules/cli/tests/reflog-base.test.ts (4 tests) 76599ms
+   ✓ reflog bases (4)
+     ✓ reflog and reflog-tip branches are behind after base moves 20815ms
+     ✓ branch created from a foreign remote ref is needs_base 18229ms
+     ✓ branch pushed from another clone is needs_base 15079ms
+     ✓ history lists triggers with dispositions 22473ms
+ ✓ |app| modules/cli/tests/pr-base.test.ts (4 tests) 85055ms
+   ✓ pr bases (4)
+     ✓ teammate branch gets its base from a PR 16596ms
+     ✓ retarget is seen without a push 13044ms
+     ✓ gh failure changes nothing 17814ms
+     ✓ fork and ambiguous prs 37597ms
+ ✓ |app| modules/plans/tests/brain-agreement.test.ts (2 tests) 19153ms
+   ✓ every to-do action is legal for its taker, acts match isLegal, and work moves match checkMoves 19149ms
+ ✓ |app| modules/cli/tests/walking-skeleton.test.ts (5 tests) 107548ms
+   ✓ walking skeleton (5)
+     ✓ push to base marks children behind 21744ms
+     ✓ first round writes no trigger but fills branch_state 17994ms
+     ✓ rerun with no push adds no rows 22175ms
+     ✓ child merge closes notice 30021ms
+     ✓ round runs only read commands 15611ms
+ ✓ |app| modules/cli/tests/board-lock.test.ts (2 tests) 6815ms
+   ✓ board lock (2)
+     ✓ second board on one home exits 1 2295ms
+     ✓ waits for a busy kitchen.db upgrade instead of exiting 4517ms
+ ✓ |app| modules/cli/tests/export.test.ts (6 tests) 115937ms
+   ✓ export (6)
+     ✓ full export 24224ms
+     ✓ after cursor streams only newer 26811ms
+     ✓ missing seq and changed id are resets 26129ms
+     ✓ empty store 11044ms
+     ✓ bad cursor 10805ms
+     ✓ no per-machine tables exported 16921ms
+ ✓ |app| modules/cli/tests/serve-lock.test.ts (4 tests) 10709ms
+   ✓ serve lock (4)
+     ✓ second serve refuses while the first runs 2814ms
+     ✓ round refuses while serve runs and --force is not a bypass 3061ms
+     ✓ dead pid lock is taken over 2141ms
+     ✓ round runs when no serve holds the lock and releases it 2690ms
+ ✓ |app| modules/dispatcher/tests/local-terminal-pi.test.ts (13 tests) 1208ms
+   ✓ launches a visible pwsh window that invokes the stand-in with env and unredirected console 1091ms
+ ✓ |app| modules/board-http/tests/waiter-ping.test.ts (7 tests) 1621ms
+   ✓ waiter ping through the board (7)
+     ✓ pending letter with a future retry deadline is delivered on board start without another wake 301ms
+     ✓ waiter_status frames reach current members only 955ms
+ ✓ |app| modules/cli/tests/forge-none.test.ts (4 tests) 42610ms
+   ✓ forge none (4)
+     ✓ never runs gh: a failing gh still completes the Round 15689ms
+     ✓ ignores open PRs and keeps the reflog base 13484ms
+     ✓ uses the PR base when GitHub is enabled 10222ms
+     ✓ an unknown forge exits 2 naming repos[0].forge 3213ms
+ ✓ |app| modules/cli/tests/config-file.test.ts (2 tests) 569ms
+   ✓ config file (2)
+     ✓ non-git repo path exits 2 naming repos[0].path and writes no db 305ms
+ ✓ |app| modules/board-http/tests/live-chat.test.ts (10 tests) 1539ms
+   ✓ board live chat and SSE (10)
+     ✓ an idle SSE stream closes at the session expiry deadline without any request 1040ms
+ ✓ |app| modules/cli/tests/tk-cli.test.ts (5 tests) 3407ms
+   ✓ drives plan, question and work verbs end to end against the loopback server 1884ms
+   ✓ reads the connection from flags and exits 1 with a JSON error on a refusal 504ms
+   ✓ exits 1 with a JSON error when the connection is missing or unreachable 458ms
+   ✓ exits 2 for an unknown verb or a bad flag 525ms
+ ✓ |app| modules/plans/tests/sqlite-plan-store-startup.test.ts (4 tests) 1069ms
+   ✓ waits for a busy kitchen.db to be released and then opens 895ms
+ ✓ |app| modules/judge/tests/router-faults.test.ts (10 tests) 462ms
+ ✓ |app| modules/judge/tests/router.test.ts (14 tests) 697ms
+ ✓ |app| modules/board-http/tests/tk-server.test.ts (10 tests) 380ms
+ ✓ |app| modules/dispatcher/tests/dispatcher.test.ts (15 tests) 372ms
+ ✓ |app| modules/board-http/tests/waiter-reply-live.test.ts (1 test) 441ms
+   ✓ waiter reply live publishing (1)
+     ✓ publishChatEntry fans out user posts and waiter replies 440ms
+ ✓ |app| modules/judge/tests/judge-store.test.ts (7 tests) 8002ms
+   ✓ judge store in kitchen.db (7)
+     ✓ judge writes retry past the busy timeout while another process holds the lock 7837ms
+ ✓ |app| modules/board-http/tests/cards.test.ts (5 tests) 299ms
+stdout | modules/cli/tests/board-judge.test.ts > shutdown aborts before releasing the board lock and leaves the ping for restart
+board at http://127.0.0.1:61248
+sign-in via http://127.0.0.1:61248
+
+ ✓ |app| modules/board-http/tests/tk-rework-hold.test.ts (3 tests) 242ms
+ ✓ |app| modules/cli/tests/board-judge.test.ts (4 tests) 319ms
+ ✓ |app| modules/board-http/tests/auth.test.ts (5 tests) 195ms
+ ✓ |app| modules/plans/tests/sqlite-plan-store-steps.test.ts (7 tests) 220ms
+ ✓ |app| modules/plans/tests/work-runs.test.ts (8 tests) 183ms
+ ✓ |app| modules/cli/tests/board-plans-wiring.test.ts (2 tests) 204ms
+ ✓ |app| modules/plans/tests/sqlite-plan-store-views.test.ts (7 tests) 161ms
+ ✓ |app| modules/board-http/tests/health.test.ts (6 tests) 106ms
+ ✓ |app| modules/router/tests/plan-router.test.ts (4 tests) 110ms
+ ✓ |app| modules/board-http/tests/tk-validate-rev.test.ts (2 tests) 147ms
+ ✓ |app| modules/plans/tests/sqlite-plan-store.test.ts (7 tests) 148ms
+ ✓ |app| modules/board-http/tests/waiter-label-wire.test.ts (1 test) 116ms
+ ✓ |app| modules/router/tests/plan-router-questions.test.ts (3 tests) 89ms
+ ✓ |app| modules/judge/tests/router-replay-hold.test.ts (2 tests) 91ms
+ ✓ |app| modules/plans/tests/work-runs-repair.test.ts (4 tests) 84ms
+ ✓ |app| modules/plans/tests/work-runs-dispatch.test.ts (3 tests) 71ms
+ ✓ |app| modules/plans/tests/work-replay.test.ts (2 tests) 51ms
+ ✓ |app| modules/dispatcher/tests/dispatcher-marker.test.ts (1 test) 34ms
+ ✓ |app| modules/router/tests/plan-router-held.test.ts (1 test) 31ms
+ ✓ |app| modules/router/tests/plan-router-replacement.test.ts (1 test) 41ms
+ ✓ |app| modules/judge/tests/plan-moves-wake-order.test.ts (2 tests) 40ms
+ ✓ |app| modules/judge/tests/handback-visible-entry.test.ts (1 test) 17ms
+ ✓ |app| modules/judge/tests/plan-moves-outbox.test.ts (3 tests) 34ms
+ ✓ |app| modules/plans/tests/revisions.test.ts (15 tests) 15ms
+ ✓ |app| modules/judge/tests/pi-judge.test.ts (12 tests) 137ms
+ ✓ |app| modules/plans/tests/check-moves.test.ts (12 tests) 9ms
+ ✓ |app| modules/plans/tests/step-moves.test.ts (19 tests) 9ms
+ ✓ |app| modules/plans/tests/plan-moves.test.ts (15 tests) 9ms
+ ✓ |app| modules/plans/tests/plan-moves-validation.test.ts (5 tests) 8ms
+ ✓ |app| modules/plans/tests/questions.test.ts (8 tests) 10ms
+ ✓ |app| modules/plans/tests/check-moves-router.test.ts (8 tests) 11ms
+ ✓ |app| modules/plans/tests/next-actions.test.ts (15 tests) 9ms
+ ✓ |app| modules/judge/tests/prompt.test.ts (2 tests) 8ms
+ ✓ |app| modules/dispatcher/tests/run-spec.test.ts (4 tests) 7ms
+ ✓ |app| modules/cli/tests/parse.test.ts (14 tests) 7ms
+ ✓ |app| modules/cli/tests/parse-tk.test.ts (4 tests) 6ms
+ ✓ |app| modules/plans/tests/plan-moves-close.test.ts (4 tests) 7ms
+ ✓ |app| modules/cli/tests/parse-board.test.ts (2 tests) 4ms
+ ✓ |app| modules/judge/tests/handback-note.test.ts (2 tests) 4ms
+ ✓ |app| modules/judge/tests/moves.test.ts (1 test) 4ms
+ ✓ |browser| modules/board-http/tests/web-e2e.test.ts (12 tests) 41575ms
+   ✓ board web UI E2E (10)
+     ✓ two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat 1766ms
+     ✓ composer reuses its Order slip after a failed send 818ms
+     ✓ waiter status label updates live and Retry recovers 16203ms
+     ✓ stale GET after a newer waiter frame keeps the newer label 1079ms
+     ✓ close sharing and delete card update clients live and sign out returns to GitHub login 1854ms
+     ✓ waiter reply appears and is not a member 1399ms
+     ✓ waiter entry has the waiter badge 1268ms
+     ✓ every waiter label renders 1545ms
+     ✓ retry on not answered posts waiter-retry 1495ms
+     ✓ switching cards clears unsent drafts and idle invitee appears immediately for owner removal 3278ms
+   ✓ board judge web UI E2E (2)
+     ✓ waiter answers live: thinking then replied 2421ms
+     ✓ waiter answer survives reconnect 4465ms
+
+ Test Files  62 passed (62)
+      Tests  367 passed (367)
+   Start at  00:28:02
+   Duration  170.40s (tests 98%, import 1%)
+
+
+EXIT=0 WALL_SECONDS=172

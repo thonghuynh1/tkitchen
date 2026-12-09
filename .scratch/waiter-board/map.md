@@ -50,7 +50,7 @@ A local-hosted kanban board, run on whichever machine hosts it and exposed at a 
 
 - [Slice 4 — A card holds a plan](wayfinder/08-a-card-holds-a-plan.md): Accepted 2026-12-07 at `c30925e`, fast-forwarded into `feature/waiter-board` 2026-12-07 (plan `plans/08-a-card-holds-a-plan.md`, issues 22–24 closed; `verification-slice-4.md`, FB-1..FB-12 verified; D70, D71). Plan runner phase 2: `modules/plans`, tests and sim only.
 
-- [Slice 5 — Plans move by themselves](wayfinder/09-plans-move-by-themselves.md#slice-5--plans-move-by-themselves): Planned — cut 2026-12-08 at `7879b83` (plan `plans/09-plans-move-by-themselves.md`, issues 25–28 open; D72–D77; `INV-023..INV-027`, `PRG-005`). Plan runner phase 3: loopback `/v1/tk/plans/:planId/...` + CLI, `modules/dispatcher` (`LocalTerminalPiLauncher`), `modules/router` (`PlanRouter`), judge plan-move outbox replay, `sim/plans-move.sim.ts`.
+- [Slice 5 — Plans move by themselves](wayfinder/09-plans-move-by-themselves.md#slice-5--plans-move-by-themselves): Accepted 2026-12-10 at `166824f` on `feature/waiter-board` ([journal](journal.md#slice-5--plans-move-by-themselves), [report](verification-slice-5.md); FB-1..FB-14 verified; D78, D79). Cut 2026-12-08 at `7879b83` (plan `plans/09-plans-move-by-themselves.md`, issues 25–28 closed; D72–D77; `INV-023..INV-028`, `PRG-005`). P1–P4 proven at Tier 2 (D78); real-CLI seams with ticket 11, real-model run with issue 21. Plan runner phase 3: loopback `/v1/tk/plans/:planId/...` + CLI, `modules/dispatcher` (`LocalTerminalPiLauncher`), `modules/router` (`PlanRouter`), judge plan-move outbox replay, `sim/plans-move.sim.ts`.
 
 ## Not yet specified
 

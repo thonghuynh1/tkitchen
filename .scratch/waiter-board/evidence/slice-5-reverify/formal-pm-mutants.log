@@ -1,0 +1,24 @@
+$ node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/plans-move.mjs --mutants .scratch/waiter-board/model/plans-move-mutants.mjs
+Model: plans-move — PASS (87 states, 167 transitions, max depth 14, 5.52ms)
+
+Invariants:
+  PASS INV-023: Active runs never exceed MAX_RUNS and never go negative
+  PASS INV-024: A revoked RUN_TOKEN or cross-plan route call is never accepted by /v1/tk/plans/:planId/...
+  PASS INV-025: A committed judge work move produces at most one open work row across crashes and outbox replays
+  PASS INV-026: Every ended or failed run has its token revoked and its step hold released
+  PASS INV-027: Mechanical transitions never wake a judge session and run-finished:<runId> is emitted at most once
+
+Progress (a pending item can always still finish):
+  PASS PRG-005: Every committed judge work request eventually reaches pending_approval or wakes the judge on concern/failure
+
+Mutants (each relaxes one guard; the named property must catch it):
+  KILLED dispatcher starts a second run without checking MAX_RUNS → expects INV-023 [0.48ms]
+  KILLED internal tk API accepts a revoked RUN_TOKEN → expects INV-024 [0.9ms]
+  KILLED internal tk API skips route planId === token plan_id check → expects INV-024 [0.2ms]
+  KILLED outbox replay inserts a duplicate work row on restart without idempotency check → expects INV-025 [0.15ms]
+  KILLED dispatcher follow marks killed run failed without releasing step hold → expects INV-026 [0.51ms]
+  KILLED router wakes a judge session on mechanical verify-ready submit → expects INV-027 [2.32ms]
+  KILLED board startup forgets to fail pre-crash running workers (zombies stuck on old port forever) → expects PRG-005 [2.88ms]
+Mutants: 7/7 killed, 0 survived, 0 too big
+
+EXIT=0 WALL_SECONDS=1

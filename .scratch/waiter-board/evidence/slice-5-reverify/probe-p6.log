@@ -1,0 +1,9 @@
+$ priv node .scratch/waiter-board/evidence/slice-5-probes/s5-p6.ts
+{"scenario":"failed","work":["planner","planner"],"dispositions":["replied"],"eligible":0,"visibleReplies":1}
+{"scenario":"concern","work":["planner","planner"],"dispositions":["replied"],"eligible":0,"visibleReplies":1}
+{"scenario":"not_ready","work":["planner","verifier"],"dispositions":["replied"],"eligible":0,"visibleReplies":1}
+{"scenario":"changes_requested","work":["planner","reviewer"],"dispositions":["replied"],"eligible":0,"visibleReplies":1}
+{"scenario":"new-question","work":["planner","planner"],"dispositions":["replied"],"eligible":0,"visibleReplies":1}
+AC3 dispatcher handbacks must leave a visible Waiter entry actual: [{"scenario":"failed","visibleReplies":1},{"scenario":"concern","visibleReplies":1},{"scenario":"not_ready","visibleReplies":1},{"scenario":"changes_requested","visibleReplies":1},{"scenario":"new-question","visibleReplies":1}] expected: [{"scenario":"failed","visibleReplies":1},{"scenario":"concern","visibleReplies":1},{"scenario":"not_ready","visibleReplies":1},{"scenario":"changes_requested","visibleReplies":1},{"scenario":"new-question","visibleReplies":1}]
+
+EXIT=0 WALL_SECONDS=2

@@ -1,0 +1,8 @@
+$ priv env S5_P8_SITE=mechanical node .scratch/waiter-board/evidence/slice-5-probes/dbg-p8.ts
+{"point":"marker","immediate":{"triggers":1,"notes":1},"afterTimer":{"triggers":1,"notes":1},"errors":["injected marker failure"],"uncaught":[]}
+{"point":"mechanical","immediate":{"triggers":1,"notes":1},"afterTimer":{"triggers":1,"notes":1},"errors":["injected mechanical failure"],"uncaught":[]}
+{"failPublication":false,"beforeRetry":["publish-attempt","published","wake","launch"],"timeline":["publish-attempt","published","wake","launch"]}
+{"failPublication":true,"beforeRetry":["publish-attempt","wake","launch"],"timeline":["publish-attempt","wake","launch","wake"]}
+§2 committed changes are announced before wake, and still wake on ordinary failure (mechanical) actual: [{"point":"mechanical","immediate":{"triggers":1,"notes":1},"afterTimer":{"triggers":1,"notes":1},"uncaught":[]}] expected: [{"point":"mechanical","immediate":{"triggers":1,"notes":1},"afterTimer":{"triggers":1,"notes":1},"uncaught":[]}]
+
+EXIT=0 WALL_SECONDS=3

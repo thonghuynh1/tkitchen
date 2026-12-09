@@ -1,0 +1,2 @@
+Trace conformance PASS: plans-move (1 run(s), 10 steps, action coverage 9/14 (64%), 9/9 non-self-loop transitions).
+  Missing actions: workerStart, workerFinishClean, workerFinishConcern, staleTokenAttempt, crossPlanAttempt

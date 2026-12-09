@@ -1,0 +1,53 @@
+{"point":"marker","immediate":{"triggers":1,"notes":0},"afterTimer":{"triggers":1,"notes":1},"errors":["injected marker failure"],"uncaught":[]}
+{"point":"mechanical","immediate":{"triggers":0,"notes":0},"afterTimer":{"triggers":1,"notes":1},"errors":[],"uncaught":["ERR_STREAM_WRITE_AFTER_END"]}
+{"failPublication":false,"beforeRetry":["wake","publish-attempt","published","launch"],"timeline":["wake","publish-attempt","published","launch"]}
+{"failPublication":true,"beforeRetry":["wake","publish-attempt","launch"],"timeline":["wake","publish-attempt","launch","wake"]}
+§2 committed changes are announced before wake, and still wake on ordinary failure (marker) actual: [{"point":"marker","immediate":{"triggers":1,"notes":0},"afterTimer":{"triggers":1,"notes":1},"uncaught":[]}] expected: [{"point":"marker","immediate":{"triggers":1,"notes":1},"afterTimer":{"triggers":1,"notes":1},"uncaught":[]}]
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: §2 committed changes are announced before wake, and still wake on ordinary failure (marker)
++ actual - expected
+
+  [
+    {
+      afterTimer: {
+        notes: 1,
+        triggers: 1
+      },
+      immediate: {
++       notes: 0,
+-       notes: 1,
+        triggers: 1
+      },
+      point: 'marker',
+      uncaught: []
+    }
+
+    at check (file:///C:/Users/Admin/AppData/Local/Temp/s5rv/wt-pre/.scratch/waiter-board/evidence/slice-5-probes/s5-fixture-b.ts:110:10)
+    at file:///C:/Users/Admin/AppData/Local/Temp/s5rv/wt-pre/.scratch/waiter-board/evidence/slice-5-probes/s5-p8.ts:96:1
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: [
+    {
+      point: 'marker',
+      immediate: { triggers: 1, notes: 0 },
+      afterTimer: { triggers: 1, notes: 1 },
+      uncaught: []
+    }
+  ],
+  expected: [
+    {
+      point: 'marker',
+      immediate: { triggers: 1, notes: 1 },
+      afterTimer: { triggers: 1, notes: 1 },
+      uncaught: []
+    }
+  ],
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v26.3.0

@@ -1,9 +1,12 @@
 // Ticket 09 model: judge outbox -> plan_work -> dispatcher (follow/release/finish/start) ->
 // worker CLI (/v1/tk/plans/:planId/... with SHA-256 RUN_TOKEN) -> "run-finished" Trigger -> PlanRouter.
-// Small bounds: 1 card/plan (planA) + 1 cross-plan attempt (planB), MAX_RUNS = 1, 1 host crash budget.
+// Small bounds: 1 card/plan (planA) + 1 cross-plan attempt (planB), MAX_RUNS = 1, 1 host crash budget,
+// router replacement of a failed verifier run while runId < MAX_ATTEMPTS.
 
 const MAX_RUNS = 1;
 const MAX_CRASHES = 1;
+// Router replaces a failed verifier run (D75) only while runId < MAX_ATTEMPTS. The code caps it with the step's release counter.
+const MAX_ATTEMPTS = 3;
 
 export default {
   name: "plans-move",
@@ -187,6 +190,17 @@ export default {
             chatNotePosted: true,
           };
         }
+        if (s.triggerOutcome === "failed" && s.workRole === "verifier" && s.runId < MAX_ATTEMPTS) {
+          // D75: the router still lists "verify" and no work is open, so it queues one replacement.
+          return {
+            ...s,
+            triggerPending: false,
+            triggerOutcome: "none",
+            judgeWoken: true,
+            workStatus: "requested",
+            runStatus: "none",
+          };
+        }
         return {
           ...s,
           triggerPending: false,
@@ -248,6 +262,20 @@ export default {
       rule: "Mechanical transitions never wake a judge session and run-finished:<runId> is emitted at most once",
       harm: "Mechanical steps waste judge calls or duplicate chat notes and triggers",
       check: (s) => !s.mechanicalWokeJudge && !s.duplicateTrigger,
+    },
+    "INV-028": {
+      rule: "Once the router has handled a failed verifier run, the verify step has work requested again (D75)",
+      harm: "A killed verifier leaves the plan with no worker; the card idles until someone notices",
+      check: (s) =>
+        !(
+          s.up &&
+          s.workRole === "verifier" &&
+          s.workStatus === "failed" &&
+          s.judgeWoken &&
+          !s.triggerPending &&
+          s.runId < MAX_ATTEMPTS &&
+          s.triggerEmittedForRun === s.runId
+        ),
     },
   },
   progress: {

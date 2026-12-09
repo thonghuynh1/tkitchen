@@ -1,0 +1,5 @@
+$ node F:/MyWork/PrecioHackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/plans-move.mjs --trace F:/MyWork/tkitchen/.scratch/waiter-board/evidence/slice-5-reverify/trace-7.jsonl
+Trace conformance PASS: plans-move (1 run(s), 11 steps, action coverage 10/14 (71%), 9/10 non-self-loop transitions).
+  Missing actions: workerStart, workerFinishClean, workerFinishConcern, crossPlanAttempt
+
+EXIT=0 WALL_SECONDS=0

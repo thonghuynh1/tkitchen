@@ -1,0 +1,4 @@
+$ priv node .scratch/waiter-board/evidence/slice-5-probes/s5-p9.ts
+D77 all closes attempted and failure surfaced actual: {"attempts":5,"surfaced":true} expected: {"attempts":5,"surfaced":true}
+
+EXIT=0 WALL_SECONDS=2

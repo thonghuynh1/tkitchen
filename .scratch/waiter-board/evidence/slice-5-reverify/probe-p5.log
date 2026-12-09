@@ -1,0 +1,4 @@
+$ priv node .scratch/waiter-board/evidence/slice-5-probes/s5-p5.ts
+D74 judge calls and mechanical verify before replay actual: {"early":0,"verifierQueued":false} expected: {"early":0,"verifierQueued":false}
+
+EXIT=0 WALL_SECONDS=4

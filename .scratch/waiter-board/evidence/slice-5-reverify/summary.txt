@@ -1,0 +1,68 @@
+HEAD 166824f node v26.3.0 2026-12-10T00:26:36+07:00
+?? .scratch/waiter-board/evidence/slice-5-reverify/
+probe-p1: exit=0 wall=1s
+probe-p2: exit=0 wall=1s
+probe-p3: exit=0 wall=1s
+probe-p4: exit=0 wall=0s
+probe-p5: exit=0 wall=4s
+probe-p6: exit=0 wall=3s
+probe-p7: exit=0 wall=5s
+probe-p9: exit=0 wall=2s
+probe-p8-mechanical: exit=127 wall=3s
+probe-p8-marker: exit=127 wall=3s
+probe-p8-publication: exit=127 wall=4s
+probe-p8relaxed-mechanical: exit=0 wall=3s
+probe-p8relaxed-marker: exit=0 wall=3s
+probe-p8relaxed-publication: exit=0 wall=2s
+grep-fb13: exit=0 wall=0s
+formal-combined: exit=0 wall=6s
+formal-combined-mutants: exit=0 wall=38s
+formal-pm-mutants: exit=0 wall=1s
+vitest-mnb: exit=0 wall=172s
+dst300-plans-move: exit=1 wall=100s
+dst300-judge: exit=0 wall=60s
+dst300-plans: exit=0 wall=58s
+dst300-plans-move-close: exit=0 wall=5s
+trace-1-dst: exit=0 wall=4s
+trace-1-formal: exit=0 wall=0s
+trace-7-dst: exit=0 wall=4s
+trace-7-formal: exit=0 wall=0s
+trace-11-dst: exit=0 wall=4s
+trace-11-formal: exit=0 wall=1s
+trace-42-dst: exit=0 wall=4s
+trace-42-formal: exit=0 wall=1s
+trace-1234-dst: exit=0 wall=4s
+trace-1234-formal: exit=1 wall=0s
+sim leftovers: 0
+check: exit=0 wall=396s
+EXIT=0 WALL_SECONDS=396
+DONE
+p8fixed-mechanical exit=0
+p8fixed-marker exit=0
+p8fixed-publication exit=0
+dst300-plans-move-rerun exit=0
+fb14-model exit=1
+fb14-pm-mutants exit=1
+fb14-combined exit=1
+fb14-combined-mutants exit=1
+fb14-trace-1 exit=0
+fb14-trace-7 exit=0
+fb14-trace-11 exit=0
+fb14-trace-42 exit=0
+fb14-trace-1234 exit=0
+fb14-model exit=0
+fb14-pm-mutants exit=0
+fb14-trace-1 exit=1
+fb14-trace-7 exit=1
+fb14-trace-11 exit=1
+fb14-trace-42 exit=1
+fb14-trace-1234 exit=1
+fb14-model exit=0
+fb14-pm-mutants exit=0
+fb14-trace-1 exit=0
+fb14-trace-7 exit=0
+fb14-trace-11 exit=0
+fb14-trace-42 exit=0
+fb14-trace-1234 exit=0
+fb14-combined exit=0
+fb14-combined-mutants exit=0

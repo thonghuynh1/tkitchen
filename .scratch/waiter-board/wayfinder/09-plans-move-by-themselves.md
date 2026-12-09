@@ -82,4 +82,9 @@ Feature: Plans move by themselves on the waiter board
   - Mechanical steps with zero judge calls → `25`, `28`
   - Killed terminal / concern / findings / open question wakes judge → `27`, `28`
   - Host restart cleanup & git-only readers → `25`, `27`, `28`
-- Indicate outcome: In progress (2026-12-09, `25e3c58`): [verification](../verification-slice-5.md) found 11 confirmed defects plus 1 formal gap ([feedback](../feedback-slice-5.md), FB-1..FB-12 proposed) and one tier decision (D-1); awaiting the user's triage.
+- Indicate outcome (accepted 2026-12-10 at `166824f`; [journal](../journal.md#slice-5--plans-move-by-themselves), [verification](../verification-slice-5.md), [feedback](../feedback-slice-5.md)):
+  - @waiter queues at most one work row across a host crash: **Delivered**.
+  - Worker runs via loopback, token-gated CLI: **Delivered** at Tier 2 (D78); real-CLI drive past loopback isolation deferred to ticket 11 / issue 21.
+  - Mechanical steps advance with zero judge calls: **Delivered** (replacement work per D75; model D79).
+  - Killed terminal, concern, findings or open question wakes the judge: **Delivered** at Tier 2 (D78).
+  - Host restart cleans up pre-crash runs: **Delivered**.

@@ -1,0 +1,38 @@
+Model: waiter-board-map — PASS (60659 states, 188782 transitions, max depth 52, 5409.2ms)
+
+Invariants:
+  PASS INV-001: Only the host owner may create cards; non-members may never hold an open live stream for a card
+  PASS INV-002: A removed member can never rejoin using an invite link created before or at their removal
+  PASS INV-003: A non-member never receives messages posted after removal (neither via SSE nor via catch-up)
+  PASS INV-004: A soft-deleted (archived) card has no active invite, no non-owner members, and no open live streams
+  PASS INV-005: One @waiter chat entry makes at most one Trigger in kitchen.db, across retries and board crashes
+  PASS INV-006: A saved @waiter chat entry always has its mailbox letter (both commit in one board.db transaction)
+  PASS INV-008: One Send (one Order slip) saves at most one chat entry, however many times the browser POSTs it
+  PASS INV-009: A letter shown as not delivered has no Trigger in kitchen.db
+  PASS INV-007: A letter is marked delivered only after kitchen.db holds its Trigger
+  PASS INV-010: A Waiter ping is judged at most once, and a judged ping stays judged
+  PASS INV-011: At most one judge session runs per card, and while an aborted session is still running upstream no other session starts on the host
+  PASS INV-012: Each judgment move posts at most one Chat entry, across crashes, retries and re-posts
+  PASS INV-013: A waiter-authored Chat entry never has a mailbox letter
+  PASS INV-014: A ping labelled replied has a judged ping_answer and its reply entry in board.db
+  PASS INV-015: A decide after the deadline or after the hold moved changes nothing
+  PASS INV-016: A save on a stale base revision changes nothing
+  PASS INV-017: Every action the brain lists can be carried out by its taker, and the router acts only on listed actions
+  PASS INV-019: A card never has two plans that are neither closed nor skipped
+  PASS INV-020: No session verifies a revision it wrote or reviews a step it implemented
+  PASS INV-022: A plan in approved has approved_rev = current_rev
+  PASS INV-018: No save changes or deletes a plan_step_run row
+  PASS INV-021: A step update with a stale version changes nothing
+  PASS INV-023: Active runs never exceed MAX_RUNS and never go negative
+  PASS INV-024: A revoked RUN_TOKEN or cross-plan route call is never accepted by /v1/tk/plans/:planId/...
+  PASS INV-025: A committed judge work move produces at most one open work row across crashes and outbox replays
+  PASS INV-026: Every ended or failed run has its token revoked and its step hold released
+  PASS INV-027: Mechanical transitions never wake a judge session and run-finished:<runId> is emitted at most once
+  PASS INV-028: Once the router has handled a failed verifier run, the verify step has work requested again (D75)
+
+Progress (a pending item can always still finish):
+  PASS PRG-001: An active member who missed messages during a disconnect can always catch up (or be removed/archived)
+  PASS PRG-002: A pending letter always ends delivered or failed (never stuck pending) once the board runs
+  PASS PRG-003: While the board runs, every ping in kitchen.db on a live card can still end replied or not answered
+  PASS PRG-004: While a plan is approved and handed over, every handed-over step can still reach done
+  PASS PRG-005: Every committed judge work request eventually reaches pending_approval or wakes the judge on concern/failure

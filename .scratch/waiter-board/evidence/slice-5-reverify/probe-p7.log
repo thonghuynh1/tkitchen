@@ -1,0 +1,9 @@
+$ priv node .scratch/waiter-board/evidence/slice-5-probes/s5-p7.ts
+board-plans logs: []
+(node:38052) PromiseRejectionHandledWarning: Promise rejection was handled asynchronously (rejection id: 2)
+(Use `node --trace-warnings ...` to show where the warning was created)
+tk-server load: {"transportError":"TimeoutError: The operation was aborted due to timeout"}
+tk-client exit and output: undefined [{"ok":true}]
+§1 original ProcessCrash escapes each site actual: [{"site":"board-plans","escaped":true},{"site":"tk-server","escaped":true},{"site":"tk-client","escaped":true}] expected: [{"site":"board-plans","escaped":true},{"site":"tk-server","escaped":true},{"site":"tk-client","escaped":true}]
+
+EXIT=0 WALL_SECONDS=5

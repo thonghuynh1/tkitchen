@@ -1,0 +1,17 @@
+$ priv node .scratch/waiter-board/evidence/slice-5-probes/s5-p1.ts
+CLI alias plan validate: {"complaint":"unknown command: plan validate --rev 1","ok":false,"showUsage":true}
+CLI malformed --rev: {"complaint":"--rev needs a whole number","ok":false,"showUsage":false}
+ready stale {"info":{"status":409,"error":"stale"},"changed":false,"recorded":[],"canAutoSubmit":false}
+ready missing {"info":{"status":400,"error":"rev is required: the plan revision the verdict is about"},"changed":false,"recorded":[],"canAutoSubmit":false}
+ready string {"info":{"status":400,"error":"rev is required: the plan revision the verdict is about"},"changed":false,"recorded":[],"canAutoSubmit":false}
+ready fractional {"info":{"status":400,"error":"rev is required: the plan revision the verdict is about"},"changed":false,"recorded":[],"canAutoSubmit":false}
+ready current {"info":{"status":200},"changed":true,"recorded":[[2,"ready"]],"canAutoSubmit":true}
+ready cli-missing {"info":{"complaint":"a plan verdict needs --rev <the revision you read>","ok":false,"showUsage":false},"changed":false,"recorded":[],"canAutoSubmit":false}
+not_ready stale {"info":{"status":409,"error":"stale"},"changed":false,"recorded":[],"canAutoSubmit":false}
+not_ready missing {"info":{"status":400,"error":"rev is required: the plan revision the verdict is about"},"changed":false,"recorded":[],"canAutoSubmit":false}
+not_ready string {"info":{"status":400,"error":"rev is required: the plan revision the verdict is about"},"changed":false,"recorded":[],"canAutoSubmit":false}
+not_ready fractional {"info":{"status":400,"error":"rev is required: the plan revision the verdict is about"},"changed":false,"recorded":[],"canAutoSubmit":false}
+not_ready current {"info":{"status":200},"changed":true,"recorded":[[2,"not_ready"]],"canAutoSubmit":false}
+not_ready cli-missing {"info":{"complaint":"a plan verdict needs --rev <the revision you read>","ok":false,"showUsage":false},"changed":false,"recorded":[],"canAutoSubmit":false}
+
+EXIT=0 WALL_SECONDS=1

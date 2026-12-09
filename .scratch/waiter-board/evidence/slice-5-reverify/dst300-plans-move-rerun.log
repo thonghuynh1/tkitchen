@@ -1,0 +1,17 @@
+
+ RUN  v5.1.2 F:/MyWork/tkitchen
+
+plans-move DST: seeds=300 violations=0
+plans-move dispatcher DST: seeds=300 violations=0 {"capReached":542,"concurrentRounds":957,"finishedClean":322,"finishedConcern":349,"killed":352,"launchFailures":163,"restarts":965}
+plans-move e2e DST: seeds=300 violations=0 {"cleanFlow":16,"concernFlow":52,"crashRecovered":295,"crossPlanRejected":172,"killRecovered":192,"staleRejected":235}
+ ✓ sim/plans-move.sim.ts (7 tests) 205809ms
+   ✓ plans-move DST holds INV-023, INV-024 and INV-026 on real SQLite 41759ms
+   ✓ plans-move dispatcher DST holds INV-023, INV-026, INV-027 and PRG-005 with a fake launcher 116638ms
+   ✓ plans-move dispatcher DST fails when the cap, the startup sweep or the follow check is broken 3180ms
+   ✓ plans-move end-to-end DST holds INV-023..INV-027 and PRG-005 on real SQLite and exports formal traces 43701ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  00:42:04
+   Duration  206.66s (tests 100%)
+

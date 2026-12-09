@@ -1,0 +1,45 @@
+$ priv env DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts --no-cache sim/plans-move.sim.ts
+
+ RUN  v5.1.2 F:/MyWork/tkitchen
+
+plans-move DST: seeds=300 violations=1
+plans-move dispatcher DST: seeds=300 violations=0 {"capReached":542,"concurrentRounds":957,"finishedClean":322,"finishedConcern":349,"killed":352,"launchFailures":163,"restarts":965}
+plans-move e2e DST: seeds=300 violations=0 {"cleanFlow":16,"concernFlow":52,"crashRecovered":295,"crossPlanRejected":172,"killRecovered":192,"staleRejected":235}
+ ❯ sim/plans-move.sim.ts (7 tests | 1 failed) 96916ms
+   × plans-move DST holds INV-023, INV-024 and INV-026 on real SQLite 16141ms
+   ✓ plans-move DST fails when the role and step guard is relaxed 46ms
+   ✓ plans-move DST removes its seed directory when an operation throws 18ms
+   ✓ plans-move DST closes both connections and removes its directory when a close throws 47ms
+   ✓ plans-move dispatcher DST holds INV-023, INV-026, INV-027 and PRG-005 with a fake launcher 35751ms
+   ✓ plans-move dispatcher DST fails when the cap, the startup sweep or the follow check is broken 848ms
+   ✓ plans-move end-to-end DST holds INV-023..INV-027 and PRG-005 on real SQLite and exports formal traces 44060ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  sim/plans-move.sim.ts > plans-move DST holds INV-023, INV-024 and INV-026 on real SQLite
+AssertionError: expected 'seed 10: temp dir was not removed: Er…' to be '' // Object.is equality
+
+- Expected
++ Received
+
++ seed 10: temp dir was not removed: Error: EPERM, Permission denied: \\?\C:\Users\Admin\AppData\Local\Temp\s5rv\tmp-6s4JSX\tkitchen-plans-sim-mq3imj\seed-10-ZhaeIZ '\\?\C:\Users\Admin\AppData\Local\Temp\s5rv\tmp-6s4JSX\tkitchen-plans-sim-mq3imj\seed-10-ZhaeIZ'
+
+ ❯ verifySweep sim/plans-move.sim.ts:35:31
+     33|   }
+     34|   process.stdout.write(`plans-move DST: seeds=${String(seeds.length)} …
+     35|   expect(failures.join("\n")).toBe("");
+       |                               ^
+     36|   expect(plansSimRootEmpty()).toBe(true);
+     37| }
+ ❯ sim/plans-move.sim.ts:215:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 6 passed (7)
+   Start at  00:30:55
+   Duration  98.36s (tests 99%, transform 1%)
+
+
+EXIT=1 WALL_SECONDS=100

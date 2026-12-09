@@ -1,0 +1,6 @@
+$ priv node .scratch/waiter-board/evidence/slice-5-probes/s5-p3.ts
+implementer-release {"listed":{"kind":"implement","stepKey":"step-a","takenBy":"router"},"queued":[{"role":"implementer","stepKey":"step-a"}],"repeat":[],"rows":[{"id":"82facc8040b3389439d1b7f802444e51","status":"finished"},{"id":"d98e50992f54174219390e6d3c6a955e","status":"requested"}],"judgeWakes":0}
+implementer-failed {"listed":{"kind":"implement","stepKey":"step-a","takenBy":"router"},"queued":[{"role":"implementer","stepKey":"step-a"}],"repeat":[],"rows":[{"id":"82facc8040b3389439d1b7f802444e51","status":"failed"},{"id":"d98e50992f54174219390e6d3c6a955e","status":"requested"}],"judgeWakes":0}
+reviewer-failed {"listed":{"kind":"review","stepKey":"step-a","takenBy":"router"},"queued":[{"role":"reviewer","stepKey":"step-a"}],"repeat":[],"rows":[{"id":"e50bec11c9a44b2d7913679526622d0f","status":"failed"},{"id":"88abdc4324e8648e908101e77558144e","status":"requested"}],"judgeWakes":0}
+
+EXIT=0 WALL_SECONDS=1

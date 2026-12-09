@@ -1,0 +1,4 @@
+$ bash -c grep\ -c\ getBuiltinModule\ modules/cli/lib/adapters/board-plans.ts\;\ test\ \$\?\ -eq\ 1
+0
+
+EXIT=0 WALL_SECONDS=0

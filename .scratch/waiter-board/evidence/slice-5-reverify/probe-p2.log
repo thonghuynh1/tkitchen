@@ -1,0 +1,5 @@
+$ priv node .scratch/waiter-board/evidence/slice-5-probes/s5-p2.ts
+fresh {"start":"changes_requested","holder":"runsession000104","status":200,"after":"in_progress"}
+resumed {"start":"changes_requested","holder":"runsession000104","status":200,"after":"in_progress"}
+
+EXIT=0 WALL_SECONDS=1

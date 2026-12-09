@@ -66,4 +66,18 @@ export default [
         step: (s) => ({ ...s, up: true, hostPort: s.hostPort + 1 }),
       }),
   },
+  {
+    label: "router wakes the judge on a failed verifier run but queues no replacement",
+    expect: "INV-028",
+    mutate: (m) =>
+      on(m, "routerHandleTrigger", {
+        step: (s) => {
+          const next = m.actions.routerHandleTrigger.step(s);
+          if (s.triggerOutcome === "failed" && s.workRole === "verifier") {
+            return { ...next, workStatus: s.workStatus, runStatus: s.runStatus };
+          }
+          return next;
+        },
+      }),
+  },
 ];

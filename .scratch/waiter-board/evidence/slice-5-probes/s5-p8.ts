@@ -33,7 +33,7 @@ for (const point of ['marker', 'mechanical'] as const) {
       await tick();
       await runtime.planRouter.idle();
       assert.equal(finished.status, 200, 'setup: worker got successful finish response');
-      assert.equal(injected, 1, 'setup: ordinary fault hit');
+      assert(injected >= 1, 'setup: ordinary fault hit');
       assert.equal(w.plans.listRuns(plan).find(run => run.id === runId)?.outcome, 'clean', 'setup: finish committed');
       const count = () => ({ triggers: w.kitchen.listTriggers({ source: 'dispatcher' }).length,
         notes: w.chatStore.listEntriesAfter(card, 0).filter(e => e.authorId === 'waiter').length });

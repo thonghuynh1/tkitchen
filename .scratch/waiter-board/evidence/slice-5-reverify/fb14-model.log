@@ -1,0 +1,12 @@
+Model: plans-move — PASS (113 states, 220 transitions, max depth 19, 5.46ms)
+
+Invariants:
+  PASS INV-023: Active runs never exceed MAX_RUNS and never go negative
+  PASS INV-024: A revoked RUN_TOKEN or cross-plan route call is never accepted by /v1/tk/plans/:planId/...
+  PASS INV-025: A committed judge work move produces at most one open work row across crashes and outbox replays
+  PASS INV-026: Every ended or failed run has its token revoked and its step hold released
+  PASS INV-027: Mechanical transitions never wake a judge session and run-finished:<runId> is emitted at most once
+  PASS INV-028: Once the router has handled a failed verifier run, the verify step has work requested again (D75)
+
+Progress (a pending item can always still finish):
+  PASS PRG-005: Every committed judge work request eventually reaches pending_approval or wakes the judge on concern/failure

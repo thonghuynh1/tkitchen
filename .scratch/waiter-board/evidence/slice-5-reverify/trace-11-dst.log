@@ -1,0 +1,13 @@
+$ priv env DST_SEED=11 DST_TRACE_OUT=F:/MyWork/tkitchen/.scratch/waiter-board/evidence/slice-5-reverify/trace-11.jsonl pnpm exec vitest run --config vitest.sim.config.ts --no-cache sim/plans-move.sim.ts -t end-to-end
+
+ RUN  v5.1.2 F:/MyWork/tkitchen
+
+ ✓ sim/plans-move.sim.ts (7 tests | 6 skipped) 79ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 6 skipped (7)
+   Start at  00:34:51
+   Duration  736ms (transform 45%, import 28%, tests 25%, worker 2%)
+
+
+EXIT=0 WALL_SECONDS=4
