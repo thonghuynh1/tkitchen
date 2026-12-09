@@ -21,3 +21,9 @@ pre-commit:
           - name: seams
             exclude: ["*.md", "*.mdx", "*.txt"]
             run: scripts/quiet.sh scripts/seams-staged.sh
+pre-push:
+  jobs:
+    - name: sim
+      only:
+        - ref: main
+      run: node scripts/pre-push-sim.ts

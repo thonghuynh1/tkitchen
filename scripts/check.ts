@@ -10,7 +10,7 @@ const STEPS: ReadonlyMap<string, string> = new Map([
   ["format", "oxfmt --check ."],
   ["canaries", "node scripts/canaries.ts"],
   ["tests", "vitest run --coverage"],
-  ["sim", "vitest run --config vitest.sim.config.ts"],
+  ["sim", "node scripts/sim-changed.ts"],
   ["web", "vite build"],
 ]);
 const ALL = "--all";
@@ -44,8 +44,16 @@ function stepEnv(step: string): Readonly<NodeJS.ProcessEnv> {
   return { ...env, HEGEL_DEFAULT_PROFILE: "fast" };
 }
 
-function passes(step: string): boolean {
+function stepCommand(step: string): string {
   const command = STEPS.get(step) ?? "";
+  if (step === "sim" && process.argv.includes(ALL)) {
+    return `${command} --full`;
+  }
+  return command;
+}
+
+function passes(step: string): boolean {
+  const command = stepCommand(step);
   if (command === "") {
     console.log(`${step}: FAIL\nNo such step. Steps: ${[...STEPS.keys()].join(", ")}`);
     return false;
