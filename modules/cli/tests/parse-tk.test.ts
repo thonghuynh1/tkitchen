@@ -38,3 +38,12 @@ it("refuses an unknown verb, flag, number or missing value", { timeout: 10_000 }
     ok: false,
   });
 });
+
+it("refuses a plan verdict without --rev and lets a review verdict go without one", { timeout: 10_000 }, () => {
+  expect.hasAssertions();
+  for (const verdict of ["ready", "not_ready"]) {
+    expect(parseCommand(["step", "validate", "--verdict", verdict])).toMatchObject({ ok: false, showUsage: false });
+    expect(parseCommand(["step", "validate", "--verdict", verdict, "--rev", "2"])).toMatchObject({ ok: true });
+  }
+  expect(parseCommand(["step", "validate", "--verdict", "approve"])).toMatchObject({ ok: true });
+});

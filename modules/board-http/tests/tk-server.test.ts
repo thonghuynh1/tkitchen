@@ -249,7 +249,7 @@ it("lets a verifier record a plan validation", { timeout: 20_000 }, async () => 
     grantPlanner(world);
     await savePlan(world);
     grant(world, { role: "verifier", stepKey: null, tag: "verifier01", token: VERIFIER_TOKEN });
-    const body = { concerns: "none", verdict: "ready" };
+    const body = { concerns: "none", rev: FIRST_REV, verdict: "ready" };
     const answer = await tk(world, { body, route: "step/validate", token: VERIFIER_TOKEN });
     expect(answer.status).toBe(STATUS_OK);
     expect(verdicts(world)).toStrictEqual(["ready"]);

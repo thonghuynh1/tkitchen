@@ -81,7 +81,10 @@ function validatePlan(ctx: TkContext, verdict: string): TkReply {
   if (plan === null || checked === null) {
     return badRequest("verdict must be ready or not_ready on an existing plan");
   }
-  const rev = intField(ctx.body, "rev") ?? plan.currentRev;
+  const rev = intField(ctx.body, "rev");
+  if (rev === null) {
+    return badRequest("rev is required: the plan revision the verdict is about");
+  }
   const concerns = textField(ctx.body, "concerns") ?? "";
   return asAgent(ctx, (by) =>
     actReply(

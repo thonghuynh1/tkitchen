@@ -18,6 +18,7 @@ type Fields = Readonly<Record<string, unknown>>;
 const RADIX = 10;
 const FLAG_PAIR = 2;
 const CONNECTION_FIELDS: readonly string[] = ["planId", "token", "url"];
+const PLAN_VERDICTS: ReadonlySet<string> = new Set(["not_ready", "ready"]);
 
 const CONNECTION_FLAGS: Readonly<Record<string, FlagSpec>> = {
   "--plan-id": { field: "planId", kind: "text" },
@@ -154,6 +155,10 @@ function specOf(words: readonly string[]): RouteSpec | null {
   return ROUTES[`${group} ${verb}`] ?? null;
 }
 
+function lacksPlanRev(spec: RouteSpec, fields: Fields): boolean {
+  return spec.path === "step/validate" && PLAN_VERDICTS.has(String(fields["verdict"])) && !("rev" in fields);
+}
+
 function parseTk(words: readonly string[]): ParsedCommand {
   const spec = specOf(words);
   if (spec === null) {
@@ -162,6 +167,9 @@ function parseTk(words: readonly string[]): ParsedCommand {
   const fields = collect(spec, words.slice(FLAG_PAIR));
   if (typeof fields === "string") {
     return refused(fields);
+  }
+  if (lacksPlanRev(spec, fields)) {
+    return refused("a plan verdict needs --rev <the revision you read>");
   }
   return { command: { kind: "tk", request: { fields, method: spec.method, path: spec.path } }, ok: true };
 }
