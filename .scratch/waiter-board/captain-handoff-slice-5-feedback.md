@@ -10,6 +10,12 @@ Written 2026-12-09 by the fb5 engineer when the user left the office. D-1 was de
 - Gate on the committed state (worktree, `769a5df`): `pnpm run check` → `RESULT: PASS`.
 - Indicate record files stay uncommitted and untouched: `feedback-slice-5.md` (only `Status`, `Triage`, `Fix` were filled), `verification-slice-5.md`, `side-report-slice-5.json`, `evidence/slice-5-*`, the `.verification-skills` changes, `wayfinder/09`.
 
+## Uncommitted edits in the shared checkout (not part of this work)
+
+`modules/cli/lib/adapters/board-plans.ts` and `modules/cli/lib/adapters/run.ts` in `C:/Hackathon/tkitchen` carry uncommitted indicate FB-13 edits (a required `sessionRoot`). They were left untouched: not committed, stashed, reverted or reformatted. The only time they moved was inside one `git stash push` / `git stash pop` pair of those two files around the fast-forward, which restored them byte for byte (same diff apart from line offsets). The indicate session reviews and commits them.
+
+They are not part of the `pnpm run check` proof. That check (`RESULT: PASS`) ran at `769a5df` in the clean worktree `C:/Hackathon/worktrees/tkitchen-fb5`, **without** them in the tree. `pnpm run check --job=types` in the shared checkout, **with** them applied on top of the landed commits, also passed. The full check with them applied was not run.
+
 ## Item status
 
 | FB | State | Commit | Probe | Notes |
