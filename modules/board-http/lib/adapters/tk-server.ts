@@ -3,6 +3,7 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { PlanId, RunAuthOutcome, RunTokenInput } from "../../../plans/index.ts";
 import type { TkServer, TkServerOptions } from "../contract.ts";
 import { bearerToken, parseBody, pathOf, readRawBody, sendJson } from "./tk-http.ts";
+import { ProcessCrash } from "../../../platform/index.ts";
 import { TK_ROUTES } from "./tk-routes.ts";
 import type { TkReply } from "./tk-context.ts";
 import type { TkRoute } from "./tk-routes.ts";
@@ -142,6 +143,9 @@ function errorText(error: unknown): string {
 }
 
 function failRequest(res: ServerResponse, error: unknown): void {
+  if (res.writableEnded) {
+    return;
+  }
   if (!res.headersSent) {
     res.writeHead(STATUS_INTERNAL, { "content-type": "application/json" });
   }
@@ -158,6 +162,9 @@ async function closeServer(server: Server): Promise<void> {
 async function startTkServer(options: TkServerOptions): Promise<TkServer> {
   const server = createServer((req, res) => {
     respond(options, req, res).catch((error: unknown) => {
+      if (error instanceof ProcessCrash) {
+        throw error;
+      }
       failRequest(res, error);
     });
   });

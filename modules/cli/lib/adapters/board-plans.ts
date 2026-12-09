@@ -5,6 +5,8 @@ import { Dispatcher, maxRunsFrom } from "../../../dispatcher/index.ts";
 import { LocalTerminalPiLauncher, mintRandomRun } from "../../../dispatcher/adapters.ts";
 import type { RunLauncher, RunMint } from "../../../dispatcher/index.ts";
 import { buildBoardPlanRouter, buildMemberAnswerCheck } from "./board-plans-router.ts";
+import type { PlanId } from "../../../plans/index.ts";
+import { ProcessCrash } from "../../../platform/index.ts";
 import type { TkServer } from "../../../board-http/index.ts";
 import { runFinishedTrigger } from "../../../triggers/index.ts";
 import { startTkServer } from "../../../board-http/adapters.ts";
@@ -59,6 +61,9 @@ async function runDispatcherWake(dispatcher: Readonly<Dispatcher>, onError: (err
   try {
     await dispatcher.wake();
   } catch (error) {
+    if (error instanceof ProcessCrash) {
+      throw error;
+    }
     onError(error);
   }
 }
@@ -143,6 +148,25 @@ async function stopAll(
   }
 }
 
+function afterPlanWrite(
+  planRouter: Readonly<PlanRouter>,
+  wakeDispatcher: () => void,
+  onError: (error: unknown) => void,
+): (planId: PlanId) => void {
+  return (planId: PlanId): void => {
+    try {
+      planRouter.onPlanWrite(planId);
+    } catch (error) {
+      if (error instanceof ProcessCrash) {
+        throw error;
+      }
+      onError(error);
+    } finally {
+      wakeDispatcher();
+    }
+  };
+}
+
 async function startBoardPlanRuntime(options: BoardPlanRuntimeOptions): Promise<BoardPlanRuntime> {
   const clock = options.clock ?? new SystemClock();
   const scheduler = options.scheduler ?? new BackgroundScheduler();
@@ -163,10 +187,7 @@ async function startBoardPlanRuntime(options: BoardPlanRuntimeOptions): Promise<
   const tkServer = await startTkServer({
     clock,
     hasMemberAnswer: buildMemberAnswerCheck(options.planStore, options.cards, options.chatStore),
-    onWrite: (planId): void => {
-      planRouter.onPlanWrite(planId);
-      wakeBridge.wake();
-    },
+    onWrite: afterPlanWrite(planRouter, wakeBridge.wake, onError),
     store: options.planStore,
   });
   const dispatcher = buildDispatcher({ clock, env, onError, options, planRouter, scheduler, tkUrl: tkServer.url });
@@ -180,8 +201,11 @@ async function startBoardPlanRuntime(options: BoardPlanRuntimeOptions): Promise<
       await dispatcher.wake();
     },
     stop: async (): Promise<void> => {
-      await wakeBridge.flush();
-      await stopAll(planRouter, dispatcher, tkServer);
+      try {
+        await wakeBridge.flush();
+      } finally {
+        await stopAll(planRouter, dispatcher, tkServer);
+      }
     },
     tkServer,
     wakeDispatcher: wakeBridge.wake,

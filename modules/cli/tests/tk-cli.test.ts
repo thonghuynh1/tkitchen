@@ -1,10 +1,12 @@
 import type { Actor, PlanId } from "../../plans/index.ts";
 import { expect, it, vi } from "vitest";
 import { isPlanId, isRunId, isWorkId } from "../../plans/index.ts";
+import { ProcessCrash } from "../../platform/index.ts";
 import { SqlitePlanStore } from "../../plans/adapters.ts";
 import type { TkServer } from "../../board-http/index.ts";
 import { cli } from "../../testing/adapters.ts";
 import { isCardId } from "../../cards/index.ts";
+import { runCli } from "../adapters.ts";
 import { startTkServer } from "../../board-http/adapters.ts";
 import { userIdFromGithub } from "../../identities/index.ts";
 
@@ -19,6 +21,7 @@ const MAX_RUNS = 3;
 const CLEANUP_RETRIES = 3;
 const FIRST_REV = 1;
 const NO_REV = 0;
+const ONE_WRITE = 1;
 
 interface Outcome {
   readonly code: number;
@@ -177,6 +180,23 @@ it("exits 1 with a JSON error when the connection is missing or unreachable", { 
   vi.unstubAllEnvs();
   expect([missing.code, unreachable.code]).toStrictEqual([EXIT_FAILED, EXIT_FAILED]);
   expect([missing.json["ok"], unreachable.json["ok"]]).toStrictEqual([false, false]);
+});
+
+it("lets a ProcessCrash from the output escape instead of printing a failure", { timeout: 60_000 }, async () => {
+  expect.hasAssertions();
+  await withServer(async (url) => {
+    useConnection(url);
+    const crash = new ProcessCrash("output crash");
+    const write = vi.spyOn(process.stdout, "write").mockImplementation(() => {
+      throw crash;
+    });
+    try {
+      await expect(runCli(["plan", "load"])).rejects.toBe(crash);
+      expect(write).toHaveBeenCalledTimes(ONE_WRITE);
+    } finally {
+      write.mockRestore();
+    }
+  });
 });
 
 it("exits 2 for an unknown verb or a bad flag", { timeout: 60_000 }, async () => {

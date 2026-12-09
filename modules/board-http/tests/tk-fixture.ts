@@ -84,7 +84,9 @@ interface TkCall {
   readonly token: string | null;
 }
 
-async function openWorld(dir: string): Promise<TkWorld> {
+type WriteHook = (planId: PlanId) => void;
+
+async function openWorld(dir: string, onWriteHook: WriteHook | undefined): Promise<TkWorld> {
   const store = new SqlitePlanStore(`${dir}/kitchen.db`);
   store.open({ at: AT, by: OWNER, cardId: CARD, id: PLAN, repo: null });
   const wakes: PlanId[] = [];
@@ -93,17 +95,20 @@ async function openWorld(dir: string): Promise<TkWorld> {
     hasMemberAnswer: (claim) => claim.member === RECORDED_MEMBER && claim.answer === RECORDED_ANSWER,
     onWrite: (planId) => {
       wakes.push(planId);
+      if (typeof onWriteHook === "function") {
+        onWriteHook(planId);
+      }
     },
     store,
   });
   return { server, store, wakes };
 }
 
-async function withTk(run: (world: TkWorld) => Promise<void> | void): Promise<void> {
+async function withTk(run: (world: TkWorld) => Promise<void> | void, onWriteHook?: WriteHook): Promise<void> {
   const { mkdtemp, rm } = process.getBuiltinModule("node:fs/promises");
   const { tmpdir } = process.getBuiltinModule("node:os");
   const dir = await mkdtemp(`${tmpdir()}/tkitchen-tk-`);
-  const world = await openWorld(dir);
+  const world = await openWorld(dir, onWriteHook);
   try {
     await run(world);
   } finally {

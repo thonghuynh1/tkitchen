@@ -10,7 +10,7 @@ import {
   seedCardOrder,
 } from "./board-plans-wiring-helpers.ts";
 import { buildBoardJudge, buildJudgePlans, startBoardPlanRuntime } from "../adapters.ts";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 const fsPromises = process.getBuiltinModule("node:fs/promises");
 const osMod = process.getBuiltinModule("node:os");
@@ -25,9 +25,11 @@ const JUDGE_TIMEOUT_MS = 30_000;
 
 interface Harness {
   readonly advance: () => Promise<void>;
+  readonly failNextMechanicalPass: () => void;
   readonly getJudgeCalls: () => number;
   readonly hasNote: () => boolean;
   readonly launched: readonly RunSpec[];
+  readonly runFinishedTriggers: () => number;
   readonly start: () => Promise<void>;
   readonly teardown: (dir: string) => Promise<void>;
   readonly tkUrl: string;
@@ -85,9 +87,15 @@ async function startWiringHarness(dir: string): Promise<Harness> {
       await runtime.planRouter.idle();
       await runtime.dispatcher.round();
     },
+    failNextMechanicalPass: (): void => {
+      vi.spyOn(stores.planStore, "loadState").mockImplementationOnce(() => {
+        throw new Error("kitchen database is busy");
+      });
+    },
     getJudgeCalls: fakes.getCalls,
     hasNote: (): boolean => hasQueuedNote(stores),
     launched: fakes.launched,
+    runFinishedTriggers: (): number => stores.kitchenStore.listTriggers({ source: "dispatcher" }).length,
     start: async (): Promise<void> => {
       await judgeRouter.start();
       await judgeRouter.idle();
@@ -125,6 +133,20 @@ function needSpec(launched: readonly RunSpec[], index: number): RunSpec {
   return spec;
 }
 
+async function finishPlannerWithFailedPass(harness: Harness): Promise<readonly number[]> {
+  const { token } = needSpec(harness.launched, ZERO);
+  const started = await postTk(harness.tkUrl, `/v1/tk/plans/${PLAN_KEY}/work/start`, {
+    body: { handle: "fake-pid-1", sessionFile: "planner-session-1" },
+    token,
+  });
+  harness.failNextMechanicalPass();
+  const finished = await postTk(harness.tkUrl, `/v1/tk/plans/${PLAN_KEY}/work/finish`, {
+    body: { outcome: "clean" },
+    token,
+  });
+  return [started, finished];
+}
+
 async function runWiringFlow(harness: Harness): Promise<Record<string, unknown>> {
   await harness.start();
   const planner = needSpec(harness.launched, ZERO);
@@ -154,6 +176,25 @@ it(
         hasNote: true,
         secondPhase: { calls: ONE, count: TWO, role: "verifier" },
         statuses: [HTTP_OK, HTTP_OK, HTTP_OK],
+      });
+    } finally {
+      await harness.teardown(dir);
+    }
+  },
+);
+
+it(
+  "wakes the dispatcher after a worker finish even when the mechanical pass fails",
+  { timeout: 15_000 },
+  async (): Promise<void> => {
+    expect.hasAssertions();
+    const dir = await fsPromises.mkdtemp(paths.join(osMod.tmpdir(), "tkitchen-board-wiring-"));
+    const harness = await startWiringHarness(dir);
+    try {
+      await harness.start();
+      await expect(finishPlannerWithFailedPass(harness)).resolves.toStrictEqual([HTTP_OK, HTTP_OK]);
+      await vi.waitFor((): void => {
+        expect(harness.runFinishedTriggers()).toBe(ONE);
       });
     } finally {
       await harness.teardown(dir);

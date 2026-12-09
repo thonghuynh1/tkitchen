@@ -1,4 +1,5 @@
 import { CONNECTION_FIELDS } from "../parse-tk.ts";
+import { ProcessCrash } from "../../../platform/index.ts";
 import type { TkRequest } from "../contract.ts";
 import { readFile } from "node:fs/promises";
 
@@ -109,6 +110,9 @@ async function runTk(request: TkRequest, io: TkIo): Promise<number> {
   try {
     return await exchange(request, connection, io);
   } catch (error) {
+    if (error instanceof ProcessCrash) {
+      throw error;
+    }
     await io.print(failureText(errorText(error)));
     return EXIT_FAILED;
   }

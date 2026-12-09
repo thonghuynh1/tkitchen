@@ -212,6 +212,22 @@ it("lets the planner save, load, ask and answer on behalf of a member", { timeou
   });
 });
 
+it("answers once and keeps serving when the write hook fails after the reply", { timeout: 20_000 }, async () => {
+  expect.hasAssertions();
+  await withTk(
+    async (world) => {
+      grantPlanner(world);
+      const saved = await tk(world, { body: SAVE_BODY, route: "plan/save", token: PLANNER_TOKEN });
+      expect(saved).toStrictEqual({ body: { kind: "created", ok: true, rev: FIRST_REV }, status: STATUS_OK });
+      const loaded = await tk(world, { method: "GET", route: "plan/load", token: PLANNER_TOKEN });
+      expect(loaded.status).toBe(STATUS_OK);
+    },
+    () => {
+      throw new Error("write hook failed");
+    },
+  );
+});
+
 it("answers 400, 404 and 405 for malformed requests without waking anything", { timeout: 20_000 }, async () => {
   expect.hasAssertions();
   await withTk(async (world) => {
