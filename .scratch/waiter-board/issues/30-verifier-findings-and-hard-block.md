@@ -74,6 +74,11 @@ Covers `10-agents-plan-a-card/R6, R7, R15, R17, R21`, `INV-029`, `INV-031`, `PRG
   - Expected: all pass; `RESULT: PASS`
   - Fails when: "Gate" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
 
+## QA review
+
+- **Pass on re-review** at `95fd96ec577bca759b9fad240654fa67bbc8cf75`. Both verifiers now persist `not_ready` while one blocker remains open on their shared revision. The SQL-backed regression, focused tests, seeded sweep retry and replayed gate passed. See `F:/MyWork/tkitchen/.verification-evidence/issue-30-qa-rereview-95fd96e.md`.
+- **Fail** at `d2bfd5478e32ac67fd1b6ce7c2866a4a0d21b27f`. A warning from a second verifier records `ready` while a blocker from the first verifier remains open on the same revision. Submission still refuses. The named suites and gate passed, but the two-session case does not assert the verdict. See `F:/MyWork/tkitchen/.verification-evidence/issue-30-qa.md`.
+
 ## Blocked by
 
 - Local: `29-waiter-opens-a-plan-and-role-guides.md` (produces the owner-bound judge actor in `validateMoves` and the `{ planId, moves }` commit shape this task extends with `decide_escalation`; AC "decide_escalation then revise in one checkMoves" fails if the per-move actor is missing)
