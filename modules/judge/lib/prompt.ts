@@ -1,6 +1,7 @@
 import type { DispatcherTrigger } from "../../triggers/index.ts";
 import type { JudgeChatEntry } from "./contract.ts";
 import type { PlanState } from "../../plans/index.ts";
+import type { UserId } from "../../identities/index.ts";
 import { nextActions } from "../../plans/index.ts";
 
 export type JudgePromptOutcome = { ok: true; prompt: string } | { ok: false; reason: "chat too long for the waiter" };
@@ -58,12 +59,31 @@ function formatDispatcherLines(triggers: readonly DispatcherTrigger[] | undefine
   return lines;
 }
 
+function isOwnerEntry(line: Readonly<JudgeChatEntry>, ownerLogin: string | null, ownerId: UserId | null): boolean {
+  if (ownerId !== null && typeof line.authorId === "string") {
+    return line.authorId === ownerId;
+  }
+  return ownerLogin !== null && line.authorLogin === ownerLogin;
+}
+
+function authorRole(
+  line: Readonly<JudgeChatEntry>,
+  ownerLogin: string | null,
+  ownerId: UserId | null,
+): "owner" | "member" {
+  if (isOwnerEntry(line, ownerLogin, ownerId)) {
+    return "owner";
+  }
+  return "member";
+}
+
 export function buildJudgePrompt(input: {
   guide: string;
   card: string;
   entries: JudgeChatEntry[];
   pings: JudgeChatEntry[];
   owner: string | null;
+  ownerId?: UserId | null;
   contextWindow: number;
   planState?: PlanState | null;
   dispatcherTriggers?: readonly DispatcherTrigger[];
@@ -80,12 +100,14 @@ export function buildJudgePrompt(input: {
     }
     return String(seq);
   };
+  const ownerId = input.ownerId ?? null;
   const entryLines = entries.map(
     (line: Readonly<JudgeChatEntry>) =>
       `<untrusted-data seq="${String(line.seq)}" author="${line.authorLogin}" at="${line.at}" reply-to="${replySeq(line)}">${line.text}</untrusted-data>`,
   );
   const pingLines = pings.map(
-    (line: Readonly<JudgeChatEntry>) => `- ping seq ${String(line.seq)} by ${line.authorLogin}: ${line.text}`,
+    (line: Readonly<JudgeChatEntry>) =>
+      `- ping seq ${String(line.seq)} by ${line.authorLogin} (${authorRole(line, input.owner, ownerId)}): ${line.text}`,
   );
   const planLines = formatPlanLines(input.planState);
   const dispatcherLines = formatDispatcherLines(input.dispatcherTriggers);
@@ -104,7 +126,7 @@ export function buildJudgePrompt(input: {
     ...pingLines,
     ...dispatcherLines,
     "",
-    "Legal moves: reply { to, text } or escalate { to, reason } — exactly one move per ping seq, each to a different ping (legal moves).",
+    "Legal moves: reply, escalate, plan, question, answer, revise, replan, instruct, rework — exactly one chat move (reply or escalate) per ping seq, each to a different ping (legal moves).",
   ].join("\n");
   if (prompt.length / CHARS_PER_TOKEN > input.contextWindow - RESERVED_TOKENS) {
     return { ok: false, reason: "chat too long for the waiter" };

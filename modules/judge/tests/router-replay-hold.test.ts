@@ -93,6 +93,7 @@ it("tells the plan side when a card judgment has been replayed", { timeout: 10_0
       onReplayed: (card) => {
         released.push(card);
       },
+      open: () => "refused",
     });
     expect(released).toStrictEqual([fixture.cardId]);
   });

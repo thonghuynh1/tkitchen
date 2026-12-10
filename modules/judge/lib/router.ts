@@ -15,8 +15,8 @@ import type {
   JudgeStore,
 } from "./contract.ts";
 import { LabelProjector, commitJudgment, retryDelay, retryUntil } from "./label-projection.ts";
-import { buildSessionDispositions, groupTriggersByCard } from "./session-outbox.ts";
-import { parseMoves, validateMoves } from "./moves.ts";
+import { buildSessionDispositions, groupTriggersByCard, pingAuthorsOf } from "./session-outbox.ts";
+import { parseCommittedMoves, serializeCommittedMoves, validateMoves } from "./moves.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { ReplyPoster } from "./reply-poster.ts";
 import { buildJudgePrompt } from "./prompt.ts";
@@ -398,12 +398,13 @@ export class JudgeRouter {
     if (next.done === true || this.stopped || generation !== this.generation) {
       return;
     }
-    const moves = parseMoves(next.value.movesJson);
-    if (moves !== null) {
+    const committed = parseCommittedMoves(next.value.movesJson);
+    if (committed !== null) {
       await this.poster.post({
         cardKey: next.value.cardId,
         linesBySeq: this.replayLines(next.value.cardId),
-        moves,
+        moves: committed.moves,
+        planId: committed.planId,
         sessionKey: next.value.id,
       });
     }
@@ -538,6 +539,7 @@ export class JudgeRouter {
         entries,
         pings: pingLines,
         owner: this.deps.owner.login(),
+        ownerId: this.deps.owner.id ?? null,
         contextWindow: readiness.contextWindow,
         planState,
         dispatcherTriggers,
@@ -684,6 +686,8 @@ export class JudgeRouter {
     try {
       let outcome: JudgeOutcome;
       const planState = this.loadPlanState(session.cardKey);
+      const ownerId = this.deps.owner.id ?? null;
+      const pingAuthors = pingAuthorsOf(session.linesBySeq);
       try {
         outcome = await this.deps.runner.run(
           {
@@ -692,6 +696,8 @@ export class JudgeRouter {
             prompt,
             pingSeqs: session.pings.map((ping) => ping.meta.seq),
             planState,
+            ownerId,
+            pingAuthors,
           },
           { signal },
         );
@@ -718,7 +724,7 @@ export class JudgeRouter {
       }
       const pingSeqs = session.pings.map((ping) => ping.meta.seq);
       const currentPlan = this.loadPlanState(session.cardKey);
-      const validation = validateMoves(outcome.moves, pingSeqs, currentPlan);
+      const validation = validateMoves(outcome.moves, pingSeqs, { ownerId, pingAuthors, planState: currentPlan });
       if (!validation.ok) {
         if (now > session.deadlineAt) this.failSession(session, "timed out", "waiter timed out");
         else this.failSession(session, "invalid moves: " + validation.error, "waiter error");
@@ -739,6 +745,10 @@ export class JudgeRouter {
         ...session.pings.map((ping) => ping.id),
         ...session.dispatcherTriggers.map((trigger) => trigger.id),
       ];
+      let planId: NonNullable<typeof currentPlan>["plan"]["id"] | null = null;
+      if (currentPlan !== null) {
+        planId = currentPlan.plan.id;
+      }
       const applied = await commitJudgment(
         { scheduler: this.deps.scheduler },
         {
@@ -746,7 +756,7 @@ export class JudgeRouter {
           applyAt: (commitAt: string): "applied" | "refused" =>
             this.deps.store.applyJudgment({
               dispositions,
-              movesJson: JSON.stringify(moves),
+              movesJson: serializeCommittedMoves(moves, planId),
               now: commitAt,
               sessionFile: outcome.sessionFile,
               sessionId: session.sessionKey,
@@ -765,6 +775,7 @@ export class JudgeRouter {
           cardKey: session.cardKey,
           linesBySeq: session.linesBySeq,
           moves,
+          planId,
           sessionKey: session.sessionKey,
         });
       } else if (this.deps.clock.now().toISOString() > session.deadlineAt) {

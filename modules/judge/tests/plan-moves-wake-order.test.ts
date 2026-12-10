@@ -105,6 +105,7 @@ function recordingPlans(store: Readonly<SqlitePlanStore>, record: (step: string)
     onWorkQueued: (): void => {
       record("wake");
     },
+    open: (input) => store.open(input),
   };
 }
 

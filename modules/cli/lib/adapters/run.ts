@@ -33,6 +33,7 @@ import type { JudgePlans, JudgeRouter, JudgeStore } from "../../../judge/index.t
 import { closeStores, openJudgeStore } from "./board-stores.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
 import { SqlitePlanStore } from "../../../plans/adapters.ts";
+import { roleGuide } from "../../../judge/index.ts";
 import { runTk } from "./tk-client.ts";
 import { startBoardPlanRuntime } from "./board-plans.ts";
 
@@ -160,6 +161,7 @@ interface BoardChat {
 interface BoardJudgeOptions {
   store: JudgeStore;
   plans?: JudgePlans;
+  ownerId: UserId | null;
   ownerLogin: () => string | null;
   log: (message: string) => void;
 }
@@ -344,6 +346,7 @@ async function runBoardLocked(port: number, host: string, publicUrlWord: string 
               }
             },
           ),
+          ownerId: signIn.ownerId,
           ownerLogin: () => (signIn.ownerId === null ? null : (signIn.store?.getUser(signIn.ownerId)?.login ?? null)),
           log: logLine,
         });
@@ -525,6 +528,10 @@ export async function runCli(words: readonly string[]): Promise<number> {
     case "help":
       console.log(USAGE);
       return 0;
+    case "guide": {
+      await writeLine(roleGuide(command.role).trimEnd());
+      return EXIT_OK;
+    }
     case "export":
       return runExport(command.after);
     case "board":

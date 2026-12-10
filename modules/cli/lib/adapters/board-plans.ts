@@ -5,6 +5,7 @@ import { Dispatcher, maxRunsFrom } from "../../../dispatcher/index.ts";
 import { LocalTerminalPiLauncher, mintRandomRun } from "../../../dispatcher/adapters.ts";
 import type { RunLauncher, RunMint } from "../../../dispatcher/index.ts";
 import { buildBoardPlanRouter, buildMemberAnswerCheck } from "./board-plans-router.ts";
+import { PLAN_LOOP } from "../../../plans/index.ts";
 import type { PlanId } from "../../../plans/index.ts";
 import { ProcessCrash } from "../../../platform/index.ts";
 import type { TkServer } from "../../../board-http/index.ts";
@@ -108,6 +109,18 @@ interface BuildDispatcherInput {
   readonly tkUrl: string;
 }
 
+function runModelFrom(env: Readonly<Record<string, string | undefined>>): string | null {
+  const raw = env[PLAN_LOOP.workerModelEnv];
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const trimmed = raw.trim();
+  if (trimmed === "") {
+    return null;
+  }
+  return trimmed;
+}
+
 function buildDispatcher(input: BuildDispatcherInput): Dispatcher {
   const { clock, env, onError, options, planRouter, scheduler, tkUrl } = input;
   return new Dispatcher({
@@ -125,6 +138,7 @@ function buildDispatcher(input: BuildDispatcherInput): Dispatcher {
     onTrigger: (): void => {
       planRouter.wake();
     },
+    runModel: runModelFrom(env),
     scheduler,
     store: options.planStore,
     tkUrl,

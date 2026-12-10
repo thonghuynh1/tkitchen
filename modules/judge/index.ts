@@ -18,10 +18,12 @@ export type {
 } from "./lib/contract.ts";
 export { isChatMove, isPlanMove, validateMoves } from "./lib/moves.ts";
 export { withVisibleNote } from "./lib/handback-note.ts";
-export { judgeWorkId, replayPlanMoves } from "./lib/plan-outbox.ts";
+export { judgePlanId, judgeWorkId, replayPlanMoves } from "./lib/plan-outbox.ts";
 export { buildJudgePrompt } from "./lib/prompt.ts";
 export type { JudgePromptOutcome } from "./lib/prompt.ts";
 export { waiterReplyId } from "./lib/reply-id.ts";
+export { GUIDE_ROLES, isGuideRole, roleGuide } from "./lib/role-guides.ts";
+export type { GuideRole } from "./lib/role-guides.ts";
 export { JudgeRouter } from "./lib/router.ts";
 export type { JudgeRouterDeps } from "./lib/router.ts";
 

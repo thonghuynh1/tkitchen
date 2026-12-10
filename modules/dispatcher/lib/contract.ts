@@ -4,6 +4,7 @@ import type { CardId } from "../../cards/index.ts";
 
 export interface RunSpec {
   readonly brief: string | null;
+  readonly model: string | null;
   readonly planId: PlanId;
   readonly prompt: string;
   readonly resumeFrom: string | null;
@@ -72,6 +73,7 @@ export interface DispatcherDeps {
   readonly mint: RunMint;
   readonly onError: (error: unknown) => void;
   readonly onTrigger: () => void;
+  readonly runModel?: string | null;
   readonly scheduler: Scheduler;
   readonly store: DispatcherStore;
   readonly tkUrl: string;

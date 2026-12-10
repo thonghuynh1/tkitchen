@@ -36,7 +36,12 @@ export type PlanStatus = "draft" | "pending_approval" | "approved" | "skipped" |
 
 export type Actor =
   | { readonly id: UserId; readonly kind: "owner" }
-  | { readonly kind: "judge"; readonly onBehalfOf?: UserId; readonly sessionId: SessionId }
+  | {
+      readonly kind: "judge";
+      readonly onBehalfOf?: UserId;
+      readonly onBehalfOfOwner?: boolean;
+      readonly sessionId: SessionId;
+    }
   | { readonly kind: "router" }
   | { readonly kind: "agent"; readonly sessionId: SessionId };
 
@@ -47,12 +52,10 @@ export interface PlanStepDraft {
   readonly substeps: readonly string[];
   readonly title: string;
 }
-
 export interface PlanDraft {
   readonly body: string;
   readonly steps: readonly PlanStepDraft[];
 }
-
 export interface Plan {
   readonly approvedRev: number | null;
   readonly cardId: CardId;

@@ -1,3 +1,4 @@
+import { GUIDE_ROLES, isGuideRole } from "../../judge/index.ts";
 import type { ParsedCommand } from "./contract.ts";
 import { parseTk } from "./parse-tk.ts";
 
@@ -10,6 +11,7 @@ export const USAGE = [
   "  notices [--json] [--history]   show open Notices, or Trigger history with --history",
   "  export --json [--after <cursor>]   export Triggers for aiNho as NDJSON",
   "  board [--port <n>] [--host <addr>] [--public-url <url>]   serve the waiter board page",
+  "  guide [<role>]     print the role guide (or your run's guide with TK_URL, TK_RUN_TOKEN, TK_PLAN_ID)",
   "  plan load|checkout|save [--base-rev <n>] [--file <path>]   read or save the plan (TK_URL, TK_RUN_TOKEN, TK_PLAN_ID)",
   "  question add|answer [--on-behalf-of <member>] ...   ask or answer a plan question",
   "  work start|finish [--concern <text>] [--session-file <path>]   start or finish this run",
@@ -122,9 +124,24 @@ function parseExport(words: readonly string[]): ParsedCommand {
   return { ok: true, command: { kind: "export", after } };
 }
 
+function parseGuide(words: readonly string[]): ParsedCommand {
+  const [, roleWord, extra] = words;
+  if (typeof roleWord !== "string" || roleWord.startsWith("--")) {
+    return parseTk(words);
+  }
+  if (typeof extra === "string") {
+    return refused(`unknown argument: ${extra}`);
+  }
+  if (!isGuideRole(roleWord)) {
+    return refused(`unknown role: ${roleWord} (expected ${GUIDE_ROLES.join(", ")})`);
+  }
+  return { command: { kind: "guide", role: roleWord }, ok: true };
+}
+
 const PARSERS: Readonly<Record<string, (words: readonly string[]) => ParsedCommand>> = {
   board: parseBoard,
   export: parseExport,
+  guide: parseGuide,
   plan: parseTk,
   question: parseTk,
   round: parseRound,

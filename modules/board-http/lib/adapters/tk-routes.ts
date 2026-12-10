@@ -1,5 +1,5 @@
 import { addQuestion, answerQuestion, loadPlan, savePlan } from "./tk-plan-ops.ts";
-import { finishWork, startWork } from "./tk-work-ops.ts";
+import { finishWork, readGuide, startWork } from "./tk-work-ops.ts";
 import { updateStep, validateStep } from "./tk-step-ops.ts";
 import type { TkOperation } from "./tk-context.ts";
 import type { WorkRole } from "../../../plans/index.ts";
@@ -13,6 +13,7 @@ interface TkRoute {
 const EVERY_ROLE: readonly WorkRole[] = ["planner", "verifier", "implementer", "reviewer"];
 
 const TK_ROUTES: ReadonlyMap<string, TkRoute> = new Map<string, TkRoute>([
+  ["guide", { method: "GET", operate: readGuide, roles: EVERY_ROLE }],
   ["work/start", { method: "POST", operate: startWork, roles: EVERY_ROLE }],
   ["work/finish", { method: "POST", operate: finishWork, roles: EVERY_ROLE }],
   ["plan/load", { method: "GET", operate: loadPlan, roles: EVERY_ROLE }],

@@ -21,7 +21,8 @@ const MAX_RUNS = 3;
 const CLEANUP_RETRIES = 3;
 const FIRST_REV = 1;
 const NO_REV = 0;
-const ONE_WRITE = 1;
+const ROLE_TAG_START = 0;
+const ROLE_TAG_END = 4;
 
 interface Outcome {
   readonly code: number;
@@ -55,7 +56,7 @@ function branded<Value extends string>(guard: (text: string) => text is Value, t
   return text;
 }
 
-function plannerStore(dir: string): SqlitePlanStore {
+function roleStore(dir: string, role: "planner" | "verifier", token: string): SqlitePlanStore {
   const store = new SqlitePlanStore(`${dir}/kitchen.db`);
   const planId = branded(isPlanId, PLAN);
   const owner: Actor = { id: userIdFromGithub(FIRST_REV), kind: "owner" };
@@ -64,16 +65,16 @@ function plannerStore(dir: string): SqlitePlanStore {
     at: AT,
     brief: null,
     executor: null,
-    id: branded(isWorkId, "work-cli-0001"),
+    id: branded(isWorkId, `work-cli-${role}`),
     planId,
     requestedBy: "judge-session-1",
     resumeFrom: null,
     rev: FIRST_REV,
-    role: "planner",
+    role,
     stepKey: null,
   });
-  const runId = branded(isRunId, "runsessioncli0001");
-  store.claimNextWork({ at: AT, maxRuns: MAX_RUNS, runId, token: TOKEN });
+  const runId = branded(isRunId, `runsession${role.slice(ROLE_TAG_START, ROLE_TAG_END)}01`);
+  store.claimNextWork({ at: AT, maxRuns: MAX_RUNS, runId, token });
   return store;
 }
 
@@ -89,10 +90,13 @@ async function openServer(store: SqlitePlanStore): Promise<TkServer> {
   });
 }
 
-async function withServer(body: (url: string, dir: string) => Promise<void>): Promise<void> {
+async function withServer(
+  body: (url: string, dir: string) => Promise<void>,
+  options: { readonly role?: "planner" | "verifier"; readonly token?: string } = {},
+): Promise<void> {
   const { mkdtemp, rm } = process.getBuiltinModule("node:fs/promises");
   const dir = await mkdtemp(`${HOME}/tkitchen-tk-cli-`);
-  const store = plannerStore(dir);
+  const store = roleStore(dir, options.role ?? "planner", options.token ?? TOKEN);
   const server = await openServer(store);
   try {
     await body(server.url, dir);
@@ -192,7 +196,7 @@ it("lets a ProcessCrash from the output escape instead of printing a failure", {
     });
     try {
       await expect(runCli(["plan", "load"])).rejects.toBe(crash);
-      expect(write).toHaveBeenCalledTimes(ONE_WRITE);
+      expect(write).toHaveBeenCalledTimes(FIRST_REV);
     } finally {
       write.mockRestore();
     }
@@ -204,4 +208,36 @@ it("exits 2 for an unknown verb or a bad flag", { timeout: 60_000 }, async () =>
   const unknown = await tkCli(HOME, "plan", "nothing");
   const badNumber = await tkCli(HOME, "plan", "save", "--base-rev", "x");
   expect([unknown.code, badNumber.code]).toStrictEqual([EXIT_USAGE, EXIT_USAGE]);
+});
+
+it("`tkitchen guide planner` prints the planner guide with no token", { timeout: 60_000 }, async () => {
+  expect.hasAssertions();
+  vi.stubEnv("TK_URL", "");
+  vi.stubEnv("TK_RUN_TOKEN", "");
+  vi.stubEnv("TK_PLAN_ID", "");
+  try {
+    const output = await cli(HOME, "guide", "planner");
+    expect(output.code).toBe(EXIT_OK);
+    expect(output.stdout).toContain("# Planner guide");
+    expect(output.stdout).toContain("tkitchen plan checkout");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("`tkitchen guide` with a verifier token prints the verifier guide", { timeout: 60_000 }, async () => {
+  expect.hasAssertions();
+  const verifierToken = "cli-verifier-token-0001-secret";
+  await withServer(
+    async (url, dir) => {
+      vi.stubEnv("TK_PLAN_ID", PLAN);
+      vi.stubEnv("TK_RUN_TOKEN", verifierToken);
+      vi.stubEnv("TK_URL", url);
+      const output = await cli(dir, "guide");
+      expect(output.code).toBe(EXIT_OK);
+      expect(output.stdout).toContain("# Verifier guide");
+      expect(output.stdout.toLowerCase()).toContain("no brief");
+    },
+    { role: "verifier", token: verifierToken },
+  );
 });

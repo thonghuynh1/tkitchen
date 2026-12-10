@@ -27,6 +27,7 @@ const CONNECTION_FLAGS: Readonly<Record<string, FlagSpec>> = {
 };
 
 const ROUTES: Readonly<Record<string, RouteSpec>> = {
+  guide: { flags: {}, method: "GET", path: "guide" },
   "plan checkout": { flags: {}, method: "GET", path: "plan/checkout" },
   "plan load": { flags: {}, method: "GET", path: "plan/load" },
   "plan save": {
@@ -150,9 +151,19 @@ function collect(spec: RouteSpec, words: readonly string[]): Fields | string {
   return fields;
 }
 
-function specOf(words: readonly string[]): RouteSpec | null {
+const SINGLE_WORD = 1;
+
+function specOf(words: readonly string[]): { readonly flagStart: number; readonly spec: RouteSpec } | null {
   const [group = "", verb = ""] = words;
-  return ROUTES[`${group} ${verb}`] ?? null;
+  const single = ROUTES[group];
+  if (single) {
+    return { flagStart: SINGLE_WORD, spec: single };
+  }
+  const pair = ROUTES[`${group} ${verb}`];
+  if (pair) {
+    return { flagStart: FLAG_PAIR, spec: pair };
+  }
+  return null;
 }
 
 function lacksPlanRev(spec: RouteSpec, fields: Fields): boolean {
@@ -160,11 +171,12 @@ function lacksPlanRev(spec: RouteSpec, fields: Fields): boolean {
 }
 
 function parseTk(words: readonly string[]): ParsedCommand {
-  const spec = specOf(words);
-  if (spec === null) {
+  const matched = specOf(words);
+  if (matched === null) {
     return { complaint: `unknown command: ${words.join(" ")}`, ok: false, showUsage: true };
   }
-  const fields = collect(spec, words.slice(FLAG_PAIR));
+  const { flagStart, spec } = matched;
+  const fields = collect(spec, words.slice(flagStart));
   if (typeof fields === "string") {
     return refused(fields);
   }

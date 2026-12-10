@@ -1,5 +1,6 @@
 import type { Clock, Scheduler } from "../../platform/index.ts";
 import type { JudgeChatEntry, JudgeMove, JudgeOwner, JudgePlans, JudgeReplies, JudgeStore } from "./contract.ts";
+import type { PlanId } from "../../plans/index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { postChatMoves } from "./session-outbox.ts";
 import { replayPlanMoves } from "./plan-outbox.ts";
@@ -12,6 +13,7 @@ interface PostedSession {
   readonly cardKey: string;
   readonly linesBySeq: ReadonlyMap<number, JudgeChatEntry>;
   readonly moves: readonly JudgeMove[];
+  readonly planId?: PlanId | null | undefined;
   readonly sessionKey: string;
 }
 
@@ -93,10 +95,10 @@ class ReplyPoster {
   }
 
   private commitAndPost(session: PostedSession, plans: JudgePlans | undefined): void {
-    const { cardKey, linesBySeq, moves, sessionKey } = session;
+    const { cardKey, linesBySeq, moves, planId, sessionKey } = session;
     const { owner, replies } = this.deps;
     const now = this.deps.clock.now().toISOString();
-    replayPlanMoves({ at: now, cardKey, moves, plans, sessionKey });
+    replayPlanMoves({ at: now, cardKey, linesBySeq, moves, owner, planId, plans, replies, sessionKey });
     const posted = postChatMoves({ cardKey, linesBySeq, moves, owner, replies, sessionKey });
     if (posted.archived) {
       this.record(session, "suppressed", now);

@@ -1,13 +1,14 @@
 import type { BoardPlanRuntimeOptions, buildBoardJudge } from "../adapters.ts";
 import { CardService, isCardId } from "../../cards/index.ts";
+import type { JudgeInput, JudgeMove } from "../../judge/index.ts";
 import type { CardId } from "../../cards/index.ts";
+import type { ChatEntryId } from "../../chat/index.ts";
 import { ChatService } from "../../chat/index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
 import { SqliteCardStore } from "../../cards/adapters.ts";
 import { SqliteChatStore } from "../../chat/adapters.ts";
 import { SqlitePlanStore } from "../../plans/adapters.ts";
 import type { Viewer } from "../../identities/index.ts";
-import { isPlanId } from "../../plans/index.ts";
 import { userIdFromGithub } from "../../identities/index.ts";
 
 const cryptoMod = process.getBuiltinModule("node:crypto");
@@ -16,13 +17,15 @@ const paths = process.getBuiltinModule("node:path");
 
 const ZERO = 0;
 const ONE = 1;
+const TWO = 2;
 const TEN = 10;
 const CONTEXT_WINDOW = 128_000;
 const RM_RETRY_DELAY_MS = 50;
 const AT = "2026-12-08T00:00:00.000Z";
-const PLAN_KEY = "plan-wiring-0001";
 const OWNER = userIdFromGithub(ONE);
+const MEMBER = userIdFromGithub(TWO);
 const OWNER_VIEWER: Viewer = { isOwner: true, user: { githubId: ONE, id: OWNER, login: "owner" } };
+const MEMBER_VIEWER: Viewer = { isOwner: false, user: { githubId: TWO, id: MEMBER, login: "member" } };
 
 type RunLauncher = NonNullable<BoardPlanRuntimeOptions["launcher"]>;
 type RunSpec = Parameters<RunLauncher["startRun"]>[typeof ZERO];
@@ -32,6 +35,10 @@ type ChatEntry = ReturnType<SqliteChatStore["listEntriesAfter"]>[number];
 type ReadonlyChatEntry = Omit<Readonly<ChatEntry>, "waiter"> & {
   readonly waiter: Readonly<NonNullable<ChatEntry["waiter"]>> | null;
 };
+type ReadonlyJudgeInput = Omit<Readonly<JudgeInput>, "pingSeqs"> & {
+  readonly pingSeqs: readonly number[];
+};
+type JudgeScript = (input: ReadonlyJudgeInput, callIndex: number) => readonly JudgeMove[];
 
 interface Stores {
   readonly cardId: CardId;
@@ -64,24 +71,36 @@ async function postTk(
   return response.status;
 }
 
-function openStores(dir: string): Stores {
+function makeIds(): { readonly next: () => string } {
   let seq = ZERO;
-  const cardStore = new SqliteCardStore(paths.join(dir, "board.db"));
-  const chatStore = new SqliteChatStore(paths.join(dir, "board.db"));
-  const clock = { now: (): Date => new Date(AT) };
-  const ids = {
+  return {
     next: (): string => {
       seq += ONE;
-      return `wiring-id-${String(seq)}`;
+      return `wiring-id-${String(seq).padStart(TEN, "0")}`;
     },
   };
-  const cards = new CardService({ clock, ids, store: cardStore });
-  const created = cards.createCard(OWNER_VIEWER, { title: "Slice 5 wiring card" });
+}
+
+function setupCard(cards: Readonly<Pick<CardService, "createCard" | "getOrCreateInvite" | "redeemInvite">>): CardId {
+  const created = cards.createCard(OWNER_VIEWER, { title: "Slice 6 wiring card" });
   if (!created.ok || !isCardId(created.card.id)) {
     throw new Error("failed to create wiring card");
   }
+  const invite = cards.getOrCreateInvite(OWNER_VIEWER, { cardId: created.card.id });
+  if (invite.ok) {
+    cards.redeemInvite(MEMBER_VIEWER, { token: invite.invite.token });
+  }
+  return created.card.id;
+}
+
+function openStores(dir: string): Stores {
+  const cardStore = new SqliteCardStore(paths.join(dir, "board.db"));
+  const chatStore = new SqliteChatStore(paths.join(dir, "board.db"));
+  const clock = { now: (): Date => new Date(AT) };
+  const ids = makeIds();
+  const cards = new CardService({ clock, ids, store: cardStore });
   return {
-    cardId: created.card.id,
+    cardId: setupCard(cards),
     cardStore,
     cards,
     chat: new ChatService({ cards: cardStore, clock, ids, mailbox: chatStore, store: chatStore }),
@@ -91,23 +110,34 @@ function openStores(dir: string): Stores {
   };
 }
 
-function seedCardOrder(stores: Stores): void {
-  const posted = stores.chat.postEntry(OWNER_VIEWER, {
+let slipCounter = ZERO;
+
+interface ReadonlyViewer {
+  readonly isOwner: boolean;
+  readonly user: Readonly<Viewer["user"]>;
+}
+
+function postPing(
+  stores: Readonly<Stores>,
+  viewer: ReadonlyViewer,
+  text: string,
+): { readonly entryId: ChatEntryId; readonly seq: number } {
+  slipCounter += ONE;
+  const posted = stores.chat.postEntry(viewer, {
     cardId: stores.cardId,
-    orderSlip: "slip-wiring-0001",
+    orderSlip: `slip-wiring-${String(slipCounter)}`,
     replyToId: null,
-    text: "@waiter draft a plan",
+    text,
   });
-  if (!posted.ok || !isPlanId(PLAN_KEY)) {
-    throw new Error("failed to seed card order");
+  if (!posted.ok) {
+    throw new Error(`failed to post ping: ${posted.reason}`);
   }
-  stores.planStore.open({ at: AT, by: { id: OWNER, kind: "owner" }, cardId: stores.cardId, id: PLAN_KEY, repo: null });
   const pingId = cryptoMod
     .createHash("sha256")
     .update(`board-waiter\0${stores.cardId}\0${posted.entry.id}`, "utf8")
     .digest("hex");
   stores.kitchenStore.insertEvent({
-    actor: OWNER,
+    actor: viewer.user.id,
     addressed: "direct",
     at: posted.entry.createdAt,
     channel: null,
@@ -120,9 +150,22 @@ function seedCardOrder(stores: Stores): void {
     threads: [`board:${stores.cardId}`],
     url: null,
   });
+  return { entryId: posted.entry.id, seq: posted.entry.seq };
 }
 
-function createFakes(): Fakes {
+function seedCardOrder(stores: Readonly<Stores>): void {
+  postPing(stores, OWNER_VIEWER, "@waiter draft a plan");
+}
+
+function defaultScript(input: ReadonlyJudgeInput): readonly JudgeMove[] {
+  const seq = input.pingSeqs[ZERO] ?? ONE;
+  return [
+    { kind: "reply", text: "Queuing planner now.", to: seq },
+    { brief: "Draft rev 1", kind: "plan", to: seq },
+  ];
+}
+
+function createFakes(script: JudgeScript = defaultScript): Fakes {
   const launched: RunSpec[] = [];
   let calls = ZERO;
   return {
@@ -141,13 +184,10 @@ function createFakes(): Fakes {
         model: "fake/model",
         ready: true,
       }),
-      run: async (): Promise<Awaited<ReturnType<JudgeRunner["run"]>>> => {
+      run: async (input: ReadonlyJudgeInput): Promise<Awaited<ReturnType<JudgeRunner["run"]>>> => {
         calls += ONE;
         return {
-          moves: [
-            { kind: "reply", text: "Queuing planner now.", to: ONE },
-            { brief: "Draft rev 1", kind: "plan" },
-          ],
+          moves: [...script(input, calls)],
           ok: true,
           sessionFile: null,
           tokens: TEN,
@@ -158,7 +198,7 @@ function createFakes(): Fakes {
 }
 
 function buildTeardown(
-  stores: Stores,
+  stores: Readonly<Stores>,
   judgeRouter: Readonly<JudgeRouter>,
   stopRuntime: () => Promise<void>,
 ): (tmpDir: string) => Promise<void> {
@@ -177,7 +217,7 @@ function buildTeardown(
   };
 }
 
-function hasQueuedNote(stores: Stores): boolean {
+function hasQueuedNote(stores: Readonly<Stores>): boolean {
   return stores.chatStore
     .listEntriesAfter(stores.cardId, ZERO)
     .some(
@@ -185,5 +225,18 @@ function hasQueuedNote(stores: Stores): boolean {
     );
 }
 
-export type { Fakes, JudgeRouter, RunSpec, Stores };
-export { PLAN_KEY, buildTeardown, createFakes, hasQueuedNote, openStores, ownerLogin, postTk, seedCardOrder };
+export type { Fakes, JudgeRouter, JudgeScript, ReadonlyJudgeInput, RunSpec, Stores };
+export {
+  MEMBER,
+  MEMBER_VIEWER,
+  OWNER,
+  OWNER_VIEWER,
+  buildTeardown,
+  createFakes,
+  hasQueuedNote,
+  openStores,
+  ownerLogin,
+  postPing,
+  postTk,
+  seedCardOrder,
+};

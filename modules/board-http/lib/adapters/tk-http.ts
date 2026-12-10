@@ -10,7 +10,8 @@ const STATUS_BAD_REQUEST = 400;
 const STATUS_PAYLOAD_TOO_LARGE = 413;
 const TK_PREFIX = "/v1/tk/plans/";
 const BEARER_PREFIX = "Bearer ";
-const ROUTE_PARTS = 2;
+const MIN_ROUTE_PARTS = 1;
+const MAX_ROUTE_PARTS = 2;
 
 type RawBody = { readonly kind: "ok"; readonly text: string } | { readonly kind: "too-large" };
 
@@ -28,12 +29,16 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
+function validRoute(route: readonly string[]): boolean {
+  return route.length >= MIN_ROUTE_PARTS && route.length <= MAX_ROUTE_PARTS && route.every((part) => part !== "");
+}
+
 function pathOf(pathname: string): TkPath | null {
   if (!pathname.startsWith(TK_PREFIX)) {
     return null;
   }
   const [planId = "", ...route] = pathname.slice(TK_PREFIX.length).split("/");
-  if (!isPlanId(planId) || route.length !== ROUTE_PARTS) {
+  if (!isPlanId(planId) || !validRoute(route)) {
     return null;
   }
   return { planId, route: route.join("/") };

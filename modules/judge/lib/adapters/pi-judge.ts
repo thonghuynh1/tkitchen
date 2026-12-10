@@ -58,9 +58,17 @@ const escalateMoveSchema = Type.Object({
   reason: Type.String({ description: "Why a person must look at this ping" }),
   to: Type.Number({ description: "The ping sequence this move answers" }),
 });
-const planMoveSchema = Type.Object({ brief: optionalBriefSchema, kind: Type.Literal("plan") });
+const planMoveSchema = Type.Object({
+  brief: optionalBriefSchema,
+  kind: Type.Literal("plan"),
+  to: Type.Optional(Type.Number({ description: "The owner ping sequence when opening a plan" })),
+});
 const reviseMoveSchema = Type.Object({ brief: optionalBriefSchema, kind: Type.Literal("revise") });
-const replanMoveSchema = Type.Object({ brief: optionalBriefSchema, kind: Type.Literal("replan") });
+const replanMoveSchema = Type.Object({
+  brief: optionalBriefSchema,
+  kind: Type.Literal("replan"),
+  to: Type.Number({ description: "The owner ping sequence requesting replan" }),
+});
 const instructMoveSchema = Type.Object({
   brief: optionalBriefSchema,
   kind: Type.Literal("instruct"),
@@ -82,6 +90,7 @@ const answerMoveSchema = Type.Object({
   answer: Type.String(),
   kind: Type.Literal("answer"),
   number: Type.Number(),
+  to: Type.Number({ description: "The ping sequence carrying the answer" }),
 });
 
 const moveSchema = Type.Union([
@@ -342,6 +351,8 @@ async function openRealSession(request: JudgeSessionRequest): Promise<JudgeSessi
 }
 
 interface DecideForInput {
+  readonly ownerId?: JudgeInput["ownerId"];
+  readonly pingAuthors?: JudgeInput["pingAuthors"];
   readonly pingSeqs: readonly number[];
   readonly planState?: JudgeInput["planState"];
   readonly control: { readonly signal: AbortSignal };
@@ -361,7 +372,11 @@ function decideFor(args: DecideForInput): (moves: unknown) => string {
     if (typeof parsed === "string") {
       return parsed;
     }
-    const validation = validateMoves(parsed, [...args.pingSeqs], args.planState);
+    const validation = validateMoves(parsed, [...args.pingSeqs], {
+      ownerId: args.ownerId,
+      pingAuthors: args.pingAuthors,
+      planState: args.planState,
+    });
     if (!validation.ok) {
       return validation.error;
     }
@@ -494,6 +509,8 @@ class PiJudgeRunner implements JudgeRunner {
       const decide = decideFor({
         accepted: () => accepted !== null,
         control,
+        ownerId: input.ownerId,
+        pingAuthors: input.pingAuthors,
         pingSeqs: input.pingSeqs,
         planState: input.planState,
         record: (moves) => {

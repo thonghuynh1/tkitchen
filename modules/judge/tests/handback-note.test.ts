@@ -33,7 +33,7 @@ function failedPlanner(): DispatcherTrigger {
 
 it("adds one visible note, first, to a plan-only decision on a handback", { timeout: 10_000 }, () => {
   expect.hasAssertions();
-  const moves: JudgeMove[] = [{ brief: "Retry", kind: "replan" }];
+  const moves: JudgeMove[] = [{ brief: "Retry", kind: "replan", to: 1 }];
   expect(withVisibleNote(moves, [failedPlanner()])).toStrictEqual([
     {
       kind: "reply",
@@ -46,8 +46,11 @@ it("adds one visible note, first, to a plan-only decision on a handback", { time
 
 it("leaves a decision that already speaks, or that answers no handback, untouched", { timeout: 10_000 }, () => {
   expect.hasAssertions();
-  const spoken: JudgeMove[] = [{ kind: "reply", text: "On it.", to: TOP_LEVEL }, { kind: "replan" }];
-  const quiet: JudgeMove[] = [{ kind: "replan" }];
+  const spoken: JudgeMove[] = [
+    { kind: "reply", text: "On it.", to: TOP_LEVEL },
+    { kind: "replan", to: 1 },
+  ];
+  const quiet: JudgeMove[] = [{ kind: "replan", to: 1 }];
   expect(withVisibleNote(spoken, [failedPlanner()])).toBe(spoken);
   expect(withVisibleNote(quiet, [])).toBe(quiet);
 });

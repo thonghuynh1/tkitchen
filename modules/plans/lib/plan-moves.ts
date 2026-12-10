@@ -1,5 +1,5 @@
 import type { Actor, Plan, PlanAction, PlanDecision, PlanLifecycle } from "./contract.ts";
-import { actorLabel, addQuestion, answerQuestion, hasOpenQuestion } from "./questions.ts";
+import { actorLabel, addQuestion, answerQuestion, hasOpenQuestion, isOwnerActing } from "./questions.ts";
 
 const ONE = 1;
 const THREE = 3;
@@ -170,7 +170,9 @@ function closeDenial(state: PlanLifecycle, by: Actor): string | null {
     if (!routerCanClose(state)) {
       return "router can close only an approved plan with every handed-over step done";
     }
-  } else if (by.kind !== "owner") {
+    return null;
+  }
+  if (!isOwnerActing(by)) {
     return "only the owner can close";
   }
   return null;

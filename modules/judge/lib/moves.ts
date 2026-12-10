@@ -1,6 +1,9 @@
 import type { JudgeChatMove, JudgeMove, JudgePlanMove } from "./contract.ts";
+import type { PlanId, PlanState } from "../../plans/index.ts";
+import { resolveContext, validatePlanAuthors } from "./move-authors.ts";
 import { toPlanMove, validatePlanMoves } from "./plan-moves.ts";
-import type { PlanState } from "../../plans/index.ts";
+import type { ValidateMovesOptions } from "./move-authors.ts";
+import { isPlanId } from "../../plans/index.ts";
 
 const EMPTY_COUNT = 0;
 const MIN_TEXT_LENGTH = 1;
@@ -8,6 +11,11 @@ const MAX_MOVE_TEXT = 8000;
 const TOP_LEVEL_TO = 0;
 
 type ValidationOutcome = { readonly ok: true } | { readonly error: string; readonly ok: false };
+
+interface CommittedMoves {
+  readonly moves: JudgeMove[];
+  readonly planId: PlanId | null | undefined;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -77,11 +85,53 @@ function parseMoveList(items: unknown): JudgeMove[] | null {
   return collectMoves(items);
 }
 
-function parseMoves(json: string | null): JudgeMove[] | null {
+function serializeCommittedMoves(moves: readonly JudgeMove[], planId: PlanId | null): string {
+  return JSON.stringify({ moves, planId });
+}
+
+function parseStoredPlanId(parsed: Readonly<Record<string, unknown>>): PlanId | null | "invalid" {
+  const raw = parsed["planId"];
+  if (raw === null || !("planId" in parsed)) {
+    return null;
+  }
+  if (typeof raw === "string" && isPlanId(raw)) {
+    return raw;
+  }
+  return "invalid";
+}
+
+function parseCommittedRecord(parsed: Readonly<Record<string, unknown>>): CommittedMoves | null {
+  const moves = parseMoveList(parsed["moves"]);
+  if (moves === null) {
+    return null;
+  }
+  const planId = parseStoredPlanId(parsed);
+  if (planId === "invalid") {
+    return null;
+  }
+  return { moves, planId };
+}
+
+function parseLegacyCommitted(parsed: readonly unknown[]): CommittedMoves | null {
+  const moves = collectMoves(parsed);
+  if (moves === null) {
+    return null;
+  }
+  return { moves, planId: null };
+}
+
+function parseCommittedMoves(json: string | null): CommittedMoves | null {
   if (json === null) {
     return null;
   }
-  return parseMoveList(parseJson(json));
+  const parsed = parseJson(json);
+  if (Array.isArray(parsed)) {
+    return parseLegacyCommitted(parsed);
+  }
+  if (!isRecord(parsed)) {
+    return null;
+  }
+  return parseCommittedRecord(parsed);
 }
 
 function chatMoveBody(move: JudgeChatMove): string {
@@ -149,21 +199,39 @@ function validateChatMoves(chatMoves: readonly JudgeChatMove[], pingSeqs: readon
   return validatePingChatMoves(chatMoves, pingSeqs);
 }
 
+function validatePlanSide(
+  planMoves: readonly JudgePlanMove[],
+  pingSeqs: readonly number[],
+  planOrOptions: PlanState | ValidateMovesOptions | null,
+): ValidationOutcome {
+  const context = resolveContext(planOrOptions);
+  const authorValid = validatePlanAuthors(planMoves, pingSeqs, context);
+  if (!authorValid.ok) {
+    return authorValid;
+  }
+  return validatePlanMoves(planMoves, context.planState);
+}
+
 function validateMoves(
   moves: readonly JudgeMove[],
   pingSeqs: readonly number[],
-  planState: PlanState | null = null,
+  planOrOptions: PlanState | ValidateMovesOptions | null = null,
 ): ValidationOutcome {
   if (pingSeqs.length === EMPTY_COUNT && moves.length === EMPTY_COUNT) {
     return { error: "decide must carry at least one move", ok: false };
   }
-  const chatMoves = moves.filter((move) => isChatMove(move));
-  const planMoves = moves.filter((move) => isPlanMove(move));
-  const chatValid = validateChatMoves(chatMoves, pingSeqs);
+  const chatValid = validateChatMoves(
+    moves.filter((move) => isChatMove(move)),
+    pingSeqs,
+  );
   if (!chatValid.ok) {
     return chatValid;
   }
-  return validatePlanMoves(planMoves, planState);
+  return validatePlanSide(
+    moves.filter((move) => isPlanMove(move)),
+    pingSeqs,
+    planOrOptions,
+  );
 }
 
-export { isChatMove, isPlanMove, parseMoveList, parseMoves, validateMoves };
+export { isChatMove, isPlanMove, parseCommittedMoves, parseMoveList, serializeCommittedMoves, validateMoves };

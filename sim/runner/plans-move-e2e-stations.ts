@@ -124,6 +124,7 @@ function buildJudgePlansPort(stores: StoreBundle): JudgePlans {
       }
       return stores.plans().loadState(open.id);
     },
+    open: (input) => stores.plans().open(input),
   };
 }
 

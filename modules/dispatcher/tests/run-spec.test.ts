@@ -2,6 +2,7 @@ import { AT, CARD, NONE, ONE, PLAN, planOf, runOf, workOf } from "./ids.ts";
 import { ROLE_TOOLS, maxRunsFrom, specFor } from "../index.ts";
 import type { WorkRequest, WorkRun } from "../../plans/index.ts";
 import { expect, it } from "vitest";
+import { buildTerminalLaunch } from "../adapters.ts";
 
 const FALLBACK = 3;
 const FOUR = 4;
@@ -50,31 +51,43 @@ function expectFallbacks(values: readonly (string | null)[]): void {
   }
 }
 
-it("gives only the implementer tools that change files", { timeout: 10_000 }, () => {
+it("planner tools include edit and write; verifier tools do not", { timeout: 10_000 }, () => {
   expect.hasAssertions();
   expect(ROLE_TOOLS.implementer).toStrictEqual(expect.arrayContaining(["edit", "write"]));
-  for (const role of ["planner", "verifier", "reviewer"] as const) {
+  expect(ROLE_TOOLS.planner).toStrictEqual(expect.arrayContaining(["edit", "write"]));
+  for (const role of ["verifier", "reviewer"] as const) {
     expect(ROLE_TOOLS[role]).toStrictEqual(["read", "bash", "grep", "find", "ls"]);
   }
 });
 
-it("names the role, plan and step in the prompt and says how to finish", { timeout: 10_000 }, () => {
+it("prompt says run `tkitchen guide`", { timeout: 10_000 }, () => {
   expect.hasAssertions();
   const work = workOfRole("implementer", "alpha");
   const built = specFor({ run: runFor(work), tkUrl: "http://127.0.0.1:1", token: "secret", work });
-  expect(built.prompt).toContain("You are the implementer for plan plan-dispatcher-1 on step alpha.");
-  expect(built.prompt).toContain("tkitchen work start");
-  expect(built.prompt).toContain("tkitchen work finish");
+  expect(built.prompt).toContain("tkitchen guide");
   expect(built).toMatchObject({ runId: "runprompt00000001", token: "secret", tools: ROLE_TOOLS.implementer });
 });
 
-it("leaves the step out of the prompt when the work has none", { timeout: 10_000 }, () => {
+it("model set → `--model <it>`, unset → no flag", { timeout: 10_000 }, () => {
   expect.hasAssertions();
   const work = workOfRole("planner", null);
-  const built = specFor({ run: runFor(work), tkUrl: "http://127.0.0.1:1", token: "secret", work });
-  expect(built.prompt).toContain("You are the planner for plan plan-dispatcher-1.");
-  expect(built.prompt).not.toContain(" on step ");
-  expect(built.stepKey).toBeNull();
+  const withModel = specFor({
+    model: "anthropic/claude-sonnet-4:medium",
+    run: runFor(work),
+    tkUrl: "http://127.0.0.1:1",
+    token: "secret",
+    work,
+  });
+  const withoutModel = specFor({
+    run: runFor(work),
+    tkUrl: "http://127.0.0.1:1",
+    token: "secret",
+    work,
+  });
+  const launchWith = buildTerminalLaunch(withModel, { sessionRoot: "/runs" });
+  const launchWithout = buildTerminalLaunch(withoutModel, { sessionRoot: "/runs" });
+  expect(String(launchWith.args.at(-ONE))).toContain("--model 'anthropic/claude-sonnet-4:medium'");
+  expect(String(launchWithout.args.at(-ONE))).not.toContain("--model");
 });
 
 it("reads MAX_RUNS as a positive integer and falls back to 3 for anything else", { timeout: 10_000 }, () => {

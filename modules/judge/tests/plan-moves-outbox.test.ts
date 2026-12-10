@@ -1,223 +1,44 @@
-import type { JudgeChatEntry, JudgeMove, JudgePlans, JudgeReplies, JudgeRunner } from "../index.ts";
-import { JudgeRouter, validateMoves } from "../index.ts";
+import {
+  AT,
+  CARD,
+  ENTRY,
+  ONE,
+  OWNER,
+  PLAN,
+  ZERO,
+  crashFirstOpenPort,
+  firstResumeFrom,
+  makePlansPort,
+  makeRouterHarness,
+  ownerLinesMap,
+  parseId,
+  planStatusOf,
+  runToIdle,
+  seedDispatcherHandback,
+  seedPing,
+  withStores,
+} from "./plan-moves-outbox-helpers.ts";
 import { expect, it } from "vitest";
-import { isPlanId, isRunId, isWorkId } from "../../plans/index.ts";
-import { KitchenStore } from "../../triggers/adapters.ts";
+import { judgePlanId, replayPlanMoves, validateMoves } from "../index.ts";
+import type { JudgeReplies } from "../index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
-import { SqlitePlanStore } from "../../plans/adapters.ts";
-import { isCardId } from "../../cards/index.ts";
-import { runFinishedTrigger } from "../../triggers/index.ts";
-import { userIdFromGithub } from "../../identities/index.ts";
+import { isPlanId } from "../../plans/index.ts";
 
-const ZERO = 0;
-const ONE = 1;
 const MIN_REPLAY_WAKES = 2;
-const CLOCK_STEP_MS = 1000;
-const ID_PAD_LEN = 8;
-const CONTEXT_WINDOW = 128_000;
 const DRAFT_TOKENS = 42;
 const RETRY_TOKENS = 12;
-const AT = "2026-12-08T00:00:00.000Z";
-const CAPS = { maxParallel: 2, maxPerHour: 10, timeoutMs: 60_000 };
-const timersBuiltin = process.getBuiltinModule("node:timers/promises");
+const MISSING_QUESTION = 99;
 
 type ReplyPostInput = JudgeReplies["post"] extends (input: infer Input) => unknown ? Readonly<Input> : never;
 
-function parseId<TId extends string>(raw: string, check: (value: string) => value is TId): TId {
-  if (!check(raw)) {
-    throw new Error(`bad id: ${raw}`);
+function mustOpenPlan(
+  plans: Readonly<{ openPlanFor: (card: typeof CARD) => { id: typeof PLAN } | null }>,
+): typeof PLAN {
+  const open = plans.openPlanFor(CARD);
+  if (open === null) {
+    throw new Error("expected an open plan");
   }
-  return raw;
-}
-
-const OWNER = userIdFromGithub(ONE);
-const CARD = parseId("card-plan-outbox-01", isCardId);
-const PLAN = parseId("plan-outbox-0001", isPlanId);
-const ENTRY = "entry-ping-000001";
-const PING_KEY = "ping-plan-outbox-01";
-const WORK = parseId("work-disp-000001", isWorkId);
-const RUN = parseId("run-disp-0000001", isRunId);
-
-function makeRuntimePorts(): {
-  readonly clock: { readonly now: () => Date };
-  readonly ids: { readonly next: () => string };
-  readonly scheduler: { readonly sleep: (ms: number) => Promise<void> };
-} {
-  let ms = Date.parse(AT);
-  let seq = ZERO;
-  return {
-    clock: {
-      now: (): Date => {
-        ms += CLOCK_STEP_MS;
-        return new Date(ms);
-      },
-    },
-    ids: {
-      next: (): string => {
-        seq += ONE;
-        return `judgesession${String(seq).padStart(ID_PAD_LEN, "0")}`;
-      },
-    },
-    scheduler: {
-      sleep: async (delayMs: number): Promise<void> => {
-        await timersBuiltin.setTimeout(delayMs, null, { ref: false });
-      },
-    },
-  };
-}
-
-function makePlansPort(store: Readonly<SqlitePlanStore>, onWorkQueued: () => void): JudgePlans {
-  return {
-    act: (input) => store.act(input),
-    enqueueWork: (input) => store.enqueueWork(input),
-    loadStateForCard: (cardKey) => {
-      if (!isCardId(cardKey)) {
-        return null;
-      }
-      const open = store.openPlanFor(cardKey);
-      if (open === null) {
-        return null;
-      }
-      return store.loadState(open.id);
-    },
-    onWorkQueued,
-  };
-}
-
-function makeRunner(moves: readonly JudgeMove[], tokens: number): JudgeRunner {
-  return {
-    check: async () => {
-      await Promise.resolve();
-      return { contextWindow: CONTEXT_WINDOW, model: "fake/model", ready: true };
-    },
-    run: async () => {
-      await Promise.resolve();
-      return { moves: [...moves], ok: true, sessionFile: null, tokens };
-    },
-  };
-}
-
-async function withStores(
-  run: (kitchen: Readonly<KitchenStore>, plans: Readonly<SqlitePlanStore>) => Promise<void> | void,
-): Promise<void> {
-  const kitchen = new KitchenStore(":memory:");
-  const plans = new SqlitePlanStore(":memory:");
-  plans.open({ at: AT, by: { id: OWNER, kind: "owner" }, cardId: CARD, id: PLAN, repo: null });
-  try {
-    await run(kitchen, plans);
-  } finally {
-    plans.close();
-    kitchen.close();
-  }
-}
-
-interface HarnessConfig {
-  readonly chatEntries: readonly Readonly<JudgeChatEntry>[];
-  readonly crashFirstPost: boolean;
-  readonly moves: readonly JudgeMove[];
-  readonly tokens: number;
-}
-
-interface RouterHarness {
-  readonly build: () => JudgeRouter;
-  readonly postedReplies: Map<string, string>;
-  readonly wakeCount: () => number;
-}
-
-function makeRouterHarness(
-  kitchen: Readonly<KitchenStore>,
-  plans: Readonly<SqlitePlanStore>,
-  config: Readonly<HarnessConfig>,
-): RouterHarness {
-  const postedReplies = new Map<string, string>();
-  let wakes = ZERO;
-  let shouldCrash = config.crashFirstPost;
-  const runner = makeRunner(config.moves, config.tokens);
-  function noop(): void {
-    wakes += ZERO;
-  }
-  return {
-    build: (): JudgeRouter =>
-      new JudgeRouter({
-        ...makeRuntimePorts(),
-        caps: CAPS,
-        cards: { isLive: (): boolean => true },
-        chat: { lines: (): JudgeChatEntry[] => config.chatEntries.map((entry) => ({ ...entry })) },
-        guide: "Be helpful.",
-        labels: { setAnswer: noop },
-        owner: { login: (): string => "owner" },
-        pingIdFor: (): string => PING_KEY,
-        plans: makePlansPort(plans, () => {
-          wakes += ONE;
-        }),
-        replies: {
-          post: (input: ReplyPostInput): "posted" => {
-            if (shouldCrash) {
-              shouldCrash = false;
-              throw new ProcessCrash("simulated crash after judge_session commit");
-            }
-            postedReplies.set(input.id, input.text);
-            return "posted";
-          },
-        },
-        runner,
-        store: kitchen,
-      }),
-    postedReplies,
-    wakeCount: (): number => wakes,
-  };
-}
-
-async function runToIdle(harness: Readonly<RouterHarness>): Promise<void> {
-  const router = harness.build();
-  await router.start();
-  await router.idle();
-}
-
-function seedPing(kitchen: Readonly<KitchenStore>): void {
-  kitchen.insertEvent({
-    actor: OWNER,
-    addressed: "direct",
-    at: AT,
-    channel: null,
-    human: true,
-    id: PING_KEY,
-    machine: "host-a",
-    meta: { cardId: CARD, entryId: ENTRY, seq: ONE },
-    source: "board",
-    text: "@waiter draft a plan",
-    threads: [`board:${CARD}`],
-    url: null,
-  });
-}
-
-function seedDispatcherHandback(kitchen: Readonly<KitchenStore>): void {
-  const trigger = runFinishedTrigger({
-    at: AT,
-    cardId: CARD,
-    concern: "planner hit ambiguity",
-    machine: "host-a",
-    outcome: "concern",
-    planId: PLAN,
-    role: "planner",
-    runId: RUN,
-    stepKey: null,
-    workId: WORK,
-  });
-  kitchen.insertEvent(trigger);
-  kitchen.insertDisposition({
-    at: AT,
-    consumer: "router",
-    eventId: trigger.id,
-    filtered: false,
-    handbacks: [],
-    meta: { noteEntryId: null, planId: PLAN, role: "planner", runId: RUN, runOutcome: "concern" },
-    outcome: "handed_to_judge",
-    outcomeEventId: null,
-    policyVersion: ONE,
-    ruleId: "plan-router-v1",
-    thread: `board:${CARD}`,
-  });
+  return open.id;
 }
 
 it("validates judge plan moves via checkMoves and rejects illegal ones", { timeout: 10_000 }, async () => {
@@ -296,5 +117,130 @@ it("handles a dispatcher trigger handed to the judge without chat pings", { time
       kitchen.listDispositions({ consumer: "judge" }).length,
       kitchen.eligibleDispatcherTriggers().length,
     ]).toStrictEqual([ONE, ONE, ONE, ONE, ZERO]);
+  });
+});
+
+it(
+  "plan on a card with no plan opens one and queues one planner row; replaying the same session opens nothing more",
+  { timeout: 10_000 },
+  async () => {
+    expect.hasAssertions();
+    await withStores(
+      async (kitchen, plans) => {
+        seedPing(kitchen);
+        const harness = makeRouterHarness(kitchen, plans, {
+          chatEntries: [
+            {
+              at: AT,
+              authorId: OWNER,
+              authorLogin: "owner",
+              entryId: ENTRY,
+              replyToId: null,
+              seq: ONE,
+              text: "@waiter plan a feature",
+            },
+          ],
+          crashFirstPost: true,
+          moves: [
+            { kind: "reply", text: "Opening a plan.", to: ONE },
+            { brief: "Plan the feature", kind: "plan", to: ONE },
+          ],
+          tokens: DRAFT_TOKENS,
+        });
+        await expect(runToIdle(harness)).rejects.toThrow(ProcessCrash);
+        const openedAfterCrash = mustOpenPlan(plans);
+        await runToIdle(harness);
+        const openedAfterReplay = mustOpenPlan(plans);
+        expect([
+          openedAfterReplay,
+          plans.listWork(openedAfterReplay).map((item) => item.role),
+          kitchen.unpostedSessions().length,
+        ]).toStrictEqual([openedAfterCrash, ["planner"], ZERO]);
+      },
+      { openPlan: false },
+    );
+  },
+);
+
+it("replay after the stored plan closed writes nothing", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await withStores((_kitchen, plans) => {
+    plans.act({ action: { kind: "close" }, at: AT, by: { id: OWNER, kind: "owner" }, planId: PLAN });
+    const replacement = parseId("plan-outbox-0002", isPlanId);
+    plans.open({ at: AT, by: { id: OWNER, kind: "owner" }, cardId: CARD, id: replacement, repo: null });
+    let wakes = ZERO;
+    replayPlanMoves({
+      at: AT,
+      cardKey: CARD,
+      moves: [{ brief: "Late work", kind: "plan" }],
+      owner: { id: OWNER, login: (): string => "owner" },
+      planId: PLAN,
+      plans: makePlansPort(plans, () => {
+        wakes += ONE;
+      }),
+      sessionKey: "judgesession-stale",
+    });
+    expect([plans.listWork(PLAN), plans.listWork(replacement), wakes]).toStrictEqual([[], [], ZERO]);
+  });
+});
+
+it("an answer the store refuses is recorded as a waiter escalation, not dropped", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await withStores((_kitchen, plans) => {
+    const posted: string[] = [];
+    let wakes = ZERO;
+    replayPlanMoves({
+      at: AT,
+      cardKey: CARD,
+      linesBySeq: ownerLinesMap("@waiter answer yes"),
+      moves: [{ answer: "yes", kind: "answer", number: MISSING_QUESTION, to: ONE }],
+      owner: { id: OWNER, login: (): string => "owner" },
+      planId: PLAN,
+      plans: makePlansPort(plans, () => {
+        wakes += ONE;
+      }),
+      replies: {
+        post: (input: ReplyPostInput): "posted" => {
+          posted.push(input.text);
+          return "posted";
+        },
+      },
+      sessionKey: "judgesession-answer-refused",
+    });
+    expect([posted.length, wakes]).toStrictEqual([ONE, ZERO]);
+    expect(posted[ZERO]).toContain(`question ${String(MISSING_QUESTION)}`);
+  });
+});
+
+it("crash between close and open: replay opens the new plan once", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await withStores((_kitchen, plans) => {
+    const sessionKey = "judgesession-replan-crash";
+    const replayInput = {
+      at: AT,
+      cardKey: CARD,
+      linesBySeq: ownerLinesMap("@waiter replan this"),
+      moves: [{ brief: "Fresh plan", kind: "replan" as const, to: ONE }],
+      owner: { id: OWNER, login: (): string => "owner" },
+      planId: PLAN,
+      plans: crashFirstOpenPort(plans),
+      sessionKey,
+    };
+    expect(() => {
+      replayPlanMoves(replayInput);
+    }).toThrow(ProcessCrash);
+    expect([planStatusOf(plans, PLAN), plans.openPlanFor(CARD)]).toStrictEqual(["closed", null]);
+
+    replayPlanMoves(replayInput);
+    const reopenedId = mustOpenPlan(plans);
+    const workAfterFirst = plans.listWork(reopenedId);
+    replayPlanMoves(replayInput);
+    expect([
+      reopenedId,
+      workAfterFirst.length,
+      firstResumeFrom(plans, reopenedId),
+      mustOpenPlan(plans),
+      plans.listWork(reopenedId).length,
+    ]).toStrictEqual([judgePlanId(sessionKey), ONE, null, reopenedId, ONE]);
   });
 });

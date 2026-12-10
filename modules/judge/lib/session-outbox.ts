@@ -182,4 +182,14 @@ function postChatMoves(input: {
   return { archived: false, chatMoves };
 }
 
-export { buildSessionDispositions, groupTriggersByCard, postChatMoves };
+function pingAuthorsOf(linesBySeq: ReadonlyMap<number, Readonly<JudgeChatEntry>>): ReadonlyMap<number, string> {
+  const authors = new Map<number, string>();
+  for (const [seq, line] of linesBySeq) {
+    if (typeof line.authorId === "string") {
+      authors.set(seq, line.authorId);
+    }
+  }
+  return authors;
+}
+
+export { buildSessionDispositions, groupTriggersByCard, pingAuthorsOf, postChatMoves };

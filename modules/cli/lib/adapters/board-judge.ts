@@ -7,7 +7,7 @@ import {
 } from "../../../platform/adapters.ts";
 import type { CardId, CardService } from "../../../cards/index.ts";
 import type { ChatEntry, ChatEntryId, ChatService } from "../../../chat/index.ts";
-import type { JudgeCaps, JudgePlans, JudgeRunner, JudgeStore } from "../../../judge/index.ts";
+import type { JudgeCaps, JudgeOwner, JudgePlans, JudgeRunner, JudgeStore } from "../../../judge/index.ts";
 import { JudgeRouter, NotReadyJudgeRunner } from "../../../judge/index.ts";
 import { PiJudgeRunner, loadJudgeGuide } from "../../../judge/adapters.ts";
 import type { InMemoryLiveHub } from "../../../live/index.ts";
@@ -63,6 +63,7 @@ interface BoardJudgeDeps {
   cards: CardService;
   live?: InMemoryLiveHub | undefined;
   publishChatEntry?: ((entry: ChatEntry) => void) | undefined;
+  ownerId?: JudgeOwner["id"];
   ownerLogin: () => string | null;
   runner: JudgeRunner;
   caps: JudgeCaps;
@@ -99,6 +100,7 @@ function buildJudgePlans(
       return planStore.loadState(open.id);
     },
     onWorkQueued,
+    open: (input) => planStore.open(input),
   };
 }
 
@@ -130,7 +132,7 @@ function buildBoardJudge(deps: BoardJudgeDeps): JudgeRouter {
     clock: new SystemClock(),
     scheduler: new BackgroundScheduler(),
     ids: new SystemIds(),
-    owner: { login: deps.ownerLogin },
+    owner: { id: deps.ownerId ?? null, login: deps.ownerLogin },
     replies: {
       post: (input) => {
         const outcome = deps.chat.postWaiterEntry({
@@ -166,6 +168,7 @@ function buildBoardJudge(deps: BoardJudgeDeps): JudgeRouter {
         deps.chatStore.listEntriesAfter(requireCardId(cardKey), 0).map((entry) => ({
           entryId: entry.id,
           seq: entry.seq,
+          authorId: entry.authorId,
           authorLogin: entry.authorLogin,
           at: entry.createdAt,
           replyToId: entry.replyToId,

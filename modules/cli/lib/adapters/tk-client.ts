@@ -86,6 +86,25 @@ async function send(request: TkRequest, connection: Connection, body: Fields): P
   return fetch(route, { body: JSON.stringify(body), headers, method: "POST" });
 }
 
+function guideOutput(text: string): string | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (isRecord(parsed) && typeof parsed["guide"] === "string") {
+      return parsed["guide"].trimEnd();
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function outputText(request: TkRequest, response: Response, text: string): string {
+  if (request.path === "guide" && response.ok) {
+    return guideOutput(text) ?? text.trim();
+  }
+  return text.trim();
+}
+
 async function exchange(request: TkRequest, connection: Connection, io: TkIo): Promise<number> {
   const body = await bodyOf(request);
   if (typeof body === "string") {
@@ -94,7 +113,7 @@ async function exchange(request: TkRequest, connection: Connection, io: TkIo): P
   }
   const response = await send(request, connection, body);
   const text = await response.text();
-  await io.print(text.trim());
+  await io.print(outputText(request, response, text));
   if (response.ok) {
     return EXIT_OK;
   }

@@ -1,55 +1,31 @@
-import type { Actor, PlanId, WorkId } from "../../plans/index.ts";
-import type { JudgeMove, JudgePlanMove, JudgePlans } from "./contract.ts";
+import type { Actor, PlanId, PlanState, WorkId } from "../../plans/index.ts";
+import type { IndexedPlanMove, ReplayPlanMovesInput, WorkPlanMove } from "./plan-outbox-actions.ts";
+import type { JudgePlanMove, JudgePlans } from "./contract.ts";
+import {
+  applyAnswerMove,
+  applyQuestionMove,
+  indexedPlanMoves,
+  judgeActorWithSession,
+  loadBoundState,
+  notifyWorkQueued,
+  ownerIdOf,
+  pingUserId,
+  workRevFor,
+  workRoleFor,
+  workStepKeyFor,
+} from "./plan-outbox-actions.ts";
+import { isPlanId, isWorkId } from "../../plans/index.ts";
 import { createHash } from "node:crypto";
-import { isPlanMove } from "./moves.ts";
+import { isCardId } from "../../cards/index.ts";
 import { isSessionId } from "../../identities/index.ts";
-import { isWorkId } from "../../plans/index.ts";
 
 const HASH_START = 0;
 const EMPTY_COUNT = 0;
 const WORK_ID_LENGTH = 32;
+const PLAN_ID_HASH_LENGTH = 24;
 const SESSION_PAD_LENGTH = 16;
 
-type WorkPlanMove = Extract<JudgePlanMove, { readonly kind: "plan" | "revise" | "replan" | "instruct" | "rework" }>;
-type QuestionPlanMove = Extract<JudgePlanMove, { readonly kind: "question" }>;
-type AnswerPlanMove = Extract<JudgePlanMove, { readonly kind: "answer" }>;
-
-function sha256Hex(value: string, length: number): string {
-  return createHash("sha256").update(value, "utf8").digest("hex").slice(HASH_START, length);
-}
-
-function judgeWorkId(sessionKey: string, moveIndex: number): WorkId {
-  const workId = sha256Hex(`judge-work\0${sessionKey}\0${String(moveIndex)}`, WORK_ID_LENGTH);
-  if (!isWorkId(workId)) {
-    throw new Error("generated judge work id is invalid");
-  }
-  return workId;
-}
-
-function judgeActorFor(sessionKey: string): Extract<Actor, { readonly kind: "judge" }> {
-  let normalized = sessionKey;
-  if (!isSessionId(normalized)) {
-    normalized = sha256Hex(`judge-session\0${sessionKey}`, SESSION_PAD_LENGTH);
-  }
-  if (!isSessionId(normalized)) {
-    throw new Error("generated judge session id is invalid");
-  }
-  return { kind: "judge", sessionId: normalized };
-}
-
-function isStepWorkMove(move: WorkPlanMove): move is Extract<WorkPlanMove, { readonly kind: "instruct" | "rework" }> {
-  return move.kind === "instruct" || move.kind === "rework";
-}
-
-function workRoleAndStep(move: WorkPlanMove): {
-  readonly role: "implementer" | "planner";
-  readonly stepKey: string | null;
-} {
-  if (isStepWorkMove(move)) {
-    return { role: "implementer", stepKey: move.stepKey };
-  }
-  return { role: "planner", stepKey: null };
-}
+type ReplanMove = Extract<JudgePlanMove, { readonly kind: "replan" }>;
 
 interface ApplyWorkInput {
   readonly at: string;
@@ -60,8 +36,50 @@ interface ApplyWorkInput {
   readonly sessionKey: string;
 }
 
+function sha256Hex(seed: string, length: number): string {
+  return createHash("sha256").update(seed, "utf8").digest("hex").slice(HASH_START, length);
+}
+
+function judgeWorkId(sessionKey: string, moveIndex: number): WorkId {
+  const workId = `work-${sha256Hex(`judge-work\0${sessionKey}\0${String(moveIndex)}`, WORK_ID_LENGTH)}`;
+  if (!isWorkId(workId)) {
+    throw new Error("generated judge work id is invalid");
+  }
+  return workId;
+}
+
+function judgePlanId(sessionKey: string): PlanId {
+  const planId = `plan-${sha256Hex(`judge-plan\0${sessionKey}`, PLAN_ID_HASH_LENGTH)}`;
+  if (!isPlanId(planId)) {
+    throw new Error("generated judge plan id is invalid");
+  }
+  return planId;
+}
+
+function normalizedSessionId(sessionKey: string): Extract<Actor, { readonly kind: "judge" }>["sessionId"] {
+  let normalized = sessionKey;
+  if (!isSessionId(normalized)) {
+    normalized = sha256Hex(`judge-session\0${sessionKey}`, SESSION_PAD_LENGTH);
+  }
+  if (!isSessionId(normalized)) {
+    throw new Error("generated judge session id is invalid");
+  }
+  return normalized;
+}
+
+function ownerBehalfActor(
+  input: ReplayPlanMovesInput,
+  seq: number | undefined,
+): Extract<Actor, { readonly kind: "judge" }> {
+  const sessionId = normalizedSessionId(input.sessionKey);
+  const author = pingUserId(input, seq) ?? ownerIdOf(input);
+  if (author !== null) {
+    return judgeActorWithSession(sessionId, { onBehalfOf: author, onBehalfOfOwner: true });
+  }
+  return judgeActorWithSession(sessionId);
+}
+
 function applyWorkMove(plans: JudgePlans, input: ApplyWorkInput): boolean {
-  const { role, stepKey } = workRoleAndStep(input.move);
   const outcome = plans.enqueueWork({
     at: input.at,
     brief: input.move.brief ?? null,
@@ -71,136 +89,46 @@ function applyWorkMove(plans: JudgePlans, input: ApplyWorkInput): boolean {
     requestedBy: input.sessionKey,
     resumeFrom: null,
     rev: input.rev,
-    role,
-    stepKey,
+    role: workRoleFor(input.move),
+    stepKey: workStepKeyFor(input.move),
   });
   return outcome.kind === "queued" || outcome.kind === "existing";
 }
 
-interface ApplyQuestionInput {
-  readonly at: string;
-  readonly cardKey: string;
-  readonly move: QuestionPlanMove;
-  readonly plans: JudgePlans;
-  readonly sessionKey: string;
-}
-
-function isPresentNullable(value: string | null | undefined): value is string | null {
-  return value === null || typeof value === "string";
-}
-
-function buildQuestionAction(move: QuestionPlanMove): {
-  assumption?: string | null;
-  kind: "question";
-  options: string[];
-  recommended?: string | null;
-  text: string;
-} {
-  const action: {
-    assumption?: string | null;
-    kind: "question";
-    options: string[];
-    recommended?: string | null;
-    text: string;
-  } = { kind: "question", options: [...move.options], text: move.text };
-  if (isPresentNullable(move.assumption)) {
-    action.assumption = move.assumption;
-  }
-  if (isPresentNullable(move.recommended)) {
-    action.recommended = move.recommended;
-  }
-  return action;
-}
-
-function applyQuestionMove(input: ApplyQuestionInput): void {
-  const state = input.plans.loadStateForCard(input.cardKey);
-  if (state === null || state.questions.some((question) => question.text === input.move.text)) {
-    return;
-  }
-  input.plans.act({
-    action: buildQuestionAction(input.move),
-    at: input.at,
-    by: judgeActorFor(input.sessionKey),
-    planId: state.plan.id,
-  });
-}
-
-interface ApplyAnswerInput {
-  readonly at: string;
-  readonly cardKey: string;
-  readonly move: AnswerPlanMove;
-  readonly plans: JudgePlans;
-  readonly sessionKey: string;
-}
-
-function applyAnswerMove(input: ApplyAnswerInput): void {
-  const state = input.plans.loadStateForCard(input.cardKey);
-  if (state === null) {
-    return;
-  }
-  const existing = state.questions.find((question) => question.number === input.move.number) ?? null;
-  if (existing === null) {
-    return;
-  }
-  if (existing.answer !== null) {
-    return;
-  }
-  input.plans.act({
-    action: { answer: input.move.answer, kind: "answer", number: input.move.number },
-    at: input.at,
-    by: judgeActorFor(input.sessionKey),
-    planId: state.plan.id,
-  });
-}
-
-interface ReplayPlanMovesInput {
-  readonly at: string;
-  readonly cardKey: string;
-  readonly moves: readonly JudgeMove[];
-  readonly plans: JudgePlans | undefined;
-  readonly sessionKey: string;
-}
-
-interface IndexedPlanMove {
-  readonly index: number;
-  readonly move: JudgePlanMove;
-}
-
-function indexedPlanMoves(moves: readonly JudgeMove[]): readonly IndexedPlanMove[] {
-  const list: IndexedPlanMove[] = [];
-  for (const [index, move] of moves.entries()) {
-    if (isPlanMove(move)) {
-      list.push({ index, move });
-    }
-  }
-  return list;
-}
-
-function workRevFor(
-  move: WorkPlanMove,
-  plan: { readonly currentRev: number; readonly handedOverRev: number | null },
-): number {
-  if (isStepWorkMove(move)) {
-    return plan.handedOverRev ?? plan.currentRev;
-  }
-  return plan.currentRev;
-}
-
-function applyWorkFromPlan(
+function openSessionPlan(
   plans: JudgePlans,
   input: ReplayPlanMovesInput,
-  entry: { readonly index: number; readonly move: WorkPlanMove },
-): "missing" | "queued" | "done" {
-  const state = plans.loadStateForCard(input.cardKey);
-  if (state === null) {
-    return "missing";
+  options: { readonly pingSeq: number | undefined; readonly repo: string | null },
+): PlanState | null {
+  if (!isCardId(input.cardKey)) {
+    return null;
   }
+  const newPlanId = judgePlanId(input.sessionKey);
+  plans.open({
+    at: input.at,
+    by: ownerBehalfActor(input, options.pingSeq),
+    cardId: input.cardKey,
+    id: newPlanId,
+    repo: options.repo,
+  });
+  const state = plans.loadStateForCard(input.cardKey);
+  if (state === null || state.plan.id !== newPlanId) {
+    return null;
+  }
+  return state;
+}
+
+function enqueueWorkOnState(
+  plans: JudgePlans,
+  input: ReplayPlanMovesInput,
+  spec: { readonly index: number; readonly move: WorkPlanMove; readonly state: PlanState },
+): "queued" | "done" {
   const queued = applyWorkMove(plans, {
     at: input.at,
-    index: entry.index,
-    move: entry.move,
-    planId: state.plan.id,
-    rev: workRevFor(entry.move, state.plan),
+    index: spec.index,
+    move: spec.move,
+    planId: spec.state.plan.id,
+    rev: workRevFor(spec.move, spec.state.plan),
     sessionKey: input.sessionKey,
   });
   if (queued) {
@@ -209,38 +137,131 @@ function applyWorkFromPlan(
   return "done";
 }
 
+function closeCurrentForReplan(
+  plans: JudgePlans,
+  input: ReplayPlanMovesInput,
+  spec: { readonly current: PlanState; readonly pingSeq: number },
+): { readonly ok: true; readonly repo: string | null } | { readonly ok: false } {
+  if (typeof input.planId === "string" && spec.current.plan.id !== input.planId) {
+    return { ok: false };
+  }
+  const closed = plans.act({
+    action: { kind: "close" },
+    at: input.at,
+    by: ownerBehalfActor(input, spec.pingSeq),
+    planId: spec.current.plan.id,
+  });
+  if (closed.kind !== "done") {
+    return { ok: false };
+  }
+  return { ok: true, repo: spec.current.plan.repo };
+}
+
+function prepareReplanRepo(
+  plans: JudgePlans,
+  input: ReplayPlanMovesInput,
+  spec: { readonly current: PlanState | null; readonly pingSeq: number },
+): { readonly ok: true; readonly repo: string | null } | { readonly ok: false } {
+  if (spec.current === null) {
+    return { ok: true, repo: null };
+  }
+  return closeCurrentForReplan(plans, input, { current: spec.current, pingSeq: spec.pingSeq });
+}
+
+function isSessionPlan(state: PlanState | null, planId: PlanId): state is PlanState {
+  if (state === null) {
+    return false;
+  }
+  return state.plan.id === planId;
+}
+
+function reopenAndQueue(
+  plans: JudgePlans,
+  input: ReplayPlanMovesInput,
+  spec: { readonly current: PlanState | null; readonly index: number; readonly move: ReplanMove },
+): "missing" | "queued" | "done" {
+  const closed = prepareReplanRepo(plans, input, { current: spec.current, pingSeq: spec.move.to });
+  if (!closed.ok) {
+    return "missing";
+  }
+  const opened = openSessionPlan(plans, input, { pingSeq: spec.move.to, repo: closed.repo });
+  if (opened === null) {
+    return "missing";
+  }
+  return enqueueWorkOnState(plans, input, { index: spec.index, move: spec.move, state: opened });
+}
+
+function applyReplanMove(
+  plans: JudgePlans,
+  input: ReplayPlanMovesInput,
+  entry: { readonly index: number; readonly move: ReplanMove },
+): "missing" | "queued" | "done" {
+  const newPlanId = judgePlanId(input.sessionKey);
+  const current = plans.loadStateForCard(input.cardKey);
+  if (isSessionPlan(current, newPlanId)) {
+    return enqueueWorkOnState(plans, input, { index: entry.index, move: entry.move, state: current });
+  }
+  return reopenAndQueue(plans, input, { current, index: entry.index, move: entry.move });
+}
+
+function applyOpeningPlanMove(
+  plans: JudgePlans,
+  input: ReplayPlanMovesInput,
+  entry: { readonly index: number; readonly move: Extract<WorkPlanMove, { readonly kind: "plan" }> },
+): "missing" | "queued" | "done" {
+  const newPlanId = judgePlanId(input.sessionKey);
+  let state = plans.loadStateForCard(input.cardKey);
+  state ??= openSessionPlan(plans, input, { pingSeq: entry.move.to, repo: null });
+  if (state === null || state.plan.id !== newPlanId) {
+    return "missing";
+  }
+  return enqueueWorkOnState(plans, input, { index: entry.index, move: entry.move, state });
+}
+
+function applyWorkFromPlan(
+  plans: JudgePlans,
+  input: ReplayPlanMovesInput,
+  entry: { readonly index: number; readonly move: WorkPlanMove },
+): "missing" | "queued" | "done" {
+  if (entry.move.kind === "replan") {
+    return applyReplanMove(plans, input, { index: entry.index, move: entry.move });
+  }
+  if (entry.move.kind === "plan" && input.planId === null) {
+    return applyOpeningPlanMove(plans, input, { index: entry.index, move: entry.move });
+  }
+  const state = loadBoundState(plans, input.cardKey, input.planId);
+  if (state === null) {
+    return "missing";
+  }
+  return enqueueWorkOnState(plans, input, { index: entry.index, move: entry.move, state });
+}
+
 function applySinglePlanMove(
   plans: JudgePlans,
   input: ReplayPlanMovesInput,
   entry: IndexedPlanMove,
 ): "missing" | "queued" | "done" {
+  const sessionId = normalizedSessionId(input.sessionKey);
   if (entry.move.kind === "question") {
-    applyQuestionMove({ at: input.at, cardKey: input.cardKey, move: entry.move, plans, sessionKey: input.sessionKey });
+    applyQuestionMove(plans, input, { move: entry.move, sessionId });
     return "done";
   }
   if (entry.move.kind === "answer") {
-    applyAnswerMove({ at: input.at, cardKey: input.cardKey, move: entry.move, plans, sessionKey: input.sessionKey });
+    applyAnswerMove(plans, input, { index: entry.index, move: entry.move, sessionId });
     return "done";
   }
   return applyWorkFromPlan(plans, input, { index: entry.index, move: entry.move });
-}
-
-function notifyWorkQueued(plans: JudgePlans): void {
-  const onWorkQueued = plans.onWorkQueued ?? null;
-  if (onWorkQueued !== null) {
-    onWorkQueued();
-  }
 }
 
 function runPlanMovesLoop(plans: JudgePlans, input: ReplayPlanMovesInput, indexed: readonly IndexedPlanMove[]): void {
   let queuedAny = false;
   try {
     for (const entry of indexed) {
-      const status = applySinglePlanMove(plans, input, entry);
-      if (status === "missing") {
-        return;
+      const outcome = applySinglePlanMove(plans, input, entry);
+      if (outcome === "missing") {
+        break;
       }
-      if (status === "queued") {
+      if (outcome === "queued") {
         queuedAny = true;
       }
     }
@@ -252,15 +273,15 @@ function runPlanMovesLoop(plans: JudgePlans, input: ReplayPlanMovesInput, indexe
 }
 
 function replayPlanMoves(input: ReplayPlanMovesInput): void {
-  const plans = input.plans ?? null;
-  if (plans === null) {
+  const { moves, plans } = input;
+  if (!plans) {
     return;
   }
-  const indexed = indexedPlanMoves(input.moves);
+  const indexed = indexedPlanMoves(moves);
   if (indexed.length === EMPTY_COUNT) {
     return;
   }
   runPlanMovesLoop(plans, input, indexed);
 }
 
-export { judgeWorkId, replayPlanMoves };
+export { judgePlanId, judgeWorkId, replayPlanMoves };

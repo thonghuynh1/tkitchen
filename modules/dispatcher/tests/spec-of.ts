@@ -4,6 +4,7 @@ import type { RunSpec } from "../index.ts";
 function specOf(over: Partial<RunSpec> = {}): RunSpec {
   return {
     brief: "do it",
+    model: null,
     planId: planOf("plan-launch-0001"),
     prompt: "You are the implementer.",
     resumeFrom: null,

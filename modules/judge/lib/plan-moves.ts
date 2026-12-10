@@ -3,12 +3,17 @@ import type { JudgePlanMove } from "./contract.ts";
 import { checkMoves } from "../../plans/index.ts";
 
 const EMPTY_COUNT = 0;
+const ONE_MOVE = 1;
 const MIN_OPTIONS = 1;
 
 type OptionalStringChoice =
   | { readonly kind: "absent" }
   | { readonly kind: "invalid" }
   | { readonly kind: "present"; readonly value: string };
+type OptionalNumberChoice =
+  | { readonly kind: "absent" }
+  | { readonly kind: "invalid" }
+  | { readonly kind: "present"; readonly value: number };
 type OptionalNullableChoice = { readonly kind: "absent" } | { readonly kind: "present"; readonly value: string | null };
 type PlanValidationOutcome = { readonly ok: true } | { readonly error: string; readonly ok: false };
 
@@ -27,6 +32,17 @@ function optionalString(record: Readonly<Record<string, unknown>>, key: string):
   return { kind: "invalid" };
 }
 
+function optionalNumber(record: Readonly<Record<string, unknown>>, key: string): OptionalNumberChoice {
+  const value = record[key];
+  if (isAbsent(value)) {
+    return { kind: "absent" };
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return { kind: "present", value };
+  }
+  return { kind: "invalid" };
+}
+
 function optionalNullableString(record: Readonly<Record<string, unknown>>, key: string): OptionalNullableChoice {
   const value = record[key];
   if (value === null || typeof value === "string") {
@@ -35,13 +51,34 @@ function optionalNullableString(record: Readonly<Record<string, unknown>>, key: 
   return { kind: "absent" };
 }
 
-function isSimplePlanKind(kind: unknown): kind is "plan" | "revise" | "replan" {
-  return kind === "plan" || kind === "revise" || kind === "replan";
+function buildPlanMove(
+  brief: OptionalStringChoice,
+  to: OptionalNumberChoice,
+): { brief?: string; kind: "plan"; to?: number } {
+  const move: { brief?: string; kind: "plan"; to?: number } = { kind: "plan" };
+  if (brief.kind === "present") {
+    move.brief = brief.value;
+  }
+  if (to.kind === "present") {
+    move.to = to.value;
+  }
+  return move;
 }
 
-function simplePlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
-  const { kind } = record;
-  if (!isSimplePlanKind(kind)) {
+function planMoveFrom(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
+  if (record["kind"] !== "plan") {
+    return null;
+  }
+  const brief = optionalString(record, "brief");
+  const to = optionalNumber(record, "to");
+  if (brief.kind === "invalid" || to.kind === "invalid") {
+    return null;
+  }
+  return buildPlanMove(brief, to);
+}
+
+function reviseMoveFrom(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
+  if (record["kind"] !== "revise") {
     return null;
   }
   const brief = optionalString(record, "brief");
@@ -49,9 +86,27 @@ function simplePlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMov
     return null;
   }
   if (brief.kind === "present") {
-    return { brief: brief.value, kind };
+    return { brief: brief.value, kind: "revise" };
   }
-  return { kind };
+  return { kind: "revise" };
+}
+
+function replanMoveFrom(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
+  if (record["kind"] !== "replan" || typeof record["to"] !== "number") {
+    return null;
+  }
+  const brief = optionalString(record, "brief");
+  if (brief.kind === "invalid") {
+    return null;
+  }
+  if (brief.kind === "present") {
+    return { brief: brief.value, kind: "replan", to: record["to"] };
+  }
+  return { kind: "replan", to: record["to"] };
+}
+
+function simplePlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
+  return planMoveFrom(record) ?? reviseMoveFrom(record) ?? replanMoveFrom(record);
 }
 
 function isStepPlanKind(kind: unknown): kind is "instruct" | "rework" {
@@ -119,10 +174,15 @@ function questionPlanMove(record: Readonly<Record<string, unknown>>): JudgePlanM
 }
 
 function answerPlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
-  if (record["kind"] !== "answer" || typeof record["number"] !== "number" || typeof record["answer"] !== "string") {
+  if (
+    record["kind"] !== "answer" ||
+    typeof record["to"] !== "number" ||
+    typeof record["number"] !== "number" ||
+    typeof record["answer"] !== "string"
+  ) {
     return null;
   }
-  return { answer: record["answer"], kind: "answer", number: record["number"] };
+  return { answer: record["answer"], kind: "answer", number: record["number"], to: record["to"] };
 }
 
 function toPlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
@@ -198,6 +258,21 @@ function checkPlanLegality(planState: PlanState, planMoves: readonly JudgePlanMo
   return { ok: true };
 }
 
+function isLoneOpeningPlan(planMoves: readonly JudgePlanMove[]): boolean {
+  const [first] = planMoves;
+  if (!first) {
+    return false;
+  }
+  return planMoves.length === ONE_MOVE && first.kind === "plan";
+}
+
+function validateWithoutOpenPlan(planMoves: readonly JudgePlanMove[]): PlanValidationOutcome {
+  if (isLoneOpeningPlan(planMoves)) {
+    return { ok: true };
+  }
+  return { error: "plan moves require an open plan on the card", ok: false };
+}
+
 function validatePlanMoves(
   planMoves: readonly JudgePlanMove[],
   planState: PlanState | null = null,
@@ -210,7 +285,7 @@ function validatePlanMoves(
     return { error: shapeError, ok: false };
   }
   if (planState === null) {
-    return { error: "plan moves require an open plan on the card", ok: false };
+    return validateWithoutOpenPlan(planMoves);
   }
   return checkPlanLegality(planState, planMoves);
 }

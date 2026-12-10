@@ -53,11 +53,19 @@ function resumeWords(spec: RunSpec): readonly string[] {
   return ["--session", quotePwsh(spec.resumeFrom)];
 }
 
+function modelWords(spec: RunSpec): readonly string[] {
+  if (spec.model === null || spec.model.trim() === "") {
+    return [];
+  }
+  return ["--model", quotePwsh(spec.model)];
+}
+
 function piScript(spec: RunSpec, piCommand: string, sessionDir: string): string {
   return [
     `& ${quotePwsh(piCommand)}`,
     "--session-dir",
     quotePwsh(sessionDir),
+    ...modelWords(spec),
     "--tools",
     quotePwsh(spec.tools.join(",")),
     ...resumeWords(spec),

@@ -189,7 +189,16 @@ class Dispatcher {
     if (claimed.kind !== "claimed") {
       return;
     }
-    await this.launch(claimed.run, specFor({ run: claimed.run, tkUrl: this.deps.tkUrl, token, work: claimed.work }));
+    await this.launch(
+      claimed.run,
+      specFor({
+        model: this.deps.runModel ?? null,
+        run: claimed.run,
+        tkUrl: this.deps.tkUrl,
+        token,
+        work: claimed.work,
+      }),
+    );
     await this.claimAndLaunch();
   }
 

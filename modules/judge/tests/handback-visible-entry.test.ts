@@ -62,6 +62,7 @@ function plansPort(store: Readonly<SqlitePlanStore>): JudgePlans {
     act: (input) => store.act(input),
     enqueueWork: (input) => store.enqueueWork(input),
     loadStateForCard: () => store.loadState(PLAN),
+    open: (input) => store.open(input),
   };
 }
 

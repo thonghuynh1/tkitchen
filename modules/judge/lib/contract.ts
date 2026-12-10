@@ -1,4 +1,11 @@
-import type { ActOutcome, EnqueueWorkInput, EnqueueWorkOutcome, PlanActInput, PlanState } from "../../plans/index.ts";
+import type {
+  ActOutcome,
+  EnqueueWorkInput,
+  EnqueueWorkOutcome,
+  PlanActInput,
+  PlanOpenInput,
+  PlanState,
+} from "../../plans/index.ts";
 import type {
   BoardTrigger,
   DispatcherTrigger,
@@ -6,15 +13,16 @@ import type {
   JudgeSessionRow,
   PingAnswerRow,
 } from "../../triggers/index.ts";
+import type { UserId } from "../../identities/index.ts";
 
 export type JudgeChatMove =
   | { readonly kind: "reply"; readonly to: number; readonly text: string }
   | { readonly kind: "escalate"; readonly to: number; readonly reason: string };
 
 export type JudgePlanMove =
-  | { readonly kind: "plan"; readonly brief?: string }
+  | { readonly kind: "plan"; readonly to?: number; readonly brief?: string }
   | { readonly kind: "revise"; readonly brief?: string }
-  | { readonly kind: "replan"; readonly brief?: string }
+  | { readonly kind: "replan"; readonly to: number; readonly brief?: string }
   | { readonly kind: "instruct"; readonly stepKey: string; readonly brief?: string }
   | { readonly kind: "rework"; readonly stepKey: string; readonly brief?: string }
   | {
@@ -26,6 +34,7 @@ export type JudgePlanMove =
     }
   | {
       readonly kind: "answer";
+      readonly to: number;
       readonly number: number;
       readonly answer: string;
     };
@@ -36,6 +45,7 @@ export interface JudgePlans {
   readonly act: (input: PlanActInput) => ActOutcome;
   readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
   readonly loadStateForCard: (card: string) => PlanState | null;
+  readonly open: (input: PlanOpenInput) => "opened" | "refused";
   readonly onReplayed?: (card: string) => void;
   readonly onWorkQueued?: () => void;
 }
@@ -48,6 +58,8 @@ export interface JudgeInput {
   readonly prompt: string;
   readonly pingSeqs: number[];
   readonly planState?: PlanState | null;
+  readonly ownerId?: UserId | null;
+  readonly pingAuthors?: ReadonlyMap<number, string>;
 }
 
 export type JudgeOutcome =
@@ -128,6 +140,7 @@ export interface JudgeCards {
 export interface JudgeChatEntry {
   entryId: string;
   seq: number;
+  authorId?: UserId | "waiter";
   authorLogin: string;
   at: string;
   replyToId: string | null;
@@ -140,6 +153,7 @@ export interface JudgeChat {
 
 export interface JudgeOwner {
   login(): string | null;
+  readonly id?: UserId | null;
 }
 
 export interface JudgeCaps {

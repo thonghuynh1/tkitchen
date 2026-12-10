@@ -98,11 +98,17 @@ function answererOf(by: Actor): string | null {
   return null;
 }
 
+function isOwnerActing(by: Actor): boolean {
+  return (
+    by.kind === "owner" || (by.kind === "judge" && by.onBehalfOfOwner === true && typeof by.onBehalfOf === "string")
+  );
+}
+
 function canAnswer(question: PlanQuestion, by: Actor): boolean {
   if (question.answer === null) {
     return true;
   }
-  return by.kind === "owner" && question.answer === question.assumption;
+  return isOwnerActing(by) && question.answer === question.assumption;
 }
 
 type Questions = readonly PlanQuestion[];
@@ -195,6 +201,7 @@ export {
   hasOpenQuestion,
   incorporateQuestions,
   isOpenQuestion,
+  isOwnerActing,
   isCreditable,
   readAnswers,
   answerChanged,

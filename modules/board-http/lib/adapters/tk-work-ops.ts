@@ -8,8 +8,9 @@ import type {
   WorkRequest,
 } from "../../../plans/index.ts";
 import type { TkContext, TkReply } from "./tk-context.ts";
-import { asAgent, conflict, writeReply } from "./tk-context.ts";
+import { asAgent, conflict, readReply, writeReply } from "./tk-context.ts";
 import { stepOf, stepRunOf, viewOf } from "./tk-view.ts";
+import { roleGuide } from "../../../judge/index.ts";
 import { textField } from "./tk-body.ts";
 
 interface HoldClaim {
@@ -90,16 +91,28 @@ function notesOf(step: StepRun | null): string | null {
   return step.notes;
 }
 
+function questionsOf(ctx: TkContext, view: PlanView): Readonly<Record<string, unknown>> {
+  if (ctx.run.role === "planner") {
+    return { questions: view.questions };
+  }
+  return {};
+}
+
 function startReply(ctx: TkContext, view: PlanView, work: WorkRequest): TkReply {
   const step = stepOf(view, ctx.run.stepKey);
   return writeReply({
     brief: work.brief,
     notes: notesOf(stepRunOf(view, ctx.run.stepKey)),
     plan: view.plan,
+    ...questionsOf(ctx, view),
     resumeFrom: work.resumeFrom,
     step,
     work,
   });
+}
+
+function readGuide(ctx: TkContext): TkReply {
+  return readReply({ guide: roleGuide(ctx.run.role), role: ctx.run.role });
 }
 
 function startWork(ctx: TkContext): TkReply {
@@ -143,4 +156,4 @@ function finishWork(ctx: TkContext): TkReply {
   return writeReply({ concern: input.concern, outcome: input.outcome, runId: ctx.run.id });
 }
 
-export { finishWork, startWork };
+export { finishWork, readGuide, startWork };

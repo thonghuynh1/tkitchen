@@ -52,6 +52,7 @@ export { checkMoves, isLegal } from "./lib/check-moves.ts";
 export type { LegalOutcome, PlanCommand, PlanMove, PlanMoveKind } from "./lib/check-moves.ts";
 export { applyPlanAction, escalationDue } from "./lib/plan-moves.ts";
 export { applyStepAction } from "./lib/step-moves.ts";
+export { PLAN_LOOP } from "./lib/workflow-settings.ts";
 export {
   addQuestion,
   answerQuestion,
