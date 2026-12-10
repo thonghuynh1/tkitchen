@@ -16,6 +16,15 @@ const SECOND_REV = 2;
 const PLANNER_TOKEN = "planner-token-0001-secret";
 const VERIFIER_TOKEN = "verifier-token-0001-secret";
 const NEXT_VERIFIER_TOKEN = "verifier-token-0002-secret";
+const IMPLEMENTER_TOKEN = "implementer-token-0001-secret";
+
+function grantPlanner(world: TkWorld): void {
+  grant(world, { role: "planner", stepKey: null, tag: "planner01", token: PLANNER_TOKEN });
+}
+
+function grantImplementer(world: TkWorld): void {
+  grant(world, { role: "implementer", stepKey: "alpha", tag: "implement01", token: IMPLEMENTER_TOKEN });
+}
 
 const TWO_FINDINGS = [
   { level: "blocker", text: "missing migration" },
@@ -61,7 +70,7 @@ const EXPECTED_ANSWERED_FINDINGS: readonly PlanFinding[] = [
 ];
 
 async function validateWithTwoFindings(world: TkWorld, tag: string): Promise<TkAnswer> {
-  grant(world, { role: "planner", stepKey: null, tag: `planner-${tag}`, token: PLANNER_TOKEN });
+  grantPlanner(world);
   await tk(world, { body: { baseRev: NO_REV, draft: DRAFT }, route: "plan/save", token: PLANNER_TOKEN });
   grant(world, { role: "verifier", stepKey: null, tag, token: VERIFIER_TOKEN });
   await tk(world, { route: "work/start", token: VERIFIER_TOKEN });
@@ -123,7 +132,6 @@ async function loadAndCheckout(world: TkWorld): Promise<{ readonly checkout: TkA
   return { checkout, loaded };
 }
 
-const IMPLEMENTER_TOKEN = "implementer-token-0001-secret";
 const SAVE_BODY = { baseRev: NO_REV, draft: DRAFT };
 
 async function forbiddenStatuses(world: TkWorld): Promise<readonly number[]> {
@@ -148,14 +156,6 @@ async function impersonationStatuses(world: TkWorld): Promise<readonly number[]>
   const first = await tk(world, { body: stranger, route: "question/answer", token: PLANNER_TOKEN });
   const second = await tk(world, { body: invented, route: "question/answer", token: PLANNER_TOKEN });
   return [first.status, second.status];
-}
-
-function grantPlanner(world: TkWorld): void {
-  grant(world, { role: "planner", stepKey: null, tag: "planner01", token: PLANNER_TOKEN });
-}
-
-function grantImplementer(world: TkWorld): void {
-  grant(world, { role: "implementer", stepKey: "alpha", tag: "implement01", token: IMPLEMENTER_TOKEN });
 }
 
 const REVIEWER_TOKEN = "reviewer-token-0001-secret";
