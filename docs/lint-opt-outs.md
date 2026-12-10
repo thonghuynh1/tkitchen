@@ -36,12 +36,12 @@ Every Oxlint category is `"error"` in `.oxlintrc.json` ([ADR 0006](adr/0006-ever
   - `import/no-nodejs-modules`: the server is the one file whose job is `node:http`.
   - `typescript/prefer-readonly-parameter-types`: `IncomingMessage` and `ServerResponse` are mutable by design and the handler can't change that.
   - `promise/prefer-await-to-then`: Node's request callback must return nothing, and `no-void`, `no-floating-promises`, `no-misused-promises` and `strict-void-return` refuse every other way to start async work from it. `.catch` is the one left.
-- `modules/board-http/lib/adapters/tk-http.ts` and `tk-server.ts`, the loopback internal listener for run tokens (same platform edge as `server.ts`):
-  - `import/no-nodejs-modules`: these two files exist to speak `node:http` (and `node:events` to await the socket).
+- `modules/board-http/lib/adapters/tk-http.ts`, `tk-server.ts` and `tk-session-upload.ts`, the loopback internal listener for run tokens (same platform edge as `server.ts`):
+  - `import/no-nodejs-modules`: these files exist to speak `node:http` (plus `node:events` to await the socket and `node:zlib`/`node:util` to validate gzip session uploads).
   - `typescript/prefer-readonly-parameter-types`: `IncomingMessage`, `ServerResponse` and `Server` are mutable by design.
   - `promise/prefer-await-to-then` and `promise/prefer-await-to-callbacks`, in `tk-server.ts` only: the request callback must return nothing, so `.catch` is the one way to start async work from it (see `server.ts`).
-- `modules/cli/lib/adapters/tk-client.ts`, the CLI edge for run-token verbs:
-  - `import/no-nodejs-modules`: `plan save --file` reads the plan draft from the path the person names, so the adapter needs `node:fs/promises`.
+- `modules/cli/lib/adapters/tk-client.ts` and `session-file.ts`, the CLI edge for run-token verbs:
+  - `import/no-nodejs-modules`: `plan save --file` reads the plan draft from the path the person names, and `work finish` discovers and gzips the Pi session file from `TK_SESSION_DIR`, so these adapters need `node:fs/promises`, `node:path`, `node:util` and `node:zlib`.
 - `modules/dispatcher/lib/adapters/*.ts`, the Dispatcher's process edge:
   - `import/no-nodejs-modules`: `local-terminal-pi.ts` exists to start and probe an OS process (`node:child_process`, `node:events`, `node:fs/promises`, `node:path`), and `run-mint.ts` draws the run id and token from `node:crypto` randomness, which the pure `lib/` may not.
 

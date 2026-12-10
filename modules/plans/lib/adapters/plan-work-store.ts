@@ -295,6 +295,6 @@ function markTriggerEmitted(db: DatabaseSync, runId: RunId, at: string): boolean
     .run(at, runId);
   return written.changes === ONE_ROW;
 }
-
 export { authenticateRunToken, claimNextWork, enqueueWork, failOrphanedRuns, finishRun, markTriggerEmitted, startRun };
 export { activeRuns, endedRunsToAnnounce, listRuns, listWork, recordRunHandle } from "./plan-work-rows.ts";
+export { lastFinishedPlannerSession, readRunSession, storeRunSession } from "./stored-sessions.ts";

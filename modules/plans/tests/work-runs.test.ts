@@ -45,7 +45,7 @@ function claimedStore(sandbox: Sandbox): SqlitePlanStore {
 
 function expectUpgraded(sandbox: Sandbox, store: SqlitePlanStore): void {
   expect(present(store.load(PLAN)).id).toBe(PLAN);
-  expect(schemaRows(sandbox)).toStrictEqual([{ version: 3 }]);
+  expect(schemaRows(sandbox)).toStrictEqual([{ version: 4 }]);
   expect(sandbox.rows("PRAGMA user_version").map((row) => plainRow(row))).toStrictEqual([{ user_version: NONE }]);
 }
 
@@ -135,7 +135,7 @@ it(
       expectUpgraded(sandbox, sandbox.openPlans());
       const second = sandbox.openPlans();
       expect(present(second.load(PLAN)).id).toBe(PLAN);
-      expect(schemaRows(sandbox)).toStrictEqual([{ version: 3 }]);
+      expect(schemaRows(sandbox)).toStrictEqual([{ version: 4 }]);
     });
   },
 );

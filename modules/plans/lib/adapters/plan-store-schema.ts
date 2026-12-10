@@ -8,15 +8,20 @@ const BUSY_ERRCODE = 5;
 const BUSY_WAIT_MS = 25;
 const FIRST_ATTEMPT = 1;
 const INT32_BYTES = 4;
-const PLAN_SCHEMA_VERSION = 3;
+const PLAN_SCHEMA_VERSION = 4;
+const FINDINGS_SCHEMA_VERSION = 3;
 const TX_ATTEMPTS = 200;
 const ZERO = 0;
 
 const WORK_MATCH_COLUMN = "matched_requests";
 
-const RUN_QUESTION_COLUMNS = [
+const RUN_EXTRA_COLUMNS = [
   ["questions_at_start", "INTEGER NOT NULL DEFAULT 0"],
   ["questions_at_end", "INTEGER"],
+  ["session_id", "TEXT"],
+  ["executor", "TEXT"],
+  ["model", "TEXT"],
+  ["context_tokens", "INTEGER"],
 ] as const;
 
 const DDL = [
@@ -32,7 +37,8 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_decision (plan_id TEXT NOT NULL, seq INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('approve','reject','force_submit','hand_over','skip','close','decide_escalation')), rev INTEGER, by TEXT NOT NULL, reason TEXT, at TEXT NOT NULL, PRIMARY KEY (plan_id, seq))",
   "CREATE TABLE IF NOT EXISTS plan_work (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, role TEXT NOT NULL, step_key TEXT, rev INTEGER NOT NULL, executor TEXT, resume_from TEXT, brief TEXT, requested_by TEXT NOT NULL, status TEXT NOT NULL, requested_at TEXT NOT NULL, matched_requests TEXT NOT NULL DEFAULT '[]')",
   "CREATE UNIQUE INDEX IF NOT EXISTS plan_work_one_open ON plan_work (plan_id, role, coalesce(step_key, ''), rev) WHERE status IN ('requested','starting','running')",
-  "CREATE TABLE IF NOT EXISTS plan_run (id TEXT PRIMARY KEY, work_id TEXT NOT NULL REFERENCES plan_work(id), plan_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('planner','verifier','implementer','reviewer')), step_key TEXT, token_hash TEXT NOT NULL UNIQUE, handle TEXT, status TEXT NOT NULL CHECK (status IN ('starting','running','finished','failed')), outcome TEXT CHECK (outcome IN ('clean','concern','failed')), concern TEXT, session_file TEXT, questions_at_start INTEGER NOT NULL DEFAULT 0, questions_at_end INTEGER, started_at TEXT NOT NULL, ended_at TEXT, trigger_emitted_at TEXT)",
+  "CREATE TABLE IF NOT EXISTS plan_run (id TEXT PRIMARY KEY, work_id TEXT NOT NULL REFERENCES plan_work(id), plan_id TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('planner','verifier','implementer','reviewer')), step_key TEXT, token_hash TEXT NOT NULL UNIQUE, handle TEXT, status TEXT NOT NULL CHECK (status IN ('starting','running','finished','failed')), outcome TEXT CHECK (outcome IN ('clean','concern','failed')), concern TEXT, session_file TEXT, questions_at_start INTEGER NOT NULL DEFAULT 0, questions_at_end INTEGER, session_id TEXT, executor TEXT, model TEXT, context_tokens INTEGER, started_at TEXT NOT NULL, ended_at TEXT, trigger_emitted_at TEXT)",
+  "CREATE TABLE IF NOT EXISTS plan_run_session (run_id TEXT PRIMARY KEY REFERENCES plan_run(id), raw BLOB NOT NULL)",
   "CREATE INDEX IF NOT EXISTS plan_run_by_work ON plan_run(work_id)",
   "CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status)",
 ];
@@ -63,7 +69,7 @@ function addWorkColumns(db: DatabaseSync): void {
 
 function addRunColumns(db: DatabaseSync): void {
   const runColumns = columnNames(db, "plan_run");
-  for (const [name, definition] of RUN_QUESTION_COLUMNS) {
+  for (const [name, definition] of RUN_EXTRA_COLUMNS) {
     if (!runColumns.includes(name)) {
       db.exec(`ALTER TABLE plan_run ADD COLUMN ${name} ${definition}`);
     }
@@ -91,7 +97,7 @@ function initSchema(db: DatabaseSync): void {
   }
   addMissingColumns(db);
   const existingVersion = currentSchemaVersion(db);
-  if (existingVersion !== null && existingVersion < PLAN_SCHEMA_VERSION) {
+  if (existingVersion !== null && existingVersion < FINDINGS_SCHEMA_VERSION) {
     migrateFindingsV2ToV3(db);
   }
   db.prepare("INSERT INTO plan_schema (version) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM plan_schema)").run(

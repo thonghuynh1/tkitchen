@@ -19,6 +19,8 @@ export type {
   RunStatus,
   RunTokenInput,
   StartRunInput,
+  StoreSessionInput,
+  StoredSessionFacts,
   WorkId,
   WorkRequest,
   WorkRole,

@@ -1,11 +1,13 @@
 import { CONNECTION_FIELDS } from "../parse-tk.ts";
 import { ProcessCrash } from "../../../platform/index.ts";
 import type { TkRequest } from "../contract.ts";
+import { discoverSessionFile } from "./session-file.ts";
 import { readFile } from "node:fs/promises";
 
 interface TkIo {
   readonly env: (name: string) => string | undefined;
   readonly print: (text: string) => Promise<void>;
+  readonly warn?: (text: string) => void;
 }
 
 interface Connection {
@@ -18,6 +20,8 @@ type Fields = Readonly<Record<string, unknown>>;
 
 const EXIT_OK = 0;
 const EXIT_FAILED = 1;
+const STATUS_PAYLOAD_TOO_LARGE = 413;
+const DEFAULT_EXECUTOR = "pi";
 
 function textOf(fields: Fields, key: string, fallback: string | undefined): string | null {
   const flagged = fields[key];
@@ -129,19 +133,83 @@ function outputText(request: TkRequest, response: Response, text: string): strin
   return text.trim();
 }
 
+function warnLine(io: TkIo, text: string): void {
+  if (io.warn) {
+    io.warn(text);
+  }
+}
+
+function reportUploadStatus(io: TkIo, response: Readonly<Response>): void {
+  if (response.status === STATUS_PAYLOAD_TOO_LARGE) {
+    warnLine(io, "session upload skipped: exceeds 20 MB cap");
+  } else if (!response.ok) {
+    warnLine(io, `session upload failed with status ${String(response.status)}`);
+  }
+}
+
+async function uploadDiscoveredSession(
+  connection: Connection,
+  io: TkIo,
+  discovered: Readonly<{
+    readonly contextTokens: number;
+    readonly gzipBytes: Readonly<Uint8Array>;
+    readonly model: string;
+    readonly sessionKey: string;
+  }>,
+): Promise<void> {
+  const executor = io.env("TK_EXECUTOR") ?? DEFAULT_EXECUTOR;
+  const route = `${connection.url}/v1/tk/plans/${connection.plan}/work/session`;
+  const response = await fetch(route, {
+    body: new Uint8Array(discovered.gzipBytes),
+    headers: {
+      authorization: `Bearer ${connection.token}`,
+      "content-type": "application/gzip",
+      "x-context-tokens": String(discovered.contextTokens),
+      "x-executor": executor,
+      "x-model": discovered.model,
+      "x-session-id": discovered.sessionKey,
+    },
+    method: "POST",
+  });
+  reportUploadStatus(io, response);
+}
+
+async function maybeUploadSession(connection: Connection, io: TkIo): Promise<void> {
+  const sessionDir = io.env("TK_SESSION_DIR");
+  if (typeof sessionDir !== "string" || sessionDir.trim() === "") {
+    return;
+  }
+  const discovered = await discoverSessionFile(sessionDir);
+  if (discovered !== null) {
+    await uploadDiscoveredSession(connection, io, discovered);
+  }
+}
+
+async function deliverRequest(input: {
+  readonly body: Fields;
+  readonly connection: Connection;
+  readonly io: TkIo;
+  readonly request: TkRequest;
+}): Promise<number> {
+  const { body, connection, io, request } = input;
+  if (request.path === "work/finish") {
+    await maybeUploadSession(connection, io);
+  }
+  const response = await send(request, connection, body);
+  await io.print(outputText(request, response, await response.text()));
+  if (response.ok) {
+    return EXIT_OK;
+  }
+  return EXIT_FAILED;
+}
+
 async function exchange(request: TkRequest, connection: Connection, io: TkIo): Promise<number> {
   const body = await bodyOf(request);
   if (typeof body === "string") {
     await io.print(failureText(body));
     return EXIT_FAILED;
   }
-  const response = await send(request, connection, body);
-  const text = await response.text();
-  await io.print(outputText(request, response, text));
-  if (response.ok) {
-    return EXIT_OK;
-  }
-  return EXIT_FAILED;
+  return deliverRequest({ body, connection, io, request });
 }
 
 async function runTk(request: TkRequest, io: TkIo): Promise<number> {

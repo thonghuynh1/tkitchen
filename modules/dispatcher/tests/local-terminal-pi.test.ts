@@ -56,8 +56,10 @@ it(
     const launch = buildTerminalLaunch(specOf(), { env: { PATH: "/bin" }, sessionRoot: "/runs" });
     expect(launch.env).toStrictEqual({
       PATH: "/bin",
+      TK_EXECUTOR: "pi",
       TK_PLAN_ID: "plan-launch-0001",
       TK_RUN_TOKEN: "secret-run-token",
+      TK_SESSION_DIR: SESSION,
       TK_URL: "http://127.0.0.1:4321",
       WORK_ID: "work-launch-0001",
     });
@@ -209,3 +211,74 @@ it(
     });
   },
 );
+
+async function gzipText(text: string): Promise<Uint8Array> {
+  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+function firstStartScript(starts: readonly DetachedStart[]): string {
+  const [first] = starts;
+  if (!first) {
+    throw new Error("expected a detached start");
+  }
+  return scriptOf(first.args);
+}
+
+function sessionReaderFor(expectedKey: string, bytes: Readonly<Uint8Array>): (key: string) => Uint8Array | null {
+  return (key: string): Uint8Array | null => {
+    if (key === expectedKey) {
+      return new Uint8Array(bytes);
+    }
+    return null;
+  };
+}
+
+function missingSessionReader(): null {
+  return null;
+}
+
+it(
+  "resumeFrom run id → stored session written to <sessionDir>/resume-<runId>.jsonl and `pi --session` names that file",
+  { timeout: 10_000 },
+  async () => {
+    expect.hasAssertions();
+    await inScratch(async (root) => {
+      const starts: DetachedStart[] = [];
+      const priorRunId = "runprior00000001";
+      const sessionJsonl = '{"type":"session","version":3,"id":"sess-prior"}\n';
+      const compressed = await gzipText(sessionJsonl);
+      const launcher = new LocalTerminalPiLauncher({
+        sessionRoot: root,
+        startDetached: async (start): Promise<number> => {
+          starts.push(start);
+          return PID;
+        },
+        storedSession: sessionReaderFor(priorRunId, compressed),
+      });
+      await launcher.startRun(specOf({ resumeFrom: priorRunId }));
+      const expectedFile = path.join(root, "runlaunch00000001", `resume-${priorRunId}.jsonl`);
+      await expect(readFile(expectedFile, "utf8")).resolves.toBe(sessionJsonl);
+      expect(starts).toHaveLength(ONE);
+      expect(firstStartScript(starts)).toContain(`--session '${expectedFile}'`);
+    });
+  },
+);
+
+it("stored session missing → fresh, no --session", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await inScratch(async (root) => {
+    const starts: DetachedStart[] = [];
+    const launcher = new LocalTerminalPiLauncher({
+      sessionRoot: root,
+      startDetached: async (start): Promise<number> => {
+        starts.push(start);
+        return PID;
+      },
+      storedSession: missingSessionReader,
+    });
+    await launcher.startRun(specOf({ resumeFrom: "runmissing000001" }));
+    expect(starts).toHaveLength(ONE);
+    expect(firstStartScript(starts)).not.toContain("--session '");
+  });
+});

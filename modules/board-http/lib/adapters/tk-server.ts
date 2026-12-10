@@ -1,6 +1,7 @@
 import type { BodyOutcome, TkPath } from "./tk-http.ts";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { PlanId, RunAuthOutcome, RunTokenInput } from "../../../plans/index.ts";
+import { SESSION_UPLOAD_ROUTE, processSessionUpload } from "./tk-session-upload.ts";
 import type { TkServer, TkServerOptions } from "../contract.ts";
 import { bearerToken, parseBody, pathOf, readRawBody, sendJson } from "./tk-http.ts";
 import { ProcessCrash } from "../../../platform/index.ts";
@@ -123,7 +124,18 @@ function deliver(options: TkServerOptions, res: ServerResponse, delivery: TkDeli
   }
 }
 
-async function respond(options: TkServerOptions, req: IncomingMessage, res: ServerResponse): Promise<void> {
+function sessionUploadPath(req: IncomingMessage): TkPath | null {
+  const path = pathOf(new URL(req.url ?? "/", "http://tk").pathname);
+  if (path === null) {
+    return null;
+  }
+  if (path.route === SESSION_UPLOAD_ROUTE) {
+    return path;
+  }
+  return null;
+}
+
+async function respondJson(options: TkServerOptions, req: IncomingMessage, res: ServerResponse): Promise<void> {
   const gate = preflight(req);
   if ("status" in gate) {
     sendJson(res, gate.status, gate.body);
@@ -131,8 +143,16 @@ async function respond(options: TkServerOptions, req: IncomingMessage, res: Serv
   }
   const body = parseBody(await readRawBody(req));
   const { found, token } = gate;
-  const reply = operate(options, { body, ...found, token });
-  deliver(options, res, { planId: found.path.planId, reply });
+  deliver(options, res, { planId: found.path.planId, reply: operate(options, { body, ...found, token }) });
+}
+
+async function respond(options: TkServerOptions, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const uploadPath = sessionUploadPath(req);
+  if (uploadPath !== null) {
+    await processSessionUpload({ options, path: uploadPath, req, res });
+    return;
+  }
+  await respondJson(options, req, res);
 }
 
 function errorText(error: unknown): string {

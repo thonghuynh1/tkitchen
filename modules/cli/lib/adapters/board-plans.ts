@@ -96,7 +96,11 @@ function resolveLauncher(
   if (!options.env || typeof options.sessionRoot !== "string") {
     throw new TypeError("board plans: a local terminal launcher needs env and sessionRoot");
   }
-  return new LocalTerminalPiLauncher({ env, sessionRoot: options.sessionRoot });
+  return new LocalTerminalPiLauncher({
+    env,
+    sessionRoot: options.sessionRoot,
+    storedSession: (runId) => options.planStore.readRunSession(runId),
+  });
 }
 
 interface BuildDispatcherInput {

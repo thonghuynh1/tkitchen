@@ -7,6 +7,8 @@ import type {
   RunAuthOutcome,
   RunTokenInput,
   StartRunInput,
+  StoreSessionInput,
+  StoredSessionFacts,
   WorkRequest,
   WorkRun,
 } from "./work-contract.ts";
@@ -37,6 +39,8 @@ export type {
   RunStatus,
   RunTokenInput,
   StartRunInput,
+  StoreSessionInput,
+  StoredSessionFacts,
   WorkRequest,
   WorkRole,
   WorkRun,
@@ -263,6 +267,7 @@ export interface PlanStore {
   readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
   readonly failOrphanedRuns: (at: string) => readonly WorkRun[];
   readonly finishRun: (input: FinishRunInput) => boolean;
+  readonly lastFinishedPlannerSession: (planId: PlanId) => StoredSessionFacts | null;
   readonly listActiveRuns: () => readonly WorkRun[];
   readonly listRuns: (planId: PlanId) => readonly WorkRun[];
   readonly listRunsToAnnounce: () => readonly WorkRun[];
@@ -272,10 +277,12 @@ export interface PlanStore {
   readonly markTriggerEmitted: (runId: RunId, at: string) => boolean;
   readonly open: (input: PlanOpenInput) => "opened" | "refused";
   readonly openPlanFor: (cardId: CardId) => Plan | null;
+  readonly readRunSession: (runId: RunId) => Uint8Array | null;
   readonly recordRunHandle: (runId: RunId, handle: string) => boolean;
   readonly save: (input: PlanSaveInput) => SaveOutcome;
   readonly startRun: (runId: RunId, input: StartRunInput) => boolean;
   readonly stepAct: (input: StepActInput) => ActOutcome;
+  readonly storeRunSession: (input: StoreSessionInput) => boolean;
   readonly view: (cardId: CardId) => PlanView | null;
 }
 

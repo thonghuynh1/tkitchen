@@ -1,47 +1,43 @@
-import type { Actor, PlanId } from "../../plans/index.ts";
+import {
+  FINAL_TOKENS,
+  FIRST_REV,
+  MAX_RUNS,
+  NEWER_SESSION_BODY,
+  NO_REV,
+  PLAN,
+  TOKEN,
+  branded,
+  jsonOf,
+  makeEmptySessionDir,
+  openServer,
+  readUploadedSession,
+  roleStore,
+  seedTwoSessionFiles,
+} from "./tk-cli-session-helpers.ts";
+import type { FsOps, ServerOptions } from "./tk-cli-session-helpers.ts";
 import { expect, it, vi } from "vitest";
-import { isPlanId, isRunId, isWorkId } from "../../plans/index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
-import { SqlitePlanStore } from "../../plans/adapters.ts";
-import type { TkServer } from "../../board-http/index.ts";
+import type { SqlitePlanStore } from "../../plans/adapters.ts";
 import { cli } from "../../testing/adapters.ts";
-import { isCardId } from "../../cards/index.ts";
+import { isPlanId } from "../../plans/index.ts";
 import { runCli } from "../adapters.ts";
-import { startTkServer } from "../../board-http/adapters.ts";
-import { userIdFromGithub } from "../../identities/index.ts";
 
 const HOME = process.getBuiltinModule("node:os").tmpdir();
-const AT = "2026-12-08T00:00:00.000Z";
-const TOKEN = "cli-planner-token-0001-secret";
-const PLAN = "plan-0001";
 const EXIT_OK = 0;
 const EXIT_FAILED = 1;
 const EXIT_USAGE = 2;
-const MAX_RUNS = 3;
 const CLEANUP_RETRIES = 3;
-const FIRST_REV = 1;
-const NO_REV = 0;
-const ROLE_TAG_START = 0;
-const ROLE_TAG_END = 4;
 
 interface Outcome {
   readonly code: number;
   readonly json: Readonly<Record<string, unknown>>;
 }
 
-function recordOf(value: unknown): Readonly<Record<string, unknown>> {
-  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-    return Object.fromEntries(Object.entries(value));
-  }
-  return {};
-}
-
-function jsonOf(text: string): Readonly<Record<string, unknown>> {
-  if (text.trim() === "") {
-    return {};
-  }
-  const value: unknown = JSON.parse(text);
-  return recordOf(value);
+interface ServerWorld {
+  readonly dir: string;
+  readonly fsOps: FsOps;
+  readonly store: Readonly<SqlitePlanStore>;
+  readonly url: string;
 }
 
 async function tkCli(dir: string, ...args: readonly string[]): Promise<Outcome> {
@@ -49,83 +45,18 @@ async function tkCli(dir: string, ...args: readonly string[]): Promise<Outcome> 
   return { code: output.code, json: jsonOf(output.stdout) };
 }
 
-function branded<Value extends string>(guard: (text: string) => text is Value, text: string): Value {
-  if (!guard(text)) {
-    throw new Error(`bad id in test: ${text}`);
-  }
-  return text;
-}
-
-interface ServerOptions {
-  readonly role?: "planner" | "verifier";
-  readonly saveRev?: boolean;
-  readonly token?: string;
-}
-
-function maybeSeedRev(store: SqlitePlanStore, saveRev: boolean | undefined): void {
-  if (saveRev === true) {
-    store.save({
-      at: AT,
-      baseRev: NO_REV,
-      by: { id: userIdFromGithub(FIRST_REV), kind: "owner" },
-      draft: { body: "Plan body", steps: [{ dependsOn: [], key: "alpha", repo: null, substeps: [], title: "Alpha" }] },
-      incorporates: [],
-      planId: branded(isPlanId, PLAN),
-    });
-  }
-}
-
-function roleStore(dir: string, options: ServerOptions): SqlitePlanStore {
-  const role = options.role ?? "planner";
-  const store = new SqlitePlanStore(`${dir}/kitchen.db`);
-  const planId = branded(isPlanId, PLAN);
-  const owner: Actor = { id: userIdFromGithub(FIRST_REV), kind: "owner" };
-  store.open({ at: AT, by: owner, cardId: branded(isCardId, "card-0001"), id: planId, repo: null });
-  maybeSeedRev(store, options.saveRev);
-  store.enqueueWork({
-    at: AT,
-    brief: null,
-    executor: null,
-    id: branded(isWorkId, `work-cli-${role}`),
-    planId,
-    requestedBy: "judge-session-1",
-    resumeFrom: null,
-    rev: FIRST_REV,
-    role,
-    stepKey: null,
-  });
-  const runId = branded(isRunId, `runsession${role.slice(ROLE_TAG_START, ROLE_TAG_END)}01`);
-  store.claimNextWork({ at: AT, maxRuns: MAX_RUNS, runId, token: options.token ?? TOKEN });
-  return store;
-}
-
-async function openServer(store: SqlitePlanStore): Promise<TkServer> {
-  const wakes: PlanId[] = [];
-  return startTkServer({
-    clock: { now: () => new Date(AT) },
-    hasMemberAnswer: (claim) => claim.member === "github:2" && claim.answer === "yes",
-    onWrite: (planId) => {
-      wakes.push(planId);
-    },
-    store,
-  });
-}
-
-async function withServer(
-  body: (url: string, dir: string, store: SqlitePlanStore) => Promise<void>,
-  options: ServerOptions = {},
-): Promise<void> {
-  const { mkdtemp, rm } = process.getBuiltinModule("node:fs/promises");
-  const dir = await mkdtemp(`${HOME}/tkitchen-tk-cli-`);
+async function withServer(body: (world: ServerWorld) => Promise<void>, options: ServerOptions = {}): Promise<void> {
+  const fsOps = process.getBuiltinModule("node:fs/promises");
+  const dir = await fsOps.mkdtemp(`${HOME}/tkitchen-tk-cli-`);
   const store = roleStore(dir, options);
   const server = await openServer(store);
   try {
-    await body(server.url, dir, store);
+    await body({ dir, fsOps, store, url: server.url });
   } finally {
     vi.unstubAllEnvs();
     await server.close();
     store.close();
-    await rm(dir, { force: true, maxRetries: CLEANUP_RETRIES, recursive: true });
+    await fsOps.rm(dir, { force: true, maxRetries: CLEANUP_RETRIES, recursive: true });
   }
 }
 
@@ -163,7 +94,7 @@ async function expectPlanFlow(dir: string): Promise<void> {
 
 it("drives plan, question and work verbs end to end against the loopback server", { timeout: 60_000 }, async () => {
   expect.hasAssertions();
-  await withServer(async (url, dir) => {
+  await withServer(async ({ dir, url }) => {
     useConnection(url);
     await expectPlanFlow(dir);
     const finished = await tkCli(dir, "work", "finish", "--concern", "needs a look");
@@ -175,7 +106,7 @@ it("drives plan, question and work verbs end to end against the loopback server"
 
 it("reads the connection from flags and exits 1 with a JSON error on a refusal", { timeout: 60_000 }, async () => {
   expect.hasAssertions();
-  await withServer(async (url) => {
+  await withServer(async ({ url }) => {
     const flags = ["--url", url, "--token", TOKEN, "--plan-id", PLAN];
     const loaded = await tkCli(HOME, "plan", "load", ...flags);
     const badAnswer = ["--number", "9", "--answer", "yes", "--on-behalf-of", "github:2", ...flags];
@@ -197,7 +128,7 @@ it("exits 1 with a JSON error when the connection is missing or unreachable", { 
 
 it("lets a ProcessCrash from the output escape instead of printing a failure", { timeout: 60_000 }, async () => {
   expect.hasAssertions();
-  await withServer(async (url) => {
+  await withServer(async ({ url }) => {
     useConnection(url);
     const crash = new ProcessCrash("output crash");
     const write = vi.spyOn(process.stdout, "write").mockImplementation(() => {
@@ -240,7 +171,7 @@ it("`tkitchen guide` with a verifier token prints the verifier guide", { timeout
   expect.hasAssertions();
   const verifierToken = "cli-verifier-token-0001-secret";
   await withServer(
-    async (url, dir) => {
+    async ({ dir, url }) => {
       useConnection(url, verifierToken);
       const output = await cli(dir, "guide");
       expect([
@@ -270,7 +201,7 @@ it("repeatable --finding flags reach the body in order", { timeout: 60_000 }, as
   expect.hasAssertions();
   const verifierToken = "cli-verifier-findings-secret";
   await withServer(
-    async (url, dir, store) => {
+    async ({ dir, store, url }) => {
       useConnection(url, verifierToken);
       const validated = await tkCli(dir, ...FINDING_ARGS);
       expect(validated.code).toBe(EXIT_OK);
@@ -289,4 +220,48 @@ it("repeatable --finding flags reach the body in order", { timeout: 60_000 }, as
     },
     { role: "verifier", saveRev: true, token: verifierToken },
   );
+});
+
+it(
+  "work finish finds the newest .jsonl in TK_SESSION_DIR, reads id, last model_change and last totalTokens, uploads, then finishes",
+  { timeout: 60_000 },
+  async () => {
+    expect.hasAssertions();
+    await withServer(async ({ dir, fsOps, store, url }) => {
+      useConnection(url);
+      vi.stubEnv("TK_SESSION_DIR", await seedTwoSessionFiles(dir, fsOps));
+      vi.stubEnv("TK_EXECUTOR", "pi");
+      const finished = await tkCli(dir, "work", "finish");
+      const uploaded = await readUploadedSession(store, PLAN);
+      expect([finished.code, finished.json["outcome"], uploaded.decoded, uploaded.facts]).toStrictEqual([
+        EXIT_OK,
+        "clean",
+        NEWER_SESSION_BODY,
+        {
+          contextTokens: FINAL_TOKENS,
+          executor: "pi",
+          model: "anthropic/claude-sonnet-4-5",
+          runId: uploaded.runId,
+          sessionKey: "sess-newest",
+        },
+      ]);
+    });
+  },
+);
+
+it("no session file → finishes without upload", { timeout: 60_000 }, async () => {
+  expect.hasAssertions();
+  await withServer(async ({ dir, fsOps, store, url }) => {
+    useConnection(url);
+    vi.stubEnv("TK_SESSION_DIR", await makeEmptySessionDir(dir, fsOps));
+    vi.stubEnv("TK_EXECUTOR", "pi");
+    const finished = await tkCli(dir, "work", "finish");
+    const uploaded = await readUploadedSession(store, PLAN);
+    expect([finished.code, finished.json["outcome"], uploaded.decoded, uploaded.facts]).toStrictEqual([
+      EXIT_OK,
+      "clean",
+      null,
+      null,
+    ]);
+  });
 });

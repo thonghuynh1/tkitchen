@@ -89,6 +89,7 @@ function buildJudgePlans(
     ...replayed,
     act: (input) => planStore.act(input),
     enqueueWork: (input) => planStore.enqueueWork(input),
+    lastFinishedPlannerSession: (planId) => planStore.lastFinishedPlannerSession(planId),
     loadState: (planId) => planStore.loadState(planId),
     loadStateForCard: (cardKey) => {
       if (!isCardId(cardKey)) {
@@ -102,6 +103,7 @@ function buildJudgePlans(
     },
     onWorkQueued,
     open: (input) => planStore.open(input),
+    runnerProgram: "pi",
   };
 }
 

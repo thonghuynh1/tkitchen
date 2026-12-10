@@ -1,10 +1,12 @@
 import type { RunHandle, RunLauncher, RunLiveness, RunSpec } from "../contract.ts";
 import { cwd as currentWorkingDirectory, env as hostEnv, kill as killProcess, platform } from "node:process";
 import { Buffer } from "node:buffer";
+import type { StoredSessionReader } from "./stored-session-file.ts";
 import { mkdir } from "node:fs/promises";
 import { once } from "node:events";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { writeStoredSessionFile } from "./stored-session-file.ts";
 
 const PWSH_QUOTES = /['‘’‚‛]/gu;
 const NOT_PERMITTED = "EPERM";
@@ -40,17 +42,18 @@ interface LocalTerminalPiOptions {
   readonly pwshCommand?: string;
   readonly sessionRoot: string;
   readonly startDetached?: (start: DetachedStart) => Promise<number>;
+  readonly storedSession?: StoredSessionReader;
 }
 
 function quotePwsh(text: string): string {
   return `'${text.replaceAll(PWSH_QUOTES, (quote) => `${quote}${quote}`)}'`;
 }
 
-function resumeWords(spec: RunSpec): readonly string[] {
-  if (spec.resumeFrom === null) {
+function resumeWords(resumeFile: string | null): readonly string[] {
+  if (resumeFile === null) {
     return [];
   }
-  return ["--session", quotePwsh(spec.resumeFrom)];
+  return ["--session", quotePwsh(resumeFile)];
 }
 
 function modelWords(spec: RunSpec): readonly string[] {
@@ -60,34 +63,57 @@ function modelWords(spec: RunSpec): readonly string[] {
   return ["--model", quotePwsh(spec.model)];
 }
 
-function piScript(spec: RunSpec, piCommand: string, sessionDir: string): string {
+interface ScriptSpec {
+  readonly piCommand: string;
+  readonly resumeFile: string | null;
+  readonly sessionDir: string;
+  readonly spec: RunSpec;
+}
+
+function piScript(input: ScriptSpec): string {
   return [
-    `& ${quotePwsh(piCommand)}`,
+    `& ${quotePwsh(input.piCommand)}`,
     "--session-dir",
-    quotePwsh(sessionDir),
-    ...modelWords(spec),
+    quotePwsh(input.sessionDir),
+    ...modelWords(input.spec),
     "--tools",
-    quotePwsh(spec.tools.join(",")),
-    ...resumeWords(spec),
-    quotePwsh(spec.prompt),
+    quotePwsh(input.spec.tools.join(",")),
+    ...resumeWords(input.resumeFile),
+    quotePwsh(input.spec.prompt),
   ].join(" ");
 }
 
-function buildTerminalLaunch(spec: RunSpec, options: LocalTerminalPiOptions): TerminalLaunch {
+function buildLaunchWithResume(
+  spec: RunSpec,
+  options: LocalTerminalPiOptions,
+  resumeFile: string | null,
+): TerminalLaunch {
   const sessionDir = path.join(options.sessionRoot, spec.runId);
+  const script = piScript({
+    piCommand: options.piCommand ?? "pi",
+    resumeFile,
+    sessionDir,
+    spec,
+  });
   return {
-    args: ["-NoLogo", "-NoProfile", "-Command", piScript(spec, options.piCommand ?? "pi", sessionDir)],
+    args: ["-NoLogo", "-NoProfile", "-Command", script],
     command: options.pwshCommand ?? "pwsh",
     cwd: options.cwd ?? null,
     env: {
       ...(options.env ?? hostEnv),
+      TK_EXECUTOR: "pi",
       TK_PLAN_ID: spec.planId,
       TK_RUN_TOKEN: spec.token,
+      TK_SESSION_DIR: sessionDir,
       TK_URL: spec.tkUrl,
       WORK_ID: spec.workId,
     },
     sessionDir,
   };
+}
+
+function buildTerminalLaunch(spec: RunSpec, options: LocalTerminalPiOptions): TerminalLaunch {
+  return buildLaunchWithResume(spec, options, spec.resumeFrom);
 }
 
 function encodeCommandArgs(args: readonly string[]): readonly string[] {
@@ -187,9 +213,18 @@ class LocalTerminalPiLauncher implements RunLauncher {
     this.options = options;
   }
 
+  private async resolveResumeFile(sessionDir: string, spec: RunSpec): Promise<string | null> {
+    if (spec.resumeFrom === null) {
+      return null;
+    }
+    return writeStoredSessionFile(sessionDir, spec.resumeFrom, this.options.storedSession);
+  }
+
   public async startRun(spec: RunSpec): Promise<RunHandle> {
-    const launch = buildTerminalLaunch(spec, this.options);
-    await mkdir(launch.sessionDir, { recursive: true });
+    const sessionDir = path.join(this.options.sessionRoot, spec.runId);
+    await mkdir(sessionDir, { recursive: true });
+    const resumeFile = await this.resolveResumeFile(sessionDir, spec);
+    const launch = buildLaunchWithResume(spec, this.options, resumeFile);
     const begin = this.options.startDetached ?? startDetached;
     const pid = await begin({
       args: launch.args,

@@ -239,7 +239,11 @@
       }
     },
     {
-      "files": ["modules/board-http/lib/adapters/tk-http.ts", "modules/board-http/lib/adapters/tk-server.ts"],
+      "files": [
+        "modules/board-http/lib/adapters/tk-http.ts",
+        "modules/board-http/lib/adapters/tk-server.ts",
+        "modules/board-http/lib/adapters/tk-session-upload.ts"
+      ],
       "rules": {
         "import/no-nodejs-modules": "off",
         "local/no-builtin-module-loophole": "off",
@@ -247,7 +251,7 @@
       }
     },
     {
-      "files": ["modules/cli/lib/adapters/tk-client.ts"],
+      "files": ["modules/cli/lib/adapters/tk-client.ts", "modules/cli/lib/adapters/session-file.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",
         "local/no-builtin-module-loophole": "off"

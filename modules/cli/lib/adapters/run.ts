@@ -32,8 +32,8 @@ import { Deliverer, waiterLabelOf } from "../../../waiter/index.ts";
 import type { JudgePlans, JudgeRouter, JudgeStore } from "../../../judge/index.ts";
 import { closeStores, openJudgeStore } from "./board-stores.ts";
 import { normalizePublicUrl, parseCommand, USAGE } from "../parse.ts";
+import { resolveResumeCap, roleGuide } from "../../../judge/index.ts";
 import { SqlitePlanStore } from "../../../plans/adapters.ts";
-import { roleGuide } from "../../../judge/index.ts";
 import { runTk } from "./tk-client.ts";
 import { startBoardPlanRuntime } from "./board-plans.ts";
 
@@ -166,6 +166,16 @@ interface BoardJudgeOptions {
   log: (message: string) => void;
 }
 
+function judgeWithResumeCap(judge: Readonly<BoardJudgeOptions>, env: Readonly<NodeJS.ProcessEnv>): BoardJudgeOptions {
+  if (!judge.plans) {
+    return judge;
+  }
+  return {
+    ...judge,
+    plans: { ...judge.plans, resumeCapTokens: resolveResumeCap(env["TKITCHEN_RESUME_CAP_TOKENS"]) },
+  };
+}
+
 async function boardChat(
   boardDb: string,
   cardStore: SqliteCardStore,
@@ -190,7 +200,7 @@ async function boardChat(
   const publishChatEntry = live === undefined ? undefined : buildPublishChatEntry(cards, live);
   const { env } = process;
   const router = buildBoardJudge({
-    ...judge,
+    ...judgeWithResumeCap(judge, env),
     runner: judgeRunnerFromEnv(env),
     caps: parseJudgeCaps(env, judge.log),
     chat,
@@ -543,7 +553,13 @@ export async function runCli(words: readonly string[]): Promise<number> {
     case "notices":
       return runNotices(command.json, command.history);
     case "tk": {
-      return runTk(command.request, { env: envText, print: writeLine });
+      return runTk(command.request, {
+        env: envText,
+        print: writeLine,
+        warn: (text) => {
+          process.stderr.write(`${text}\n`);
+        },
+      });
     }
   }
 }

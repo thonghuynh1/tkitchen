@@ -15,6 +15,7 @@ import {
   workStepKeyFor,
 } from "./plan-outbox-actions.ts";
 import { isPlanId, isWorkId } from "../../plans/index.ts";
+import { latestPlanState, resumeFromFor, reviseBrief } from "./plan-outbox-revise.ts";
 import { applyDirectPlanMove } from "./plan-outbox-escalation.ts";
 import { createHash } from "node:crypto";
 import { isCardId } from "../../cards/index.ts";
@@ -35,6 +36,7 @@ interface ApplyWorkInput {
   readonly planId: PlanId;
   readonly rev: number;
   readonly sessionKey: string;
+  readonly state: PlanState;
 }
 
 function sha256Hex(seed: string, length: number): string {
@@ -79,14 +81,15 @@ function ownerBehalfActor(
 }
 
 function applyWorkMove(plans: JudgePlans, input: ApplyWorkInput): boolean {
+  const freshState = latestPlanState(plans, input.planId, input.state);
   const outcome = plans.enqueueWork({
     at: input.at,
-    brief: input.move.brief ?? null,
+    brief: reviseBrief(input.move, freshState),
     executor: null,
     id: judgeWorkId(input.sessionKey, input.index),
     planId: input.planId,
     requestedBy: input.sessionKey,
-    resumeFrom: null,
+    resumeFrom: resumeFromFor(plans, input.move, input.planId),
     rev: input.rev,
     role: workRoleFor(input.move),
     stepKey: workStepKeyFor(input.move),
@@ -129,6 +132,7 @@ function enqueueWorkOnState(
     planId: spec.state.plan.id,
     rev: workRevFor(spec.move, spec.state.plan),
     sessionKey: input.sessionKey,
+    state: spec.state,
   });
   if (queued) {
     return "queued";

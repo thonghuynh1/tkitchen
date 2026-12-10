@@ -13,6 +13,8 @@ const BEARER_PREFIX = "Bearer ";
 const MIN_ROUTE_PARTS = 1;
 const MAX_ROUTE_PARTS = 2;
 
+type RawBytes = { readonly bytes: Buffer; readonly kind: "ok" } | { readonly kind: "too-large" };
+
 type RawBody = { readonly kind: "ok"; readonly text: string } | { readonly kind: "too-large" };
 
 type BodyOutcome = { readonly body: Body; readonly kind: "ok" } | { readonly kind: "refused"; readonly reply: TkReply };
@@ -56,20 +58,28 @@ function bearerToken(req: IncomingMessage): string | null {
   return token;
 }
 
-async function readRawBody(req: IncomingMessage): Promise<RawBody> {
+async function readRawBytes(req: IncomingMessage, maxBytes: number): Promise<RawBytes> {
   const chunks: Buffer[] = [];
   let total = 0;
   req.on("data", (chunk: Buffer) => {
     total += chunk.length;
-    if (total <= MAX_BODY_BYTES) {
+    if (total <= maxBytes) {
       chunks.push(chunk);
     }
   });
   await once(req, "end");
-  if (total > MAX_BODY_BYTES) {
+  if (total > maxBytes) {
     return { kind: "too-large" };
   }
-  return { kind: "ok", text: Buffer.concat(chunks).toString("utf8") };
+  return { bytes: Buffer.concat(chunks), kind: "ok" };
+}
+
+async function readRawBody(req: IncomingMessage, maxBytes: number = MAX_BODY_BYTES): Promise<RawBody> {
+  const raw = await readRawBytes(req, maxBytes);
+  if (raw.kind === "too-large") {
+    return raw;
+  }
+  return { kind: "ok", text: raw.bytes.toString("utf8") };
 }
 
 function refusedBody(status: number, error: string): BodyOutcome {
@@ -101,5 +111,5 @@ function parseBody(raw: RawBody): BodyOutcome {
   return { body: parsed.value, kind: "ok" };
 }
 
-export { bearerToken, parseBody, pathOf, readRawBody, sendJson };
+export { bearerToken, parseBody, pathOf, readRawBody, readRawBytes, sendJson };
 export type { BodyOutcome, TkPath };

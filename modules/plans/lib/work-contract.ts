@@ -94,3 +94,20 @@ export interface RunTokenInput {
   readonly stepKey?: string;
   readonly token: string;
 }
+
+export interface StoredSessionFacts {
+  readonly contextTokens: number | null;
+  readonly executor: string | null;
+  readonly model: string | null;
+  readonly runId: RunId;
+  readonly sessionKey: string | null;
+}
+
+export interface StoreSessionInput {
+  readonly contextTokens: number;
+  readonly executor: string;
+  readonly model: string;
+  readonly raw: Readonly<Uint8Array>;
+  readonly runId: RunId;
+  readonly sessionKey: string;
+}

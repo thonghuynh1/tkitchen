@@ -6,6 +6,7 @@ import type {
   PlanId,
   PlanOpenInput,
   PlanState,
+  StoredSessionFacts,
 } from "../../plans/index.ts";
 import type {
   BoardTrigger,
@@ -50,11 +51,14 @@ export type JudgeMove = JudgeChatMove | JudgePlanMove;
 export interface JudgePlans {
   readonly act: (input: PlanActInput) => ActOutcome;
   readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
+  readonly lastFinishedPlannerSession?: (planId: PlanId) => StoredSessionFacts | null;
   readonly loadState?: (planId: PlanId) => PlanState | null;
   readonly loadStateForCard: (card: string) => PlanState | null;
   readonly open: (input: PlanOpenInput) => "opened" | "refused";
   readonly onReplayed?: (card: string) => void;
   readonly onWorkQueued?: () => void;
+  readonly resumeCapTokens?: number;
+  readonly runnerProgram?: string;
 }
 
 export type JudgeReadiness = { ready: true; model: string; contextWindow: number } | { ready: false; reason: string };

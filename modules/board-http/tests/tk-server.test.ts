@@ -3,8 +3,6 @@ import {
   FIRST_REV,
   NO_REV,
   PLAN,
-  RECORDED_ANSWER,
-  RECORDED_MEMBER,
   approveAndHandOver,
   grant,
   snapshot,
@@ -25,13 +23,22 @@ import {
   forbiddenStatuses,
   grantImplementer,
   grantPlanner,
-  impersonationStatuses,
-  loadAndCheckout,
   missingAndUnknownStatuses,
   saveWithFindingAnswers,
   startNextVerifier,
   validateWithTwoFindings,
 } from "./tk-findings-helpers.ts";
+import {
+  driveQuestionsAndLoads,
+  driveRevokedRefused,
+  expectedLargeSession,
+  expectedOversizedSession,
+  saveOverOneMibJson,
+  uploadMalformedGzip,
+  uploadWithoutExecutor,
+  verifyLargeSessionUpload,
+  verifyOversizedUpload,
+} from "./tk-session-helpers.ts";
 import { expect, it } from "vitest";
 import type { TkWorld } from "./tk-fixture.ts";
 
@@ -42,6 +49,7 @@ const STATUS_FORBIDDEN = 403;
 const STATUS_NOT_FOUND = 404;
 const STATUS_METHOD_NOT_ALLOWED = 405;
 const STATUS_CONFLICT = 409;
+const STATUS_PAYLOAD_TOO_LARGE = 413;
 const PLANNER_TOKEN = "planner-token-0001-secret";
 const VERIFIER_TOKEN = "verifier-token-0001-secret";
 const IMPLEMENTER_TOKEN = "implementer-token-0001-secret";
@@ -54,49 +62,13 @@ async function savePlan(world: TkWorld): Promise<void> {
 }
 
 async function expectRevokedRefused(world: TkWorld): Promise<void> {
-  const finished = await tk(world, { route: "work/finish", token: PLANNER_TOKEN });
-  expect(finished.status).toBe(STATUS_OK);
-  const settled = snapshot(world);
-  const revoked = await tk(world, { body: SAVE_BODY, route: "plan/save", token: PLANNER_TOKEN });
-  expect([revoked.status, snapshot(world), world.wakes]).toStrictEqual([STATUS_UNAUTHORIZED, settled, [PLAN]]);
-}
-
-async function expectQuestions(world: TkWorld): Promise<void> {
-  const asked = await tk(world, {
-    body: { options: ["yes", "no"], recommended: "yes", text: "Ship it?" },
-    route: "question/add",
-    token: PLANNER_TOKEN,
-  });
-  const anonymous = await tk(world, {
-    body: { answer: "yes", number: FIRST_REV },
-    route: "question/answer",
-    token: PLANNER_TOKEN,
-  });
-  const before = snapshot(world);
-  const wakes = world.wakes.length;
-  const imp = await impersonationStatuses(world);
-  expect([asked.status, anonymous.status, imp, snapshot(world), world.wakes.length]).toStrictEqual([
+  const outcome = await driveRevokedRefused(world);
+  expect([outcome.finishedStatus, outcome.revokedStatus, outcome.snapshotAfter, outcome.wakes]).toStrictEqual([
     STATUS_OK,
-    STATUS_BAD_REQUEST,
-    [STATUS_FORBIDDEN, STATUS_FORBIDDEN],
-    before,
-    wakes,
+    STATUS_UNAUTHORIZED,
+    outcome.settled,
+    [PLAN],
   ]);
-  const body = { answer: RECORDED_ANSWER, number: FIRST_REV, onBehalfOf: RECORDED_MEMBER };
-  const answered = await tk(world, { body, route: "question/answer", token: PLANNER_TOKEN });
-  const again = await tk(world, { body, route: "question/answer", token: PLANNER_TOKEN });
-  expect([answered.status, again.status]).toStrictEqual([STATUS_OK, STATUS_CONFLICT]);
-}
-
-const EXPECTED_LOAD_OK = [true, true, true];
-
-async function expectLoads(world: TkWorld): Promise<void> {
-  const { checkout, loaded } = await loadAndCheckout(world);
-  const text = JSON.stringify(loaded.body);
-  expect([loaded.body["ok"], text.includes("Ship it?"), text.includes(RECORDED_MEMBER)]).toStrictEqual(
-    EXPECTED_LOAD_OK,
-  );
-  expect(checkout.body).toStrictEqual(loaded.body);
 }
 
 async function runImplementer(world: TkWorld): Promise<void> {
@@ -106,9 +78,6 @@ async function runImplementer(world: TkWorld): Promise<void> {
     STATUS_OK,
     expect.objectContaining({ concern: "flaky", ok: true, outcome: "concern" }),
   ]);
-}
-
-async function runReviewer(world: TkWorld): Promise<void> {
   const approved = await driveReviewer(world);
   expect([approved.status, stepRun(world, STEP_KEY).status]).toStrictEqual([STATUS_OK, "awaiting_merge"]);
 }
@@ -177,8 +146,8 @@ it("lets the planner save, load, ask and answer on behalf of a member", { timeou
       body: { currentRev: FIRST_REV, error: "conflict", ok: false },
       status: STATUS_CONFLICT,
     });
-    await expectQuestions(world);
-    await expectLoads(world);
+    const questions = await driveQuestionsAndLoads(world);
+    expect(questions.actual).toStrictEqual(questions.expected);
     expect(world.wakes).toStrictEqual([PLAN, PLAN, PLAN]);
   });
 });
@@ -271,7 +240,6 @@ it("runs an implementer then a reviewer and revokes each token on finish", { tim
     await runImplementer(world);
     const again = await tk(world, { route: "work/finish", token: IMPLEMENTER_TOKEN });
     expect(again.status).toBe(STATUS_UNAUTHORIZED);
-    await runReviewer(world);
   });
 });
 
@@ -288,5 +256,42 @@ it("releases the step hold when a run finishes before submitting", { timeout: 20
     await tk(world, { route: "work/finish", token: IMPLEMENTER_TOKEN });
     expect([startedStatus, world.wakes.length]).toStrictEqual(["in_progress", wakesBefore + FIRST_REV]);
     expect(stepRun(world, STEP_KEY)).toMatchObject({ session: null, status: "pending" });
+  });
+});
+
+it("session upload 1.5 MB accepted and bound to the token's run", { timeout: 20_000 }, async () => {
+  expect.hasAssertions();
+  await withTk(async (world) => {
+    const outcome = await verifyLargeSessionUpload(world);
+    expect(outcome).toStrictEqual(expectedLargeSession(outcome.runId));
+  });
+});
+
+it("21 MB → 413 and finish still clean", { timeout: 20_000 }, async () => {
+  expect.hasAssertions();
+  await withTk(async (world) => {
+    const outcome = await verifyOversizedUpload(world);
+    expect(outcome).toStrictEqual(expectedOversizedSession(outcome.runId));
+  });
+});
+
+it("malformed gzip → 400", { timeout: 20_000 }, async () => {
+  expect.hasAssertions();
+  await withTk(async (world) => {
+    await expect(uploadMalformedGzip(world)).resolves.toStrictEqual({ status: STATUS_BAD_REQUEST, stored: null });
+  });
+});
+
+it("missing X-Executor → 400", { timeout: 20_000 }, async () => {
+  expect.hasAssertions();
+  await withTk(async (world) => {
+    await expect(uploadWithoutExecutor(world)).resolves.toStrictEqual({ status: STATUS_BAD_REQUEST, stored: null });
+  });
+});
+
+it("`JSON` routes keep the 1 MiB cap", { timeout: 20_000 }, async () => {
+  expect.hasAssertions();
+  await withTk(async (world) => {
+    await expect(saveOverOneMibJson(world)).resolves.toBe(STATUS_PAYLOAD_TOO_LARGE);
   });
 });

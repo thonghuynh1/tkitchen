@@ -20,6 +20,8 @@ import type {
   SaveOutcome,
   StartRunInput,
   StepActInput,
+  StoreSessionInput,
+  StoredSessionFacts,
   WorkRequest,
   WorkRun,
 } from "../contract.ts";
@@ -31,11 +33,14 @@ import {
   enqueueWork,
   failOrphanedRuns,
   finishRun,
+  lastFinishedPlannerSession,
   listRuns,
   listWork,
   markTriggerEmitted,
+  readRunSession,
   recordRunHandle,
   startRun,
+  storeRunSession,
 } from "./plan-work-store.ts";
 import { buildPlanView, insertPlan, writeIncorporations, writeLifecycle, writeRevision } from "./plan-store-writes.ts";
 import { currentStepVersion, prepareStatement, readLifecycle, readOpenPlan, readPlan } from "./plan-store-rows.ts";
@@ -221,51 +226,48 @@ class SqlitePlanStore implements PlanStore {
   public view(cardId: CardId): PlanView | null {
     return this.inRead(() => buildPlanView(this.db, cardId, (plan) => this.readLifecycle(plan)));
   }
-
   public enqueueWork(input: EnqueueWorkInput): EnqueueWorkOutcome {
     return this.inTx(() => enqueueWork(this.db, input));
   }
-
   public claimNextWork(input: ClaimWorkInput): ClaimWorkOutcome {
     return this.inTx(() => claimNextWork(this.db, input));
   }
-
   public startRun(runId: RunId, input: StartRunInput): boolean {
     return this.inTx(() => startRun(this.db, runId, input));
   }
-
   public finishRun(input: FinishRunInput): boolean {
     return this.inTx(() => finishRun(this.db, input));
   }
-
+  public storeRunSession(input: StoreSessionInput): boolean {
+    return this.inTx(() => storeRunSession(this.db, input));
+  }
+  public readRunSession(runId: RunId): Uint8Array | null {
+    return this.inRead(() => readRunSession(this.db, runId));
+  }
+  public lastFinishedPlannerSession(planId: PlanId): StoredSessionFacts | null {
+    return this.inRead(() => lastFinishedPlannerSession(this.db, planId));
+  }
   public failOrphanedRuns(at: string): readonly WorkRun[] {
     return this.inTx(() => failOrphanedRuns(this.db, at));
   }
-
   public authenticateRunToken(input: RunTokenInput): RunAuthOutcome {
     return this.inRead(() => authenticateRunToken(this.db, input));
   }
-
   public markTriggerEmitted(runId: RunId, at: string): boolean {
     return this.inTx(() => markTriggerEmitted(this.db, runId, at));
   }
-
   public listWork(planId: PlanId): readonly WorkRequest[] {
     return this.inRead(() => listWork(this.db, planId));
   }
-
   public listRuns(planId: PlanId): readonly WorkRun[] {
     return this.inRead(() => listRuns(this.db, planId));
   }
-
   public listActiveRuns(): readonly WorkRun[] {
     return this.inRead(() => activeRuns(this.db));
   }
-
   public listRunsToAnnounce(): readonly WorkRun[] {
     return this.inRead(() => endedRunsToAnnounce(this.db));
   }
-
   public recordRunHandle(runId: RunId, handle: string): boolean {
     return this.inTx(() => recordRunHandle(this.db, runId, handle));
   }
