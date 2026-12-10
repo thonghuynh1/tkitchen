@@ -49,8 +49,8 @@ function buildFindings(
   });
 }
 
-function verdictFor(findings: readonly PlanFinding[]): "not_ready" | "ready" {
-  if (findings.some((finding) => finding.level === "blocker")) {
+function verdictFor(state: PlanLifecycle, rev: number, findings: readonly PlanFinding[]): "not_ready" | "ready" {
+  if (hasOpenBlocker(state, rev) || findings.some((finding) => isOpenBlocker(finding))) {
     return "not_ready";
   }
   return "ready";
@@ -75,7 +75,13 @@ function recordValidation(
       ...state,
       validations: [
         ...state.validations,
-        { at, findings, rev: state.plan.currentRev, session, verdict: verdictFor(findings) },
+        {
+          at,
+          findings,
+          rev: state.plan.currentRev,
+          session,
+          verdict: verdictFor(state, state.plan.currentRev, findings),
+        },
       ],
     },
   };

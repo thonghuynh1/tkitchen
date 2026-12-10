@@ -179,6 +179,16 @@ it("two blockers and one warning are all stored and both blockers open", { timeo
   });
 });
 
+const EXPECTED_TWO_SESSION_ROWS = [
+  { level: "blocker", number: FIRST_NUMBER, rev: SECOND_NUMBER, session: "verifiersess00001", text: "first finding" },
+  { level: "warning", number: SECOND_NUMBER, rev: SECOND_NUMBER, session: "verifiersess00002", text: "second finding" },
+];
+
+const EXPECTED_TWO_SESSION_VERDICTS = [
+  { rev: SECOND_NUMBER, session: "verifiersess00001", verdict: "not_ready" },
+  { rev: SECOND_NUMBER, session: "verifiersess00002", verdict: "not_ready" },
+];
+
 it("two verifier sessions on rev 2 get 2.1 and 2.2", { timeout: 10_000 }, async () => {
   expect.hasAssertions();
   await withPlanStore((sandbox) => {
@@ -205,22 +215,11 @@ it("two verifier sessions on rev 2 get 2.1 and 2.2", { timeout: 10_000 }, async 
       sandbox,
       `SELECT rev, number, session, level, text FROM plan_finding WHERE plan_id = '${PLAN}' ORDER BY rev ASC, number ASC`,
     );
-    expect(rows).toStrictEqual([
-      {
-        level: "blocker",
-        number: FIRST_NUMBER,
-        rev: SECOND_NUMBER,
-        session: "verifiersess00001",
-        text: "first finding",
-      },
-      {
-        level: "warning",
-        number: SECOND_NUMBER,
-        rev: SECOND_NUMBER,
-        session: "verifiersess00002",
-        text: "second finding",
-      },
-    ]);
+    const validations = plainRows(
+      sandbox,
+      `SELECT rev, session, verdict FROM plan_validation WHERE plan_id = '${PLAN}' ORDER BY rev ASC, session ASC`,
+    );
+    expect([rows, validations]).toStrictEqual([EXPECTED_TWO_SESSION_ROWS, EXPECTED_TWO_SESSION_VERDICTS]);
   });
 });
 
