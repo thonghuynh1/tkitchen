@@ -1,0 +1,85 @@
+---
+repo: C:/Hackathon/tkitchen
+step: judge-summary-and-gate
+slice: 6
+parent_tickets: [10-agents-plan-a-card]
+covers_decisions: [D85, D87, D99]
+status: open
+blocked_by: [29-waiter-opens-a-plan-and-role-guides]
+labels: [ready-for-agent]
+---
+
+## Parent
+
+- Wayfinder map: `.scratch/waiter-board/map.md`
+- Slice: 6
+- Plan: `.scratch/waiter-board/plans/10-agents-plan-a-card.md` → Step `judge-summary-and-gate`
+- Originating ticket: `.scratch/waiter-board/wayfinder/10-agents-plan-a-card.md#slice-6--agents-plan-a-card`
+
+## What to build
+
+Each judge session reads at most 60k tokens of chat: the prompt carries the summary and the newest 20k; more comes through `chat_read` and `chat_search`, metered and limited to the grant's card by `JudgeGate`; the judge saves a summary in its durable decision.
+
+Covers `10-agents-plan-a-card/R9, R10, R19, R20`, `INV-033`, `INV-034`.
+
+## Implementation map
+
+### Accepted decisions (carry verbatim)
+
+- **D99**: prompt = guide + plan + last summary + newest entries up to 20,000 tokens + ping lines + a line naming any skipped seq range ("messages A–B not shown; use chat_search"). Summary capped at 8,000 tokens, each ping line at 4,000 with a "truncated, use chat_search" marker keeping its seq and author; summary + ping lines ≤ 20,000 — pings that do not fit stay pending under the judge hold for the next session; the push fills what is left (possibly nothing). `chat_read(beforeSeq)` pages ≤ 8,000; `chat_search(query)`. The meter counts summary, ping lines, pushed entries and every tool result (chars ÷ 4) against 60,000; when spent the gate answers "chat budget used up; decide with what you have". An entry over 8,000 tokens is cut with the truncation marker. The "chat too long for the waiter" refusal is removed. The guide tells the judge to search before answering about older decisions.
+- **D85**: when entries were skipped or the chat after the last summary passes 60,000 tokens, `decide` must carry `summary` (else refused, judge retried once); stored with `upto_seq` = the newest entry in the prompt, in the same commit.
+- **D87**: exactly three tools — `decide`, `chat_read`, `chat_search` — no shell, file or network tool. `JudgeGrant { cardId; planId: PlanId | null; sessionKey; expiresAt; budgetTokens; usedTokens }` minted where a session starts; tools act only on the grant's card and plan; checks: grant not expired, session live, card reachable (`ChatService.checkAccess` rules: exists, not archived); rechecked at `decide` commit. No tool takes a card or plan parameter. Every returned entry is wrapped as untrusted data, as in the prompt.
+
+### Contracts
+
+- `JudgeGate.readChat(grant, beforeSeq)` / `searchChat(grant, query)` → `JudgeChatEntry[] | { refused: string }`.
+- `JudgeOutcome.summary: string | null` (built in `modules/judge/lib/adapters/judge-turn.ts` → `outcomeFor`).
+- `ChatStore.readEntriesBefore(cardId, beforeSeq, limit)`, `ChatStore.searchEntries(cardId, query, limit)`.
+- `kitchen.db` `user_version` 3: `judge_session` gains `summary TEXT`, `summary_upto_seq INTEGER`, `plan_id TEXT`; `judge_summary (card_id TEXT PRIMARY KEY, upto_seq INTEGER NOT NULL, text TEXT NOT NULL, session_key TEXT NOT NULL, at TEXT NOT NULL)`. `JudgeSessionRow` (`modules/triggers/lib/judge-rows.ts`) gains `summary`, `summaryUptoSeq`, `planId` (move the plan id from task 29's moves JSON into the column, reading either).
+
+### Today (grounded)
+
+- `modules/triggers/lib/adapters/store.ts` (767/800 lines) upgrade handles v0/v1 only, writes `user_version = 2`.
+- `prompt.ts:109–111` refuses past `contextWindow − 20,000`; `modules/judge/tests/prompt.test.ts:42` tests a 40k window refusal.
+- `pi-judge.ts:312` forwards only `params.moves`; `customTools: [decideTool]`, `tools: ["decide"]` (`:326,331`).
+- `router.ts` (785/800) builds the prompt and commits; `replayUnposted` (`:396–415`) rebuilds lines from current chat; `reply-poster.ts` → `commitAndPost` marks posted (`:95–110`).
+
+### Required edits
+
+- `store-upgrade.ts` (new) with v0, v1, v2 branches → `user_version = 3`; `store.ts` calls it.
+- `judge-summary-store.ts` (new) reads/writes `judge_summary`.
+- Extract prompt building, commit and `replayUnposted` from `router.ts` into `judge-commit.ts` (new); commit stores `summary`, `summary_upto_seq` (prompt snapshot) and `plan_id`; live and restart replay write `judge_summary` from the row in `commitAndPost` before `record("posted")`.
+- `chat-window.ts` (new) builds the chat part; `buildJudgePrompt` uses it.
+- `judge-gate.ts` (new); `pi-judge.ts` registers `chat_read`, `chat_search`, forwards `params.summary`; grant minted in `board-judge.ts` wiring; update `scripts/judge-probe.ts` and `modules/judge/tests/router-world.ts` doubles.
+- `ChatStore` methods in `modules/chat/lib/contract.ts` and `adapters/sqlite-store.ts`.
+
+## Acceptance criteria
+
+- [ ] Chat window
+  - Test: `modules/judge/tests/chat-window.test.ts` (new) → "300 entries → summary + newest ≤ 20k + 'messages 1–240 not shown'", "one 30k entry → truncated marker", "short chat → everything, no skipped line", "a 12k summary and five 6k pings → summary cut to 8k, three pings cut to 4k fit, two stay pending for the next session, push 0, reads left 40k"
+  - Expected: every case named above passes against real SQLite rows and the real wiring
+  - Fails when: "Chat window" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
+- [ ] Gate and budget (INV-033, INV-034)
+  - Test: `modules/judge/tests/judge-gate.test.ts` (new) → "read and search return only the grant's card", "pages ≤ 8k", "the meter counts summary, ping lines, pushed entries and tool output", "after 60k total the gate refuses with 'chat budget used up'", "read and search results are wrapped as untrusted data", "expired grant refused", "archived card refused", "decide after expiry refused at commit", "tool schemas have no card field"; `pi-judge.test.ts` → "after binding the configured provider extensions the model-visible tool list is exactly decide, chat_read, chat_search"
+  - Fails when: mutant "gate does not count tool reads against the chat budget" (`agents-guard-mutants.mjs`) is reproduced
+  - Expected: every case named above passes against real SQLite rows and the real wiring
+- [ ] Summary is durable
+  - Test: `modules/judge/tests/router.test.ts` → "skipped entries and decide without summary → refused, judge retried once", "upto_seq is the newest entry in the prompt even if a message arrives during the session"; `plan-moves-outbox.test.ts` → "crash after commit: restart replay writes judge_summary from the stored summary and upto_seq, once", "old outbox row without summary replays as before"; `prompt.test.ts` → replace the 40k refusal case with "a 40k window no longer refuses; the push stays 20k"
+  - Expected: every case named above passes against real SQLite rows and the real wiring
+  - Fails when: "Summary is durable" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
+- [ ] Upgrade
+  - Test: `modules/triggers/tests/judge-upgrade.test.ts` → "v2 → v3 adds the judge_session columns and judge_summary; reopen is a no-op"
+  - Expected: every case named above passes against real SQLite rows and the real wiring
+  - Fails when: "Upgrade" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
+- [ ] DST seeds
+  - Run: `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/judge.sim.ts`
+  - Expected: 0 violations with the new commit shape
+  - Fails when: "DST seeds" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
+- [ ] Gate
+  - Run: `pnpm exec vitest run modules/judge modules/chat modules/triggers && pnpm run check`
+  - Expected: all pass; `RESULT: PASS`; `router.ts` and `store.ts` ≤ 800 lines
+  - Fails when: "Gate" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
+
+## Blocked by
+
+- Local: `29-waiter-opens-a-plan-and-role-guides.md` (produces the `{ planId, moves }` commit and `PostedSession.planId` that this task moves into `judge_session.plan_id`; AC "old outbox row without summary replays as before" covers both shapes)

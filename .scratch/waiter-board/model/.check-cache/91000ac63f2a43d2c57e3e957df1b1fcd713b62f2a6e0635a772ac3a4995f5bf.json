@@ -1,0 +1,1 @@
+{"label":"gate does not count tool reads against the chat budget","expect":"INV-034","status":"killed","killed":true,"caughtBy":["INV-034"],"stateCount":49,"durationMs":0.84,"cached":false}

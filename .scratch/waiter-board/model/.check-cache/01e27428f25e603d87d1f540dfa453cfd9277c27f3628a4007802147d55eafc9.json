@@ -1,0 +1,1 @@
+{"label":"judge tool takes a card parameter and follows the injected card","expect":"INV-033","status":"killed","killed":true,"caughtBy":["INV-033"],"stateCount":4,"durationMs":0.16,"cached":false}

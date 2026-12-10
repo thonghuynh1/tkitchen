@@ -110,6 +110,16 @@ To unblock a full drive, expose board owner plan-open and approval/hand-over ope
 
 - **P5 DST & model conformance**: `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/plans-move.sim.ts` holds `INV-023..INV-027` and `PRG-005` on real temp-dir SQLite with empty temp root; `DST_TRACE_OUT` conforms to `.scratch/waiter-board/model/plans-move.mjs`.
 
+### 10. Agents plan a card (`planned`; real run is `HITL`)
+
+- **A1 the waiter opens a plan** — the Host owner's `@waiter plan <change>` opens a Plan and starts a planner; a member's change request gets a waiter question to the owner first; a plain question gets only a reply.
+- **A2 question and answer** — the planner asks a Plan question with options; the owner's chat answer is recorded and the planner saves the next revision, continuing its stored session (same program, under 200k tokens) or starting fresh.
+- **A3 fresh verifier and hard block** — a verifier in another session, with no brief, records findings; a blocker stops submit and force submit, warnings do not; three blocked checks in a row raise "blocker needs you".
+- **A4 long chat** — past about 60k tokens the Judge saves a Chat summary with its decision and finds older messages through `chat_search`, limited to its own card.
+- **A5 work pause** — a setup failure pauses all workers after one run; three failed runs pause the card; a run is noted at 30 min and killed at 2 h; `@waiter retry` from the owner lifts the pause.
+- **A6 real run (HITL)** — on one real card with `TKITCHEN_JUDGE_MODEL` and `TKITCHEN_WORKER_MODEL` set: `@waiter` → question → chat answer → revision 2 → fresh verifier (different session id, no brief in its prompt) → Submit; record tokens and time per judge event and for Revise continued vs fresh.
+- **A7 DST & model conformance** — the agents sim holds `INV-029..INV-033`, `PRG-006`, `PRG-007` on real temp-dir SQLite; its trace conforms to `.scratch/waiter-board/model/agents-plan.mjs` and `agents-guard.mjs`.
+
 ## Gotchas
 
 - `board.db` lives beside `kitchen.db` under `TKITCHEN_HOME`; ordinary card/chat operations have no kitchen event; `@waiter` writes to the isolated `kitchen.db`.

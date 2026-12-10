@@ -1,0 +1,1 @@
+{"label":"dispatcher starts runs on a paused card or host","expect":"INV-032","status":"killed","killed":true,"caughtBy":["INV-032"],"stateCount":24,"durationMs":0.42,"cached":false}

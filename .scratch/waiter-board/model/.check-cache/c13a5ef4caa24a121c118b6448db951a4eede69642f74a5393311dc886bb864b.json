@@ -1,0 +1,1 @@
+{"label":"force_submit is accepted while a blocker is open","expect":"INV-029","status":"killed","killed":true,"caughtBy":["INV-029"],"stateCount":10,"durationMs":0.3,"cached":false}

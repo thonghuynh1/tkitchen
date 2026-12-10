@@ -136,8 +136,12 @@ A question the Judge asks about a Plan, answered by the Host owner or by the Jud
 _Avoid_: plan prompt
 
 **Plan validation**:
-One verdict, `ready` or `not_ready`, that a session other than the writer gives a Plan revision. A session gives one per revision, and three `not_ready` in a row ask the Host owner to decide.
+One verdict, `ready` or `not_ready`, that a session other than the writer gives a Plan revision, with its Plan findings; it is `not_ready` exactly when a blocker is open. A session gives one per revision, and three `not_ready` in a row ask the Host owner to decide.
 _Avoid_: plan review
+
+**Plan finding**:
+One point a verifier raises on a Plan revision, either a `blocker` or a `warning`. A later save marks it addressed in a revision or ignored with a reason. A Plan revision with an open blocker is never submitted, approved or handed over, and the Host owner cannot force it; warnings never block.
+_Avoid_: plan concern, review note
 
 **Plan decision**:
 The record of one act on a Plan by the Host owner or the router: approve, reject, force submit, hand over, skip, close or decide an escalation, with the revision it applies to.
@@ -162,6 +166,26 @@ _Avoid_: execution record
 **Dispatcher**:
 The Station that runs periodic and woken rounds (`follow`, `release`, `finish`, `start`) over Work requests, enforces the concurrency cap, and writes a `"run finished"` Trigger when a Work run ends.
 _Avoid_: scheduler daemon
+
+**Role guide**:
+The instructions one role follows (`judge`, `planner`, `verifier`, `implementer`, `reviewer`), built into the CLI and printed by `tkitchen guide <role>`. Every worker guide carries the same four hard stops.
+_Avoid_: agent prompt, persona
+
+**Stored session**:
+The raw session a Work run uploads when it finishes, kept in `kitchen.db` with its program, model and context size. A planner Revise continues it only for the same program and under 200k tokens; otherwise the planner starts fresh.
+_Avoid_: session snapshot
+
+**Chat summary**:
+A Judge-written summary of a Board card's chat up to one message, saved in the same decision that answers a ping when messages were skipped or the chat after the last summary passes 60k tokens. Later Judges read the summary and the newest messages, and read or search older ones within the Judge grant's chat budget.
+_Avoid_: chat recap
+
+**Judge grant**:
+What a Judge session may touch: one Board card and its Plan, until the session ends or its deadline passes, and at most 60k tokens of that card's chat. Every Judge tool call is checked against it; no tool names a card.
+_Avoid_: judge scope
+
+**Work pause**:
+A stop on new Work runs, for one Board card after three failed runs in a row, or for the whole host after a setup failure (login, quota, unknown model, missing program). The Host owner lifts it by asking the waiter to retry.
+_Avoid_: circuit breaker, cooldown
 
 **Plan router**:
 The Station that reacts to `"run finished"` Triggers and Plan writes, advancing mechanical Next actions on its own and handing failures, concerns, findings, or new open questions to the Judge.

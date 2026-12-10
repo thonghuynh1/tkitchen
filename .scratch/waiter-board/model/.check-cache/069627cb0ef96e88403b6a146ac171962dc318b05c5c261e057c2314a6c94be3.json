@@ -1,0 +1,1 @@
+{"label":"a setup failure at launch does not pause the host","expect":"INV-032","status":"killed","killed":true,"caughtBy":["INV-032"],"stateCount":3,"durationMs":0.21,"cached":false}

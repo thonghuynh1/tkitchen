@@ -24,3 +24,7 @@ How do we swap `LocalTerminalPiRunner` (Slice 5) for disposable local Docker con
 ## Slice when resolved
 
 A card's Dev step and Playwright verification run inside disposable `docker run --rm` containers on the host laptop with zero host secrets mounted, short-lived repo-scoped GitHub tokens brokered by `tkitchen`, and automatic lock release on `docker kill`.
+
+## Comments
+
+- From the ticket 10 grill (D89, 2026-12-10): the failure rules (setup failure pauses all workers, 3 failed runs in a row pause a card, note at 30 min, kill at 2 h) are built once in the dispatcher by ticket 10. This ticket's "Circuit breakers" item shrinks to `DockerWorkerRunner` reporting the same signals (ended, exit code, error text) through `docker wait`, `docker logs` and `docker kill`. Local terminal and Docker stay two selectable runners. This machine cannot run Docker (WSL blocked by group policy, virtualization off; grounding GROUND-041), so this ticket needs another host or an IT change.

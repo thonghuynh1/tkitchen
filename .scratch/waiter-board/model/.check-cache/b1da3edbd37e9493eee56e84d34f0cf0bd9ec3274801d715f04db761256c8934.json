@@ -1,0 +1,1 @@
+{"label":"gate accepts a tool call after the grant expired","expect":"INV-033","status":"killed","killed":true,"caughtBy":["INV-033"],"stateCount":11,"durationMs":0.29,"cached":false}

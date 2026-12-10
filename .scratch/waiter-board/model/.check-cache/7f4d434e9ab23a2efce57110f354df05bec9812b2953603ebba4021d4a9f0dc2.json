@@ -1,0 +1,1 @@
+{"label":"failures in a row never pause the card","expect":"INV-032","status":"killed","killed":true,"caughtBy":["INV-032"],"stateCount":143,"durationMs":2.87,"cached":false}
