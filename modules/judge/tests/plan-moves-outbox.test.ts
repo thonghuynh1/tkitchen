@@ -20,16 +20,14 @@ import {
 } from "./plan-moves-outbox-helpers.ts";
 import { expect, it } from "vitest";
 import { judgePlanId, replayPlanMoves, validateMoves } from "../index.ts";
-import type { JudgeReplies } from "../index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { isPlanId } from "../../plans/index.ts";
+import { makeRealChatHarness } from "./plan-moves-outbox-chat.ts";
 
 const MIN_REPLAY_WAKES = 2;
 const DRAFT_TOKENS = 42;
 const RETRY_TOKENS = 12;
 const MISSING_QUESTION = 99;
-
-type ReplyPostInput = JudgeReplies["post"] extends (input: infer Input) => unknown ? Readonly<Input> : never;
 
 function mustOpenPlan(
   plans: Readonly<{ openPlanFor: (card: typeof CARD) => { id: typeof PLAN } | null }>,
@@ -187,28 +185,30 @@ it("replay after the stored plan closed writes nothing", { timeout: 10_000 }, as
 it("an answer the store refuses is recorded as a waiter escalation, not dropped", { timeout: 10_000 }, async () => {
   expect.hasAssertions();
   await withStores((_kitchen, plans) => {
-    const posted: string[] = [];
+    const chatHarness = makeRealChatHarness("@waiter answer yes");
+    const realPlan = parseId("plan-outbox-chat1", isPlanId);
+    plans.open({ at: AT, by: { id: OWNER, kind: "owner" }, cardId: chatHarness.cardId, id: realPlan, repo: null });
     let wakes = ZERO;
-    replayPlanMoves({
-      at: AT,
-      cardKey: CARD,
-      linesBySeq: ownerLinesMap("@waiter answer yes"),
-      moves: [{ answer: "yes", kind: "answer", number: MISSING_QUESTION, to: ONE }],
-      owner: { id: OWNER, login: (): string => "owner" },
-      planId: PLAN,
-      plans: makePlansPort(plans, () => {
-        wakes += ONE;
-      }),
-      replies: {
-        post: (input: ReplyPostInput): "posted" => {
-          posted.push(input.text);
-          return "posted";
-        },
-      },
-      sessionKey: "judgesession-answer-refused",
-    });
-    expect([posted.length, wakes]).toStrictEqual([ONE, ZERO]);
-    expect(posted[ZERO]).toContain(`question ${String(MISSING_QUESTION)}`);
+    try {
+      replayPlanMoves({
+        at: AT,
+        cardKey: chatHarness.cardId,
+        linesBySeq: chatHarness.linesBySeq,
+        moves: [{ answer: "yes", kind: "answer", number: MISSING_QUESTION, to: ONE }],
+        owner: { id: OWNER, login: (): string => "owner" },
+        planId: realPlan,
+        plans: makePlansPort(plans, () => {
+          wakes += ONE;
+        }),
+        replies: chatHarness.replies,
+        sessionKey: "judgesession-answer-refused",
+      });
+      const persisted = chatHarness.waiterTexts();
+      expect([persisted.length, wakes]).toStrictEqual([ONE, ZERO]);
+      expect(persisted[ZERO]).toContain(`question ${String(MISSING_QUESTION)}`);
+    } finally {
+      chatHarness.close();
+    }
   });
 });
 

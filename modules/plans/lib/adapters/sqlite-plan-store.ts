@@ -47,6 +47,7 @@ import { applySave } from "../revisions.ts";
 import { applyStepAction } from "../step-moves.ts";
 
 const BUSY_TIMEOUT_MS = 5000;
+const ZERO_ROWS = 0;
 const ONE_ROW = 1;
 
 class SqlitePlanStore implements PlanStore {
@@ -285,6 +286,12 @@ class SqlitePlanStore implements PlanStore {
 
   public openPlanFor(cardId: CardId): Plan | null {
     return readOpenPlan(this.db, cardId);
+  }
+
+  public rowCounts(): { readonly plans: number; readonly work: number } {
+    const planRow = prepareStatement(this.db, "SELECT COUNT(*) AS count FROM plan").get() ?? {};
+    const workRow = prepareStatement(this.db, "SELECT COUNT(*) AS count FROM plan_work").get() ?? {};
+    return { plans: Number(planRow["count"] ?? ZERO_ROWS), work: Number(workRow["count"] ?? ZERO_ROWS) };
   }
 }
 

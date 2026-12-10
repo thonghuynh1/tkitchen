@@ -1,6 +1,7 @@
-import type { BoardPlanRuntimeOptions, buildBoardJudge } from "../adapters.ts";
 import { CardService, isCardId } from "../../cards/index.ts";
 import type { JudgeInput, JudgeMove } from "../../judge/index.ts";
+import { buildBoardJudge, buildJudgePlans, startBoardPlanRuntime } from "../adapters.ts";
+import type { BoardPlanRuntimeOptions } from "../adapters.ts";
 import type { CardId } from "../../cards/index.ts";
 import type { ChatEntryId } from "../../chat/index.ts";
 import { ChatService } from "../../chat/index.ts";
@@ -21,6 +22,7 @@ const TWO = 2;
 const TEN = 10;
 const CONTEXT_WINDOW = 128_000;
 const RM_RETRY_DELAY_MS = 50;
+const JUDGE_TIMEOUT_MS = 30_000;
 const AT = "2026-12-08T00:00:00.000Z";
 const OWNER = userIdFromGithub(ONE);
 const MEMBER = userIdFromGithub(TWO);
@@ -46,6 +48,7 @@ interface Stores {
   readonly cards: CardService;
   readonly chat: ChatService;
   readonly chatStore: SqliteChatStore;
+  readonly kitchenDbPath: string;
   readonly kitchenStore: Readonly<KitchenStore>;
   readonly planStore: SqlitePlanStore;
 }
@@ -99,14 +102,16 @@ function openStores(dir: string): Stores {
   const clock = { now: (): Date => new Date(AT) };
   const ids = makeIds();
   const cards = new CardService({ clock, ids, store: cardStore });
+  const kitchenDbPath = paths.join(dir, "kitchen.db");
   return {
     cardId: setupCard(cards),
     cardStore,
     cards,
     chat: new ChatService({ cards: cardStore, clock, ids, mailbox: chatStore, store: chatStore }),
     chatStore,
-    kitchenStore: new KitchenStore(paths.join(dir, "kitchen.db")),
-    planStore: new SqlitePlanStore(paths.join(dir, "kitchen.db")),
+    kitchenDbPath,
+    kitchenStore: new KitchenStore(kitchenDbPath),
+    planStore: new SqlitePlanStore(kitchenDbPath),
   };
 }
 
@@ -225,6 +230,48 @@ function hasQueuedNote(stores: Readonly<Stores>): boolean {
     );
 }
 
+type PlanRuntime = Awaited<ReturnType<typeof startBoardPlanRuntime>>;
+
+interface RuntimeBundle {
+  readonly judgeRouter: JudgeRouter;
+  readonly runtime: PlanRuntime;
+}
+
+async function openRuntimeBundle(stores: Readonly<Stores>, fakes: Readonly<Fakes>): Promise<RuntimeBundle> {
+  let wakeDispatcher: (() => void) | null = null;
+  const judgeRouter = buildBoardJudge({
+    caps: { maxParallel: ONE, maxPerHour: TEN, timeoutMs: JUDGE_TIMEOUT_MS },
+    cardStore: stores.cardStore,
+    cards: stores.cards,
+    chat: stores.chat,
+    chatStore: stores.chatStore,
+    guide: "Be concise.",
+    ownerId: OWNER,
+    ownerLogin,
+    plans: buildJudgePlans(stores.planStore, (): void => {
+      if (wakeDispatcher !== null) {
+        wakeDispatcher();
+      }
+    }),
+    runner: fakes.runner,
+    store: stores.kitchenStore,
+  });
+  const runtime = await startBoardPlanRuntime({
+    cards: stores.cards,
+    chat: stores.chat,
+    chatStore: stores.chatStore,
+    kitchenStore: stores.kitchenStore,
+    launcher: fakes.launcher,
+    maxRuns: TWO,
+    planStore: stores.planStore,
+    wakeJudge: (): void => {
+      judgeRouter.notify();
+    },
+  });
+  ({ wakeDispatcher } = runtime);
+  return { judgeRouter, runtime };
+}
+
 export type { Fakes, JudgeRouter, JudgeScript, ReadonlyJudgeInput, RunSpec, Stores };
 export {
   MEMBER,
@@ -234,6 +281,7 @@ export {
   buildTeardown,
   createFakes,
   hasQueuedNote,
+  openRuntimeBundle,
   openStores,
   ownerLogin,
   postPing,

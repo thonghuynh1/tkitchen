@@ -1,4 +1,4 @@
-import type { Fakes, JudgeRouter, JudgeScript, RunSpec, Stores } from "./board-plans-wiring-helpers.ts";
+import type { JudgeScript, RunSpec, Stores } from "./board-plans-wiring-helpers.ts";
 import {
   MEMBER_VIEWER,
   OWNER,
@@ -6,12 +6,11 @@ import {
   buildTeardown,
   createFakes,
   hasQueuedNote,
+  openRuntimeBundle,
   openStores,
-  ownerLogin,
   postPing,
   seedCardOrder,
 } from "./board-plans-wiring-helpers.ts";
-import { buildBoardJudge, buildJudgePlans, startBoardPlanRuntime } from "../adapters.ts";
 import {
   drivePlanToSubmit,
   finishPlannerWithFailedPass,
@@ -32,9 +31,8 @@ const ZERO = 0;
 const ONE = 1;
 const TWO = 2;
 const THREE = 3;
-const TEN = 10;
+const SIX = 6;
 const HTTP_OK = 200;
-const JUDGE_TIMEOUT_MS = 30_000;
 
 interface Harness {
   readonly advance: () => Promise<void>;
@@ -50,48 +48,6 @@ interface Harness {
   readonly stores: Readonly<Stores>;
   readonly teardown: (dir: string) => Promise<void>;
   readonly tkUrl: string;
-}
-
-type PlanRuntime = Awaited<ReturnType<typeof startBoardPlanRuntime>>;
-
-interface RuntimeBundle {
-  readonly judgeRouter: JudgeRouter;
-  readonly runtime: PlanRuntime;
-}
-
-async function openRuntimeBundle(stores: Readonly<Stores>, fakes: Readonly<Fakes>): Promise<RuntimeBundle> {
-  let wakeDispatcher: (() => void) | null = null;
-  const judgeRouter = buildBoardJudge({
-    caps: { maxParallel: ONE, maxPerHour: TEN, timeoutMs: JUDGE_TIMEOUT_MS },
-    cardStore: stores.cardStore,
-    cards: stores.cards,
-    chat: stores.chat,
-    chatStore: stores.chatStore,
-    guide: "Be concise.",
-    ownerId: OWNER,
-    ownerLogin,
-    plans: buildJudgePlans(stores.planStore, (): void => {
-      if (wakeDispatcher !== null) {
-        wakeDispatcher();
-      }
-    }),
-    runner: fakes.runner,
-    store: stores.kitchenStore,
-  });
-  const runtime = await startBoardPlanRuntime({
-    cards: stores.cards,
-    chat: stores.chat,
-    chatStore: stores.chatStore,
-    kitchenStore: stores.kitchenStore,
-    launcher: fakes.launcher,
-    maxRuns: TWO,
-    planStore: stores.planStore,
-    wakeJudge: (): void => {
-      judgeRouter.notify();
-    },
-  });
-  ({ wakeDispatcher } = runtime);
-  return { judgeRouter, runtime };
 }
 
 async function startWiringHarness(
@@ -206,11 +162,10 @@ it(
         plan: { currentRev: TWO, status: "pending_approval" },
         questions: [{ answer: answerText, answeredBy: OWNER, incorporatedIn: TWO, number: ONE }],
       });
-      expect(harness.stores.planStore.listWork(planId).map((item) => item.role)).toStrictEqual([
-        "planner",
-        "planner",
-        "verifier",
-      ]);
+      expect([
+        harness.stores.planStore.rowCounts(),
+        harness.stores.planStore.listWork(planId).map((item) => item.role),
+      ]).toStrictEqual([{ plans: ONE, work: THREE }, ["planner", "planner", "verifier"]]);
     });
   },
 );
@@ -236,7 +191,8 @@ it(
         planStatusOf(harness.stores.planStore.load(firstPlanId)),
         planStatusOf(harness.stores.planStore.load(secondPlanId)),
         harness.openPlanId(),
-      ]).toStrictEqual([false, "closed", "pending_approval", secondPlanId]);
+        harness.stores.planStore.rowCounts(),
+      ]).toStrictEqual([false, "closed", "pending_approval", secondPlanId, { plans: TWO, work: SIX }]);
     });
   },
 );
@@ -256,10 +212,10 @@ it("member change request → escalate, no plan row", { timeout: 15_000 }, async
       const texts = waiterTexts(harness.stores.chatStore.listEntriesAfter(harness.stores.cardId, ZERO));
       expect([
         harness.openPlanId(),
-        harness.stores.planStore.view(harness.stores.cardId),
+        harness.stores.planStore.rowCounts(),
         harness.launched,
         texts.length,
-      ]).toStrictEqual([null, null, [], ONE]);
+      ]).toStrictEqual([null, { plans: ZERO, work: ZERO }, [], ONE]);
       expect(texts[ZERO]).toContain("member asks to open a plan");
     },
   );
@@ -277,10 +233,32 @@ it("plain question → reply only", { timeout: 15_000 }, async (): Promise<void>
       await harness.start();
       expect([
         harness.openPlanId(),
-        harness.stores.planStore.view(harness.stores.cardId),
+        harness.stores.planStore.rowCounts(),
         harness.launched,
         waiterTexts(harness.stores.chatStore.listEntriesAfter(harness.stores.cardId, ZERO)),
-      ]).toStrictEqual([null, null, [], ["The board runs on port 3000."]]);
+      ]).toStrictEqual([null, { plans: ZERO, work: ZERO }, [], ["The board runs on port 3000."]]);
+    },
+  );
+});
+
+it("member plan move refused by JudgeRouter leaves zero plan and plan_work rows", { timeout: 15_000 }, async () => {
+  expect.hasAssertions();
+  await withHarness(
+    {
+      script: (input) => [
+        { kind: "reply", text: "Trying to open a plan.", to: firstPingSeq(input) },
+        { brief: "Unauthorized plan", kind: "plan", to: firstPingSeq(input) },
+      ],
+      seedInitialOrder: false,
+    },
+    async (harness) => {
+      postPing(harness.stores, MEMBER_VIEWER, "@waiter plan adding dark mode");
+      await harness.start();
+      expect([harness.openPlanId(), harness.stores.planStore.rowCounts(), harness.launched]).toStrictEqual([
+        null,
+        { plans: ZERO, work: ZERO },
+        [],
+      ]);
     },
   );
 });
