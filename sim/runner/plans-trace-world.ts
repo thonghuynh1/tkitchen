@@ -156,7 +156,7 @@ class TraceWorld {
   public seed(): void {
     this.open();
     this.store.save({ at: AT, baseRev: ZERO, by: judge(LETTER_A), draft: FULL, incorporates: [], planId: PLAN });
-    this.act({ concerns: "", kind: "validate", rev: ONE, verdict: "ready" }, agent(LETTER_B));
+    this.act({ findings: [], kind: "validate", rev: ONE }, agent(LETTER_B));
     this.act({ kind: "submit" }, ROUTER);
     this.act({ kind: "approve", rev: ONE }, OWNER);
     this.act({ kind: "hand_over", rev: ONE }, OWNER);

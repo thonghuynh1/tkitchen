@@ -145,7 +145,7 @@ it(
       ).toBe("done");
       expect(
         second.act({
-          action: { concerns: "", kind: "validate", rev: FIRST_NUMBER, verdict: "ready" },
+          action: { findings: [], kind: "validate", rev: FIRST_NUMBER },
           at: AT,
           by: JUDGE,
           planId: PLAN,
@@ -153,7 +153,7 @@ it(
       ).toBe("refused");
       expect(
         second.act({
-          action: { concerns: "", kind: "validate", rev: FIRST_NUMBER, verdict: "ready" },
+          action: { findings: [], kind: "validate", rev: FIRST_NUMBER },
           at: AT,
           by: REVIEWER,
           planId: PLAN,

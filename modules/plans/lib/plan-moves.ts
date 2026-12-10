@@ -1,8 +1,8 @@
 import type { Actor, Plan, PlanAction, PlanDecision, PlanLifecycle } from "./contract.ts";
 import { actorLabel, addQuestion, answerQuestion, hasOpenQuestion, isOwnerActing } from "./questions.ts";
+import { escalationDue, hasNotReady, hasOpenBlocker, validateRevision } from "./plan-validation.ts";
 
 const ONE = 1;
-const THREE = 3;
 const ZERO = 0;
 
 type PlanMoveOutcome =
@@ -46,28 +46,14 @@ function hasDecision(state: PlanLifecycle, kind: "reject" | "force_submit", reas
       (decision.kind === kind || (decision.kind === "decide_escalation" && decision.reason === reason)),
   );
 }
-function hasNotReady(state: PlanLifecycle, rev: number): boolean {
-  return state.validations.some((validation) => validation.rev === rev && validation.verdict === "not_ready");
-}
-function latestDecisionRev(state: PlanLifecycle): number {
-  let latest = ZERO;
-  for (const decision of state.decisions) {
-    if (decision.rev !== null && decision.rev > latest) {
-      latest = decision.rev;
-    }
+function validationBlocksSubmit(state: PlanLifecycle): string | null {
+  if (hasOpenBlocker(state, state.plan.currentRev)) {
+    return "current revision has an open blocker";
   }
-  return latest;
-}
-function escalationDue(state: PlanLifecycle): boolean {
-  const current = state.plan.currentRev;
-  if (current < THREE) {
-    return false;
+  if (hasNotReady(state, state.plan.currentRev) && !hasDecision(state, "force_submit", "submit")) {
+    return "current revision is not_ready without force_submit";
   }
-  if (current - latestDecisionRev(state) < THREE) {
-    return false;
-  }
-  const streak = [current, current - ONE, current - ONE - ONE];
-  return streak.every((rev) => hasNotReady(state, rev));
+  return null;
 }
 function submitRevision(state: PlanLifecycle): PlanMoveOutcome {
   if (hasOpenQuestion(state)) {
@@ -76,8 +62,9 @@ function submitRevision(state: PlanLifecycle): PlanMoveOutcome {
   if (hasDecision(state, "reject", "revise")) {
     return refused("current revision was rejected");
   }
-  if (hasNotReady(state, state.plan.currentRev) && !hasDecision(state, "force_submit", "submit")) {
-    return refused("current revision is not_ready without force_submit");
+  const blocked = validationBlocksSubmit(state);
+  if (blocked !== null) {
+    return refused(blocked);
   }
   return done(withPlan(state, { ...state.plan, status: "pending_approval" }));
 }
@@ -99,26 +86,39 @@ function reviewedPlan(plan: Plan, kind: "approve" | "reject"): Plan {
   }
   return { ...plan, status: "draft" };
 }
+function approvalDenial(
+  state: PlanLifecycle,
+  action: Extract<PlanAction, { kind: "approve" | "reject" }>,
+  by: Actor,
+): PlanMoveOutcome | null {
+  if (by.kind !== "owner") {
+    return refused(`only the owner can ${action.kind}`);
+  }
+  if (action.rev !== state.plan.currentRev) {
+    return { kind: "stale", version: state.plan.currentRev };
+  }
+  if (state.plan.status !== "pending_approval") {
+    return refused(`cannot ${action.kind} a ${state.plan.status} plan`);
+  }
+  return null;
+}
 function approvalDecision(
   state: PlanLifecycle,
   action: Extract<PlanAction, { kind: "approve" | "reject" }>,
   actor: MoveActor,
 ): PlanMoveOutcome {
-  const { kind, rev } = action;
-  if (actor.by.kind !== "owner") {
-    return refused(`only the owner can ${kind}`);
+  const denial = approvalDenial(state, action, actor.by);
+  if (denial !== null) {
+    return denial;
   }
-  if (rev !== state.plan.currentRev) {
-    return { kind: "stale", version: state.plan.currentRev };
+  if (action.kind === "approve" && hasOpenBlocker(state, action.rev)) {
+    return refused("cannot approve a revision with an open blocker");
   }
-  if (state.plan.status !== "pending_approval") {
-    return refused(`cannot ${kind} a ${state.plan.status} plan`);
-  }
-  const next = withPlan(state, reviewedPlan(state.plan, kind));
-  return done(recordDecision(next, actor, { kind, rev: state.plan.currentRev }));
+  const next = withPlan(state, reviewedPlan(state.plan, action.kind));
+  return done(recordDecision(next, actor, { kind: action.kind, rev: state.plan.currentRev }));
 }
-function handOver(state: PlanLifecycle, rev: number, actor: MoveActor): PlanMoveOutcome {
-  if (actor.by.kind !== "owner") {
+function handOverDenial(state: PlanLifecycle, rev: number, by: Actor): PlanMoveOutcome | null {
+  if (by.kind !== "owner") {
     return refused("only the owner can hand over");
   }
   if (state.plan.status !== "approved" || state.plan.approvedRev === null) {
@@ -126,6 +126,16 @@ function handOver(state: PlanLifecycle, rev: number, actor: MoveActor): PlanMove
   }
   if (rev !== state.plan.approvedRev) {
     return { kind: "stale", version: state.plan.approvedRev };
+  }
+  return null;
+}
+function handOver(state: PlanLifecycle, rev: number, actor: MoveActor): PlanMoveOutcome {
+  const denial = handOverDenial(state, rev, actor.by);
+  if (denial !== null) {
+    return denial;
+  }
+  if (hasOpenBlocker(state, rev)) {
+    return refused("cannot hand over a revision with an open blocker");
   }
   const next = withPlan(state, { ...state.plan, handedOverRev: state.plan.approvedRev });
   return done(recordDecision(next, actor, { kind: "hand_over", rev: state.plan.approvedRev }));
@@ -196,54 +206,31 @@ function forceSubmit(state: PlanLifecycle, actor: MoveActor): PlanMoveOutcome {
   if (state.plan.status !== "draft" || state.plan.currentRev <= ZERO) {
     return refused(`cannot force submit a ${state.plan.status} plan`);
   }
+  if (hasOpenBlocker(state, state.plan.currentRev)) {
+    return refused("cannot force submit while current revision has an open blocker");
+  }
   return done(recordDecision(state, actor, { kind: "force_submit", rev: state.plan.currentRev }));
 }
-function decideEscalation(state: PlanLifecycle, decision: "revise" | "submit", actor: MoveActor): PlanMoveOutcome {
-  if (actor.by.kind !== "owner") {
+function escalationDenial(state: PlanLifecycle, decision: "revise" | "submit", by: Actor): PlanMoveOutcome | null {
+  if (!isOwnerActing(by)) {
     return refused("only the owner can decide an escalation");
   }
   if (!escalationDue(state)) {
     return refused("no escalation is due");
   }
+  if (decision === "submit" && hasOpenBlocker(state, state.plan.currentRev)) {
+    return refused("cannot submit while current revision has an open blocker");
+  }
+  return null;
+}
+function decideEscalation(state: PlanLifecycle, decision: "revise" | "submit", actor: MoveActor): PlanMoveOutcome {
+  const denial = escalationDenial(state, decision, actor.by);
+  if (denial !== null) {
+    return denial;
+  }
   return done(
     recordDecision(state, actor, { kind: "decide_escalation", reason: decision, rev: state.plan.currentRev }),
   );
-}
-function recordValidation(
-  state: PlanLifecycle,
-  action: Extract<PlanAction, { kind: "validate" }>,
-  { at, session }: { readonly at: string; readonly session: string },
-): PlanMoveOutcome {
-  if (state.currentWrittenBySession !== null && session === state.currentWrittenBySession) {
-    return refused("the writing session cannot validate its own revision");
-  }
-  const duplicate = state.validations.some((item) => item.rev === state.plan.currentRev && item.session === session);
-  if (duplicate) {
-    return refused("this session already validated the current revision");
-  }
-  return done({
-    ...state,
-    validations: [
-      ...state.validations,
-      { at, concerns: action.concerns, rev: state.plan.currentRev, session, verdict: action.verdict },
-    ],
-  });
-}
-function validate(
-  state: PlanLifecycle,
-  action: Extract<PlanAction, { kind: "validate" }>,
-  { at, by }: MoveActor,
-): PlanMoveOutcome {
-  if (by.kind !== "agent" && by.kind !== "judge") {
-    return refused("only a session can validate");
-  }
-  if (state.plan.currentRev <= ZERO) {
-    return refused("plan has no revision to validate");
-  }
-  if (action.rev !== state.plan.currentRev) {
-    return { kind: "stale", version: state.plan.currentRev };
-  }
-  return recordValidation(state, action, { at, session: by.sessionId });
 }
 
 const SIMPLE_MOVES = { close, force_submit: forceSubmit, submit };
@@ -273,19 +260,26 @@ function dispatchRevision(state: PlanLifecycle, action: RevisionAction, actor: M
   }
   return approvalDecision(state, action, actor);
 }
-function dispatchPlan(state: PlanLifecycle, input: MoveInput): PlanMoveOutcome {
-  const { action } = input;
+function dispatchSpecial(
+  state: PlanLifecycle,
+  action: Extract<PlanAction, { kind: "decide_escalation" | "skip" | "validate" }>,
+  input: MoveInput,
+): PlanMoveOutcome {
   if (action.kind === "validate") {
-    return validate(state, action, input);
-  }
-  if (isRevisionAction(action)) {
-    return dispatchRevision(state, action, input);
+    return validateRevision(state, action, input);
   }
   if (action.kind === "skip") {
     return skip(state, action.reason, input);
   }
-  if (action.kind === "decide_escalation") {
-    return decideEscalation(state, action.decision, input);
+  return decideEscalation(state, action.decision, input);
+}
+function dispatchPlan(state: PlanLifecycle, input: MoveInput): PlanMoveOutcome {
+  const { action } = input;
+  if (action.kind === "validate" || action.kind === "skip" || action.kind === "decide_escalation") {
+    return dispatchSpecial(state, action, input);
+  }
+  if (isRevisionAction(action)) {
+    return dispatchRevision(state, action, input);
   }
   return dispatchNonRevision(state, action, input);
 }
@@ -296,4 +290,5 @@ function applyPlanAction(state: PlanLifecycle, input: MoveInput): PlanMoveOutcom
   return dispatchPlan(state, input);
 }
 
-export { applyPlanAction, escalationDue };
+export { applyPlanAction };
+export { escalationDue, hasOpenBlocker } from "./plan-validation.ts";

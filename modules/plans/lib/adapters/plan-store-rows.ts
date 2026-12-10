@@ -8,7 +8,6 @@ import type {
   PlanQuestion,
   PlanStatus,
   PlanStepDraft,
-  PlanValidation,
   StepRun,
   StepStatus,
 } from "../contract.ts";
@@ -26,6 +25,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { Row } from "./plan-store-columns.ts";
 import { isCardId } from "../../../cards/index.ts";
 import { isPlanId } from "../ids.ts";
+import { readValidations } from "./plan-findings.ts";
 
 const ZERO = 0;
 
@@ -82,20 +82,6 @@ function parseTextList(raw: string, name: string): string[] {
     out.push(item);
   }
   return out;
-}
-
-function validationFromRow(row: Row): PlanValidation {
-  const verdict = textCol(row, "verdict");
-  if (verdict !== "ready" && verdict !== "not_ready") {
-    throw new Error("stored plan validation is malformed");
-  }
-  return {
-    at: textCol(row, "at"),
-    concerns: textCol(row, "concerns"),
-    rev: intCol(row, "rev"),
-    session: textCol(row, "session"),
-    verdict,
-  };
 }
 
 function runFromRow(row: Row): StepRun {
@@ -211,16 +197,6 @@ function readQuestions(db: DatabaseSync, planId: PlanId): PlanQuestion[] {
     recommended: nullableTextCol(row, "recommended"),
     text: textCol(row, "text"),
   }));
-}
-
-function readValidations(db: DatabaseSync, planId: PlanId): PlanValidation[] {
-  const validationRows = rowsOf(
-    prepareStatement(
-      db,
-      "SELECT rev, session, verdict, concerns, at FROM plan_validation WHERE plan_id = ? ORDER BY rev ASC, at ASC, session ASC",
-    ).all(planId),
-  );
-  return validationRows.map((row) => validationFromRow(row));
 }
 
 function readDecisionRows(db: DatabaseSync, planId: PlanId): Row[] {

@@ -2,8 +2,6 @@ import type { Actor, PlanId, PlanState, WorkId } from "../../plans/index.ts";
 import type { IndexedPlanMove, ReplayPlanMovesInput, WorkPlanMove } from "./plan-outbox-actions.ts";
 import type { JudgePlanMove, JudgePlans } from "./contract.ts";
 import {
-  applyAnswerMove,
-  applyQuestionMove,
   indexedPlanMoves,
   isSessionPlan,
   judgeActorWithSession,
@@ -17,6 +15,7 @@ import {
   workStepKeyFor,
 } from "./plan-outbox-actions.ts";
 import { isPlanId, isWorkId } from "../../plans/index.ts";
+import { applyDirectPlanMove } from "./plan-outbox-escalation.ts";
 import { createHash } from "node:crypto";
 import { isCardId } from "../../cards/index.ts";
 import { isSessionId } from "../../identities/index.ts";
@@ -254,12 +253,10 @@ function applySinglePlanMove(
   entry: IndexedPlanMove,
 ): "missing" | "queued" | "done" {
   const sessionId = normalizedSessionId(input.sessionKey);
-  if (entry.move.kind === "question") {
-    applyQuestionMove(plans, input, { move: entry.move, sessionId });
+  if (applyDirectPlanMove(plans, input, { ...entry, sessionId })) {
     return "done";
   }
-  if (entry.move.kind === "answer") {
-    applyAnswerMove(plans, input, { index: entry.index, move: entry.move, sessionId });
+  if (entry.move.kind === "question" || entry.move.kind === "answer" || entry.move.kind === "decide_escalation") {
     return "done";
   }
   return applyWorkFromPlan(plans, input, { index: entry.index, move: entry.move });

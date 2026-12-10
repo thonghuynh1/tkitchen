@@ -105,7 +105,7 @@ async function runVerifier(harness: Readonly<DriveHarness>, planId: PlanId, star
   assertStatus(await postTk(harness.tkUrl, `/v1/tk/plans/${planId}/work/start`, { body: {}, token }), "vstart");
   assertStatus(
     await postTk(harness.tkUrl, `/v1/tk/plans/${planId}/step/validate`, {
-      body: { concerns: "", rev: TWO, verdict: "ready" },
+      body: { findings: [], rev: TWO },
       token,
     }),
     "validate",

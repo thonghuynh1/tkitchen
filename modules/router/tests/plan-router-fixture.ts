@@ -184,7 +184,7 @@ function firstStepVersion(env: RouterEnv): number {
 
 function approveAndHandOver(env: RouterEnv): void {
   saveInitialDraft(env);
-  planAct(env, { concerns: "", kind: "validate", rev: ONE, verdict: "ready" }, VERIFIER_BY);
+  planAct(env, { findings: [], kind: "validate", rev: ONE }, VERIFIER_BY);
   env.router.onPlanWrite(PLAN);
   planAct(env, { kind: "approve", rev: ONE }, OWNER_BY);
   planAct(env, { kind: "hand_over", rev: ONE }, OWNER_BY);

@@ -1,6 +1,6 @@
 import type { NextAction, PlanState, StepStatus } from "./contract.ts";
+import { escalationDue, hasOpenBlocker } from "./plan-moves.ts";
 import { hasOpenQuestion, isOpenQuestion } from "./questions.ts";
-import { escalationDue } from "./plan-moves.ts";
 
 const ZERO = 0;
 
@@ -42,6 +42,9 @@ function verifiedAction(state: PlanState): PlanningActionKind {
   const validations = currentValidations(state);
   if (validations.length === ZERO) {
     return "verify";
+  }
+  if (hasOpenBlocker(state, state.plan.currentRev)) {
+    return "revise";
   }
   if (validations.some((validation) => validation.verdict === "not_ready") && !forcedCurrent(state)) {
     return "revise";
@@ -130,13 +133,24 @@ function canClose(state: PlanState): boolean {
   );
 }
 
-function planActions(state: PlanState): NextAction[] {
+function approvalAction(state: PlanState): NextAction[] {
   const { plan } = state;
   if (plan.status === "pending_approval") {
+    if (hasOpenBlocker(state, plan.currentRev)) {
+      return [];
+    }
     return [{ kind: "approve", takenBy: "person" }];
   }
-  if (plan.status === "approved" && plan.handedOverRev !== plan.approvedRev) {
-    return [{ kind: "hand_over", takenBy: "person" }];
+  if (plan.approvedRev === null || hasOpenBlocker(state, plan.approvedRev)) {
+    return [];
+  }
+  return [{ kind: "hand_over", takenBy: "person" }];
+}
+
+function planActions(state: PlanState): NextAction[] {
+  const { plan } = state;
+  if (plan.status === "pending_approval" || (plan.status === "approved" && plan.handedOverRev !== plan.approvedRev)) {
+    return approvalAction(state);
   }
   const planning = planningActionKind(state);
   if (planning === null) {

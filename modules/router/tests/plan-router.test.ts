@@ -31,7 +31,7 @@ it("queues verifier and submits verified plan with zero judge calls (INV-027)", 
       hasNote: true,
     });
 
-    planAct(env, { concerns: "", kind: "validate", rev: ONE, verdict: "ready" }, VERIFIER_BY);
+    planAct(env, { findings: [], kind: "validate", rev: ONE }, VERIFIER_BY);
     emitFinishedRun(env, { role: "verifier", tag: "verifier-001" });
     env.router.drain();
     expect(planSummary(env)).toStrictEqual({ judgeWakes: ZERO, status: "pending_approval" });
@@ -70,7 +70,7 @@ it("wakes judge on not_ready validation and planner open question (PRG-005)", { 
   expect.hasAssertions();
   await withRouterEnv((env) => {
     saveInitialDraft(env);
-    planAct(env, { concerns: "missing test", kind: "validate", rev: ONE, verdict: "not_ready" }, VERIFIER_BY);
+    planAct(env, { findings: [{ level: "blocker", text: "missing test" }], kind: "validate", rev: ONE }, VERIFIER_BY);
     emitFinishedRun(env, { role: "verifier", tag: "notready-001" });
     env.router.drain();
     expect(env.judgeWakes()).toHaveLength(ONE);

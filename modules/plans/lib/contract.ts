@@ -10,9 +10,20 @@ import type {
   WorkRequest,
   WorkRun,
 } from "./work-contract.ts";
+import type { FindingAnswer, PlanDecision, PlanFindingInput, PlanValidation } from "./findings-contract.ts";
 import type { PlanId, RunId } from "./ids.ts";
 import type { SessionId, UserId } from "../../identities/index.ts";
 import type { CardId } from "../../cards/index.ts";
+
+export type {
+  FindingAnswer,
+  PlanDecision,
+  PlanDecisionKind,
+  PlanFinding,
+  PlanFindingInput,
+  PlanFindingLevel,
+  PlanValidation,
+} from "./findings-contract.ts";
 
 export type { PlanId, RunId, WorkId } from "./ids.ts";
 export type {
@@ -99,6 +110,7 @@ export interface AnswerRead {
 }
 
 export interface PlanSaveInput {
+  readonly answers?: readonly FindingAnswer[];
   readonly answersRead?: readonly AnswerRead[];
   readonly at: string;
   readonly baseRev: number;
@@ -142,32 +154,6 @@ export interface PlanQuestion {
   readonly text: string;
 }
 
-export interface PlanValidation {
-  readonly at: string;
-  readonly concerns: string;
-  readonly rev: number;
-  readonly session: string;
-  readonly verdict: "ready" | "not_ready";
-}
-
-export type PlanDecisionKind =
-  | "approve"
-  | "reject"
-  | "force_submit"
-  | "hand_over"
-  | "skip"
-  | "close"
-  | "decide_escalation";
-
-export interface PlanDecision {
-  readonly at: string;
-  readonly by: string;
-  readonly kind: PlanDecisionKind;
-  readonly reason: string | null;
-  readonly rev: number | null;
-  readonly seq: number;
-}
-
 export interface PlanLifecycle {
   readonly currentWrittenBySession: string | null;
   readonly decisions: readonly PlanDecision[];
@@ -196,10 +182,9 @@ export type PlanAction =
     }
   | { readonly answer: string; readonly kind: "answer"; readonly number: number }
   | {
-      readonly concerns: string;
+      readonly findings: readonly PlanFindingInput[];
       readonly kind: "validate";
       readonly rev: number;
-      readonly verdict: "ready" | "not_ready";
     };
 
 export type StepAction =

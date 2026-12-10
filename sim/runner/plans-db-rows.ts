@@ -133,17 +133,50 @@ function stepRuns(db: Reader, id: PlanLifecycle["plan"]["id"]): PlanLifecycle["s
     }));
 }
 
+function findingsByValidation(
+  db: Reader,
+  id: PlanLifecycle["plan"]["id"],
+): ReadonlyMap<string, PlanLifecycle["validations"][number]["findings"]> {
+  const grouped = new Map<string, PlanLifecycle["validations"][number]["findings"][number][]>();
+  const rows = db
+    .prepare(
+      "SELECT rev, number, session, level, text, addressed_rev, ignored_reason FROM plan_finding WHERE plan_id = ? ORDER BY rev ASC, number ASC",
+    )
+    .all(id);
+  for (const row of rows) {
+    const rev = intOf(row, "rev");
+    const session = textOf(row, "session");
+    const key = `${String(rev)}\0${session}`;
+    const list = grouped.get(key) ?? [];
+    list.push({
+      addressedRev: nullableIntOf(row, "addressed_rev"),
+      ignoredReason: nullableTextOf(row, "ignored_reason"),
+      level: enumOf(row, "level", ["blocker", "warning"]),
+      number: intOf(row, "number"),
+      rev,
+      text: textOf(row, "text"),
+    });
+    grouped.set(key, list);
+  }
+  return grouped;
+}
+
 function validations(db: Reader, id: PlanLifecycle["plan"]["id"]): PlanLifecycle["validations"] {
+  const byValidation = findingsByValidation(db, id);
   return db
-    .prepare("SELECT rev, session, verdict, concerns, at FROM plan_validation WHERE plan_id = ? ORDER BY rev, session")
+    .prepare("SELECT rev, session, verdict, at FROM plan_validation WHERE plan_id = ? ORDER BY rev, session")
     .all(id)
-    .map((row: Row) => ({
-      at: textOf(row, "at"),
-      concerns: textOf(row, "concerns"),
-      rev: intOf(row, "rev"),
-      session: textOf(row, "session"),
-      verdict: enumOf(row, "verdict", ["ready", "not_ready"]),
-    }));
+    .map((row: Row) => {
+      const rev = intOf(row, "rev");
+      const session = textOf(row, "session");
+      return {
+        at: textOf(row, "at"),
+        findings: byValidation.get(`${String(rev)}\0${session}`) ?? [],
+        rev,
+        session,
+        verdict: enumOf(row, "verdict", ["ready", "not_ready"]),
+      };
+    });
 }
 
 function traceWriter(db: Reader, plan: PlanLifecycle["plan"]["id"], rev: number): string | null {

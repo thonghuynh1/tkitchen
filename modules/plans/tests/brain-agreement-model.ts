@@ -151,7 +151,11 @@ function validationAt(rev: number, session: string, verdict: string): PlanValida
   if (verdict !== "ready" && verdict !== "not_ready") {
     throw new Error(`Unexpected validation verdict: ${verdict}`);
   }
-  return { at: AT, concerns: "", rev, session, verdict };
+  let findings: PlanValidation["findings"] = [];
+  if (verdict === "not_ready") {
+    findings = [{ addressedRev: null, ignoredReason: null, level: "blocker", number: ONE, rev, text: "blocker" }];
+  }
+  return { at: AT, findings, rev, session, verdict };
 }
 
 function missingInStreak(rev: number, validations: readonly PlanValidation[]): readonly number[] {

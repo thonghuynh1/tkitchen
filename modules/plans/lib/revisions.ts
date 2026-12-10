@@ -1,4 +1,5 @@
 import type { ApplySaveOutcome, Plan, PlanDraft, PlanSaveInput, PlanStepDraft } from "./contract.ts";
+import { answerErrors } from "./plan-validation.ts";
 import { createHash } from "node:crypto";
 
 const ONE = 1;
@@ -287,7 +288,7 @@ export function applySave(plan: Plan, input: PlanSaveInput): ApplySaveOutcome {
   if (input.baseRev !== plan.currentRev) {
     return { currentRev: plan.currentRev, kind: "conflict" };
   }
-  const errors = checkSteps(input.draft.steps);
+  const errors = [...checkSteps(input.draft.steps), ...answerErrors(input.answers)];
   if (errors.length > ZERO) {
     return { errors, kind: "invalid" };
   }

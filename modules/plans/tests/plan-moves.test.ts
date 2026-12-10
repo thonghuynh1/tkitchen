@@ -2,9 +2,9 @@ import {
   AT,
   ONE,
   OTHER,
-  OTHER_SESSION,
   OWNER,
   ROUTER,
+  THREE,
   TWO,
   ZERO,
   createdPlan,
@@ -15,9 +15,18 @@ import {
   planState,
   step,
 } from "./move-fixtures.ts";
+import { applySave, checkMoves, nextActions } from "../index.ts";
+import {
+  blockedValidations,
+  cautionValidations,
+  hardBlockCases,
+  loadSeeded,
+  memberJudgeActor,
+  ownerJudgeActor,
+} from "./plan-moves-findings-helpers.ts";
 import { expect, it, vi } from "vitest";
 import type { PlanStatus } from "../index.ts";
-import { applySave } from "../index.ts";
+import { SeededStore } from "./seeded-store.ts";
 
 vi.setConfig({ testTimeout: 5000 });
 
@@ -69,17 +78,81 @@ it("refuses submit with no revision, an open question, a rejected revision or a 
   expect(movePlan(planState(), { kind: "submit" }, OWNER).kind).toBe("refused");
 });
 
-it("refuses submit for a not_ready revision unless the owner forces it", () => {
+it("submit, force_submit, approve and hand_over each refused with an open blocker", { timeout: 10_000 }, () => {
   expect.hasAssertions();
-  const notReady = planState(
-    {},
-    {
-      validations: [{ at: AT, concerns: "no", rev: ONE, session: OTHER_SESSION, verdict: "not_ready" }],
-    },
+  const store = new SeededStore();
+  try {
+    for (const entry of hardBlockCases()) {
+      store.seed(entry.state);
+      const before = store.loadState(entry.state.plan.id);
+      const outcome = store.act({ action: entry.action, at: AT, by: entry.by, planId: entry.state.plan.id });
+      expect(outcome.kind).toBe("refused");
+      expect(store.loadState(entry.state.plan.id)).toStrictEqual(before);
+    }
+  } finally {
+    store.close();
+  }
+});
+
+it("third blocked check lists decide_escalation", { timeout: 10_000 }, () => {
+  expect.hasAssertions();
+  const loaded = loadSeeded(planState({ currentRev: THREE }, { validations: blockedValidations() }));
+  expect(nextActions(loaded)).toStrictEqual([{ kind: "decide_escalation", takenBy: "person" }]);
+});
+
+it("warning-only validations never list it", { timeout: 10_000 }, () => {
+  expect.hasAssertions();
+  const loaded = loadSeeded(planState({ currentRev: THREE }, { validations: cautionValidations() }));
+  expect(nextActions(loaded)).toStrictEqual([{ kind: "submit", takenBy: "router" }]);
+});
+
+it(
+  "judge decide_escalation revise on behalf of the owner is legal, the same with a member's onBehalfOf refused, reason submit refused while blocked",
+  { timeout: 10_000 },
+  () => {
+    expect.hasAssertions();
+    const store = new SeededStore();
+    try {
+      const state = planState({ currentRev: THREE }, { validations: blockedValidations() });
+      store.seed(state);
+      const { id } = state.plan;
+      const outcomes = [
+        store.act({
+          action: { decision: "revise", kind: "decide_escalation" },
+          at: AT,
+          by: memberJudgeActor(),
+          planId: id,
+        }).kind,
+        store.act({
+          action: { decision: "submit", kind: "decide_escalation" },
+          at: AT,
+          by: ownerJudgeActor(),
+          planId: id,
+        }).kind,
+        store.act({
+          action: { decision: "revise", kind: "decide_escalation" },
+          at: AT,
+          by: ownerJudgeActor(),
+          planId: id,
+        }).kind,
+      ];
+      expect(outcomes).toStrictEqual(["refused", "refused", "done"]);
+      expect(store.loadState(id)).toMatchObject({
+        decisions: [{ kind: "decide_escalation", reason: "revise", rev: THREE }],
+      });
+    } finally {
+      store.close();
+    }
+  },
+);
+
+it("decide_escalation then revise in one checkMoves passes on the simulated state", { timeout: 10_000 }, () => {
+  expect.hasAssertions();
+  const state = planState({ currentRev: THREE }, { validations: blockedValidations() });
+  const outcome = checkMoves(state, [{ decision: "revise", kind: "decide_escalation" }, { kind: "revise" }], () =>
+    ownerJudgeActor(),
   );
-  expect(movePlan(notReady, { kind: "submit" }, ROUTER).kind).toBe("refused");
-  const forced = doneState(movePlan(notReady, { kind: "force_submit" }, OWNER));
-  expect(movePlan(forced, { kind: "submit" }, ROUTER).kind).toBe("done");
+  expect(outcome).toStrictEqual({ ok: true });
 });
 
 it("refuses owner arrows for non-owners", () => {

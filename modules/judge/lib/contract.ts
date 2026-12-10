@@ -38,6 +38,11 @@ export type JudgePlanMove =
       readonly to: number;
       readonly number: number;
       readonly answer: string;
+    }
+  | {
+      readonly kind: "decide_escalation";
+      readonly reason: "revise" | "submit";
+      readonly to: number;
     };
 
 export type JudgeMove = JudgeChatMove | JudgePlanMove;

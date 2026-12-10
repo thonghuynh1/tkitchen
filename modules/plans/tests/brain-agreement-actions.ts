@@ -46,7 +46,12 @@ function submissionCases(rev: number, approved: number): readonly PlanCase[] {
     {
       action: { decision: "submit", kind: "decide_escalation" },
       by: OWNER,
-      command: { kind: "decide_escalation" },
+      command: { decision: "submit", kind: "decide_escalation" },
+    },
+    {
+      action: { decision: "revise", kind: "decide_escalation" },
+      by: OWNER,
+      command: { decision: "revise", kind: "decide_escalation" },
     },
   ];
 }
@@ -68,12 +73,12 @@ function questionAndValidationCases(rev: number): readonly PlanCase[] {
     { action: { answer: "a", kind: "answer", number: ONE }, by: OWNER, command: { kind: "answer", question: ONE } },
     { action: { answer: "a", kind: "answer", number: ONE }, by: JUDGE, command: { kind: "answer", question: ONE } },
     {
-      action: { concerns: "", kind: "validate", rev, verdict: "ready" },
+      action: { findings: [], kind: "validate", rev },
       by: AGENT_B,
       command: { kind: "verify", rev },
     },
     {
-      action: { concerns: "", kind: "validate", rev: rev + ONE, verdict: "ready" },
+      action: { findings: [], kind: "validate", rev: rev + ONE },
       by: AGENT_B,
       command: { kind: "verify", rev: rev + ONE },
     },

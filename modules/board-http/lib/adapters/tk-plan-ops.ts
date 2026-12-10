@@ -1,4 +1,4 @@
-import type { AnswerRead, PlanDraft, PlanView, SaveOutcome } from "../../../plans/index.ts";
+import type { AnswerRead, FindingAnswer, PlanDraft, PlanView, SaveOutcome } from "../../../plans/index.ts";
 import type { Body, TkContext, TkReply } from "./tk-context.ts";
 import {
   actReply,
@@ -11,12 +11,22 @@ import {
   unprocessable,
   writeReply,
 } from "./tk-context.ts";
-import { intField, listField, nonEmptyText, parseAnswersRead, parseDraft, parseNumbers, textField } from "./tk-body.ts";
+import {
+  intField,
+  listField,
+  nonEmptyText,
+  parseAnswersRead,
+  parseDraft,
+  parseFindingAnswers,
+  parseNumbers,
+  textField,
+} from "./tk-body.ts";
 import type { UserId } from "../../../identities/index.ts";
 import { isUserId } from "../../../identities/index.ts";
 import { viewOf } from "./tk-view.ts";
 
 interface SaveParts {
+  readonly answers: readonly FindingAnswer[];
   readonly answersRead: readonly AnswerRead[];
   readonly baseRev: number;
   readonly draft: PlanDraft;
@@ -58,13 +68,14 @@ function listOrEmpty<Item>(
   return parse(body[key]);
 }
 
-function parseLists(body: Body): Pick<SaveParts, "answersRead" | "incorporates"> | null {
+function parseLists(body: Body): Pick<SaveParts, "answers" | "answersRead" | "incorporates"> | null {
+  const answers = listOrEmpty(body, "answers", parseFindingAnswers);
   const incorporates = listOrEmpty(body, "incorporates", parseNumbers);
   const answersRead = listOrEmpty(body, "answersRead", parseAnswersRead);
-  if (incorporates === null || answersRead === null) {
+  if (answers === null || incorporates === null || answersRead === null) {
     return null;
   }
-  return { answersRead, incorporates };
+  return { answers, answersRead, incorporates };
 }
 
 function parseSave(body: Body): SaveParts | string {
@@ -72,7 +83,7 @@ function parseSave(body: Body): SaveParts | string {
   const draft = parseDraft(body["draft"]);
   const lists = parseLists(body);
   if (baseRev === null || draft === null || lists === null) {
-    return "save needs an integer baseRev, a draft with steps, and well-formed incorporates and answersRead";
+    return "save needs an integer baseRev, a draft with steps, and well-formed incorporates, answersRead and answers";
   }
   return { ...lists, baseRev, draft };
 }

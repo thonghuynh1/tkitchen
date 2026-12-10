@@ -56,11 +56,32 @@ function branded<Value extends string>(guard: (text: string) => text is Value, t
   return text;
 }
 
-function roleStore(dir: string, role: "planner" | "verifier", token: string): SqlitePlanStore {
+interface ServerOptions {
+  readonly role?: "planner" | "verifier";
+  readonly saveRev?: boolean;
+  readonly token?: string;
+}
+
+function maybeSeedRev(store: SqlitePlanStore, saveRev: boolean | undefined): void {
+  if (saveRev === true) {
+    store.save({
+      at: AT,
+      baseRev: NO_REV,
+      by: { id: userIdFromGithub(FIRST_REV), kind: "owner" },
+      draft: { body: "Plan body", steps: [{ dependsOn: [], key: "alpha", repo: null, substeps: [], title: "Alpha" }] },
+      incorporates: [],
+      planId: branded(isPlanId, PLAN),
+    });
+  }
+}
+
+function roleStore(dir: string, options: ServerOptions): SqlitePlanStore {
+  const role = options.role ?? "planner";
   const store = new SqlitePlanStore(`${dir}/kitchen.db`);
   const planId = branded(isPlanId, PLAN);
   const owner: Actor = { id: userIdFromGithub(FIRST_REV), kind: "owner" };
   store.open({ at: AT, by: owner, cardId: branded(isCardId, "card-0001"), id: planId, repo: null });
+  maybeSeedRev(store, options.saveRev);
   store.enqueueWork({
     at: AT,
     brief: null,
@@ -74,7 +95,7 @@ function roleStore(dir: string, role: "planner" | "verifier", token: string): Sq
     stepKey: null,
   });
   const runId = branded(isRunId, `runsession${role.slice(ROLE_TAG_START, ROLE_TAG_END)}01`);
-  store.claimNextWork({ at: AT, maxRuns: MAX_RUNS, runId, token });
+  store.claimNextWork({ at: AT, maxRuns: MAX_RUNS, runId, token: options.token ?? TOKEN });
   return store;
 }
 
@@ -91,15 +112,15 @@ async function openServer(store: SqlitePlanStore): Promise<TkServer> {
 }
 
 async function withServer(
-  body: (url: string, dir: string) => Promise<void>,
-  options: { readonly role?: "planner" | "verifier"; readonly token?: string } = {},
+  body: (url: string, dir: string, store: SqlitePlanStore) => Promise<void>,
+  options: ServerOptions = {},
 ): Promise<void> {
   const { mkdtemp, rm } = process.getBuiltinModule("node:fs/promises");
   const dir = await mkdtemp(`${HOME}/tkitchen-tk-cli-`);
-  const store = roleStore(dir, options.role ?? "planner", options.token ?? TOKEN);
+  const store = roleStore(dir, options);
   const server = await openServer(store);
   try {
-    await body(server.url, dir);
+    await body(server.url, dir, store);
   } finally {
     vi.unstubAllEnvs();
     await server.close();
@@ -108,9 +129,9 @@ async function withServer(
   }
 }
 
-function useConnection(url: string): void {
+function useConnection(url: string, token: string = TOKEN): void {
   vi.stubEnv("TK_PLAN_ID", PLAN);
-  vi.stubEnv("TK_RUN_TOKEN", TOKEN);
+  vi.stubEnv("TK_RUN_TOKEN", token);
   vi.stubEnv("TK_URL", url);
 }
 
@@ -157,21 +178,9 @@ it("reads the connection from flags and exits 1 with a JSON error on a refusal",
   await withServer(async (url) => {
     const flags = ["--url", url, "--token", TOKEN, "--plan-id", PLAN];
     const loaded = await tkCli(HOME, "plan", "load", ...flags);
-    expect(loaded.code).toBe(EXIT_OK);
-    const refused = await tkCli(
-      HOME,
-      "question",
-      "answer",
-      "--number",
-      "9",
-      "--answer",
-      "yes",
-      "--on-behalf-of",
-      "github:2",
-      ...flags,
-    );
-    expect(refused.code).toBe(EXIT_FAILED);
-    expect(refused.json["ok"]).toBe(false);
+    const badAnswer = ["--number", "9", "--answer", "yes", "--on-behalf-of", "github:2", ...flags];
+    const refused = await tkCli(HOME, "question", "answer", ...badAnswer);
+    expect([loaded.code, refused.code, refused.json["ok"]]).toStrictEqual([EXIT_OK, EXIT_FAILED, false]);
   });
 });
 
@@ -217,9 +226,11 @@ it("`tkitchen guide planner` prints the planner guide with no token", { timeout:
   vi.stubEnv("TK_PLAN_ID", "");
   try {
     const output = await cli(HOME, "guide", "planner");
-    expect(output.code).toBe(EXIT_OK);
-    expect(output.stdout).toContain("# Planner guide");
-    expect(output.stdout).toContain("tkitchen plan checkout");
+    expect([
+      output.code,
+      output.stdout.includes("# Planner guide"),
+      output.stdout.includes("tkitchen plan checkout"),
+    ]).toStrictEqual([EXIT_OK, true, true]);
   } finally {
     vi.unstubAllEnvs();
   }
@@ -230,14 +241,52 @@ it("`tkitchen guide` with a verifier token prints the verifier guide", { timeout
   const verifierToken = "cli-verifier-token-0001-secret";
   await withServer(
     async (url, dir) => {
-      vi.stubEnv("TK_PLAN_ID", PLAN);
-      vi.stubEnv("TK_RUN_TOKEN", verifierToken);
-      vi.stubEnv("TK_URL", url);
+      useConnection(url, verifierToken);
       const output = await cli(dir, "guide");
-      expect(output.code).toBe(EXIT_OK);
-      expect(output.stdout).toContain("# Verifier guide");
-      expect(output.stdout.toLowerCase()).toContain("no brief");
+      expect([
+        output.code,
+        output.stdout.includes("# Verifier guide"),
+        output.stdout.toLowerCase().includes("no brief"),
+      ]).toStrictEqual([EXIT_OK, true, true]);
     },
     { role: "verifier", token: verifierToken },
+  );
+});
+
+const FINDING_ARGS = [
+  "step",
+  "validate",
+  "--rev",
+  "1",
+  "--finding",
+  "blocker:a",
+  "--finding",
+  "warning:b",
+  "--finding",
+  "blocker:c",
+] as const;
+
+it("repeatable --finding flags reach the body in order", { timeout: 60_000 }, async () => {
+  expect.hasAssertions();
+  const verifierToken = "cli-verifier-findings-secret";
+  await withServer(
+    async (url, dir, store) => {
+      useConnection(url, verifierToken);
+      const validated = await tkCli(dir, ...FINDING_ARGS);
+      expect(validated.code).toBe(EXIT_OK);
+      expect(store.loadState(branded(isPlanId, PLAN))).toMatchObject({
+        validations: [
+          {
+            findings: [
+              { level: "blocker", number: FIRST_REV, text: "a" },
+              { level: "warning", number: EXIT_USAGE, text: "b" },
+              { level: "blocker", number: MAX_RUNS, text: "c" },
+            ],
+            verdict: "not_ready",
+          },
+        ],
+      });
+    },
+    { role: "verifier", saveRev: true, token: verifierToken },
   );
 });

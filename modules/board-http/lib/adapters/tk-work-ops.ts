@@ -2,6 +2,7 @@ import type {
   ActOutcome,
   Actor,
   FinishRunInput,
+  PlanFinding,
   PlanView,
   StepAction,
   StepRun,
@@ -98,10 +99,29 @@ function questionsOf(ctx: TkContext, view: PlanView): Readonly<Record<string, un
   return {};
 }
 
+function sortedFindings(view: PlanView): readonly PlanFinding[] {
+  return view.validation
+    .flatMap((validation) => validation.findings)
+    .toSorted((left, right) => {
+      if (left.rev !== right.rev) {
+        return left.rev - right.rev;
+      }
+      return left.number - right.number;
+    });
+}
+
+function findingsOf(ctx: TkContext, view: PlanView): Readonly<Record<string, unknown>> {
+  if (ctx.run.role === "verifier") {
+    return { findings: sortedFindings(view) };
+  }
+  return {};
+}
+
 function startReply(ctx: TkContext, view: PlanView, work: WorkRequest): TkReply {
   const step = stepOf(view, ctx.run.stepKey);
   return writeReply({
     brief: work.brief,
+    ...findingsOf(ctx, view),
     notes: notesOf(stepRunOf(view, ctx.run.stepKey)),
     plan: view.plan,
     ...questionsOf(ctx, view),

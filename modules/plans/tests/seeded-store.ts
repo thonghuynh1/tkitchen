@@ -6,6 +6,7 @@ type Param = string | number | null;
 const FIRST_REV = 1;
 const CLEAR_ORDER = [
   "plan_decision",
+  "plan_finding",
   "plan_validation",
   "plan_question",
   "plan_step_run",
@@ -166,14 +167,26 @@ export class SeededStore extends SqlitePlanStore {
   private seedValidations(state: PlanLifecycle): void {
     for (const validation of state.validations) {
       this.run(
-        "INSERT OR REPLACE INTO plan_validation (plan_id, rev, session, verdict, concerns, at) VALUES (?, ?, ?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO plan_validation (plan_id, rev, session, verdict, concerns, at) VALUES (?, ?, ?, ?, '', ?)",
         state.plan.id,
         validation.rev,
         validation.session,
         validation.verdict,
-        validation.concerns,
         validation.at,
       );
+      for (const finding of validation.findings) {
+        this.run(
+          "INSERT OR REPLACE INTO plan_finding (plan_id, rev, number, session, level, text, addressed_rev, ignored_reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+          state.plan.id,
+          finding.rev,
+          finding.number,
+          validation.session,
+          finding.level,
+          finding.text,
+          finding.addressedRev,
+          finding.ignoredReason,
+        );
+      }
     }
   }
 

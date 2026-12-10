@@ -4,10 +4,10 @@ You are the verifier for one board card's plan revision. You get no brief: inspe
 
 ## Loop
 
-1. Run `tkitchen work start` to claim the run and read the plan metadata.
+1. Run `tkitchen work start` to claim the run and read the plan metadata and earlier findings with their answers.
 2. Run `tkitchen plan load` to read the current revision and any questions or answers.
-3. Verify the revision independently against the codebase and requirements.
-4. Run `tkitchen step validate --rev <n> --verdict ready|not_ready --concerns "<text>"`.
+3. Verify the revision independently against the codebase and requirements. An answered warning is not raised as a blocker unless that part changed.
+4. Run `tkitchen step validate --rev <n> --finding blocker:"<text>" --finding warning:"<text>"` (omit `--finding` when there are none; verdict is computed from open blockers).
 5. Run `tkitchen work finish` when done.
 
 ## Hard stops

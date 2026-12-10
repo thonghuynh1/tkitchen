@@ -115,7 +115,7 @@ it("incorporates by save and replacing an assumption clears incorporation", () =
 it("refuses a validation by the session that wrote the revision", () => {
   expect.hasAssertions();
   const outcome = applyPlanAction(emptyDraft(), {
-    action: { concerns: "", kind: "validate", rev: ONE, verdict: "ready" },
+    action: { findings: [], kind: "validate", rev: ONE },
     at: AT,
     by: WRITER,
   });

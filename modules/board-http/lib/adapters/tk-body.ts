@@ -1,5 +1,7 @@
-import type { AnswerRead, PlanDraft, PlanStepDraft } from "../../../plans/index.ts";
+import type { AnswerRead, FindingAnswer, PlanDraft, PlanFindingInput, PlanStepDraft } from "../../../plans/index.ts";
 import type { Body } from "./tk-context.ts";
+
+const MIN_POSITIVE = 1;
 
 interface StepLists {
   readonly dependsOn: readonly string[];
@@ -122,4 +124,66 @@ function parseAnswersRead(raw: unknown): readonly AnswerRead[] | null {
   return parseAll(raw, parseAnswerRead);
 }
 
-export { intField, isRecord, listField, nonEmptyText, parseAnswersRead, parseDraft, parseNumbers, textField };
+function parseFindingInput(raw: unknown): PlanFindingInput | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const level = textField(raw, "level");
+  const text = nonEmptyText(raw, "text");
+  if ((level !== "blocker" && level !== "warning") || text === null) {
+    return null;
+  }
+  return { level, text };
+}
+
+function parseFindingInputs(raw: unknown): readonly PlanFindingInput[] | null {
+  return parseAll(raw, parseFindingInput);
+}
+
+function parseFindingAnswerBody(raw: Body, rev: number, number: number): FindingAnswer | null {
+  if (raw["addressed"] === true && !("ignoredReason" in raw)) {
+    return { addressed: true, number, rev };
+  }
+  const ignoredReason = nonEmptyText(raw, "ignoredReason");
+  if (ignoredReason !== null && !("addressed" in raw)) {
+    return { ignoredReason, number, rev };
+  }
+  return null;
+}
+
+function positiveIntField(raw: Body, key: string): number | null {
+  const value = intField(raw, key);
+  if (value === null || value < MIN_POSITIVE) {
+    return null;
+  }
+  return value;
+}
+
+function parseFindingAnswer(raw: unknown): FindingAnswer | null {
+  if (!isRecord(raw)) {
+    return null;
+  }
+  const rev = positiveIntField(raw, "rev");
+  const number = positiveIntField(raw, "number");
+  if (rev === null || number === null) {
+    return null;
+  }
+  return parseFindingAnswerBody(raw, rev, number);
+}
+
+function parseFindingAnswers(raw: unknown): readonly FindingAnswer[] | null {
+  return parseAll(raw, parseFindingAnswer);
+}
+
+export {
+  intField,
+  isRecord,
+  listField,
+  nonEmptyText,
+  parseAnswersRead,
+  parseDraft,
+  parseFindingAnswers,
+  parseFindingInputs,
+  parseNumbers,
+  textField,
+};

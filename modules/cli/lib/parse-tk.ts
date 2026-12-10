@@ -1,6 +1,8 @@
+import { appendItem, assignStructured, intOf } from "./parse-tk-findings.ts";
 import type { ParsedCommand } from "./contract.ts";
+import type { StructuredFlagKind } from "./parse-tk-findings.ts";
 
-type FlagKind = "int" | "list" | "text";
+type FlagKind = StructuredFlagKind | "int" | "list" | "text";
 
 interface FlagSpec {
   readonly field: string;
@@ -15,7 +17,6 @@ interface RouteSpec {
 
 type Fields = Readonly<Record<string, unknown>>;
 
-const RADIX = 10;
 const FLAG_PAIR = 2;
 const CONNECTION_FIELDS: readonly string[] = ["planId", "token", "url"];
 const PLAN_VERDICTS: ReadonlySet<string> = new Set(["not_ready", "ready"]);
@@ -31,7 +32,12 @@ const ROUTES: Readonly<Record<string, RouteSpec>> = {
   "plan checkout": { flags: {}, method: "GET", path: "plan/checkout" },
   "plan load": { flags: {}, method: "GET", path: "plan/load" },
   "plan save": {
-    flags: { "--base-rev": { field: "baseRev", kind: "int" }, "--file": { field: "file", kind: "text" } },
+    flags: {
+      "--addressed": { field: "answers", kind: "addressed" },
+      "--base-rev": { field: "baseRev", kind: "int" },
+      "--file": { field: "file", kind: "text" },
+      "--ignored": { field: "answers", kind: "ignored" },
+    },
     method: "POST",
     path: "plan/save",
   },
@@ -66,7 +72,7 @@ const ROUTES: Readonly<Record<string, RouteSpec>> = {
   },
   "step validate": {
     flags: {
-      "--concerns": { field: "concerns", kind: "text" },
+      "--finding": { field: "findings", kind: "finding" },
       "--rev": { field: "rev", kind: "int" },
       "--step-key": { field: "stepKey", kind: "text" },
       "--verdict": { field: "verdict", kind: "text" },
@@ -89,33 +95,21 @@ function refused(complaint: string): ParsedCommand {
   return { complaint, ok: false, showUsage: false };
 }
 
-function intOf(raw: string): number | null {
-  const parsed = Number.parseInt(raw, RADIX);
-  if (!Number.isInteger(parsed) || String(parsed) !== raw) {
-    return null;
-  }
-  return parsed;
-}
-
-function listOf(value: unknown): readonly unknown[] {
-  if (Array.isArray(value)) {
-    return value;
-  }
-  return [];
-}
-
-function assign(fields: Fields, flag: FlagSpec, raw: string): Fields | null {
+function assign(fields: Fields, flag: FlagSpec, raw: string): Fields | string {
   if (flag.kind === "int") {
     const value = intOf(raw);
     if (value === null) {
-      return null;
+      return "needs a whole number";
     }
     return { ...fields, [flag.field]: value };
   }
   if (flag.kind === "list") {
-    return { ...fields, [flag.field]: [...listOf(fields[flag.field]), raw] };
+    return appendItem(fields, flag.field, raw);
   }
-  return { ...fields, [flag.field]: raw };
+  if (flag.kind === "text") {
+    return { ...fields, [flag.field]: raw };
+  }
+  return assignStructured(fields, { field: flag.field, kind: flag.kind }, raw);
 }
 
 interface FlagPair {
@@ -127,6 +121,13 @@ function flagOf(spec: RouteSpec, name: string): FlagSpec | null {
   return spec.flags[name] ?? CONNECTION_FLAGS[name] ?? null;
 }
 
+function flagError(name: string, error: string): string {
+  if (error === "needs a whole number") {
+    return `${name} ${error}`;
+  }
+  return error;
+}
+
 function applyFlag(spec: RouteSpec, fields: Fields, pair: FlagPair): Fields | string {
   const flag = flagOf(spec, pair.name);
   if (flag === null) {
@@ -135,7 +136,11 @@ function applyFlag(spec: RouteSpec, fields: Fields, pair: FlagPair): Fields | st
   if (pair.raw === null) {
     return `${pair.name} needs a value`;
   }
-  return assign(fields, flag, pair.raw) ?? `${pair.name} needs a whole number`;
+  const assigned = assign(fields, flag, pair.raw);
+  if (typeof assigned === "string") {
+    return flagError(pair.name, assigned);
+  }
+  return assigned;
 }
 
 function collect(spec: RouteSpec, words: readonly string[]): Fields | string {
@@ -166,8 +171,15 @@ function specOf(words: readonly string[]): { readonly flagStart: number; readonl
   return null;
 }
 
+function needsPlanRev(fields: Fields): boolean {
+  return "findings" in fields || PLAN_VERDICTS.has(String(fields["verdict"])) || !("verdict" in fields);
+}
+
 function lacksPlanRev(spec: RouteSpec, fields: Fields): boolean {
-  return spec.path === "step/validate" && PLAN_VERDICTS.has(String(fields["verdict"])) && !("rev" in fields);
+  if (spec.path !== "step/validate" || "rev" in fields || "stepKey" in fields) {
+    return false;
+  }
+  return needsPlanRev(fields);
 }
 
 function parseTk(words: readonly string[]): ParsedCommand {

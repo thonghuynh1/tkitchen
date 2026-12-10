@@ -46,6 +46,31 @@ function isRecord(value: unknown): value is Fields {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function listOrEmpty(value: unknown): readonly unknown[] {
+  if (Array.isArray(value)) {
+    return value;
+  }
+  return [];
+}
+
+function mergedAnswers(draftAnswers: unknown, flagAnswers: unknown): readonly unknown[] | null {
+  const combined = [...listOrEmpty(draftAnswers), ...listOrEmpty(flagAnswers)];
+  if (combined.length === EXIT_OK) {
+    return null;
+  }
+  return combined;
+}
+
+function buildSavedPayload(draft: Fields, fields: Fields): Fields {
+  const { answers: draftAnswers, answersRead, incorporates, ...plan } = draft;
+  const base = bodyFields(fields);
+  const answers = mergedAnswers(draftAnswers, base["answers"]);
+  if (answers === null) {
+    return { ...base, answersRead, draft: plan, incorporates };
+  }
+  return { ...base, answers, answersRead, draft: plan, incorporates };
+}
+
 async function savedPlanBody(fields: Fields): Promise<Fields | string> {
   const path = fields["file"];
   if (typeof path !== "string") {
@@ -55,8 +80,7 @@ async function savedPlanBody(fields: Fields): Promise<Fields | string> {
   if (!isRecord(draft)) {
     return "the plan draft file must hold a JSON object";
   }
-  const { answersRead, incorporates, ...plan } = draft;
-  return { ...bodyFields(fields), answersRead, draft: plan, incorporates };
+  return buildSavedPayload(draft, fields);
 }
 
 async function bodyOf(request: TkRequest): Promise<Fields | string> {

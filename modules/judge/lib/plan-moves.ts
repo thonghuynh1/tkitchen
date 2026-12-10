@@ -1,6 +1,7 @@
-import type { PlanMove, PlanState } from "../../plans/index.ts";
+import { checkPlanLegality, resolvePlanContext } from "./plan-move-legality.ts";
 import type { JudgePlanMove } from "./contract.ts";
-import { checkMoves } from "../../plans/index.ts";
+import type { PlanState } from "../../plans/index.ts";
+import type { ResolvedValidationContext } from "./move-authors.ts";
 
 const EMPTY_COUNT = 0;
 const ONE_MOVE = 1;
@@ -185,8 +186,28 @@ function answerPlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMov
   return { answer: record["answer"], kind: "answer", number: record["number"], to: record["to"] };
 }
 
+function isEscalationReason(value: unknown): value is "revise" | "submit" {
+  return value === "revise" || value === "submit";
+}
+
+function decideEscalationPlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
+  if (record["kind"] !== "decide_escalation" || typeof record["to"] !== "number") {
+    return null;
+  }
+  if (!isEscalationReason(record["reason"])) {
+    return null;
+  }
+  return { kind: "decide_escalation", reason: record["reason"], to: record["to"] };
+}
+
 function toPlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
-  return simplePlanMove(record) ?? stepPlanMove(record) ?? questionPlanMove(record) ?? answerPlanMove(record);
+  return (
+    simplePlanMove(record) ??
+    stepPlanMove(record) ??
+    questionPlanMove(record) ??
+    answerPlanMove(record) ??
+    decideEscalationPlanMove(record)
+  );
 }
 
 function validateQuestionShape(move: Extract<JudgePlanMove, { readonly kind: "question" }>): string | null {
@@ -236,28 +257,6 @@ function validateAllPlanShapes(planMoves: readonly JudgePlanMove[]): string | nu
   return null;
 }
 
-function toCheckPlanMove(move: JudgePlanMove): PlanMove {
-  if (move.kind === "instruct" || move.kind === "rework") {
-    return { kind: move.kind, stepKey: move.stepKey };
-  }
-  if (move.kind === "answer") {
-    return { kind: "answer", question: move.number };
-  }
-  return { kind: move.kind };
-}
-
-function checkPlanLegality(planState: PlanState, planMoves: readonly JudgePlanMove[]): PlanValidationOutcome {
-  const legal = checkMoves(
-    planState,
-    planMoves.map((move) => toCheckPlanMove(move)),
-    "judge",
-  );
-  if (!legal.ok) {
-    return { error: legal.reason, ok: false };
-  }
-  return { ok: true };
-}
-
 function isLoneOpeningPlan(planMoves: readonly JudgePlanMove[]): boolean {
   const [first] = planMoves;
   if (!first) {
@@ -275,7 +274,7 @@ function validateWithoutOpenPlan(planMoves: readonly JudgePlanMove[]): PlanValid
 
 function validatePlanMoves(
   planMoves: readonly JudgePlanMove[],
-  planState: PlanState | null = null,
+  contextOrState: PlanState | ResolvedValidationContext | null = null,
 ): PlanValidationOutcome {
   if (planMoves.length === EMPTY_COUNT) {
     return { ok: true };
@@ -284,10 +283,11 @@ function validatePlanMoves(
   if (shapeError !== null) {
     return { error: shapeError, ok: false };
   }
-  if (planState === null) {
+  const context = resolvePlanContext(contextOrState);
+  if (context.planState === null) {
     return validateWithoutOpenPlan(planMoves);
   }
-  return checkPlanLegality(planState, planMoves);
+  return checkPlanLegality(context.planState, planMoves, context);
 }
 
 export { toPlanMove, validatePlanMoves };

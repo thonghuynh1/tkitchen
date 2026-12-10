@@ -92,6 +92,11 @@ const answerMoveSchema = Type.Object({
   number: Type.Number(),
   to: Type.Number({ description: "The ping sequence carrying the answer" }),
 });
+const decideEscalationMoveSchema = Type.Object({
+  kind: Type.Literal("decide_escalation"),
+  reason: Type.Union([Type.Literal("revise"), Type.Literal("submit")]),
+  to: Type.Number({ description: "The owner ping sequence answering the escalation" }),
+});
 
 const moveSchema = Type.Union([
   replyMoveSchema,
@@ -103,6 +108,7 @@ const moveSchema = Type.Union([
   reworkMoveSchema,
   questionMoveSchema,
   answerMoveSchema,
+  decideEscalationMoveSchema,
 ]);
 
 const decideSchema = Type.Object({

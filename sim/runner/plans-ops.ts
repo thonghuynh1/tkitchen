@@ -88,11 +88,13 @@ function approvedRevision(plan: Plan | null): number {
 
 function validate({ guarded, loaded, rng }: OpContext): void {
   const rev = currentRevision(loaded);
-  let verdict: "not_ready" | "ready" = "not_ready";
+  let findings: readonly { readonly level: "blocker"; readonly text: string }[] = [
+    { level: "blocker", text: "sim blocker" },
+  ];
   if (rng.next() < VALID_READY_RATE) {
-    verdict = "ready";
+    findings = [];
   }
-  act(guarded, { action: { concerns: "", kind: "validate", rev, verdict }, by: REVIEWER });
+  act(guarded, { action: { findings, kind: "validate", rev }, by: REVIEWER });
 }
 
 function expectedVersion(context: OpContext, version: number): number {
@@ -136,7 +138,7 @@ const NORMAL_OPS = {
     act(guarded, { action: { kind: "close" }, by: ROUTER });
   },
   decide: ({ guarded }): void => {
-    act(guarded, { action: { decision: "submit", kind: "decide_escalation" }, by: OWNER });
+    act(guarded, { action: { decision: "revise", kind: "decide_escalation" }, by: OWNER });
   },
   forceSubmit: ({ guarded }): void => {
     act(guarded, { action: { kind: "force_submit" }, by: OWNER });

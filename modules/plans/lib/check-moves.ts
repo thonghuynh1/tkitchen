@@ -13,6 +13,7 @@ type PlanMoveKind =
   | "plan"
   | "revise"
   | "replan"
+  | "decide_escalation"
   | "instruct"
   | "rework"
   | "question"
@@ -25,6 +26,7 @@ type PlanMoveKind =
   | "close";
 
 interface PlanMove {
+  readonly decision?: "revise" | "submit";
   readonly kind: PlanMoveKind;
   readonly question?: number;
   readonly stepKey?: string;
@@ -33,7 +35,7 @@ interface PlanMove {
 type Taker = "router" | "judge";
 type MoveActor = Extract<Actor, { readonly kind: Taker }>;
 type MoveCommand = (state: PlanState, move: PlanMove) => PlanCommand | null;
-type Simulation = (state: PlanState, move: PlanMove) => PlanState;
+type Simulation = (state: PlanState, move: PlanMove, actor: Actor) => PlanState;
 
 const AT = "";
 const JUDGE_SESSION = "plansjudgemovesession";
@@ -46,6 +48,7 @@ const OTHER_TAKER: Readonly<Record<Taker, Taker>> = { judge: "router", router: "
 const MOVE_TAKERS: Readonly<Record<PlanMoveKind, Taker>> = {
   answer: "judge",
   close: "router",
+  decide_escalation: "judge",
   implement: "router",
   instruct: "judge",
   merged: "router",
@@ -132,6 +135,7 @@ function mergedCommand(state: PlanState, move: PlanMove): PlanCommand | null {
 const COMMANDS: Readonly<Record<PlanMoveKind, MoveCommand>> = {
   answer: answerCommand,
   close: () => ({ kind: "close" }),
+  decide_escalation: (_state, move) => ({ decision: move.decision ?? "revise", kind: "decide_escalation" }),
   implement: (_state, move) => targetedCommand("implement", move),
   instruct: (_state, move) => targetedCommand("instruct", move),
   merged: mergedCommand,
@@ -195,30 +199,32 @@ function simulateMerged(state: PlanState, move: PlanMove): PlanState {
   return state;
 }
 
-function simulateAnswer(state: PlanState, move: PlanMove): PlanState {
+function simulateAnswer(state: PlanState, move: PlanMove, actor: Actor): PlanState {
   const number = questionNumber(state, move);
   if (number === null) {
     return state;
   }
-  return direct(state, { answer: "answer", kind: "answer", number }, judgeActor());
+  return direct(state, { answer: "answer", kind: "answer", number }, actor);
 }
 
 const SIMULATIONS: Readonly<Partial<Record<PlanMoveKind, Simulation>>> = {
   answer: simulateAnswer,
-  close: (state) => direct(state, { kind: "close" }, { kind: "router" }),
-  merged: simulateMerged,
-  question: (state) =>
-    direct(state, { kind: "question", options: QUESTION_OPTIONS, text: QUESTION_TEXT }, judgeActor()),
-  replan: simulateReplan,
-  submit: (state) => direct(state, { kind: "submit" }, { kind: "router" }),
+  close: (state, _move, actor) => direct(state, { kind: "close" }, actor),
+  decide_escalation: (state, move, actor) =>
+    direct(state, { decision: move.decision ?? "revise", kind: "decide_escalation" }, actor),
+  merged: (state, move) => simulateMerged(state, move),
+  question: (state, _move, actor) =>
+    direct(state, { kind: "question", options: QUESTION_OPTIONS, text: QUESTION_TEXT }, actor),
+  replan: (state) => simulateReplan(state),
+  submit: (state, _move, actor) => direct(state, { kind: "submit" }, actor),
 };
 
-function simulate(state: PlanState, move: PlanMove): PlanState {
+function simulate(state: PlanState, move: PlanMove, actor: Actor): PlanState {
   const simulation = SIMULATIONS[move.kind];
   if (!simulation) {
     return state;
   }
-  return simulation(state, move);
+  return simulation(state, move, actor);
 }
 
 function listedKind(kind: PlanMoveKind): string {
@@ -239,7 +245,7 @@ function isListed(state: PlanState, move: PlanMove, taker: Taker): boolean {
   );
 }
 
-function checkMove(state: PlanState, move: PlanMove, actor: MoveActor): LegalOutcome {
+function checkMoveWithTaker(state: PlanState, move: PlanMove, actor: MoveActor): LegalOutcome {
   const taker = actor.kind;
   if (MOVE_TAKERS[move.kind] !== taker) {
     return no(`${move.kind} is a ${OTHER_TAKER[taker]} move, not a ${taker} move`);
@@ -255,15 +261,26 @@ function checkMove(state: PlanState, move: PlanMove, actor: MoveActor): LegalOut
   return no(`${move.kind} is not on the to-do list`);
 }
 
-function checkMoves(state: PlanState, moves: readonly PlanMove[], taker: Taker): LegalOutcome {
-  const actor = actorFor(taker);
+function checkMove(state: PlanState, move: PlanMove, actor: Actor): LegalOutcome {
+  if (actor.kind !== "router" && actor.kind !== "judge") {
+    return no(`${move.kind} requires a router or judge actor`);
+  }
+  return checkMoveWithTaker(state, move, actor);
+}
+
+function checkMoves<Move extends PlanMove>(
+  state: PlanState,
+  moves: readonly Move[],
+  actorOf: (move: Move) => Actor,
+): LegalOutcome {
   let current = state;
   for (const move of moves) {
+    const actor = actorOf(move);
     const legal = checkMove(current, move, actor);
     if (!legal.ok) {
       return legal;
     }
-    current = simulate(current, move);
+    current = simulate(current, move, actor);
   }
   return ok();
 }
@@ -271,5 +288,5 @@ function checkMoves(state: PlanState, moves: readonly PlanMove[], taker: Taker):
 export type { PlanMove, PlanMoveKind };
 export type { PlanCommand } from "./check-moves-legality.ts";
 export type { LegalOutcome } from "./check-moves-trials.ts";
-export { checkMoves };
+export { actorFor, checkMoves };
 export { isLegal } from "./check-moves-legality.ts";

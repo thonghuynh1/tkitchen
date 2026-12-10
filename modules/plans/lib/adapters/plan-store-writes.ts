@@ -15,6 +15,7 @@ import type {
 import { actorLabel, answerChanged, incorporateQuestions, isCreditable } from "../questions.ts";
 import { intCol, nullableIntCol, rowsOf } from "./plan-store-columns.ts";
 import { readOpenPlan, readQuestions } from "./plan-store-rows.ts";
+import { writeFindingAnswers, writeValidationFindings } from "./plan-findings.ts";
 import type { CardId } from "../../../cards/index.ts";
 import type { DatabaseSync } from "node:sqlite";
 import { nextActions } from "../next-actions.ts";
@@ -113,6 +114,7 @@ function writeIncorporations(db: DatabaseSync, input: PlanSaveInput, rev: number
   for (const question of updated) {
     update.run(question.incorporatedIn, planId, question.number);
   }
+  writeFindingAnswers(db, { answers: input.answers, planId, rev });
 }
 
 function writeQuestions(db: DatabaseSync, before: PlanLifecycle, next: PlanLifecycle): void {
@@ -140,17 +142,11 @@ function writeQuestions(db: DatabaseSync, before: PlanLifecycle, next: PlanLifec
 
 function writeValidations(db: DatabaseSync, planId: PlanId, validations: readonly PlanValidation[]): void {
   const insertValidation = db.prepare(
-    "INSERT OR IGNORE INTO plan_validation (plan_id, rev, session, verdict, concerns, at) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT OR IGNORE INTO plan_validation (plan_id, rev, session, verdict, concerns, at) VALUES (?, ?, ?, ?, '', ?)",
   );
   for (const validation of validations) {
-    insertValidation.run(
-      planId,
-      validation.rev,
-      validation.session,
-      validation.verdict,
-      validation.concerns,
-      validation.at,
-    );
+    insertValidation.run(planId, validation.rev, validation.session, validation.verdict, validation.at);
+    writeValidationFindings(db, planId, validation);
   }
 }
 
@@ -169,7 +165,7 @@ function writeLifecycle(db: DatabaseSync, before: PlanLifecycle, next: PlanLifec
     "UPDATE plan SET status = ?, approved_rev = ?, handed_over_rev = ?, skip_reason = ?, ended_at = ? WHERE id = ?",
   ).run(plan.status, plan.approvedRev, plan.handedOverRev, plan.skipReason, plan.endedAt, plan.id);
   writeQuestions(db, before, next);
-  writeValidations(db, plan.id, next.validations);
+  writeValidations(db, plan.id, next.validations.slice(before.validations.length));
   writeDecisions(db, plan.id, next.decisions.slice(before.decisions.length));
 }
 

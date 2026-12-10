@@ -24,7 +24,13 @@ const FIVE = 5;
 const SIX = 6;
 
 function notReady(rev: number): PlanValidation {
-  return { at: AT, concerns: "no", rev, session: OTHER_SESSION, verdict: "not_ready" };
+  return {
+    at: AT,
+    findings: [{ addressedRev: null, ignoredReason: null, level: "blocker", number: ONE, rev, text: "no" }],
+    rev,
+    session: OTHER_SESSION,
+    verdict: "not_ready",
+  };
 }
 
 function escalationState(): PlanLifecycle {
@@ -40,14 +46,15 @@ it("makes decide_escalation due after three consecutive not_ready revisions, but
   expect(movePlan(planState(), { decision: "revise", kind: "decide_escalation" }, OWNER).kind).toBe("refused");
 });
 
-it("records the owner's escalation decision, clears the escalation and lets the router submit", () => {
+it("records the owner's escalation revise decision, clears the escalation and refuses submit while blocked", () => {
   expect.hasAssertions();
-  const decided = movePlan(escalationState(), { decision: "submit", kind: "decide_escalation" }, OWNER);
+  expect(movePlan(escalationState(), { decision: "submit", kind: "decide_escalation" }, OWNER).kind).toBe("refused");
+  const decided = movePlan(escalationState(), { decision: "revise", kind: "decide_escalation" }, OWNER);
   expect(decided.kind).toBe("done");
   const next = doneState(decided);
   expect(escalationDue(next)).toBe(false);
-  expect(next.decisions[ZERO]).toMatchObject({ kind: "decide_escalation", reason: "submit", rev: THREE });
-  expect(movePlan(next, { kind: "submit" }, ROUTER).kind).toBe("done");
+  expect(next.decisions[ZERO]).toMatchObject({ kind: "decide_escalation", reason: "revise", rev: THREE });
+  expect(movePlan(next, { kind: "submit" }, ROUTER).kind).toBe("refused");
 });
 
 it("does not re-escalate until three new consecutive not_ready revisions follow an owner decision", () => {
@@ -76,7 +83,7 @@ it("does not re-escalate until three new consecutive not_ready revisions follow 
 
 it("refuses validation by the writing session and records another session once", () => {
   expect.hasAssertions();
-  const action = { concerns: "", kind: "validate", rev: ONE, verdict: "ready" } satisfies PlanAction;
+  const action = { findings: [], kind: "validate", rev: ONE } satisfies PlanAction;
   expect(movePlan(planState(), action, WRITER).kind).toBe("refused");
   expect(movePlan(planState(), action, OWNER).kind).toBe("refused");
   const validated = movePlan(planState(), action, OTHER);
@@ -89,9 +96,9 @@ it("refuses validation by the writing session and records another session once",
 it("rejects validation of a stale revision and accepts validation of the current one", () => {
   expect.hasAssertions();
   const draft = planState({ currentRev: TWO });
-  expect(movePlan(draft, { concerns: "", kind: "validate", rev: ONE, verdict: "ready" }, OTHER)).toStrictEqual({
+  expect(movePlan(draft, { findings: [], kind: "validate", rev: ONE }, OTHER)).toStrictEqual({
     kind: "stale",
     version: TWO,
   });
-  expect(movePlan(draft, { concerns: "", kind: "validate", rev: TWO, verdict: "ready" }, OTHER).kind).toBe("done");
+  expect(movePlan(draft, { findings: [], kind: "validate", rev: TWO }, OTHER).kind).toBe("done");
 });

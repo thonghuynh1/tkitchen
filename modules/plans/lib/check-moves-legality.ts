@@ -8,7 +8,6 @@ import {
 } from "./next-actions.ts";
 import { no, ok, trialPlan, trialStep } from "./check-moves-trials.ts";
 import type { LegalOutcome } from "./check-moves-trials.ts";
-import { escalationDue } from "./plan-moves.ts";
 import { isOpenQuestion } from "./questions.ts";
 
 type TrialStepKind =
@@ -25,9 +24,10 @@ type TrialStepKind =
 
 type CommandFields = Readonly<Record<"answer" | "answer_question", { readonly question: number }>> &
   Readonly<Record<"approve" | "reject" | "hand_over", { readonly rev: number }>> &
-  Readonly<Record<"close" | "decide_escalation" | "force_submit" | "plan" | "replan" | "revise" | "submit", object>> &
+  Readonly<Record<"close" | "force_submit" | "plan" | "replan" | "revise" | "submit", object>> &
   Readonly<Record<"implement" | "instruct" | "merge" | "review" | "step_failed", { readonly stepKey: string }>> &
   Readonly<Record<TrialStepKind, { readonly expectedVersion: number; readonly stepKey: string }>> & {
+    readonly decide_escalation: { readonly decision?: "revise" | "submit" };
     readonly question: { readonly options: readonly string[]; readonly text: string };
     readonly rework: { readonly expectedVersion?: number; readonly stepKey: string };
     readonly skip: { readonly reason: string };
@@ -127,14 +127,8 @@ function checkRework(state: PlanState, command: Command<"rework">, actor: Actor)
   return no("only the judge or an agent can rework");
 }
 
-function checkEscalation(state: PlanState, _command: Command<"decide_escalation">, actor: Actor): LegalOutcome {
-  if (actor.kind !== "owner") {
-    return no("only the owner can decide an escalation");
-  }
-  if (!escalationDue(state)) {
-    return no("no escalation is due");
-  }
-  return ok();
+function checkEscalation(state: PlanState, command: Command<"decide_escalation">, actor: Actor): LegalOutcome {
+  return trialPlan(state, { decision: command.decision ?? "revise", kind: "decide_escalation" }, actor);
 }
 
 function checkPlanning(state: PlanState, command: Command<"plan" | "revise">, actor: Actor): LegalOutcome {
@@ -188,11 +182,7 @@ function checkVerify(state: PlanState, command: Command<"verify">, actor: Actor)
     return verifyAsRouter(state);
   }
   if (actor.kind === "agent" || actor.kind === "judge") {
-    return trialPlan(
-      state,
-      { concerns: "", kind: "validate", rev: command.rev ?? state.plan.currentRev, verdict: "ready" },
-      actor,
-    );
+    return trialPlan(state, { findings: [], kind: "validate", rev: command.rev ?? state.plan.currentRev }, actor);
   }
   return no("only the router, a judge or an agent can verify");
 }

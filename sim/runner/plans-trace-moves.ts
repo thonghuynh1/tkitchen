@@ -29,6 +29,14 @@ function verdictsFor({ part, plan }: Position): readonly ("ready" | "not_ready")
   }
   return ["ready"];
 }
+function traceFindings(
+  verdict: "not_ready" | "ready",
+): readonly { readonly level: "blocker"; readonly text: string }[] {
+  if (verdict === "not_ready") {
+    return [{ level: "blocker", text: "trace blocker" }];
+  }
+  return [];
+}
 function addVerifications(world: World, position: Position, add: Add): void {
   const { part, plan } = position;
   if (!readyToRoute(plan) || plan.validation[plan.rev] !== null) {
@@ -38,7 +46,7 @@ function addVerifications(world: World, position: Position, add: Add): void {
   for (const letter of letters) {
     for (const verdict of verdictsFor(position)) {
       add(`router.verify.${letter}.${verdict}`, () => {
-        world.act({ concerns: "", kind: "validate", rev: plan.rev, verdict }, agent(letter));
+        world.act({ findings: traceFindings(verdict), kind: "validate", rev: plan.rev }, agent(letter));
       });
     }
   }

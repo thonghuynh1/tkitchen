@@ -66,6 +66,7 @@ interface TkWorld {
 
 interface Grant {
   readonly requestedBy?: string;
+  readonly rev?: number;
   readonly role: WorkRole;
   readonly stepKey: string | null;
   readonly tag: string;
@@ -143,7 +144,7 @@ function grant(world: TkWorld, spec: Grant): RunId {
     planId: PLAN,
     requestedBy: spec.requestedBy ?? "judge-session-1",
     resumeFrom: null,
-    rev: FIRST_REV,
+    rev: spec.rev ?? FIRST_REV,
     role: spec.role,
     stepKey: spec.stepKey,
   });

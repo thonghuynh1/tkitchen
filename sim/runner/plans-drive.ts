@@ -107,7 +107,7 @@ const DRIVE_ACTIONS = {
     act(driven, { action: { kind: "close" }, by: ROUTER }, view.plan.id);
   },
   decide_escalation: ({ context: { driven }, view }): void => {
-    act(driven, { action: { decision: "submit", kind: "decide_escalation" }, by: OWNER }, view.plan.id);
+    act(driven, { action: { decision: "revise", kind: "decide_escalation" }, by: OWNER }, view.plan.id);
   },
   hand_over: ({ context: { driven }, view }): void => {
     act(driven, { action: { kind: "hand_over", rev: view.plan.approvedRev ?? ZERO }, by: OWNER }, view.plan.id);
@@ -136,11 +136,7 @@ const DRIVE_ACTIONS = {
     act(driven, { action: { kind: "submit" }, by: ROUTER }, view.plan.id);
   },
   verify: ({ context: { driven }, view }): void => {
-    act(
-      driven,
-      { action: { concerns: "", kind: "validate", rev: view.plan.currentRev, verdict: "ready" }, by: REVIEWER },
-      view.plan.id,
-    );
+    act(driven, { action: { findings: [], kind: "validate", rev: view.plan.currentRev }, by: REVIEWER }, view.plan.id);
   },
 } satisfies Readonly<Record<NextAction["kind"], (request: DriveRequest) => void>>;
 

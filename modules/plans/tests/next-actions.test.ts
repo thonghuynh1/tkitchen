@@ -70,7 +70,7 @@ function makeState(overrides: Partial<PlanLifecycle> = {}): PlanLifecycle {
     plan: makePlan(),
     questions: [],
     stepRuns: [],
-    validations: [{ at: AT, concerns: "", rev: 1, session: "othersession0001", verdict: "ready" }],
+    validations: [{ at: AT, findings: [], rev: 1, session: "othersession0001", verdict: "ready" }],
     ...overrides,
   };
 }
@@ -124,7 +124,7 @@ const draftCases: readonly {
       plan: makePlan({ currentRev: 3 }),
       validations: [ONE, TWO, THREE].map((rev) => ({
         at: AT,
-        concerns: "no",
+        findings: [{ addressedRev: null, ignoredReason: null, level: "blocker" as const, number: 1, rev, text: "no" }],
         rev,
         session: "othersession0001",
         verdict: "not_ready" as const,
@@ -174,7 +174,15 @@ const draftCases: readonly {
     expected: [{ kind: "revise", takenBy: "judge" }],
     name: "revise when not_ready",
     state: makeState({
-      validations: [{ at: AT, concerns: "no", rev: 1, session: "othersession0001", verdict: "not_ready" }],
+      validations: [
+        {
+          at: AT,
+          findings: [{ addressedRev: null, ignoredReason: null, level: "blocker", number: 1, rev: 1, text: "no" }],
+          rev: 1,
+          session: "othersession0001",
+          verdict: "not_ready",
+        },
+      ],
     }),
   },
   {
@@ -183,11 +191,19 @@ const draftCases: readonly {
     state: makeState(),
   },
   {
-    expected: [{ kind: "submit", takenBy: "router" }],
-    name: "submit when not_ready but forced",
+    expected: [{ kind: "revise", takenBy: "judge" }],
+    name: "revise when open blocker even if forced",
     state: makeState({
       decisions: [{ at: AT, by: "github:1", kind: "force_submit", reason: null, rev: 1, seq: 1 }],
-      validations: [{ at: AT, concerns: "no", rev: 1, session: "othersession0001", verdict: "not_ready" }],
+      validations: [
+        {
+          at: AT,
+          findings: [{ addressedRev: null, ignoredReason: null, level: "blocker", number: 1, rev: 1, text: "no" }],
+          rev: 1,
+          session: "othersession0001",
+          verdict: "not_ready",
+        },
+      ],
     }),
   },
 ];

@@ -159,7 +159,7 @@ function applyRoleWork(ctx: ActionContext, state: Readonly<ModelState>, at: stri
     });
   } else if (state.workRole === "verifier") {
     plans.act({
-      action: { concerns: "", kind: "validate", rev: REV_ONE, verdict: "ready" },
+      action: { findings: [], kind: "validate", rev: REV_ONE },
       at,
       by: { kind: "agent", sessionId: VERIFIER_SESSION },
       planId: PLAN_A,

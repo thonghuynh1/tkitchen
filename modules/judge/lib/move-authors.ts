@@ -29,14 +29,21 @@ function authorOf(pingAuthors: ReadonlyMap<number, string> | null, to: number): 
   return pingAuthors.get(to) ?? null;
 }
 
-function ownerActionLabel(kind: "plan" | "replan"): string {
+function ownerActionLabel(kind: "decide_escalation" | "plan" | "replan"): string {
   if (kind === "plan") {
     return "open a plan";
+  }
+  if (kind === "decide_escalation") {
+    return "decide an escalation";
   }
   return "replan";
 }
 
-function checkOwnerPingBinding(kind: "plan" | "replan", to: number, check: AuthorCheck): AuthorOutcome {
+function checkOwnerPingBinding(
+  kind: "decide_escalation" | "plan" | "replan",
+  to: number,
+  check: AuthorCheck,
+): AuthorOutcome {
   if (!check.wanted.has(to)) {
     return { error: `${kind} move references a ping outside the session: ${String(to)}`, ok: false };
   }
@@ -85,6 +92,9 @@ function checkSinglePlanAuthor(move: JudgePlanMove, check: AuthorCheck): AuthorO
   if (move.kind === "replan") {
     return checkOwnerPingBinding("replan", move.to, check);
   }
+  if (move.kind === "decide_escalation") {
+    return checkOwnerPingBinding("decide_escalation", move.to, check);
+  }
   if (move.kind === "answer") {
     return checkAnswerAuthor(move.to, check);
   }
@@ -125,4 +135,4 @@ function resolveContext(input: PlanState | ValidateMovesOptions | null | undefin
 }
 
 export { resolveContext, validatePlanAuthors };
-export type { ValidateMovesOptions };
+export type { ResolvedValidationContext, ValidateMovesOptions };

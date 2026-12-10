@@ -8,7 +8,7 @@ You are the planner for one board card's plan.
 2. Run `tkitchen plan checkout` to inspect the current revision.
 3. Write the draft JSON file inside your plan checkout directory only. When incorporating answered questions, include `answersRead` (`[{ "number": 1, "answer": "..." }]`) and `incorporates` (`[1]`) in the draft JSON.
 4. If a product or design decision is needed, run `tkitchen question add --text "<question>" --option "<opt1>" --option "<opt2>"` before saving so verification waits for the answer.
-5. Run `tkitchen plan save --base-rev <n> --file <path>` to save the new revision.
+5. Run `tkitchen plan save --base-rev <n> --file <path> --addressed <rev>.<n> --ignored <rev>.<n>:"<reason>"` to save the new revision and answer every open finding.
 6. Run `tkitchen work finish` when done.
 
 ## Tool scope

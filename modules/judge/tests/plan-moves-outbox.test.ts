@@ -18,6 +18,13 @@ import {
   seedPing,
   withStores,
 } from "./plan-moves-outbox-helpers.ts";
+import {
+  THREE,
+  escalationReplayInput,
+  mustOpenPlan,
+  planDecisionsOf,
+  seedThreeBlockedRevisions,
+} from "./plan-moves-outbox-escalation.ts";
 import { expect, it } from "vitest";
 import { judgePlanId, replayPlanMoves, validateMoves } from "../index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
@@ -28,16 +35,6 @@ const MIN_REPLAY_WAKES = 2;
 const DRAFT_TOKENS = 42;
 const RETRY_TOKENS = 12;
 const MISSING_QUESTION = 99;
-
-function mustOpenPlan(
-  plans: Readonly<{ openPlanFor: (card: typeof CARD) => { id: typeof PLAN } | null }>,
-): typeof PLAN {
-  const open = plans.openPlanFor(CARD);
-  if (open === null) {
-    throw new Error("expected an open plan");
-  }
-  return open.id;
-}
 
 it("validates judge plan moves via checkMoves and rejects illegal ones", { timeout: 10_000 }, async () => {
   expect.hasAssertions();
@@ -270,5 +267,27 @@ it("stale replan after independent owner close opens nothing and queues no work"
       plans.listWork(PLAN),
       wakes,
     ]).toStrictEqual(["closed", null, null, [], ZERO]);
+  });
+});
+
+it("replay after the escalation decision is written does not write it twice", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await withStores((_kitchen, plans) => {
+    seedThreeBlockedRevisions(plans);
+    const replayInput = escalationReplayInput(plans);
+    replayPlanMoves(replayInput);
+    const decisionsAfterFirst = planDecisionsOf(plans);
+    replayPlanMoves(replayInput);
+    expect([
+      decisionsAfterFirst.length,
+      decisionsAfterFirst[ZERO],
+      planDecisionsOf(plans),
+      plans.listWork(PLAN).length,
+    ]).toStrictEqual([
+      ONE,
+      expect.objectContaining({ kind: "decide_escalation", reason: "revise", rev: THREE }),
+      decisionsAfterFirst,
+      ONE,
+    ]);
   });
 });

@@ -1,6 +1,6 @@
 import type { Actor, NextAction, PlanCommand, PlanLifecycle } from "../index.ts";
 import { JUDGE, ONE, OWNER, ROUTER, ZERO } from "./brain-agreement-actors.ts";
-import { checkMoves, isLegal, nextActions } from "../index.ts";
+import { checkMoves, isLegal, actorFor as moveActorFor, nextActions } from "../index.ts";
 import { isTodoMove, listedMoves } from "./listed-moves.ts";
 
 type MoveChecks = Parameters<typeof checkMoves>;
@@ -111,7 +111,7 @@ function allWorkMoves(state: PlanLifecycle): readonly WorkMove[] {
 function checkListedMoves(state: PlanLifecycle, note: Note): void {
   const todo = nextActions(state);
   for (const entry of listedMoves(state)) {
-    if (checkMoves(state, [entry.move], entry.taker).ok !== isTodoMove(todo, entry)) {
+    if (checkMoves(state, [entry.move], () => moveActorFor(entry.taker)).ok !== isTodoMove(todo, entry)) {
       note(`move ${entry.move.kind} by ${entry.taker} disagrees with the to-do list`);
     }
   }
@@ -120,7 +120,7 @@ function checkListedMoves(state: PlanLifecycle, note: Note): void {
 function checkWorkMoves(state: PlanLifecycle, note: Note): void {
   checkListedMoves(state, note);
   for (const row of allWorkMoves(state)) {
-    const viaMoves = checkMoves(state, [row.move], row.taker).ok;
+    const viaMoves = checkMoves(state, [row.move], () => moveActorFor(row.taker)).ok;
     const viaLegal = isLegal(state, row.command, row.actor).ok;
     if (viaMoves !== viaLegal) {
       note(`work move ${row.move.kind} moves=${String(viaMoves)} legal=${String(viaLegal)}`);

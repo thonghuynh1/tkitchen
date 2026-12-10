@@ -28,10 +28,13 @@ async function planWithTwoRevisions(world: TkWorld): Promise<void> {
   });
 }
 
-async function refusedStatuses(world: TkWorld, verdict: string): Promise<readonly number[]> {
+async function refusedStatuses(
+  world: TkWorld,
+  findings: readonly { readonly level: "blocker" | "warning"; readonly text: string }[],
+): Promise<readonly number[]> {
   const answers = await Promise.all(
     BAD_REVS.map(async (rev) =>
-      tk(world, { body: { verdict, ...rev }, route: "step/validate", token: VERIFIER_TOKEN }),
+      tk(world, { body: { findings, ...rev }, route: "step/validate", token: VERIFIER_TOKEN }),
     ),
   );
   return answers.map((answer) => answer.status);
@@ -46,8 +49,8 @@ it(
       await planWithTwoRevisions(world);
       const before = snapshot(world);
       const wakes = world.wakes.length;
-      const ready = await refusedStatuses(world, "ready");
-      const notReady = await refusedStatuses(world, "not_ready");
+      const ready = await refusedStatuses(world, []);
+      const notReady = await refusedStatuses(world, [{ level: "blocker", text: "broken" }]);
       const refused = [STATUS_BAD_REQUEST, STATUS_BAD_REQUEST, STATUS_BAD_REQUEST, STATUS_CONFLICT];
       expect([ready, notReady]).toStrictEqual([refused, refused]);
       expect(snapshot(world)).toBe(before);
@@ -60,7 +63,7 @@ it("records a plan verdict that names the current revision", { timeout: 20_000 }
   expect.hasAssertions();
   await withTk(async (world) => {
     await planWithTwoRevisions(world);
-    const body = { rev: CURRENT_REV, verdict: "not_ready" };
+    const body = { findings: [{ level: "blocker", text: "missing test" }], rev: CURRENT_REV };
     const answer = await tk(world, { body, route: "step/validate", token: VERIFIER_TOKEN });
     expect(answer.status).toBe(STATUS_OK);
     expect(verdicts(world)).toStrictEqual(["not_ready"]);

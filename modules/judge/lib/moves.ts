@@ -209,7 +209,7 @@ function validatePlanSide(
   if (!authorValid.ok) {
     return authorValid;
   }
-  return validatePlanMoves(planMoves, context.planState);
+  return validatePlanMoves(planMoves, context);
 }
 
 function validateMoves(

@@ -1,7 +1,7 @@
 import type { Actor, StepAction, WorkRole } from "../../../plans/index.ts";
 import type { Body, TkContext, TkReply } from "./tk-context.ts";
 import { actReply, asAgent, badRequest, conflict, forbidden } from "./tk-context.ts";
-import { intField, nonEmptyText, textField } from "./tk-body.ts";
+import { intField, nonEmptyText, parseFindingInputs } from "./tk-body.ts";
 import { currentStepRun } from "./tk-view.ts";
 
 const ACTIONS_BY_ROLE: Readonly<Record<WorkRole, readonly string[]>> = {
@@ -68,28 +68,30 @@ function updateStep(ctx: TkContext): TkReply {
   return asAgent(ctx, (by) => runStepAction(ctx, by, action));
 }
 
-function planVerdict(verdict: string): "not_ready" | "ready" | null {
-  if (verdict === "ready" || verdict === "not_ready") {
-    return verdict;
+function findingsFrom(body: Body): ReturnType<typeof parseFindingInputs> {
+  if ("findings" in body) {
+    return parseFindingInputs(body["findings"]);
   }
-  return null;
+  return [];
 }
 
-function validatePlan(ctx: TkContext, verdict: string): TkReply {
+function validatePlan(ctx: TkContext): TkReply {
   const plan = ctx.store.load(ctx.planId);
-  const checked = planVerdict(verdict);
-  if (plan === null || checked === null) {
-    return badRequest("verdict must be ready or not_ready on an existing plan");
+  if (plan === null) {
+    return badRequest("plan does not exist");
   }
   const rev = intField(ctx.body, "rev");
   if (rev === null) {
     return badRequest("rev is required: the plan revision the verdict is about");
   }
-  const concerns = textField(ctx.body, "concerns") ?? "";
+  const findings = findingsFrom(ctx.body);
+  if (findings === null) {
+    return badRequest("findings must be a list of { level: 'blocker' | 'warning', text }");
+  }
   return asAgent(ctx, (by) =>
     actReply(
       ctx.store.act({
-        action: { concerns, kind: "validate", rev, verdict: checked },
+        action: { findings, kind: "validate", rev },
         at: ctx.at,
         by,
         planId: ctx.planId,
@@ -107,12 +109,12 @@ function reviewVerdict(ctx: TkContext, verdict: string): TkReply {
 }
 
 function validateStep(ctx: TkContext): TkReply {
+  if (ctx.run.role === "verifier") {
+    return validatePlan(ctx);
+  }
   const verdict = nonEmptyText(ctx.body, "verdict");
   if (verdict === null) {
     return badRequest("verdict is required");
-  }
-  if (ctx.run.role === "verifier") {
-    return validatePlan(ctx, verdict);
   }
   return reviewVerdict(ctx, verdict);
 }
