@@ -16,10 +16,9 @@ import {
   drivePlanToSubmit,
   finishPlannerWithFailedPass,
   firstPingSeq,
-  needSpec,
   planLoopScript,
   planStatusOf,
-  runPlannerWork,
+  runWiringFlow,
   waiterTexts,
 } from "./board-plans-wiring-drive.ts";
 import { expect, it, vi } from "vitest";
@@ -143,20 +142,6 @@ async function startWiringHarness(
   };
 }
 
-async function runWiringFlow(harness: Readonly<Harness>): Promise<Record<string, unknown>> {
-  await harness.start();
-  const planner = needSpec(harness.launched, ZERO);
-  const firstPhase = { calls: harness.getJudgeCalls(), count: harness.launched.length, role: planner.role };
-  const statuses = await runPlannerWork(harness.tkUrl, planner.planId, planner.token);
-  await harness.advance();
-  const verifier = needSpec(harness.launched, ONE);
-  return {
-    firstPhase,
-    hasNote: harness.hasNote(),
-    secondPhase: { calls: harness.getJudgeCalls(), count: harness.launched.length, role: verifier.role },
-    statuses,
-  };
-}
 interface HarnessOptions {
   readonly script?: JudgeScript;
   readonly seedInitialOrder?: boolean;
@@ -217,11 +202,15 @@ it(
       postPing(harness.stores, OWNER_VIEWER, "@waiter plan adding search");
       await harness.start();
       const planId = await drivePlanToSubmit(harness, ZERO, answerText);
-      const state = harness.stores.planStore.loadState(planId);
-      expect(state).toMatchObject({
+      expect(harness.stores.planStore.loadState(planId)).toMatchObject({
         plan: { currentRev: TWO, status: "pending_approval" },
         questions: [{ answer: answerText, answeredBy: OWNER, incorporatedIn: TWO, number: ONE }],
       });
+      expect(harness.stores.planStore.listWork(planId).map((item) => item.role)).toStrictEqual([
+        "planner",
+        "planner",
+        "verifier",
+      ]);
     });
   },
 );
@@ -265,7 +254,12 @@ it("member change request → escalate, no plan row", { timeout: 15_000 }, async
       postPing(harness.stores, MEMBER_VIEWER, "@waiter plan adding dark mode");
       await harness.start();
       const texts = waiterTexts(harness.stores.chatStore.listEntriesAfter(harness.stores.cardId, ZERO));
-      expect([harness.openPlanId(), harness.launched, texts.length]).toStrictEqual([null, [], ONE]);
+      expect([
+        harness.openPlanId(),
+        harness.stores.planStore.view(harness.stores.cardId),
+        harness.launched,
+        texts.length,
+      ]).toStrictEqual([null, null, [], ONE]);
       expect(texts[ZERO]).toContain("member asks to open a plan");
     },
   );
@@ -283,9 +277,10 @@ it("plain question → reply only", { timeout: 15_000 }, async (): Promise<void>
       await harness.start();
       expect([
         harness.openPlanId(),
+        harness.stores.planStore.view(harness.stores.cardId),
         harness.launched,
         waiterTexts(harness.stores.chatStore.listEntriesAfter(harness.stores.cardId, ZERO)),
-      ]).toStrictEqual([null, [], ["The board runs on port 3000."]]);
+      ]).toStrictEqual([null, null, [], ["The board runs on port 3000."]]);
     },
   );
 });

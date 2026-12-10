@@ -5,7 +5,9 @@ import {
   applyAnswerMove,
   applyQuestionMove,
   indexedPlanMoves,
+  isSessionPlan,
   judgeActorWithSession,
+  loadBoundPlan,
   loadBoundState,
   notifyWorkQueued,
   ownerIdOf,
@@ -39,7 +41,6 @@ interface ApplyWorkInput {
 function sha256Hex(seed: string, length: number): string {
   return createHash("sha256").update(seed, "utf8").digest("hex").slice(HASH_START, length);
 }
-
 function judgeWorkId(sessionKey: string, moveIndex: number): WorkId {
   const workId = `work-${sha256Hex(`judge-work\0${sessionKey}\0${String(moveIndex)}`, WORK_ID_LENGTH)}`;
   if (!isWorkId(workId)) {
@@ -47,7 +48,6 @@ function judgeWorkId(sessionKey: string, moveIndex: number): WorkId {
   }
   return workId;
 }
-
 function judgePlanId(sessionKey: string): PlanId {
   const planId = `plan-${sha256Hex(`judge-plan\0${sessionKey}`, PLAN_ID_HASH_LENGTH)}`;
   if (!isPlanId(planId)) {
@@ -157,22 +157,34 @@ function closeCurrentForReplan(
   return { ok: true, repo: spec.current.plan.repo };
 }
 
+function closedByThisSession(plans: JudgePlans, input: ReplayPlanMovesInput): PlanState | null {
+  const bound = loadBoundPlan(plans, input);
+  if (bound === null) {
+    return null;
+  }
+  const sessionId = normalizedSessionId(input.sessionKey);
+  if (
+    bound.plan.status === "closed" &&
+    bound.decisions.some((decision) => decision.kind === "close" && decision.by === sessionId)
+  ) {
+    return bound;
+  }
+  return null;
+}
+
 function prepareReplanRepo(
   plans: JudgePlans,
   input: ReplayPlanMovesInput,
   spec: { readonly current: PlanState | null; readonly pingSeq: number },
 ): { readonly ok: true; readonly repo: string | null } | { readonly ok: false } {
   if (spec.current === null) {
-    return { ok: true, repo: null };
+    const bound = closedByThisSession(plans, input);
+    if (bound === null) {
+      return { ok: false };
+    }
+    return { ok: true, repo: bound.plan.repo };
   }
   return closeCurrentForReplan(plans, input, { current: spec.current, pingSeq: spec.pingSeq });
-}
-
-function isSessionPlan(state: PlanState | null, planId: PlanId): state is PlanState {
-  if (state === null) {
-    return false;
-  }
-  return state.plan.id === planId;
 }
 
 function reopenAndQueue(

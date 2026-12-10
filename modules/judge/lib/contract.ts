@@ -3,6 +3,7 @@ import type {
   EnqueueWorkInput,
   EnqueueWorkOutcome,
   PlanActInput,
+  PlanId,
   PlanOpenInput,
   PlanState,
 } from "../../plans/index.ts";
@@ -44,6 +45,7 @@ export type JudgeMove = JudgeChatMove | JudgePlanMove;
 export interface JudgePlans {
   readonly act: (input: PlanActInput) => ActOutcome;
   readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
+  readonly loadState?: (planId: PlanId) => PlanState | null;
   readonly loadStateForCard: (card: string) => PlanState | null;
   readonly open: (input: PlanOpenInput) => "opened" | "refused";
   readonly onReplayed?: (card: string) => void;

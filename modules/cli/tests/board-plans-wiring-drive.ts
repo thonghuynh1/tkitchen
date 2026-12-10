@@ -221,6 +221,30 @@ async function finishPlannerWithFailedPass(
   return [started, finished];
 }
 
+async function runWiringFlow(
+  harness: Readonly<{
+    readonly advance: () => Promise<void>;
+    readonly getJudgeCalls: () => number;
+    readonly hasNote: () => boolean;
+    readonly launched: readonly RunSpec[];
+    readonly start: () => Promise<void>;
+    readonly tkUrl: string;
+  }>,
+): Promise<Record<string, unknown>> {
+  await harness.start();
+  const planner = needSpec(harness.launched, ZERO);
+  const firstPhase = { calls: harness.getJudgeCalls(), count: harness.launched.length, role: planner.role };
+  const statuses = await runPlannerWork(harness.tkUrl, planner.planId, planner.token);
+  await harness.advance();
+  const verifier = needSpec(harness.launched, ONE);
+  return {
+    firstPhase,
+    hasNote: harness.hasNote(),
+    secondPhase: { calls: harness.getJudgeCalls(), count: harness.launched.length, role: verifier.role },
+    statuses,
+  };
+}
+
 export {
   drivePlanToSubmit,
   finishPlannerWithFailedPass,
@@ -229,5 +253,6 @@ export {
   planLoopScript,
   planStatusOf,
   runPlannerWork,
+  runWiringFlow,
   waiterTexts,
 };

@@ -244,3 +244,31 @@ it("crash between close and open: replay opens the new plan once", { timeout: 10
     ]).toStrictEqual([judgePlanId(sessionKey), ONE, null, reopenedId, ONE]);
   });
 });
+
+it("stale replan after independent owner close opens nothing and queues no work", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await withStores((_kitchen, plans) => {
+    plans.act({ action: { kind: "close" }, at: AT, by: { id: OWNER, kind: "owner" }, planId: PLAN });
+    let wakes = ZERO;
+    const sessionKey = "judgesession-stale-replan";
+    replayPlanMoves({
+      at: AT,
+      cardKey: CARD,
+      linesBySeq: ownerLinesMap("@waiter replan this"),
+      moves: [{ brief: "Stale replan", kind: "replan", to: ONE }],
+      owner: { id: OWNER, login: (): string => "owner" },
+      planId: PLAN,
+      plans: makePlansPort(plans, () => {
+        wakes += ONE;
+      }),
+      sessionKey,
+    });
+    expect([
+      planStatusOf(plans, PLAN),
+      plans.openPlanFor(CARD),
+      plans.load(judgePlanId(sessionKey)),
+      plans.listWork(PLAN),
+      wakes,
+    ]).toStrictEqual(["closed", null, null, [], ZERO]);
+  });
+});

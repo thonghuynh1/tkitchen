@@ -267,11 +267,27 @@ function notifyWorkQueued(plans: JudgePlans): void {
   }
 }
 
+function isSessionPlan(state: PlanState | null, planId: PlanId): state is PlanState {
+  if (state === null) {
+    return false;
+  }
+  return state.plan.id === planId;
+}
+
+function loadBoundPlan(plans: JudgePlans, input: ReplayPlanMovesInput): PlanState | null {
+  if (typeof input.planId !== "string" || typeof plans.loadState !== "function") {
+    return null;
+  }
+  return plans.loadState(input.planId);
+}
+
 export {
   applyAnswerMove,
   applyQuestionMove,
   indexedPlanMoves,
+  isSessionPlan,
   judgeActorWithSession,
+  loadBoundPlan,
   loadBoundState,
   notifyWorkQueued,
   ownerIdOf,

@@ -62,6 +62,7 @@ function makePlansPort(store: Readonly<SqlitePlanStore>, onWorkQueued: () => voi
   return {
     act: (input) => store.act(input),
     enqueueWork: (input) => store.enqueueWork(input),
+    loadState: (planId) => store.loadState(planId),
     loadStateForCard: (cardKey) => {
       if (!isCardId(cardKey)) {
         return null;

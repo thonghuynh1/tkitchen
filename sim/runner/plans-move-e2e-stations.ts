@@ -113,6 +113,7 @@ function buildJudgePlansPort(stores: StoreBundle): JudgePlans {
   return {
     act: (input) => stores.plans().act(input),
     enqueueWork: (input) => stores.plans().enqueueWork(input),
+    loadState: (planId) => stores.plans().loadState(planId),
     loadStateForCard: (cardKey) => {
       const validCardId = tryCardId(cardKey);
       if (validCardId === null) {

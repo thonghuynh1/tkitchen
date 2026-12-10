@@ -89,6 +89,7 @@ function buildJudgePlans(
     ...replayed,
     act: (input) => planStore.act(input),
     enqueueWork: (input) => planStore.enqueueWork(input),
+    loadState: (planId) => planStore.loadState(planId),
     loadStateForCard: (cardKey) => {
       if (!isCardId(cardKey)) {
         return null;
