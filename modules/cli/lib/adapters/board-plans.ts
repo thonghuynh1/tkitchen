@@ -9,6 +9,7 @@ import { PLAN_LOOP } from "../../../plans/index.ts";
 import type { PlanId } from "../../../plans/index.ts";
 import { ProcessCrash } from "../../../platform/index.ts";
 import type { TkServer } from "../../../board-http/index.ts";
+import { chatRouterNotes } from "../../../router/adapters.ts";
 import { runFinishedTrigger } from "../../../triggers/index.ts";
 import { startTkServer } from "../../../board-http/adapters.ts";
 
@@ -125,9 +126,19 @@ function runModelFrom(env: Readonly<Record<string, string | undefined>>): string
   return trimmed;
 }
 
+function dispatcherNotesFrom(options: BoardPlanRuntimeOptions): {
+  readonly notes?: ReturnType<typeof chatRouterNotes>;
+} {
+  if (options.chat) {
+    return { notes: chatRouterNotes(options.chat, options.publishChatEntry) };
+  }
+  return {};
+}
+
 function buildDispatcher(input: BuildDispatcherInput): Dispatcher {
   const { clock, env, onError, options, planRouter, scheduler, tkUrl } = input;
   return new Dispatcher({
+    ...dispatcherNotesFrom(options),
     announcer: {
       announce: (facts): void => {
         options.kitchenStore.insertEvent(runFinishedTrigger(facts));

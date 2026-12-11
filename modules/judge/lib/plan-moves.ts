@@ -1,4 +1,9 @@
-import { checkPlanLegality, resolvePlanContext } from "./plan-move-legality.ts";
+import {
+  checkPauseRequirement,
+  checkPlanLegality,
+  parseControlMove,
+  resolvePlanContext,
+} from "./plan-move-legality.ts";
 import type { JudgePlanMove } from "./contract.ts";
 import type { PlanState } from "../../plans/index.ts";
 import type { ResolvedValidationContext } from "./move-authors.ts";
@@ -186,27 +191,13 @@ function answerPlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMov
   return { answer: record["answer"], kind: "answer", number: record["number"], to: record["to"] };
 }
 
-function isEscalationReason(value: unknown): value is "revise" | "submit" {
-  return value === "revise" || value === "submit";
-}
-
-function decideEscalationPlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
-  if (record["kind"] !== "decide_escalation" || typeof record["to"] !== "number") {
-    return null;
-  }
-  if (!isEscalationReason(record["reason"])) {
-    return null;
-  }
-  return { kind: "decide_escalation", reason: record["reason"], to: record["to"] };
-}
-
 function toPlanMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
   return (
     simplePlanMove(record) ??
     stepPlanMove(record) ??
     questionPlanMove(record) ??
     answerPlanMove(record) ??
-    decideEscalationPlanMove(record)
+    parseControlMove(record)
   );
 }
 
@@ -266,10 +257,25 @@ function isLoneOpeningPlan(planMoves: readonly JudgePlanMove[]): boolean {
 }
 
 function validateWithoutOpenPlan(planMoves: readonly JudgePlanMove[]): PlanValidationOutcome {
-  if (isLoneOpeningPlan(planMoves)) {
+  const remaining = planMoves.filter((move) => move.kind !== "unpause");
+  if (remaining.length === EMPTY_COUNT || isLoneOpeningPlan(remaining)) {
     return { ok: true };
   }
   return { error: "plan moves require an open plan on the card", ok: false };
+}
+
+function validateWithContext(
+  planMoves: readonly JudgePlanMove[],
+  context: ResolvedValidationContext,
+): PlanValidationOutcome {
+  const pauseCheck = checkPauseRequirement(planMoves, context);
+  if (!pauseCheck.ok) {
+    return pauseCheck;
+  }
+  if (context.planState === null) {
+    return validateWithoutOpenPlan(planMoves);
+  }
+  return checkPlanLegality(context.planState, planMoves, context);
 }
 
 function validatePlanMoves(
@@ -283,11 +289,7 @@ function validatePlanMoves(
   if (shapeError !== null) {
     return { error: shapeError, ok: false };
   }
-  const context = resolvePlanContext(contextOrState);
-  if (context.planState === null) {
-    return validateWithoutOpenPlan(planMoves);
-  }
-  return checkPlanLegality(context.planState, planMoves, context);
+  return validateWithContext(planMoves, resolvePlanContext(contextOrState));
 }
 
 export { toPlanMove, validatePlanMoves };

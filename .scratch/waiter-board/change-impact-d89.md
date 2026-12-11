@@ -69,3 +69,8 @@ Two separate failure modes break the current D89 design:
 ## 5. Recommendation
 
 Adopt **Option A**. It keeps map D72 intact, satisfies `INV-032` and `PRG-007` for all three measured cases without waiting 2 hours on a stalled TUI, and maps cleanly onto `agents-guard.mjs` (`launchRejected` for pre-flight failures, `failSetup` + `stopRun` for in-run provider errors). Before locking Option A in `/trek`, run a 10-second check confirming whether `pi --list-models` lists extension-registered models like `claude-bridge-2` on this host.
+
+## 6. Decision Recorded (2026-12-11)
+
+- **User approved Option A** (2026-12-11, amending **D89** in `.scratch/waiter-board/ledger.md`).
+- Confirmed on this host (`pi --list-models`, 2026-12-11): `pi --list-models` lists extension-registered models (`claude-bridge`, `claude-bridge-2`, `openai-codex`) and dynamically includes or excludes `openai/gpt-4o` based on `OPENAI_API_KEY` / `~/.pi/agent/auth.json`. Pre-flight in `LocalTerminalPiLauncher.startRun` checks `Get-Command pi` and `pi --list-models` when `spec.model` is set, rejecting missing `pi`, unknown model, or logged-out provider before spawning a window; `checkRun` reads the newest session `.jsonl` error entry while `liveness === "running"` as well as `<sessionDir>/exit-code` after exit; `Dispatcher.follow` calls `stopRun` and `finishRunAndPause` on in-run setup errors.

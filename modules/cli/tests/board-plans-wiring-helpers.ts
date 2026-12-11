@@ -177,10 +177,13 @@ function createFakes(script: JudgeScript = defaultScript): Fakes {
     getCalls: (): number => calls,
     launched,
     launcher: {
-      checkRun: async (): Promise<"running"> => "running",
+      checkRun: async () => ({ errorText: null, exitCode: null, liveness: "running" as const }),
       startRun: async (spec: Readonly<RunSpec>): Promise<{ readonly handle: string }> => {
         launched.push(spec);
         return { handle: `fake-pid-${String(launched.length)}` };
+      },
+      stopRun: async (): Promise<void> => {
+        await Promise.resolve();
       },
     },
     runner: {

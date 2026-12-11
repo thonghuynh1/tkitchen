@@ -1,11 +1,15 @@
 import { AT, CARD, NONE, ONE, PLAN, runOf, workOf } from "./ids.ts";
-import type { DispatcherDeps, RunFinishedFacts, RunMint } from "../index.ts";
+import type { DispatcherDeps, DispatcherNote, RunFinishedFacts, RunMint } from "../index.ts";
+import type { CardId } from "../../cards/index.ts";
 import { Dispatcher } from "../index.ts";
 import type { DispatcherTrigger } from "../../triggers/index.ts";
 import { FakeLauncher } from "./fake-launcher.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
+import type { PlanId } from "../../plans/index.ts";
 import { SqlitePlanStore } from "../../plans/adapters.ts";
 import { TimerScheduler } from "./timer-scheduler.ts";
+import { isCardId } from "../../cards/index.ts";
+import { isPlanId } from "../../plans/index.ts";
 import { runFinishedTrigger } from "../../triggers/index.ts";
 import { userIdFromGithub } from "../../identities/index.ts";
 
@@ -40,7 +44,9 @@ class DispatcherWorld {
   private readonly kitchen: KitchenStore;
   private readonly callLog: string[] = [];
   private readonly errorLog: unknown[] = [];
+  private readonly noteLog: DispatcherNote[] = [];
   private announceFailure: string | null = null;
+  private nowMs = Date.parse(AT);
   private wakeCount = NONE;
 
   public constructor(dir: string, maxRuns: number) {
@@ -65,11 +71,16 @@ class DispatcherWorld {
           this.announce(facts);
         },
       },
-      clock: { now: () => new Date(AT) },
+      clock: { now: () => new Date(this.nowMs) },
       launcher: this.launcher,
       machine: "test-machine",
       maxRuns,
       mint: mintOf(),
+      notes: {
+        post: (note) => {
+          this.noteLog.push(note);
+        },
+      },
       onError: (error) => {
         this.errorLog.push(error);
       },
@@ -97,13 +108,35 @@ class DispatcherWorld {
     await rm(this.dir, { force: true, maxRetries: RETRIES, recursive: true });
   }
 
-  public enqueue(name: string, options: EnqueueOptions = {}): void {
+  public nowIso(): string {
+    return new Date(this.nowMs).toISOString();
+  }
+
+  public advanceMs(ms: number): void {
+    this.nowMs += ms;
+  }
+
+  public openCardPlan(rawCard: string, rawPlan: string): { readonly cardId: CardId; readonly planId: PlanId } {
+    if (!isCardId(rawCard) || !isPlanId(rawPlan)) {
+      throw new Error("bad test ids");
+    }
+    this.store.open({
+      at: this.nowIso(),
+      by: { id: userIdFromGithub(OWNER_GITHUB_ID), kind: "owner" },
+      cardId: rawCard,
+      id: rawPlan,
+      repo: null,
+    });
+    return { cardId: rawCard, planId: rawPlan };
+  }
+
+  public enqueue(name: string, options: EnqueueOptions & { readonly planId?: PlanId } = {}): void {
     this.store.enqueueWork({
-      at: AT,
+      at: this.nowIso(),
       brief: "do it",
       executor: null,
       id: workOf(`work-${name}-0001`),
-      planId: PLAN,
+      planId: options.planId ?? PLAN,
       requestedBy: "judge-session-1",
       resumeFrom: null,
       rev: ONE,
@@ -156,8 +189,20 @@ class DispatcherWorld {
     await Promise.all([this.dispatcher.round(), this.dispatcher.round()]);
   }
 
-  public kill(handle: string): void {
-    this.launcher.kill(handle);
+  public kill(handle: string, detail?: { readonly errorText: string | null; readonly exitCode: number | null }): void {
+    this.launcher.kill(handle, detail);
+  }
+
+  public reportRunningError(handle: string, errorText: string): void {
+    this.launcher.reportRunningError(handle, errorText);
+  }
+
+  public stoppedHandles(): readonly string[] {
+    return this.launcher.stoppedHandles();
+  }
+
+  public notes(): readonly DispatcherNote[] {
+    return [...this.noteLog];
   }
 
   public failStartsWith(text: string | null): void {

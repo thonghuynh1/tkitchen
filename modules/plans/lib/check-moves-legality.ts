@@ -24,7 +24,7 @@ type TrialStepKind =
 
 type CommandFields = Readonly<Record<"answer" | "answer_question", { readonly question: number }>> &
   Readonly<Record<"approve" | "reject" | "hand_over", { readonly rev: number }>> &
-  Readonly<Record<"close" | "force_submit" | "plan" | "replan" | "revise" | "submit", object>> &
+  Readonly<Record<"close" | "force_submit" | "plan" | "replan" | "revise" | "submit" | "unpause", object>> &
   Readonly<Record<"implement" | "instruct" | "merge" | "review" | "step_failed", { readonly stepKey: string }>> &
   Readonly<Record<TrialStepKind, { readonly expectedVersion: number; readonly stepKey: string }>> & {
     readonly decide_escalation: { readonly decision?: "revise" | "submit" };
@@ -151,6 +151,16 @@ function checkReplan(_state: PlanState, _command: Command<"replan">, actor: Acto
   return ok();
 }
 
+function checkUnpause(_state: PlanState, _command: Command<"unpause">, actor: Actor): LegalOutcome {
+  if (actor.kind === "owner") {
+    return ok();
+  }
+  if (actor.kind === "judge" && actor.onBehalfOfOwner === true) {
+    return ok();
+  }
+  return no("only the host owner can unpause");
+}
+
 function verifyCurrentRevision(state: PlanState): LegalOutcome {
   if (rejectedCurrent(state)) {
     return no("current revision was rejected");
@@ -250,6 +260,7 @@ const CHECKS: CommandChecks = {
   submit: (state, _command, actor) => trialPlan(state, { kind: "submit" }, actor),
   submit_for_review: (state, command, actor) =>
     trialStep(state, { ...command, action: { kind: "submit_for_review", prUrl: command.prUrl } }, actor),
+  unpause: checkUnpause,
   verify: checkVerify,
 };
 

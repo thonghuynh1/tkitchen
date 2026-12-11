@@ -1,6 +1,7 @@
 import type { Clock, Scheduler } from "../../platform/index.ts";
 import type { PlanId, PlanStore, RunId, RunOutcome, WorkId, WorkRole } from "../../plans/index.ts";
 import type { CardId } from "../../cards/index.ts";
+import type { ChatEntryId } from "../../chat/index.ts";
 
 export interface RunSpec {
   readonly brief: string | null;
@@ -19,13 +20,20 @@ export interface RunSpec {
 
 export type RunLiveness = "running" | "exited";
 
+export interface RunCheck {
+  readonly errorText: string | null;
+  readonly exitCode: number | null;
+  readonly liveness: RunLiveness;
+}
+
 export interface RunHandle {
   readonly handle: string;
 }
 
 export interface RunLauncher {
-  readonly checkRun: (handle: string) => Promise<RunLiveness>;
+  readonly checkRun: (handle: string) => Promise<RunCheck>;
   readonly startRun: (spec: RunSpec) => Promise<RunHandle>;
+  readonly stopRun: (handle: string) => Promise<void>;
 }
 
 export interface MintedRun {
@@ -52,11 +60,23 @@ export interface RunAnnouncer {
   readonly announce: (facts: RunFinishedFacts) => void;
 }
 
+export interface DispatcherNote {
+  readonly cardId: CardId;
+  readonly id: ChatEntryId;
+  readonly text: string;
+}
+
+export interface DispatcherNotes {
+  readonly post: (note: DispatcherNote) => void;
+}
+
 export type DispatcherStore = Pick<
   PlanStore,
   | "claimNextWork"
+  | "consecutiveCardFailures"
   | "failOrphanedRuns"
   | "finishRun"
+  | "finishRunAndPause"
   | "listActiveRuns"
   | "listRunsToAnnounce"
   | "load"
@@ -71,6 +91,7 @@ export interface DispatcherDeps {
   readonly machine: string;
   readonly maxRuns: number;
   readonly mint: RunMint;
+  readonly notes?: DispatcherNotes | undefined;
   readonly onError: (error: unknown) => void;
   readonly onTrigger: () => void;
   readonly runModel?: string | null;

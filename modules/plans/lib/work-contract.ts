@@ -74,12 +74,32 @@ export type RunAuthOutcome =
   | { readonly kind: "unauthorized" }
   | { readonly kind: "forbidden" };
 
+export type WorkPauseScope = "host" | "card";
+
+export interface WorkPauseInput {
+  readonly key: string;
+  readonly reason: string;
+  readonly scope: WorkPauseScope;
+}
+
+export interface WorkPause {
+  readonly at: string;
+  readonly key: string;
+  readonly liftedAt: string | null;
+  readonly reason: string;
+  readonly scope: WorkPauseScope;
+}
+
 export interface FinishRunInput {
   readonly at: string;
   readonly concern: string | null;
   readonly outcome: RunOutcome;
   readonly runId: RunId;
   readonly sessionFile?: string | null;
+}
+
+export interface FinishRunAndPauseInput extends FinishRunInput {
+  readonly pause: WorkPauseInput | null;
 }
 
 export interface StartRunInput {
@@ -110,4 +130,8 @@ export interface StoreSessionInput {
   readonly raw: Readonly<Uint8Array>;
   readonly runId: RunId;
   readonly sessionKey: string;
+}
+
+export interface PlanStoreFaults {
+  readonly at: (point: "after-begin" | "before-commit" | "after-commit") => void;
 }

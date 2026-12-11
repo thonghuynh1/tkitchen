@@ -48,24 +48,50 @@ function applyDecideEscalationMove(
   });
 }
 
+function applyUnpauseMove(plans: JudgePlans, input: ReplayPlanMovesInput): void {
+  if (typeof plans.liftPauses === "function") {
+    plans.liftPauses(input.cardKey, input.at);
+  }
+}
+
+function applyCardPlanMove(
+  plans: JudgePlans,
+  input: ReplayPlanMovesInput,
+  entry: IndexedPlanMove & { readonly sessionId: JudgeSessionId },
+): "done" | "queued" | null {
+  if (entry.move.kind === "decide_escalation") {
+    applyDecideEscalationMove(plans, input, { move: entry.move, sessionId: entry.sessionId });
+    return "done";
+  }
+  if (entry.move.kind === "unpause") {
+    applyUnpauseMove(plans, input);
+    return "queued";
+  }
+  return null;
+}
+
 function applyDirectPlanMove(
   plans: JudgePlans,
   input: ReplayPlanMovesInput,
   entry: IndexedPlanMove & { readonly sessionId: JudgeSessionId },
-): boolean {
+): "done" | "queued" | null {
   if (entry.move.kind === "question") {
     applyQuestionMove(plans, input, { move: entry.move, sessionId: entry.sessionId });
-    return true;
+    return "done";
   }
   if (entry.move.kind === "answer") {
     applyAnswerMove(plans, input, { index: entry.index, move: entry.move, sessionId: entry.sessionId });
-    return true;
+    return "done";
   }
-  if (entry.move.kind === "decide_escalation") {
-    applyDecideEscalationMove(plans, input, { move: entry.move, sessionId: entry.sessionId });
-    return true;
-  }
-  return false;
+  return applyCardPlanMove(plans, input, entry);
 }
 
-export { applyDirectPlanMove };
+function isWorkPlanMove(
+  move: JudgePlanMove,
+): move is Extract<JudgePlanMove, { readonly kind: "plan" | "revise" | "replan" | "instruct" | "rework" }> {
+  return (
+    move.kind !== "question" && move.kind !== "answer" && move.kind !== "decide_escalation" && move.kind !== "unpause"
+  );
+}
+
+export { applyDirectPlanMove, isWorkPlanMove };

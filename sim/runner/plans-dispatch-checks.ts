@@ -207,6 +207,7 @@ export {
   ZERO,
   buildDispatcher,
   buildSnapshot,
+  clearQuiesce,
   closeAll,
   insertStepHold,
   makeSimMint,

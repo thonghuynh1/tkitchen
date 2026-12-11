@@ -8,7 +8,7 @@ const BUSY_ERRCODE = 5;
 const BUSY_WAIT_MS = 25;
 const FIRST_ATTEMPT = 1;
 const INT32_BYTES = 4;
-const PLAN_SCHEMA_VERSION = 4;
+const PLAN_SCHEMA_VERSION = 5;
 const FINDINGS_SCHEMA_VERSION = 3;
 const TX_ATTEMPTS = 200;
 const ZERO = 0;
@@ -41,6 +41,8 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS plan_run_session (run_id TEXT PRIMARY KEY REFERENCES plan_run(id), raw BLOB NOT NULL)",
   "CREATE INDEX IF NOT EXISTS plan_run_by_work ON plan_run(work_id)",
   "CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status)",
+  "CREATE TABLE IF NOT EXISTS work_pause (scope TEXT NOT NULL CHECK (scope IN ('host','card')), key TEXT NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL, lifted_at TEXT, PRIMARY KEY (scope, key, at))",
+  "CREATE INDEX IF NOT EXISTS work_pause_active ON work_pause(scope, key) WHERE lifted_at IS NULL",
 ];
 
 function ensureDatabaseDirectory(dbPath: string): void {

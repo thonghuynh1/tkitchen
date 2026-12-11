@@ -6,12 +6,14 @@ import { isUserId } from "../../identities/index.ts";
 type AuthorOutcome = { readonly ok: true } | { readonly error: string; readonly ok: false };
 
 interface ValidateMovesOptions {
+  readonly hasActivePause?: boolean | undefined;
   readonly ownerId?: UserId | null | undefined;
   readonly pingAuthors?: ReadonlyMap<number, string> | undefined;
   readonly planState?: PlanState | null | undefined;
 }
 
 interface ResolvedValidationContext {
+  readonly hasActivePause: boolean;
   readonly ownerId: UserId | null;
   readonly pingAuthors: ReadonlyMap<number, string> | null;
   readonly planState: PlanState | null;
@@ -29,18 +31,21 @@ function authorOf(pingAuthors: ReadonlyMap<number, string> | null, to: number): 
   return pingAuthors.get(to) ?? null;
 }
 
-function ownerActionLabel(kind: "decide_escalation" | "plan" | "replan"): string {
+function ownerActionLabel(kind: "decide_escalation" | "plan" | "replan" | "unpause"): string {
   if (kind === "plan") {
     return "open a plan";
   }
   if (kind === "decide_escalation") {
     return "decide an escalation";
   }
+  if (kind === "unpause") {
+    return "unpause";
+  }
   return "replan";
 }
 
 function checkOwnerPingBinding(
-  kind: "decide_escalation" | "plan" | "replan",
+  kind: "decide_escalation" | "plan" | "replan" | "unpause",
   to: number,
   check: AuthorCheck,
 ): AuthorOutcome {
@@ -85,15 +90,18 @@ function checkAnswerAuthor(to: number, check: AuthorCheck): AuthorOutcome {
   return { ok: true };
 }
 
+function isOwnerOnlyMove(
+  move: JudgePlanMove,
+): move is Extract<JudgePlanMove, { readonly kind: "decide_escalation" | "replan" | "unpause" }> {
+  return move.kind === "replan" || move.kind === "decide_escalation" || move.kind === "unpause";
+}
+
 function checkSinglePlanAuthor(move: JudgePlanMove, check: AuthorCheck): AuthorOutcome {
   if (move.kind === "plan") {
     return checkPlanMoveAuthor(move, check);
   }
-  if (move.kind === "replan") {
-    return checkOwnerPingBinding("replan", move.to, check);
-  }
-  if (move.kind === "decide_escalation") {
-    return checkOwnerPingBinding("decide_escalation", move.to, check);
+  if (isOwnerOnlyMove(move)) {
+    return checkOwnerPingBinding(move.kind, move.to, check);
   }
   if (move.kind === "answer") {
     return checkAnswerAuthor(move.to, check);
@@ -118,6 +126,7 @@ function validatePlanAuthors(
 
 function fromOptions(options: ValidateMovesOptions): ResolvedValidationContext {
   return {
+    hasActivePause: options.hasActivePause ?? false,
     ownerId: options.ownerId ?? null,
     pingAuthors: options.pingAuthors ?? null,
     planState: options.planState ?? null,
@@ -126,10 +135,10 @@ function fromOptions(options: ValidateMovesOptions): ResolvedValidationContext {
 
 function resolveContext(input: PlanState | ValidateMovesOptions | null | undefined): ResolvedValidationContext {
   if (input === null || typeof input !== "object") {
-    return { ownerId: null, pingAuthors: null, planState: null };
+    return { hasActivePause: false, ownerId: null, pingAuthors: null, planState: null };
   }
   if ("plan" in input) {
-    return { ownerId: null, pingAuthors: null, planState: input };
+    return { hasActivePause: false, ownerId: null, pingAuthors: null, planState: input };
   }
   return fromOptions(input);
 }

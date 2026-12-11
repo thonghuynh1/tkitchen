@@ -4,6 +4,7 @@ import type {
   ClaimWorkOutcome,
   EnqueueWorkInput,
   EnqueueWorkOutcome,
+  FinishRunAndPauseInput,
   FinishRunInput,
   Plan,
   PlanActInput,
@@ -22,6 +23,7 @@ import type {
   StepActInput,
   StoreSessionInput,
   StoredSessionFacts,
+  WorkPause,
   WorkRequest,
   WorkRun,
 } from "../contract.ts";
@@ -29,11 +31,15 @@ import {
   activeRuns,
   authenticateRunToken,
   claimNextWork,
+  consecutiveCardFailures,
   endedRunsToAnnounce,
   enqueueWork,
   failOrphanedRuns,
   finishRun,
+  finishRunAndPause,
   lastFinishedPlannerSession,
+  liftPauses,
+  listActivePauses,
   listRuns,
   listWork,
   markTriggerEmitted,
@@ -42,7 +48,14 @@ import {
   startRun,
   storeRunSession,
 } from "./plan-work-store.ts";
-import { buildPlanView, insertPlan, writeIncorporations, writeLifecycle, writeRevision } from "./plan-store-writes.ts";
+import {
+  buildPlanView,
+  insertPlan,
+  writeIncorporations,
+  writeLifecycle,
+  writeRevision,
+  writeStepRun,
+} from "./plan-store-writes.ts";
 import { currentStepVersion, prepareStatement, readLifecycle, readOpenPlan, readPlan } from "./plan-store-rows.ts";
 import { ensureDatabaseDirectory, initSchema, retryBusy } from "./plan-store-schema.ts";
 import type { CardId } from "../../../cards/index.ts";
@@ -53,7 +66,6 @@ import { applyStepAction } from "../step-moves.ts";
 
 const BUSY_TIMEOUT_MS = 5000;
 const ZERO_ROWS = 0;
-const ONE_ROW = 1;
 
 class SqlitePlanStore implements PlanStore {
   protected readonly db: DatabaseSync;
@@ -120,30 +132,6 @@ class SqlitePlanStore implements PlanStore {
     return readLifecycle(this.db, plan);
   }
 
-  private writeStepRun(next: PlanLifecycle, key: string, expectedVersion: number): boolean {
-    const run = next.stepRuns.find((item) => item.key === key);
-    if (!run) {
-      throw new Error("step move produced no run");
-    }
-    const written = prepareStatement(
-      this.db,
-      "UPDATE plan_step_run SET status = ?, session = ?, review_session = ?, pr_url = ?, notes = ?, releases = ?, verdicts = ?, version = ? WHERE plan_id = ? AND key = ? AND version = ?",
-    ).run(
-      run.status,
-      run.session,
-      run.reviewSession,
-      run.prUrl,
-      run.notes,
-      run.releases,
-      run.verdicts,
-      run.version,
-      next.plan.id,
-      run.key,
-      expectedVersion,
-    );
-    return written.changes === ONE_ROW;
-  }
-
   public act(input: PlanActInput): ActOutcome {
     return this.inTx(() => {
       const plan = readPlan(this.db, input.planId);
@@ -176,7 +164,7 @@ class SqlitePlanStore implements PlanStore {
       if (outcome.kind !== "done") {
         return outcome;
       }
-      if (!this.writeStepRun(outcome.next, input.key, input.expectedVersion)) {
+      if (!writeStepRun(this.db, { expectedVersion: input.expectedVersion, key: input.key, next: outcome.next })) {
         return { kind: "stale", version: currentStepVersion(this.db, input.planId, input.key) };
       }
       return { kind: "done", plan: outcome.next.plan };
@@ -237,6 +225,18 @@ class SqlitePlanStore implements PlanStore {
   }
   public finishRun(input: FinishRunInput): boolean {
     return this.inTx(() => finishRun(this.db, input));
+  }
+  public finishRunAndPause(input: FinishRunAndPauseInput): boolean {
+    return this.inTx(() => finishRunAndPause(this.db, input, finishRun));
+  }
+  public consecutiveCardFailures(cardId: CardId): number {
+    return this.inRead(() => consecutiveCardFailures(this.db, cardId));
+  }
+  public listActivePauses(cardId?: CardId): readonly WorkPause[] {
+    return this.inRead(() => listActivePauses(this.db, cardId));
+  }
+  public liftPauses(cardId: CardId, at: string): boolean {
+    return this.inTx(() => liftPauses(this.db, cardId, at));
   }
   public storeRunSession(input: StoreSessionInput): boolean {
     return this.inTx(() => storeRunSession(this.db, input));

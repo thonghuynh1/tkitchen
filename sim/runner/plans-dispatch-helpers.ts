@@ -1,3 +1,4 @@
+import { CARD, ONE, PLAN, ZERO } from "./plans-fixture.ts";
 import type {
   DispatcherStore,
   RunFinishedFacts,
@@ -5,8 +6,7 @@ import type {
   RunMint,
   RunSpec,
 } from "../../modules/dispatcher/index.ts";
-import { ONE, PLAN, ZERO } from "./plans-fixture.ts";
-import type { RunId, WorkRequest, WorkRole, WorkRun } from "../../modules/plans/index.ts";
+import type { PlanStore, RunId, WorkRequest, WorkRole, WorkRun } from "../../modules/plans/index.ts";
 import { dormantSleep, ignore } from "./plans-dispatch-options.ts";
 import { runId, workId } from "./plans-move-ids.ts";
 import type { DatabaseSync } from "./plans-storage.ts";
@@ -166,6 +166,15 @@ function pickLiveRun(
   return pick(candidates);
 }
 
+function clearQuiesce(
+  launcher: { readonly killAll: () => void },
+  store: Pick<PlanStore, "liftPauses">,
+  at: string,
+): void {
+  launcher.killAll();
+  store.liftPauses(CARD, at);
+}
+
 async function quiesceRounds(remaining: number, round: () => Promise<void>, killAll: () => void): Promise<void> {
   if (remaining <= ZERO) {
     return;
@@ -203,6 +212,7 @@ export { ONE, PLAN, ZERO, openPlan } from "./plans-fixture.ts";
 export {
   buildDispatcher,
   buildSnapshot,
+  clearQuiesce,
   closeAll,
   insertStepHold,
   makeSimMint,

@@ -1,4 +1,4 @@
-import type { RunLauncher, RunLiveness, RunSpec } from "../../modules/dispatcher/index.ts";
+import type { RunCheck, RunLauncher, RunSpec } from "../../modules/dispatcher/index.ts";
 
 const FIRST_PID = 1000;
 const ONE = 1;
@@ -21,11 +21,15 @@ class FakeRunLauncher implements RunLauncher {
     return { handle };
   }
 
-  public async checkRun(handle: string): Promise<RunLiveness> {
+  public async checkRun(handle: string): Promise<RunCheck> {
     if (this.ignoreDeath || this.live.has(handle)) {
-      return "running";
+      return { errorText: null, exitCode: null, liveness: "running" };
     }
-    return "exited";
+    return { errorText: null, exitCode: null, liveness: "exited" };
+  }
+
+  public async stopRun(handle: string): Promise<void> {
+    this.live.delete(handle);
   }
 
   public liveHandles(): readonly string[] {

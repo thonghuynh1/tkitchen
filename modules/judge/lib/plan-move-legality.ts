@@ -58,15 +58,51 @@ function resolvePlanContext(
   contextOrState: Readonly<PlanState> | ResolvedValidationContext | null,
 ): ResolvedValidationContext {
   if (contextOrState === null) {
-    return { ownerId: null, pingAuthors: null, planState: null };
+    return { hasActivePause: false, ownerId: null, pingAuthors: null, planState: null };
   }
   if ("plan" in contextOrState) {
-    return { ownerId: null, pingAuthors: null, planState: contextOrState };
+    return { hasActivePause: false, ownerId: null, pingAuthors: null, planState: contextOrState };
   }
   return contextOrState;
 }
 
 type CheckedJudgeMove = PlanMove & { readonly source: JudgePlanMove };
+
+function isEscalationReason(value: unknown): value is "revise" | "submit" {
+  return value === "revise" || value === "submit";
+}
+
+function parseUnpauseMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
+  if (record["kind"] === "unpause" && typeof record["to"] === "number") {
+    return { kind: "unpause", to: record["to"] };
+  }
+  return null;
+}
+
+function parseEscalationMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
+  if (
+    record["kind"] === "decide_escalation" &&
+    typeof record["to"] === "number" &&
+    isEscalationReason(record["reason"])
+  ) {
+    return { kind: "decide_escalation", reason: record["reason"], to: record["to"] };
+  }
+  return null;
+}
+
+function parseControlMove(record: Readonly<Record<string, unknown>>): JudgePlanMove | null {
+  return parseUnpauseMove(record) ?? parseEscalationMove(record);
+}
+
+function checkPauseRequirement(
+  planMoves: readonly JudgePlanMove[],
+  context: ResolvedValidationContext,
+): PlanLegalityOutcome {
+  if (planMoves.some((move) => move.kind === "unpause") && !context.hasActivePause) {
+    return { error: "unpause requires an active work pause", ok: false };
+  }
+  return { ok: true };
+}
 
 function checkPlanLegality(
   planState: PlanState,
@@ -81,4 +117,4 @@ function checkPlanLegality(
   return { ok: true };
 }
 
-export { checkPlanLegality, resolvePlanContext };
+export { checkPauseRequirement, checkPlanLegality, parseControlMove, resolvePlanContext };

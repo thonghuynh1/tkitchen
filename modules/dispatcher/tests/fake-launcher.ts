@@ -1,12 +1,20 @@
-import type { RunHandle, RunLauncher, RunLiveness, RunSpec } from "../index.ts";
+import type { RunCheck, RunHandle, RunLauncher, RunSpec } from "../index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 
 const FIRST_PID = 100;
 const ONE = 1;
 
+interface ExitDetail {
+  readonly errorText: string | null;
+  readonly exitCode: number | null;
+}
+
 class FakeLauncher implements RunLauncher {
   private readonly live = new Set<string>();
+  private readonly liveErrors = new Map<string, string>();
+  private readonly exitDetails = new Map<string, ExitDetail>();
   private readonly specs: RunSpec[] = [];
+  private readonly stopped: string[] = [];
   private blind = false;
   private checkCrash = false;
   private failure: string | null = null;
@@ -27,7 +35,15 @@ class FakeLauncher implements RunLauncher {
     return { handle };
   }
 
-  public async checkRun(handle: string): Promise<RunLiveness> {
+  private exitedCheck(handle: string): RunCheck {
+    const detail = this.exitDetails.get(handle);
+    if (detail) {
+      return { errorText: detail.errorText, exitCode: detail.exitCode, liveness: "exited" };
+    }
+    return { errorText: null, exitCode: null, liveness: "exited" };
+  }
+
+  public async checkRun(handle: string): Promise<RunCheck> {
     if (this.checkCrash) {
       throw new ProcessCrash("simulated crash during check");
     }
@@ -35,13 +51,23 @@ class FakeLauncher implements RunLauncher {
       throw new Error("probe broke");
     }
     if (this.live.has(handle)) {
-      return "running";
+      return { errorText: this.liveErrors.get(handle) ?? null, exitCode: null, liveness: "running" };
     }
-    return "exited";
+    return this.exitedCheck(handle);
+  }
+
+  public async stopRun(handle: string): Promise<void> {
+    this.stopped.push(handle);
+    this.live.delete(handle);
+    this.liveErrors.delete(handle);
   }
 
   public started(): readonly RunSpec[] {
     return [...this.specs];
+  }
+
+  public stoppedHandles(): readonly string[] {
+    return [...this.stopped];
   }
 
   public failStartsWith(text: string | null): void {
@@ -60,8 +86,16 @@ class FakeLauncher implements RunLauncher {
     this.checkCrash = true;
   }
 
-  public kill(handle: string): void {
+  public kill(handle: string, detail?: ExitDetail): void {
     this.live.delete(handle);
+    this.liveErrors.delete(handle);
+    if (detail) {
+      this.exitDetails.set(handle, detail);
+    }
+  }
+
+  public reportRunningError(handle: string, errorText: string): void {
+    this.liveErrors.set(handle, errorText);
   }
 }
 

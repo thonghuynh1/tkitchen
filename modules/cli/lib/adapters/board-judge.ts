@@ -25,6 +25,7 @@ import { isCardId } from "../../../cards/index.ts";
 import { isChatEntryId } from "../../../chat/index.ts";
 import { waiterPingId } from "../../../waiter/index.ts";
 
+const EMPTY_PAUSES = 0;
 const DEFAULT_MAX_PARALLEL = 1;
 const DEFAULT_MAX_PER_HOUR = 10;
 const DEFAULT_TIMEOUT_S = 180;
@@ -96,7 +97,19 @@ function buildJudgePlans(
     ...replayed,
     act: (input) => planStore.act(input),
     enqueueWork: (input) => planStore.enqueueWork(input),
+    hasActivePause: (cardKey) => {
+      if (!isCardId(cardKey)) {
+        return false;
+      }
+      return planStore.listActivePauses(cardKey).length > EMPTY_PAUSES;
+    },
     lastFinishedPlannerSession: (planId) => planStore.lastFinishedPlannerSession(planId),
+    liftPauses: (cardKey, at) => {
+      if (!isCardId(cardKey)) {
+        return false;
+      }
+      return planStore.liftPauses(cardKey, at);
+    },
     loadState: (planId) => planStore.loadState(planId),
     loadStateForCard: (cardKey) => {
       if (!isCardId(cardKey)) {

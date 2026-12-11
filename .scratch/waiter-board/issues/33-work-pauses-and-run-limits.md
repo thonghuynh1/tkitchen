@@ -54,31 +54,31 @@ Covers `10-agents-plan-a-card/R11, R18, R22`, `INV-032`, `PRG-007`.
 
 ## Acceptance criteria
 
-- [ ] Probe recorded
+- [x] Probe recorded
   - Run: the two wrapper runs above
   - Expected: `grounding.md` gains GROUND-042 naming the error location for both cases
   - Fails when: "Probe recorded" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Failure kinds
+- [x] Failure kinds
   - Test: `modules/dispatcher/tests/failure-kinds.test.ts` (new) → one sample line each for 401/not logged in, quota/billing, 429 rate limit, unknown model, `pi` not found → `setup`; a stack trace → `other`
   - Expected: every case named above passes against real SQLite rows and the real wiring
   - Fails when: "Failure kinds" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Pause rules (INV-032)
+- [x] Pause rules (INV-032)
   - Test: `modules/dispatcher/tests/dispatcher.test.ts` → "setup failure at exit pauses host, nothing starts after", "launch rejection 'pi not found' pauses host before the next claim", "three failures on card A pause A, card B still starts", "clean run resets", "unpause clears pause and count"
   - Fails when: mutants "dispatcher starts runs on a paused card or host", "failures in a row never pause the card", "a setup failure at launch does not pause the host" (`agents-guard-mutants.mjs`) are reproduced
   - Expected: every case named above passes against real SQLite rows and the real wiring
-- [ ] Run limits (PRG-007)
+- [x] Run limits (PRG-007)
   - Test: same file with the timer scheduler → "30 min → one note", "2 h → stopRun called, counted as failure"; `local-terminal-pi.test.ts` → "checkRun reads exit-code and the session file's errorMessage written by a real pwsh wrapper in a temp dir"
   - Expected: every case named above passes against real SQLite rows and the real wiring
   - Fails when: "Run limits (PRG-007)" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Atomic claim and pause
+- [x] Atomic claim and pause
   - Test: `modules/plans/tests/work-runs-dispatch.test.ts` → "claim skips paused cards inside the claim transaction", "finishRunAndPause writes both or neither"
   - Expected: every case named above passes against real SQLite rows and the real wiring
   - Fails when: "Atomic claim and pause" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Owner-only unpause
+- [x] Owner-only unpause
   - Test: `modules/judge/tests/moves.test.ts` → "unpause from a member's ping refused", "unpause with no pause refused"
   - Expected: every case named above passes against real SQLite rows and the real wiring
   - Fails when: "Owner-only unpause" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Gate
+- [x] Gate
   - Run: `pnpm exec vitest run modules/dispatcher modules/plans modules/judge && pnpm test:sim && pnpm run check`
   - Expected: all pass; `RESULT: PASS`
   - Fails when: "Gate" is removed or stubbed (the cases assert stored rows and real calls, not mocks)

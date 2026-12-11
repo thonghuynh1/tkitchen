@@ -1,5 +1,8 @@
-import type { RunHandle, RunLauncher, RunLiveness, RunSpec } from "../contract.ts";
+import { EXIT_CODE_FILE, readSessionArtifacts, stopProcessTree } from "./pi-process.ts";
+import type { Environment, PreflightInput } from "./pi-preflight.ts";
+import type { RunCheck, RunHandle, RunLauncher, RunLiveness, RunSpec } from "../contract.ts";
 import { cwd as currentWorkingDirectory, env as hostEnv, kill as killProcess, platform } from "node:process";
+import { quotePwsh, runPiPreflight } from "./pi-preflight.ts";
 import { Buffer } from "node:buffer";
 import type { StoredSessionReader } from "./stored-session-file.ts";
 import { mkdir } from "node:fs/promises";
@@ -8,15 +11,12 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { writeStoredSessionFile } from "./stored-session-file.ts";
 
-const PWSH_QUOTES = /['‘’‚‛]/gu;
 const NOT_PERMITTED = "EPERM";
 const NO_PROCESS = 0;
 const EXISTENCE_CHECK = 0;
 const ZERO = 0;
 const ONE = 1;
 const TWO = 2;
-
-type Environment = Readonly<Record<string, string | undefined>>;
 
 interface TerminalLaunch {
   readonly args: readonly string[];
@@ -38,15 +38,13 @@ interface LocalTerminalPiOptions {
   readonly cwd?: string;
   readonly env?: Environment;
   readonly piCommand?: string;
+  readonly preflight?: (input: PreflightInput) => Promise<void>;
   readonly probeProcess?: (pid: number) => RunLiveness;
   readonly pwshCommand?: string;
   readonly sessionRoot: string;
   readonly startDetached?: (start: DetachedStart) => Promise<number>;
+  readonly stopProcess?: (pid: number) => Promise<void>;
   readonly storedSession?: StoredSessionReader;
-}
-
-function quotePwsh(text: string): string {
-  return `'${text.replaceAll(PWSH_QUOTES, (quote) => `${quote}${quote}`)}'`;
 }
 
 function resumeWords(resumeFile: string | null): readonly string[] {
@@ -71,7 +69,7 @@ interface ScriptSpec {
 }
 
 function piScript(input: ScriptSpec): string {
-  return [
+  const invocation = [
     `& ${quotePwsh(input.piCommand)}`,
     "--session-dir",
     quotePwsh(input.sessionDir),
@@ -81,6 +79,8 @@ function piScript(input: ScriptSpec): string {
     ...resumeWords(input.resumeFile),
     quotePwsh(input.spec.prompt),
   ].join(" ");
+  const exitCodePath = path.join(input.sessionDir, EXIT_CODE_FILE);
+  return `${invocation}; $code = $LASTEXITCODE; if ($null -eq $code) { $code = 0 }; Set-Content -LiteralPath ${quotePwsh(exitCodePath)} -Value $code -NoNewline`;
 }
 
 function buildLaunchWithResume(
@@ -208,6 +208,7 @@ function probeProcess(pid: number): RunLiveness {
 
 class LocalTerminalPiLauncher implements RunLauncher {
   private readonly options: LocalTerminalPiOptions;
+  private readonly sessionDirs = new Map<string, string>();
 
   public constructor(options: LocalTerminalPiOptions) {
     this.options = options;
@@ -220,9 +221,31 @@ class LocalTerminalPiLauncher implements RunLauncher {
     return writeStoredSessionFile(sessionDir, spec.resumeFrom, this.options.storedSession);
   }
 
-  public async startRun(spec: RunSpec): Promise<RunHandle> {
-    const sessionDir = path.join(this.options.sessionRoot, spec.runId);
-    await mkdir(sessionDir, { recursive: true });
+  private resolvePreflight(): ((input: PreflightInput) => Promise<void>) | null {
+    if (this.options.preflight) {
+      return this.options.preflight;
+    }
+    if (this.options.startDetached) {
+      return null;
+    }
+    return runPiPreflight;
+  }
+
+  private async checkPreflight(spec: RunSpec, launch: TerminalLaunch): Promise<void> {
+    const preflight = this.resolvePreflight();
+    if (preflight === null) {
+      return;
+    }
+    await preflight({
+      cwd: launch.cwd,
+      env: launch.env,
+      model: spec.model,
+      piCommand: this.options.piCommand ?? "pi",
+      pwshCommand: launch.command,
+    });
+  }
+
+  private async spawnForRun(spec: RunSpec, sessionDir: string): Promise<string> {
     const resumeFile = await this.resolveResumeFile(sessionDir, spec);
     const launch = buildLaunchWithResume(spec, this.options, resumeFile);
     const begin = this.options.startDetached ?? startDetached;
@@ -233,15 +256,36 @@ class LocalTerminalPiLauncher implements RunLauncher {
       env: launch.env,
       visible: true,
     });
-    return { handle: String(pid) };
+    return String(pid);
   }
 
-  public async checkRun(handle: string): Promise<RunLiveness> {
+  public async startRun(spec: RunSpec): Promise<RunHandle> {
+    const sessionDir = path.join(this.options.sessionRoot, spec.runId);
+    const preview = buildLaunchWithResume(spec, this.options, null);
+    await this.checkPreflight(spec, preview);
+    await mkdir(sessionDir, { recursive: true });
+    const handle = await this.spawnForRun(spec, sessionDir);
+    this.sessionDirs.set(handle, sessionDir);
+    return { handle };
+  }
+
+  public async checkRun(handle: string): Promise<RunCheck> {
     const pid = Number(handle);
     if (!Number.isSafeInteger(pid) || pid <= NO_PROCESS) {
-      return "exited";
+      return { errorText: null, exitCode: null, liveness: "exited" };
     }
-    return (this.options.probeProcess ?? probeProcess)(pid);
+    const liveness = (this.options.probeProcess ?? probeProcess)(pid);
+    const artifacts = await readSessionArtifacts(this.sessionDirs.get(handle) ?? null, liveness);
+    return { ...artifacts, liveness };
+  }
+
+  public async stopRun(handle: string): Promise<void> {
+    const pid = Number(handle);
+    if (!Number.isSafeInteger(pid) || pid <= NO_PROCESS) {
+      return;
+    }
+    const stop = this.options.stopProcess ?? stopProcessTree;
+    await stop(pid);
   }
 }
 

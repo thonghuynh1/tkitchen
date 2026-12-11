@@ -407,6 +407,7 @@ class PiJudgeRunner implements JudgeRunner {
         },
         validate: (moves) => {
           const validation = validateMoves(moves, [...input.pingSeqs], {
+            hasActivePause: input.hasActivePause,
             ownerId: input.ownerId,
             pingAuthors: input.pingAuthors,
             planState: input.planState,

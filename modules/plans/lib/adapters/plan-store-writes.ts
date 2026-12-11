@@ -221,4 +221,34 @@ function buildPlanView(db: DatabaseSync, cardId: CardId, lifecycleOf: (plan: Pla
   };
 }
 
-export { buildPlanView, insertPlan, writeIncorporations, writeLifecycle, writeRevision };
+const ONE_ROW = 1;
+
+function writeStepRun(
+  db: DatabaseSync,
+  input: { readonly expectedVersion: number; readonly key: string; readonly next: PlanLifecycle },
+): boolean {
+  const run = input.next.stepRuns.find((item) => item.key === input.key);
+  if (!run) {
+    throw new Error("step move produced no run");
+  }
+  const written = db
+    .prepare(
+      "UPDATE plan_step_run SET status = ?, session = ?, review_session = ?, pr_url = ?, notes = ?, releases = ?, verdicts = ?, version = ? WHERE plan_id = ? AND key = ? AND version = ?",
+    )
+    .run(
+      run.status,
+      run.session,
+      run.reviewSession,
+      run.prUrl,
+      run.notes,
+      run.releases,
+      run.verdicts,
+      run.version,
+      input.next.plan.id,
+      run.key,
+      input.expectedVersion,
+    );
+  return written.changes === ONE_ROW;
+}
+
+export { buildPlanView, insertPlan, writeIncorporations, writeLifecycle, writeRevision, writeStepRun };

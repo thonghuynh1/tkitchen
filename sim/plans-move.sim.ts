@@ -72,8 +72,10 @@ function verifyCloseFaultStillClosesAndRemoves(): void {
 function delegateStore(store: DispatcherStore, over: Partial<DispatcherStore>): DispatcherStore {
   return {
     claimNextWork: (input) => store.claimNextWork(input),
+    consecutiveCardFailures: (cardId) => store.consecutiveCardFailures(cardId),
     failOrphanedRuns: (at) => store.failOrphanedRuns(at),
     finishRun: (input) => store.finishRun(input),
+    finishRunAndPause: (input) => store.finishRunAndPause(input),
     listActiveRuns: () => store.listActiveRuns(),
     listRunsToAnnounce: () => store.listRunsToAnnounce(),
     load: (id) => store.load(id),
@@ -124,8 +126,9 @@ async function violationsWith(options: Partial<DispatchSeedOptions>): Promise<st
 
 function blindLauncher(launcher: RunLauncher): RunLauncher {
   return {
-    checkRun: async () => "running",
+    checkRun: async () => ({ errorText: null, exitCode: null, liveness: "running" }),
     startRun: async (spec) => launcher.startRun(spec),
+    stopRun: async (handle) => launcher.stopRun(handle),
   };
 }
 

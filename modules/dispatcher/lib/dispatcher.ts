@@ -1,10 +1,11 @@
 import type { DispatcherDeps, RunSpec } from "./contract.ts";
+import type { RunId, WorkRun } from "../../plans/index.ts";
+import { followOneRun, pauseForFailure } from "./dispatcher-follow.ts";
+import type { EndedRun } from "./dispatcher-follow.ts";
 import { ProcessCrash } from "../../platform/index.ts";
-import type { WorkRun } from "../../plans/index.ts";
 import { specFor } from "./run-spec.ts";
 
 const ROUND_INTERVAL_MS = 60_000;
-const EXITED_CONCERN = "run process exited before work finish";
 
 function errorText(error: unknown): string {
   if (error instanceof Error) {
@@ -13,13 +14,9 @@ function errorText(error: unknown): string {
   return "unknown error";
 }
 
-interface Followed {
-  readonly exited: boolean;
-  readonly run: WorkRun;
-}
-
 class Dispatcher {
   private readonly deps: DispatcherDeps;
+  private readonly notedRuns = new Set<RunId>();
   private again = false;
   private inFlight: Promise<void> | null = null;
   private stopped = true;
@@ -106,38 +103,35 @@ class Dispatcher {
   }
 
   private async runRound(): Promise<void> {
-    const exited = await this.follow();
-    this.release(exited);
+    const ended = await this.follow();
+    this.release(ended);
     this.announceEnded();
     await this.claimAndLaunch();
   }
 
-  private async follow(): Promise<readonly WorkRun[]> {
+  private async follow(): Promise<readonly EndedRun[]> {
     const active = this.deps.store.listActiveRuns();
-    const checked = await Promise.all(
-      active.map(async (run): Promise<Followed> => ({ exited: await this.hasExited(run), run })),
+    const outcomes = await Promise.all(
+      active.map(async (run): Promise<EndedRun | null> => followOneRun(this.deps, this.notedRuns, run)),
     );
-    return checked.filter((entry) => entry.exited).map((entry) => entry.run);
+    return outcomes.filter((item): item is EndedRun => item !== null);
   }
 
-  private async hasExited(run: WorkRun): Promise<boolean> {
-    if (run.handle === null) {
-      return false;
-    }
-    try {
-      return (await this.deps.launcher.checkRun(run.handle)) === "exited";
-    } catch (error) {
-      if (error instanceof ProcessCrash) {
-        throw error;
-      }
-      this.deps.onError(error);
-      return false;
-    }
+  private finishFailedRun(run: WorkRun, concern: string, rawError: string | null): void {
+    const pause = pauseForFailure(this.deps, { concern, rawError, run });
+    this.deps.store.finishRunAndPause({
+      at: this.stamp(),
+      concern,
+      outcome: "failed",
+      pause,
+      runId: run.id,
+    });
+    this.notedRuns.delete(run.id);
   }
 
-  private release(exited: readonly WorkRun[]): void {
-    for (const run of exited) {
-      this.deps.store.finishRun({ at: this.stamp(), concern: EXITED_CONCERN, outcome: "failed", runId: run.id });
+  private release(ended: readonly EndedRun[]): void {
+    for (const item of ended) {
+      this.finishFailedRun(item.run, item.concern, item.errorText);
     }
   }
 
@@ -210,16 +204,13 @@ class Dispatcher {
       if (error instanceof ProcessCrash) {
         throw error;
       }
+      const detail = errorText(error);
       this.deps.onError(error);
-      this.deps.store.finishRun({
-        at: this.stamp(),
-        concern: `run could not be started: ${errorText(error)}`,
-        outcome: "failed",
-        runId: run.id,
-      });
+      this.finishFailedRun(run, `run could not be started: ${detail}`, detail);
       this.announceEnded();
     }
   }
 }
 
-export { Dispatcher, EXITED_CONCERN, ROUND_INTERVAL_MS };
+export { Dispatcher, ROUND_INTERVAL_MS };
+export { EXITED_CONCERN, LONG_RUN_CONCERN, longRunNoteId } from "./dispatcher-follow.ts";

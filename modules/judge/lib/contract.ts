@@ -44,6 +44,10 @@ export type JudgePlanMove =
       readonly kind: "decide_escalation";
       readonly reason: "revise" | "submit";
       readonly to: number;
+    }
+  | {
+      readonly kind: "unpause";
+      readonly to: number;
     };
 
 export type JudgeMove = JudgeChatMove | JudgePlanMove;
@@ -51,7 +55,9 @@ export type JudgeMove = JudgeChatMove | JudgePlanMove;
 export interface JudgePlans {
   readonly act: (input: PlanActInput) => ActOutcome;
   readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
+  readonly hasActivePause?: (card: string) => boolean;
   readonly lastFinishedPlannerSession?: (planId: PlanId) => StoredSessionFacts | null;
+  readonly liftPauses?: (card: string, at: string) => boolean;
   readonly loadState?: (planId: PlanId) => PlanState | null;
   readonly loadStateForCard: (card: string) => PlanState | null;
   readonly open: (input: PlanOpenInput) => "opened" | "refused";
@@ -98,6 +104,7 @@ export interface JudgeInput {
   readonly sessionId: string;
   readonly cardId: string;
   readonly chatTools: JudgeChatTools;
+  readonly hasActivePause?: boolean;
   readonly mustSummarize: boolean;
   readonly prompt: string;
   readonly pingSeqs: number[];

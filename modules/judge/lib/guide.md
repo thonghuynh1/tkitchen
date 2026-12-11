@@ -28,5 +28,6 @@ Answer by calling the `decide` tool once, with all your moves in that one call, 
 - `replan { to, brief? }`: close the open plan (requires owner ping `to`), open a fresh plan, and queue a fresh planner.
 - `instruct { stepKey, brief? }`: queue an implementer with instructions for a handed-over step.
 - `rework { stepKey, brief? }`: queue an implementer to rework a step with changes requested.
+- `unpause { to }`: lift an active host or card work pause and reset the failure count (requires owner ping `to` and an active pause).
 
 Write each reply from what the chat actually says. Keep it short and concrete. Do not invent facts the chat does not contain; escalate instead.

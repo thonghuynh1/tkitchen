@@ -1,6 +1,7 @@
 import type { Actor, PlanId, PlanState, WorkId } from "../../plans/index.ts";
 import type { IndexedPlanMove, ReplayPlanMovesInput, WorkPlanMove } from "./plan-outbox-actions.ts";
 import type { JudgePlanMove, JudgePlans } from "./contract.ts";
+import { applyDirectPlanMove, isWorkPlanMove } from "./plan-outbox-escalation.ts";
 import {
   indexedPlanMoves,
   isSessionPlan,
@@ -16,7 +17,6 @@ import {
 } from "./plan-outbox-actions.ts";
 import { isPlanId, isWorkId } from "../../plans/index.ts";
 import { latestPlanState, resumeFromFor, reviseBrief } from "./plan-outbox-revise.ts";
-import { applyDirectPlanMove } from "./plan-outbox-escalation.ts";
 import { createHash } from "node:crypto";
 import { isCardId } from "../../cards/index.ts";
 import { isSessionId } from "../../identities/index.ts";
@@ -257,10 +257,11 @@ function applySinglePlanMove(
   entry: IndexedPlanMove,
 ): "missing" | "queued" | "done" {
   const sessionId = normalizedSessionId(input.sessionKey);
-  if (applyDirectPlanMove(plans, input, { ...entry, sessionId })) {
-    return "done";
+  const direct = applyDirectPlanMove(plans, input, { ...entry, sessionId });
+  if (direct !== null) {
+    return direct;
   }
-  if (entry.move.kind === "question" || entry.move.kind === "answer" || entry.move.kind === "decide_escalation") {
+  if (!isWorkPlanMove(entry.move)) {
     return "done";
   }
   return applyWorkFromPlan(plans, input, { index: entry.index, move: entry.move });
@@ -286,15 +287,13 @@ function runPlanMovesLoop(plans: JudgePlans, input: ReplayPlanMovesInput, indexe
 }
 
 function replayPlanMoves(input: ReplayPlanMovesInput): void {
-  const { moves, plans } = input;
-  if (!plans) {
+  if (!input.plans) {
     return;
   }
-  const indexed = indexedPlanMoves(moves);
-  if (indexed.length === EMPTY_COUNT) {
-    return;
+  const indexed = indexedPlanMoves(input.moves);
+  if (indexed.length > EMPTY_COUNT) {
+    runPlanMovesLoop(input.plans, input, indexed);
   }
-  runPlanMovesLoop(plans, input, indexed);
 }
 
 export { judgePlanId, judgeWorkId, replayPlanMoves };

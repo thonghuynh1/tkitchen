@@ -212,7 +212,7 @@ function readNextWork(db: DatabaseSync): WorkRequest | null {
   const row = firstRow(
     db
       .prepare(
-        `SELECT ${WORK_COLUMNS} FROM plan_work WHERE status = 'requested' ORDER BY requested_at ASC, id ASC LIMIT 1`,
+        "SELECT w.id, w.plan_id, w.role, w.step_key, w.rev, w.executor, w.resume_from, w.brief, w.requested_by, w.status, w.requested_at FROM plan_work w JOIN plan p ON p.id = w.plan_id WHERE w.status = 'requested' AND NOT EXISTS (SELECT 1 FROM work_pause wp WHERE wp.scope = 'host' AND wp.lifted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM work_pause wp WHERE wp.scope = 'card' AND wp.key = p.card_id AND wp.lifted_at IS NULL) ORDER BY w.requested_at ASC, w.id ASC LIMIT 1",
       )
       .all(),
   );

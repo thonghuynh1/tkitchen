@@ -23,7 +23,8 @@ type PlanMoveKind =
   | "implement"
   | "review"
   | "merged"
-  | "close";
+  | "close"
+  | "unpause";
 
 interface PlanMove {
   readonly decision?: "revise" | "submit";
@@ -59,6 +60,7 @@ const MOVE_TAKERS: Readonly<Record<PlanMoveKind, Taker>> = {
   revise: "judge",
   rework: "judge",
   submit: "router",
+  unpause: "judge",
   verify: "router",
 };
 
@@ -146,6 +148,7 @@ const COMMANDS: Readonly<Record<PlanMoveKind, MoveCommand>> = {
   revise: () => ({ kind: "revise" }),
   rework: (_state, move) => targetedCommand("rework", move),
   submit: () => ({ kind: "submit" }),
+  unpause: () => ({ kind: "unpause" }),
   verify: () => ({ kind: "verify" }),
 };
 

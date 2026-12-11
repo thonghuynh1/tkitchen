@@ -28,6 +28,7 @@ import {
   checkKilledRun,
   checkProgress,
   checkSwept,
+  clearQuiesce,
   closeAll,
   insertStepHold,
   makeSimMint,
@@ -130,12 +131,12 @@ class DispatchSeed {
     await this.dispatcher.start();
     await this.runOps(ZERO);
     this.launcher.failStart = null;
-    this.launcher.killAll();
+    clearQuiesce(this.launcher, this.store, this.nextDate().toISOString());
     await quiesceRounds(
       this.works + this.options.dispatcherMaxRuns + ONE,
       async () => this.dispatcher.round(),
       () => {
-        this.launcher.killAll();
+        clearQuiesce(this.launcher, this.store, this.nextDate().toISOString());
       },
     );
     await this.dispatcher.round();

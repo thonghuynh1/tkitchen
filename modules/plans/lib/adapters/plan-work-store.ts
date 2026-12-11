@@ -30,10 +30,7 @@ import type { PlanId, RunId } from "../ids.ts";
 import type { DatabaseSync } from "node:sqlite";
 
 function isResumeRefused(input: EnqueueWorkInput): boolean {
-  if (input.resumeFrom === null) {
-    return false;
-  }
-  return input.role === "verifier" || input.role === "reviewer";
+  return input.resumeFrom !== null && (input.role === "verifier" || input.role === "reviewer");
 }
 
 function insertWork(db: DatabaseSync, input: EnqueueWorkInput): boolean {
@@ -298,3 +295,4 @@ function markTriggerEmitted(db: DatabaseSync, runId: RunId, at: string): boolean
 export { authenticateRunToken, claimNextWork, enqueueWork, failOrphanedRuns, finishRun, markTriggerEmitted, startRun };
 export { activeRuns, endedRunsToAnnounce, listRuns, listWork, recordRunHandle } from "./plan-work-rows.ts";
 export { lastFinishedPlannerSession, readRunSession, storeRunSession } from "./stored-sessions.ts";
+export { consecutiveCardFailures, finishRunAndPause, liftPauses, listActivePauses } from "./work-pause.ts";

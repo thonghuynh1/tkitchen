@@ -673,11 +673,20 @@ export class JudgeRouter {
     }
   }
 
+  private hasActivePause(cardKey: string): boolean {
+    const plans = this.deps.plans ?? null;
+    if (plans !== null && typeof plans.hasActivePause === "function") {
+      return plans.hasActivePause(cardKey);
+    }
+    return false;
+  }
+
   private async runJudge(session: LiveSession, prompt: string): Promise<JudgeOutcome> {
     const { signal } = session.controller;
     const input: JudgeInput = {
       cardId: session.cardKey,
       chatTools: this.gate.toolsFor(session.grant),
+      hasActivePause: this.hasActivePause(session.cardKey),
       mustSummarize: session.mustSummarize,
       ownerId: this.deps.owner.id ?? null,
       pingAuthors: pingAuthorsOf(session.linesBySeq),
@@ -744,6 +753,7 @@ export class JudgeRouter {
               moves,
               session.pings.map((ping) => ping.meta.seq),
               {
+                hasActivePause: this.hasActivePause(session.cardKey),
                 ownerId: this.deps.owner.id ?? null,
                 pingAuthors: pingAuthorsOf(session.linesBySeq),
                 planState: currentPlan,

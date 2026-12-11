@@ -129,7 +129,7 @@ it("two SqlitePlanStore opened in turn on a fresh file create the tables once", 
       "plan_work",
     ]);
     const schemaRows = sandbox.rows("SELECT version FROM plan_schema");
-    expect(schemaRows.map((row) => plainRow(row))).toStrictEqual([{ version: 4 }]);
+    expect(schemaRows.map((row) => plainRow(row))).toStrictEqual([{ version: 5 }]);
   });
 });
 

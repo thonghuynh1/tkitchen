@@ -3,12 +3,14 @@ import type {
   ClaimWorkOutcome,
   EnqueueWorkInput,
   EnqueueWorkOutcome,
+  FinishRunAndPauseInput,
   FinishRunInput,
   RunAuthOutcome,
   RunTokenInput,
   StartRunInput,
   StoreSessionInput,
   StoredSessionFacts,
+  WorkPause,
   WorkRequest,
   WorkRun,
 } from "./work-contract.ts";
@@ -33,7 +35,9 @@ export type {
   ClaimWorkOutcome,
   EnqueueWorkInput,
   EnqueueWorkOutcome,
+  FinishRunAndPauseInput,
   FinishRunInput,
+  PlanStoreFaults,
   RunAuthOutcome,
   RunOutcome,
   RunStatus,
@@ -41,6 +45,9 @@ export type {
   StartRunInput,
   StoreSessionInput,
   StoredSessionFacts,
+  WorkPause,
+  WorkPauseInput,
+  WorkPauseScope,
   WorkRequest,
   WorkRole,
   WorkRun,
@@ -264,10 +271,14 @@ export interface PlanStore {
   readonly act: (input: PlanActInput) => ActOutcome;
   readonly authenticateRunToken: (input: RunTokenInput) => RunAuthOutcome;
   readonly claimNextWork: (input: ClaimWorkInput) => ClaimWorkOutcome;
+  readonly consecutiveCardFailures: (cardId: CardId) => number;
   readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
   readonly failOrphanedRuns: (at: string) => readonly WorkRun[];
   readonly finishRun: (input: FinishRunInput) => boolean;
+  readonly finishRunAndPause: (input: FinishRunAndPauseInput) => boolean;
   readonly lastFinishedPlannerSession: (planId: PlanId) => StoredSessionFacts | null;
+  readonly liftPauses: (cardId: CardId, at: string) => boolean;
+  readonly listActivePauses: (cardId?: CardId) => readonly WorkPause[];
   readonly listActiveRuns: () => readonly WorkRun[];
   readonly listRuns: (planId: PlanId) => readonly WorkRun[];
   readonly listRunsToAnnounce: () => readonly WorkRun[];
@@ -284,8 +295,4 @@ export interface PlanStore {
   readonly stepAct: (input: StepActInput) => ActOutcome;
   readonly storeRunSession: (input: StoreSessionInput) => boolean;
   readonly view: (cardId: CardId) => PlanView | null;
-}
-
-export interface PlanStoreFaults {
-  readonly at: (point: "after-begin" | "before-commit" | "after-commit") => void;
 }

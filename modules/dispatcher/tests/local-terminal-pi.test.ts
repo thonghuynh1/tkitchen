@@ -1,7 +1,8 @@
-import { LocalTerminalPiLauncher, buildTerminalLaunch, startDetached } from "../adapters.ts";
-import { NONE, ONE, THREE } from "./ids.ts";
+import { LocalTerminalPiLauncher, startDetached } from "../adapters.ts";
 import { expect, it } from "vitest";
 import type { DetachedStart } from "../adapters.ts";
+import { ONE } from "./ids.ts";
+import type { RunCheck } from "../index.ts";
 import { specOf } from "./spec-of.ts";
 
 const { mkdtemp, readFile, rm, stat, writeFile } = process.getBuiltinModule("node:fs/promises");
@@ -13,10 +14,10 @@ const { tmpdir } = process.getBuiltinModule("node:os");
 const path = process.getBuiltinModule("node:path");
 
 const PID = 4242;
+const EXIT_CODE_SEVEN = 7;
 const WAIT_ATTEMPTS = 60;
 const WAIT_MS = 100;
 const RETRIES = 3;
-const SESSION = path.join("/runs", "runlaunch00000001");
 
 async function inScratch(body: (root: string) => Promise<void>): Promise<void> {
   const root = await mkdtemp(path.join(tmpdir(), "tkitchen-launcher-"));
@@ -37,62 +38,18 @@ async function exitedPid(): Promise<number> {
   return Number(child.pid);
 }
 
-it("opens pwsh on interactive pi with the session dir and the role tools", { timeout: 10_000 }, () => {
-  expect.hasAssertions();
-  const launch = buildTerminalLaunch(specOf(), { sessionRoot: "/runs" });
-  expect(launch.command).toBe("pwsh");
-  expect(launch.args.slice(NONE, THREE)).toStrictEqual(["-NoLogo", "-NoProfile", "-Command"]);
-  expect(scriptOf(launch.args)).toBe(
-    `& 'pi' --session-dir '${SESSION}' --tools 'read,bash' 'You are the implementer.'`,
-  );
-  expect(scriptOf(launch.args)).not.toContain("--print");
-});
-
-it(
-  "hands the run its identity in the environment and keeps the token off the command line",
-  { timeout: 10_000 },
-  () => {
-    expect.hasAssertions();
-    const launch = buildTerminalLaunch(specOf(), { env: { PATH: "/bin" }, sessionRoot: "/runs" });
-    expect(launch.env).toStrictEqual({
-      PATH: "/bin",
-      TK_EXECUTOR: "pi",
-      TK_PLAN_ID: "plan-launch-0001",
-      TK_RUN_TOKEN: "secret-run-token",
-      TK_SESSION_DIR: SESSION,
-      TK_URL: "http://127.0.0.1:4321",
-      WORK_ID: "work-launch-0001",
-    });
-    expect(launch.args.join(" ")).not.toContain("secret-run-token");
-  },
-);
-
-it("resumes a session only when the work names one", { timeout: 10_000 }, () => {
-  expect.hasAssertions();
-  const resumed = buildTerminalLaunch(specOf({ resumeFrom: "C:/sessions/old.jsonl" }), { sessionRoot: "/runs" });
-  const fresh = buildTerminalLaunch(specOf(), { sessionRoot: "/runs" });
-  expect(scriptOf(resumed.args)).toContain("--session 'C:/sessions/old.jsonl' 'You are");
-  expect(scriptOf(fresh.args)).not.toContain("--session '");
-});
-
-it("doubles every single quote so a prompt cannot end the pwsh string", { timeout: 10_000 }, () => {
-  expect.hasAssertions();
-  const launch = buildTerminalLaunch(specOf({ prompt: "it's ‘odd’" }), { sessionRoot: "/runs" });
-  expect(scriptOf(launch.args)).toContain("'it''s ‘‘odd’’'");
-});
-
-it("uses the commands and directory it was given", { timeout: 10_000 }, () => {
-  expect.hasAssertions();
-  const launch = buildTerminalLaunch(specOf(), {
-    cwd: "C:/repo",
-    piCommand: "pi-dev",
-    pwshCommand: "pwsh-preview",
-    sessionRoot: "/runs",
-  });
-  expect(launch.command).toBe("pwsh-preview");
-  expect(launch.cwd).toBe("C:/repo");
-  expect(scriptOf(launch.args)).toMatch(/^& 'pi-dev' /u);
-});
+async function waitUntilExited(
+  launcher: LocalTerminalPiLauncher,
+  handle: string,
+  attemptsLeft: number,
+): Promise<RunCheck> {
+  const checked = await launcher.checkRun(handle);
+  if (checked.liveness === "exited" || attemptsLeft <= ONE) {
+    return checked;
+  }
+  await pause(WAIT_MS);
+  return waitUntilExited(launcher, handle, attemptsLeft - ONE);
+}
 
 it(
   "starts a visible window, makes the session dir and returns the process id as the handle",
@@ -130,19 +87,22 @@ it("passes a start failure to the caller", { timeout: 10_000 }, async () => {
   });
 });
 
+const RUNNING = { errorText: null, exitCode: null, liveness: "running" };
+const EXITED = { errorText: null, exitCode: null, liveness: "exited" };
+
 it("tells a live process from one that has exited", { timeout: 10_000 }, async () => {
   expect.hasAssertions();
   const launcher = new LocalTerminalPiLauncher({ sessionRoot: "/unused" });
   const deadPid = await exitedPid();
-  await expect(launcher.checkRun(String(process.pid))).resolves.toBe("running");
-  await expect(launcher.checkRun(String(deadPid))).resolves.toBe("exited");
+  await expect(launcher.checkRun(String(process.pid))).resolves.toStrictEqual(RUNNING);
+  await expect(launcher.checkRun(String(deadPid))).resolves.toStrictEqual(EXITED);
 });
 
 it("treats a handle that is not a process id as exited", { timeout: 10_000 }, async () => {
   expect.hasAssertions();
   const launcher = new LocalTerminalPiLauncher({ sessionRoot: "/unused" });
-  await expect(launcher.checkRun("not-a-pid")).resolves.toBe("exited");
-  await expect(launcher.checkRun("0")).resolves.toBe("exited");
+  await expect(launcher.checkRun("not-a-pid")).resolves.toStrictEqual(EXITED);
+  await expect(launcher.checkRun("0")).resolves.toStrictEqual(EXITED);
 });
 
 it("startDetached returns the process id of a real child", { timeout: 10_000 }, async () => {
@@ -173,13 +133,6 @@ it("startDetached rejects when the command does not exist", { timeout: 10_000 },
   expect.hasAssertions();
   const missing = startDetached({ args: [], command: "tkitchen-no-such-command", cwd: null, env, visible: false });
   await expect(missing).rejects.toThrow("ENOENT");
-});
-
-it("inherits the host environment when options.env is omitted", { timeout: 10_000 }, () => {
-  expect.hasAssertions();
-  const launch = buildTerminalLaunch(specOf(), { sessionRoot: "/runs" });
-  expect(Object.keys(launch.env).some((key) => key.toLowerCase() === "path")).toBe(true);
-  expect(launch.env["TK_RUN_TOKEN"]).toBe("secret-run-token");
 });
 
 it(
@@ -280,5 +233,56 @@ it("stored session missing → fresh, no --session", { timeout: 10_000 }, async 
     await launcher.startRun(specOf({ resumeFrom: "runmissing000001" }));
     expect(starts).toHaveLength(ONE);
     expect(firstStartScript(starts)).not.toContain("--session '");
+  });
+});
+
+it("checkRun reads exit-code and errorMessage from real pwsh wrapper", { timeout: 15_000 }, async () => {
+  expect.hasAssertions();
+  await inScratch(async (root) => {
+    const standIn = path.join(root, "fake-pi-error.ps1");
+    const line =
+      '{"type":"message","message":{"role":"assistant","stopReason":"error","errorMessage":"OpenAI API error (401): invalid key"}}';
+    await writeFile(
+      standIn,
+      `Set-Content -LiteralPath (Join-Path $env:TK_SESSION_DIR 'sess.jsonl') -Value '${line}'\nexit 7\n`,
+    );
+    const launcher = new LocalTerminalPiLauncher({ piCommand: standIn, sessionRoot: root });
+    const { handle } = await launcher.startRun(specOf());
+    await waitForFile(path.join(root, "runlaunch00000001", "exit-code"), WAIT_ATTEMPTS);
+    const checked = await waitUntilExited(launcher, handle, WAIT_ATTEMPTS);
+    expect(checked).toStrictEqual({
+      errorText: "OpenAI API error (401): invalid key",
+      exitCode: EXIT_CODE_SEVEN,
+      liveness: "exited",
+    });
+  });
+});
+
+it("checkRun reads errorMessage while the process is still running", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await inScratch(async (root) => {
+    const launcher = new LocalTerminalPiLauncher({
+      probeProcess: (): "running" => "running",
+      sessionRoot: root,
+      startDetached: async (): Promise<number> => PID,
+    });
+    const { handle } = await launcher.startRun(specOf());
+    await writeFile(
+      path.join(root, "runlaunch00000001", "live.jsonl"),
+      '{"type":"message","message":{"role":"assistant","stopReason":"error","errorMessage":"HTTP 429 rate limit exceeded"}}\n',
+    );
+    await expect(launcher.checkRun(handle)).resolves.toStrictEqual({
+      errorText: "HTTP 429 rate limit exceeded",
+      exitCode: null,
+      liveness: "running",
+    });
+  });
+});
+
+it("startRun pre-flight rejects missing pi before spawning a window", { timeout: 15_000 }, async () => {
+  expect.hasAssertions();
+  await inScratch(async (root) => {
+    const launcher = new LocalTerminalPiLauncher({ piCommand: "tkitchen-no-such-pi-binary", sessionRoot: root });
+    await expect(launcher.startRun(specOf())).rejects.toThrow("tkitchen-no-such-pi-binary not found");
   });
 });

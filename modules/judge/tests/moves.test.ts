@@ -154,3 +154,53 @@ it("replacement plan on an open plan with no `to` accepted", { timeout: 10_000 }
   );
   expect(outcome).toStrictEqual({ ok: true });
 });
+
+it("unpause from a member's ping refused", { timeout: 10_000 }, () => {
+  expect.hasAssertions();
+  const outcome = validateMoves(
+    [
+      { kind: "reply", text: "Retrying.", to: PING_A },
+      { kind: "unpause", to: PING_A },
+    ],
+    [PING_A],
+    { hasActivePause: true, ownerId: OWNER, pingAuthors: new Map([[PING_A, MEMBER]]), planState: openPlanState() },
+  );
+  expect(outcome.ok).toBe(false);
+  expect(JSON.stringify(outcome)).toContain("only the host owner can unpause");
+});
+
+it("unpause with no pause refused", { timeout: 10_000 }, () => {
+  expect.hasAssertions();
+  const outcome = validateMoves(
+    [
+      { kind: "reply", text: "Retrying.", to: PING_A },
+      { kind: "unpause", to: PING_A },
+    ],
+    [PING_A],
+    { hasActivePause: false, ownerId: OWNER, pingAuthors: new Map([[PING_A, OWNER]]), planState: openPlanState() },
+  );
+  expect(outcome.ok).toBe(false);
+  expect(JSON.stringify(outcome)).toContain("active work pause");
+});
+
+it("unpause from owner's ping accepted when a pause exists", { timeout: 10_000 }, () => {
+  expect.hasAssertions();
+  const withPlan = validateMoves(
+    [
+      { kind: "reply", text: "Unpausing now.", to: PING_A },
+      { kind: "unpause", to: PING_A },
+    ],
+    [PING_A],
+    { hasActivePause: true, ownerId: OWNER, pingAuthors: new Map([[PING_A, OWNER]]), planState: openPlanState() },
+  );
+  expect(withPlan).toStrictEqual({ ok: true });
+  const withoutPlan = validateMoves(
+    [
+      { kind: "reply", text: "Unpausing host.", to: PING_A },
+      { kind: "unpause", to: PING_A },
+    ],
+    [PING_A],
+    { hasActivePause: true, ownerId: OWNER, pingAuthors: new Map([[PING_A, OWNER]]), planState: null },
+  );
+  expect(withoutPlan).toStrictEqual({ ok: true });
+});
