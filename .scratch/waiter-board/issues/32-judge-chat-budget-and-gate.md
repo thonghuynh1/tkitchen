@@ -4,7 +4,7 @@ step: judge-summary-and-gate
 slice: 6
 parent_tickets: [10-agents-plan-a-card]
 covers_decisions: [D85, D87, D99]
-status: open
+status: closed
 blocked_by: [29-waiter-opens-a-plan-and-role-guides]
 labels: [ready-for-agent]
 ---
@@ -81,6 +81,16 @@ Covers `10-agents-plan-a-card/R9, R10, R19, R20`, `INV-033`, `INV-034`.
   - Fails when: "Gate" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
 
 ## QA review
+
+- **Pass on re-review** at `51cb13e7c87787f9d1177a09fb5a365ff034a714`. See the [independent QA evidence](../../../.verification-evidence/issue-32-qa.md).
+- **Chat window: Pass.** The exact 1–240 skipped range, truncation, short chat, and ping split pass against SQLite.
+- **Gate and budget: Pass.** The locked-write probe still refuses the stale grant after plan replacement. The meter and allowlist pass, and the unmetered-read mutant is killed.
+- **Summary durability: Pass.** The 40k Pi retry, snapshot sequence, restart replay, and old-row compatibility pass.
+- **Upgrade: Pass.** The real v2 database upgrades to v3 and reopens with its summary intact.
+- **DST seeds and gate: Pass.** 300 seeds with zero violations, 127 focused tests passed, and the pinned gate reports `RESULT: PASS`. `router.ts` has 796 lines and `store.ts` has 766.
+- **Restart trace conformance: Pass.** `boardStarts` now reports `none` instead of `thinking`; all nine restart steps and the other three scripted traces conform to the unchanged model.
+
+Previous review:
 
 - **Fail on re-review** at `bdfea4c45c79ecfa09df956ff4c5cf0408eccfb0`. Issue 32 remains open. See the [independent QA evidence](../../../.verification-evidence/issue-32-qa.md).
 - **Gate and budget: Pass.** The grant is rechecked after a real SQLite lock and plan replacement. The stale judgment does not apply or post a reply, and no work is queued for the replacement plan. The named unmetered-read mutant is killed.

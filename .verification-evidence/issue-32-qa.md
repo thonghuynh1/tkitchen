@@ -1,5 +1,23 @@
 # Issue 32 QA: Judge chat budget and gate
 
+## Re-review at `51cb13e7c87787f9d1177a09fb5a365ff034a714`
+
+**Verdict: pass.** Close issue 32. Issues 29 and 30 remain closed. QA changed no product source or live database.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| Chat window | Pass | The SQLite cases pass for the exact 1–240 skipped range, newest-row omission, oversized row, short chat, and three-plus-two ping split. |
+| Gate and budget | Pass | The focused cases cover card and plan scope, expiry, archive, metering and page caps, untrusted wrappers, and the Pi tool allowlist. The independent lock probe still gets SQLite error 5 on the first write and rejects the stale grant after plan replacement. It commits no stale judgment, posts no reply, and queues no replacement work. The guard model kills 7/7 mutants, including the named unmetered-read mutant. |
+| Summary durability | Pass | The 40k Pi adapter fixture retries once and saves the summary. Prompt-snapshot `upto_seq`, restart outbox replay, and compatibility with old rows pass. |
+| Upgrade | Pass | The real v2 SQLite database gains the v3 fields and summary table and reopens with the summary intact. |
+| DST seeds | Pass | 300 seeds, zero violations, two tests passed. All five crash points ran 50 times each, all 11 faults 30 times each, and all nine guard breaks were caught. |
+| Gate | Pass | All 127 focused tests passed. The commit-pinned `pnpm check` replay reports `RESULT: PASS`. `modules/judge/lib/router.ts` has 796 lines; `modules/triggers/lib/adapters/store.ts` has 766. |
+| Restart trace conformance | Pass | At `boardStarts`, the live SQLite projection now reports labels `["none","none"]`, no hold, and a failed interrupted session. The unchanged judge model accepts all nine restart steps. Deadline, failure, and happy traces also conform with 14, 11, and 16 steps. |
+
+QA regenerated the four traces by calling the existing scenario functions in `sim/runner/judge-trace.ts` with Node, then ran the formal CLI on each file. This uses the same scenarios as the Vitest trace branch and avoids the separate shared Vitest reporter error documented below. This review did not verify a reporter fix. The previously failing `boardStarts` step is the same one that now passes; neither the scenario nor the model changed in the repair.
+
+Receipts: trace generation `342523f0-0126-4762-bfc6-306b8c20645b`; restart conformance `75e4cad0-bd72-459f-a993-a16c7b1686f4`; SQLite lock probe `fd216cc7-4efb-479d-82bc-1f5f9e3cc735`; agents guard mutants `24089ac9-6784-446d-aa0e-7e088a36039b`; 300-seed sweep `5e6f8d4b-72e1-4f74-b23d-ad2ed6a022a4`; gate replay `51f33f7d-b7fb-4f78-bc44-1d72337ff50d`.
+
 ## Re-review at `bdfea4c45c79ecfa09df956ff4c5cf0408eccfb0`
 
 **Verdict: fail.** The SQLite commit retry fix passes. The previously reported restart trace mismatch still reproduces, so issue 32 remains open. Issues 29 and 30 remain closed. No product source or live database changed during review.
