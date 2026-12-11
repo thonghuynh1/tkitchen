@@ -1,0 +1,29 @@
+# Issue 32 QA: Judge chat budget and gate
+
+- Verdict: **fail**. Issue 32 remains open. Issues 29 and 30 are closed as requested; this review did not reopen or re-verify them.
+- Reviewed commit: `15d909172da35566fd61c6ca4968a79b467a7519`.
+- Environment: Windows, Node v26.3.0, pnpm 10.33.0, Vitest 5.1.2. The focused suites and probes used isolated SQLite stores; the sweep used private `TMP` and `TEMP`. No live kitchen database, Pi provider, or product source was changed.
+
+## Results by acceptance criterion
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| Chat window | **Fail** | The four cases in `chat-window.test.ts` pass, including the 3+2 ping split. The 300-entry fixture emits `messages 1–241 not shown`, not the specified 1–240; its regex accepts any end seq. A separate SQLite probe shows the newest row can be omitted with no skipped-range line or summary requirement. |
+| Gate and budget (INV-033, INV-034) | **Fail** | Card-scoped reads and search, wrapping, schemas, expiry/archive refusal, the commit deadline, and the three-tool provider allowlist have passing focused coverage. Alternating real tool outputs reached 60,000 tokens as expected, and the named formal mutant was caught. But a session granted for plan A committed under replacement plan B and queued a planner there. This violates D87. |
+| Summary durability | **Fail** | Prompt-snapshot `upto_seq`, post-crash summary replay, and no-summary compatibility pass in the named suites. `prompt.test.ts` checks the prompt cap, but does not itself run a 40k adapter. With a 40k Pi session fixture, the real adapter refuses a missing summary and then returns `no-decide`; the router never starts the promised retry. |
+| Upgrade | **Pass** | `judge-upgrade.test.ts` opens a real v2 database, checks the three added columns and `judge_summary`, persists a summary, and reopens at v3 with the summary intact. |
+| DST seeds | **Pass** | `DST_SEEDS=300 pnpm exec vitest run --config vitest.sim.config.ts sim/judge.sim.ts`: 300 seeds, 0 violations, 2 tests passed. Five crash points ran 50 times each; 11 injected faults ran 30 times each. |
+| Gate | **Pass** | `pnpm exec vitest run modules/judge modules/chat modules/triggers`: 123 passed. Fresh `pnpm run check` through the tstack check recorder: exit 0, `RESULT: PASS`. Committed line counts: `modules/judge/lib/router.ts` 796; `modules/triggers/lib/adapters/store.ts` 766. |
+
+## Reproductions
+
+1. **Chat window drops the newest row silently.** Use the SQLite fixture in `modules/judge/tests/router-world.ts`. Post four roughly 6k-token pings (seqs 1–4), then a roughly 30k-token non-ping with the prefix `LATEST_DECISION` (seq 5). Build the prompt with `realChatPort` and those four pings. The prompt spends 16,000 tokens on the pings and contains neither the newest row nor a skipped-range line. It reports `uptoSeq: 4` and `mustSummarize: false`. In `chat-window.ts`, `packNewest` stops when the 8k representation cannot fit the remaining 4k; `skippedRange` then ignores rows beyond `uptoSeq`. Keep the summary snapshot at the newest shown entry, but detect omissions independently.
+2. **Decide follows a replacement plan.** Use the real `JudgeRouter`, a `SqlitePlanStore`, and a scripted model turn. Open plan A for the card and post a ping. During the turn, the owner closes A and opens B on the same card. The turn returns a reply and a `plan` move based on A. `checkDecide()` returns `null`; the actual `judge_session` row is applied and posted with B's ID, and B contains a new planner work row. `JudgeGate.check` never checks the granted plan, and `router.ts` reloads the current plan at commit. Reject a decision from a grant whose plan binding changed.
+3. **Missing-summary retry does not reach the second Pi session.** Use the real `PiJudgeRunner`, the SQLite router fixture, and a session factory with a 40,000-token context. Seed 120 history rows of 3,500 characters and one ping. Have the first session always call `decide` with a valid reply but no summary, including after the generic nudge. Have a second session return a valid summary if started. The prompt requires a summary; both tool calls refuse it, only one session opens, `judge_summary` stays empty, and the ping ends `not_answered` with `waiter gave no answer`. `runWithSummary` only retries a successful result with an empty summary, but the Pi adapter rejects that result before it can reach the router. The existing retry test uses a scripted runner that returns the otherwise impossible successful result.
+
+## Additional evidence
+
+- The formal `agents-guard.mjs` model passed at 1,332 states. `agents-guard-mutants.mjs` killed 7/7 mutants, including the named INV-034 unmetered-read mutant. This is model evidence, not a substitute for a runtime budget check.
+- In the SQLite budget probe, start with 20,000 tokens spent. Alternate actual `chat_read` and `chat_search` calls from `buildJudgeTools` over 25 roughly 4k-token entries. The production meter delivered 40,000 more tokens, each page at most 8,000, then returned `chat budget used up; decide with what you have`. In the same probe, replacing only the fixture grant's `meter.spend` with a no-op delivered 96,000 tool tokens without refusing.
+- The outbox replay tests use real SQLite for the judgment and summary, but a test reply port and in-memory chat. They do not prove persistence of a replayed reply in the board database. The focused tool allowlist test binds the real Pi SDK to a local provider extension without prompting a live model.
+- Local logs alongside this report: `issue-32-dst.log`, `issue-32-check.log`, `issue-32-guard-mutants.log`, `issue-32-chat-window.log`, `issue-32-plan-grant.log`, `issue-32-summary-retry.log`, and `issue-32-meter.log`. The full gate's tstack receipt is `4db3c604-cec9-4600-8bf9-70e9450e9377`.

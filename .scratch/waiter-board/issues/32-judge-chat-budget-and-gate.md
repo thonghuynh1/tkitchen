@@ -80,6 +80,16 @@ Covers `10-agents-plan-a-card/R9, R10, R19, R20`, `INV-033`, `INV-034`.
   - Expected: all pass; `RESULT: PASS`; `router.ts` and `store.ts` ≤ 800 lines
   - Fails when: "Gate" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
 
+## QA review
+
+- **Fail** at `15d909172da35566fd61c6ca4968a79b467a7519`. See the [independent QA evidence](../../../.verification-evidence/issue-32-qa.md).
+- **Chat window: Fail.** The 300-row fixture reports 1–241, not 1–240. A newest entry that does not fit can be omitted without a skipped-range line.
+- **Gate and budget: Fail.** The token meter and named mutant check passed, but a stale grant can post against a replacement plan and queue work there.
+- **Summary durability: Fail.** The stored snapshot and replay cases passed. The Pi adapter refuses a missing summary, but the router does not start the required retry.
+- **Upgrade: Pass.** A real v2 database upgrades to v3 and reopens with the saved summary intact.
+- **DST seeds: Pass.** 300 seeds, zero violations.
+- **Gate: Pass.** All 123 focused tests passed; `pnpm run check` reported `RESULT: PASS`. `router.ts` has 796 lines and `store.ts` has 766.
+
 ## Blocked by
 
 - Local: `29-waiter-opens-a-plan-and-role-guides.md` (produces the `{ planId, moves }` commit and `PostedSession.planId` that this task moves into `judge_session.plan_id`; AC "old outbox row without summary replays as before" covers both shapes)

@@ -4,7 +4,7 @@ step: guides-and-plan-moves
 slice: 6
 parent_tickets: [10-agents-plan-a-card]
 covers_decisions: [D81, D86, D88, D93, D94, D97, D102, D104]
-status: open
+status: closed
 blocked_by: []
 labels: [ready-for-agent]
 ---

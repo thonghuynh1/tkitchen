@@ -4,7 +4,7 @@ step: findings-and-hard-block
 slice: 6
 parent_tickets: [10-agents-plan-a-card]
 covers_decisions: [D83, D84, D90, D92, D96, D98]
-status: open
+status: closed
 blocked_by: [29-waiter-opens-a-plan-and-role-guides]
 labels: [ready-for-agent]
 ---
