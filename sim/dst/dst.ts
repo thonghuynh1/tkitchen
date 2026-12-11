@@ -37,6 +37,7 @@ declare module "vitest" {
 
   interface TaskMeta {
     dstTrace?: readonly TraceEntry[];
+    dstTraceFiles?: Readonly<Record<string, readonly TraceEntry[]>>;
   }
 }
 
