@@ -21,6 +21,7 @@ interface JudgeGateDeps {
   readonly cards: Pick<JudgeCards, "isLive">;
   readonly chat: Pick<JudgeChat, "readBefore" | "search">;
   readonly clock: Pick<Clock, "now">;
+  readonly currentPlanId?: (cardKey: string) => PlanId | null;
   readonly sessionLive: (sessionKey: string) => boolean;
 }
 
@@ -83,7 +84,14 @@ class JudgeGate {
     if (!this.deps.cards.isLive(grant.cardKey)) {
       return refusal("the card is not available");
     }
+    if (this.planChanged(grant)) {
+      return refusal("the card's plan changed during this judge session");
+    }
     return null;
+  }
+
+  private planChanged(grant: Readonly<JudgeGrant>): boolean {
+    return typeof this.deps.currentPlanId === "function" && this.deps.currentPlanId(grant.cardKey) !== grant.planId;
   }
 
   public readChat(grant: Readonly<JudgeGrant>, beforeSeq: number): JudgeChatReading {

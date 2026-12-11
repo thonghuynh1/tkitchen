@@ -10,6 +10,7 @@ import {
 import { closeWorld, makeWorld, postPing } from "./router-world.ts";
 import { expect, it } from "vitest";
 import type { PingAnswerRow } from "../../triggers/index.ts";
+import { runPlanReplacedDuringSession } from "./judge-gate-plan.ts";
 
 async function waitForCall(calls: readonly number[]): Promise<void> {
   await Promise.resolve();
@@ -115,4 +116,13 @@ it("decide after expiry refused at commit", { timeout: 10_000 }, async () => {
   const outcome = await runDecideAfterExpiry();
   expect(outcome.waiterCount).toBe(ZERO);
   expect(outcome.answers).toMatchObject([{ reason: "waiter timed out", state: "not_answered" }]);
+});
+
+it("decide refused when the card's plan is replaced during the session", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await expect(runPlanReplacedDuringSession()).resolves.toStrictEqual({
+    checkDecideRefused: true,
+    planBWorkCount: ZERO,
+    waiterCount: ZERO,
+  });
 });

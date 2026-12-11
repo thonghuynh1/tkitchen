@@ -124,15 +124,11 @@ function packNewest(input: Readonly<ChatWindowInput>, afterSeq: number, used: nu
   return packer;
 }
 
-function isHidden(entry: EntryView, shown: ReadonlySet<number>, uptoSeq: number): boolean {
-  return entry.seq <= uptoSeq && !shown.has(entry.seq);
-}
-
-function skippedRange(entries: readonly EntryView[], shown: ReadonlySet<number>, uptoSeq: number): SkippedRange | null {
+function skippedRange(entries: readonly EntryView[], shown: ReadonlySet<number>): SkippedRange | null {
   let from = NONE;
   let to = NONE;
   for (const entry of bySeq(entries)) {
-    if (isHidden(entry, shown, uptoSeq)) {
+    if (!shown.has(entry.seq)) {
       if (from === NONE) {
         from = entry.seq;
       }
@@ -177,7 +173,7 @@ function buildChatWindow(input: Readonly<ChatWindowInput>): ChatWindow {
   const pushed = packNewest(input, summaryUpto, pings.usedTokens());
   const shown = new Set([...pings.shownList(), ...pushed.shownList()].map((entry) => entry.seq));
   const uptoSeq = Math.max(summaryUpto, ...shown);
-  const skipped = skippedRange(input.entries, shown, uptoSeq);
+  const skipped = skippedRange(input.entries, shown);
   return {
     entryLines: pushed.lineList().toReversed(),
     mustSummarize:

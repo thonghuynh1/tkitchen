@@ -114,10 +114,12 @@ function prepareSession<TPing extends PingRef, THandback extends HandbackRef>(
   };
 }
 
-function summaryMissing(outcome: JudgeOutcome, required: boolean): boolean {
-  return required && outcome.ok && (outcome.summary ?? "").trim() === "";
+function missingSummaryOn(outcome: JudgeOutcome): boolean {
+  if (outcome.ok) {
+    return (outcome.summary ?? "").trim() === "";
+  }
+  return outcome.missingSummary === true;
 }
-
 interface SummaryAttempts {
   readonly aborted: () => boolean;
   readonly first: () => Promise<JudgeOutcome>;
@@ -127,11 +129,11 @@ interface SummaryAttempts {
 
 async function runWithSummary(attempts: Readonly<SummaryAttempts>): Promise<JudgeOutcome> {
   const first = await attempts.first();
-  if (!summaryMissing(first, attempts.required) || attempts.aborted()) {
+  if (!attempts.required || !missingSummaryOn(first) || attempts.aborted()) {
     return first;
   }
   const second = await attempts.retry();
-  if (!summaryMissing(second, attempts.required)) {
+  if (!missingSummaryOn(second)) {
     return second;
   }
   return {

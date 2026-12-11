@@ -7,7 +7,11 @@ import type { BoardTrigger } from "../../triggers/index.ts";
 import { JudgeRouter, memoryChatPort, waiterReplyId } from "../index.ts";
 import type { JudgeRunner, JudgeStore } from "../index.ts";
 import { closeWorld, makeWorld, postPing, sessionCount, T0 } from "./router-world.ts";
-import { runMissingSummaryRetry, runSummaryUptoPromptSnapshot } from "./router-summary-cases.ts";
+import {
+  runMissingSummaryRetry,
+  runPiMissingSummaryRetry,
+  runSummaryUptoPromptSnapshot,
+} from "./router-summary-cases.ts";
 import { waiterPingId } from "../../waiter/index.ts";
 
 const READY = { contextWindow: 1_000_000, model: "scripted", ready: true } as const;
@@ -469,6 +473,20 @@ describe("JudgeRouter", () => {
       saved: { text: "summary up to newest prompt entry", uptoSeq: SNAPSHOT_UPTO_SEQ },
     });
   });
+
+  it(
+    "pi judge runner refuses missing summary and router retries in a second pi session (40k window)",
+    { timeout: 10_000 },
+    async () => {
+      expect.hasAssertions();
+      await expect(runPiMissingSummaryRetry()).resolves.toStrictEqual({
+        answerStatus: "replied",
+        retryMentionedSummary: true,
+        saved: { text: "pi summary up to newest prompt entry", uptoSeq: SNAPSHOT_UPTO_SEQ },
+        sessionsOpened: STALLED_CHECK,
+      });
+    },
+  );
 
   it(
     "upto_seq is the newest entry in the prompt even if a message arrives during the session",

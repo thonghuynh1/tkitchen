@@ -106,6 +106,7 @@ export class JudgeRouter {
       cards: deps.cards,
       chat: deps.chat,
       clock: deps.clock,
+      currentPlanId: (cardKey): ReturnType<typeof planIdOfState> => planIdOfState(this.loadPlanState(cardKey)),
       sessionLive: (sessionKey): boolean => this.sessionRunning(sessionKey),
     });
     this.projector = new LabelProjector({
@@ -742,7 +743,7 @@ export class JudgeRouter {
           moves: outcome.moves,
           now: (): Date => this.deps.clock.now(),
           pings: session.pings,
-          planId: planIdOfState(currentPlan),
+          planId: session.grant.planId,
           sessionFile: outcome.sessionFile,
           sessionKey: session.sessionKey,
           summary: outcome.summary ?? null,
@@ -774,7 +775,7 @@ export class JudgeRouter {
           cardKey: session.cardKey,
           linesBySeq: session.linesBySeq,
           moves: committed.plan.moves,
-          planId: planIdOfState(currentPlan),
+          planId: session.grant.planId,
           sessionKey: session.sessionKey,
           summary: committed.plan.summary,
         });

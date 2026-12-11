@@ -391,6 +391,7 @@ class PiJudgeRunner implements JudgeRunner {
         return { detail: problem, ok: false, reason: "error", sessionFile: null };
       }
       let accepted: AcceptedDecision | null = null;
+      let missingSummary = false;
       let session: JudgeSessionLike | null = null;
       const acceptedGate = Promise.withResolvers<unknown>();
       const decide = decideFor({
@@ -398,6 +399,9 @@ class PiJudgeRunner implements JudgeRunner {
         accepted: () => accepted !== null,
         chatTools: input.chatTools,
         mustSummarize: input.mustSummarize,
+        onMissingSummary: () => {
+          missingSummary = true;
+        },
         record: (moves, summary) => {
           accepted = { moves, summary };
           acceptedGate.resolve("accepted");
@@ -453,6 +457,7 @@ class PiJudgeRunner implements JudgeRunner {
         acceptedSignal: acceptedGate.promise,
         control,
         lateCrash: () => this.lateCrash,
+        missingSummary: () => missingSummary,
         onLateCrash: (crash) => {
           this.lateCrash ??= crash;
         },

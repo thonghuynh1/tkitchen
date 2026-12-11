@@ -1,3 +1,5 @@
+import { JUDGE_TOOL_NAMES, PiJudgeRunner } from "../adapters.ts";
+import type { JudgeSessionFactory, JudgeSessionRequest } from "../adapters.ts";
 import { closeWorld, makeWorld, postPing } from "./router-world.ts";
 import type { JudgeSummary } from "../index.ts";
 import { chatPoster } from "./chat-entries.ts";
@@ -6,6 +8,9 @@ const ZERO = 0;
 const ONE = 1;
 const HISTORY_COUNT = 120;
 const BODY_CHARS = 1200;
+const WIDE_BODY_CHARS = 3500;
+const CONTEXT_40K = 40_000;
+const TOKENS_USED = 50;
 
 function seedHistory(post: (text: string) => number, prefix: string, fill: string): void {
   for (let index = ONE; index <= HISTORY_COUNT; index += ONE) {
@@ -119,4 +124,126 @@ async function runSummaryUptoPromptSnapshot(): Promise<JudgeSummary | null> {
   }
 }
 
-export { runMissingSummaryRetry, runSummaryUptoPromptSnapshot };
+interface PiRetryOutcome {
+  readonly answerStatus: string | null;
+  readonly retryMentionedSummary: boolean;
+  readonly saved: JudgeSummary | null;
+  readonly sessionsOpened: number;
+}
+
+function noop(): void {
+  Math.max(ZERO);
+}
+
+function summaryForAttempt(attempt: number): string | null {
+  if (attempt === ONE) {
+    return null;
+  }
+  return "pi summary up to newest prompt entry";
+}
+
+function attemptNumber(ephemeral: boolean, onNonEphemeral: () => number): number {
+  if (ephemeral) {
+    return ZERO;
+  }
+  return onNonEphemeral();
+}
+
+function makePiRetrySessionFactory(
+  pingSeq: number,
+  recordPrompt: (text: string) => void,
+  onNonEphemeral: () => number,
+): JudgeSessionFactory {
+  return async (request: Readonly<JudgeSessionRequest>) => {
+    await Promise.resolve();
+    const attempt = attemptNumber(request.ephemeral, onNonEphemeral);
+    return {
+      abort: noop,
+      activeToolNames: (): string[] => [...JUDGE_TOOL_NAMES],
+      contextWindow: CONTEXT_40K,
+      dispose: noop,
+      failureDetail: (): string | null => null,
+      prompt: async (text: string): Promise<void> => {
+        await Promise.resolve();
+        recordPrompt(text);
+        request.decide([{ kind: "reply", text: "answered", to: pingSeq }], summaryForAttempt(attempt));
+      },
+      sessionFile: `pi-session-${String(attempt)}.jsonl`,
+      tokens: TOKENS_USED,
+      waitForIdle: async (): Promise<void> => {
+        await Promise.resolve();
+      },
+    };
+  };
+}
+
+function makePiRetryRunner(
+  kitchenHome: string,
+  pingSeq: number,
+): {
+  readonly prompts: string[];
+  readonly runner: PiJudgeRunner;
+  readonly sessionsOpened: () => number;
+} {
+  let sessionsOpened = ZERO;
+  const prompts: string[] = [];
+  const runner = new PiJudgeRunner({
+    kitchenHome,
+    modelId: "test/small-40k",
+    sessionFactory: makePiRetrySessionFactory(
+      pingSeq,
+      (text: string): void => {
+        prompts.push(text);
+      },
+      (): number => {
+        sessionsOpened += ONE;
+        return sessionsOpened;
+      },
+    ),
+  });
+  return {
+    prompts,
+    runner,
+    sessionsOpened: (): number => sessionsOpened,
+  };
+}
+
+function seedWideHistory(post: (text: string) => number): void {
+  for (let index = ONE; index <= HISTORY_COUNT; index += ONE) {
+    post(`wide ${String(index)} ${"w".repeat(WIDE_BODY_CHARS)}`);
+  }
+}
+
+function labelStatusOf(label: Readonly<{ readonly status: string }> | null): string | null {
+  if (label === null) {
+    return null;
+  }
+  return label.status;
+}
+
+async function runPiMissingSummaryRetry(): Promise<PiRetryOutcome> {
+  const world = makeWorld();
+  seedWideHistory(chatPoster({ cardId: world.cardId, clock: world.clock, store: world.chatStore }));
+  const pingEntryId = postPing(world, "@waiter summarize with pi");
+  const pi = makePiRetryRunner(world.dir, HISTORY_COUNT + ONE);
+  const router = world.makeRouter({ runner: pi.runner });
+  try {
+    await drainRouter(
+      async () => router.start(),
+      () => {
+        router.notify();
+      },
+      async () => router.idle(),
+    );
+    return {
+      answerStatus: labelStatusOf(world.chatStore.waiterLabel(pingEntryId)),
+      retryMentionedSummary: pi.prompts.some((text) => text.includes("did not carry a summary")),
+      saved: world.kitchen.lastSummary(world.cardId),
+      sessionsOpened: pi.sessionsOpened(),
+    };
+  } finally {
+    closeWorld(world);
+  }
+}
+
+export { runMissingSummaryRetry, runPiMissingSummaryRetry, runSummaryUptoPromptSnapshot };

@@ -169,6 +169,7 @@ interface DecideHooks {
   readonly aborted: () => boolean;
   readonly chatTools: JudgeChatTools;
   readonly mustSummarize: boolean;
+  readonly onMissingSummary?: () => void;
   readonly record: (moves: readonly JudgeMove[], summary: string | null) => void;
   readonly validate: (moves: readonly JudgeMove[]) => string | null;
 }
@@ -186,8 +187,11 @@ function parseMoves(moves: unknown): JudgeMove[] | string {
   return parsed;
 }
 
-function summaryProblem(required: boolean, summary: string | null): string | null {
-  if (required && (summary ?? "").trim() === "") {
+function summaryProblem(hooks: Readonly<DecideHooks>, summary: string | null): string | null {
+  if (hooks.mustSummarize && (summary ?? "").trim() === "") {
+    if (typeof hooks.onMissingSummary === "function") {
+      hooks.onMissingSummary();
+    }
     return SUMMARY_REQUIRED;
   }
   return null;
@@ -202,7 +206,7 @@ function checkDecision(hooks: Readonly<DecideHooks>, moves: unknown, summary: st
   if (invalid !== null) {
     return { refusal: invalid };
   }
-  const missing = summaryProblem(hooks.mustSummarize, summary);
+  const missing = summaryProblem(hooks, summary);
   if (missing !== null) {
     return { refusal: missing };
   }

@@ -26,6 +26,7 @@ type SessionSignal = Readonly<Pick<AbortSignal, "aborted" | "addEventListener" |
 
 interface RunSessionInput {
   readonly lateCrash: () => ProcessCrash | null;
+  readonly missingSummary?: () => boolean;
   readonly onLateCrash: (crash: Readonly<ProcessCrash>) => void;
   readonly session: JudgeSessionLike;
   readonly prompt: string;
@@ -38,9 +39,28 @@ interface OutcomeForInput {
   readonly accepted: AcceptedDecision | null;
   readonly aborted: boolean;
   readonly failure: string | null;
+  readonly missingSummary?: boolean;
   readonly promptError: string | null;
   readonly sessionFile: string | null;
   readonly tokens: number | null;
+}
+
+function noDecideOutcome(args: Readonly<OutcomeForInput>): JudgeOutcome {
+  if (args.missingSummary === true) {
+    return {
+      detail: "decide carried no summary though chat was not shown",
+      missingSummary: true,
+      ok: false,
+      reason: "no-decide",
+      sessionFile: args.sessionFile,
+    };
+  }
+  return {
+    detail: "the session settled without calling decide",
+    ok: false,
+    reason: "no-decide",
+    sessionFile: args.sessionFile,
+  };
 }
 
 function outcomeFor(args: Readonly<OutcomeForInput>): JudgeOutcome {
@@ -62,12 +82,7 @@ function outcomeFor(args: Readonly<OutcomeForInput>): JudgeOutcome {
   if (args.failure !== null) {
     return { detail: args.failure, ok: false, reason: "error", sessionFile: args.sessionFile };
   }
-  return {
-    detail: "the session settled without calling decide",
-    ok: false,
-    reason: "no-decide",
-    sessionFile: args.sessionFile,
-  };
+  return noDecideOutcome(args);
 }
 
 function rethrowIfCrashed(args: Readonly<RunSessionInput>): void {
@@ -214,6 +229,7 @@ async function runJudgeSession(args: Readonly<RunSessionInput>): Promise<JudgeOu
       aborted: turn.expired || args.control.signal.aborted,
       accepted: args.accepted(),
       failure: args.session.failureDetail(),
+      missingSummary: typeof args.missingSummary === "function" && args.missingSummary(),
       promptError: turn.promptError,
       sessionFile: args.session.sessionFile,
       tokens: args.session.tokens,

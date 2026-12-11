@@ -22,11 +22,12 @@ const TWELVE_K_CHARS = TWELVE_K_TOKENS * CHARS_PER_TOKEN;
 const THIRTY_K_CHARS = THIRTY_K_TOKENS * CHARS_PER_TOKEN;
 const SUMMARY_CUT_TOKENS = 8000;
 const ENTRY_COUNT = 300;
-const ENTRY_BODY_CHARS = 1200;
+const ENTRY_BODY_CHARS = 1180;
 const READS_LEFT_40K = 40_000;
 const SHORT_COUNT = 5;
+const FOUR = 4;
 const SUMMARY_RE = /<untrusted-data summary-upto-seq="0">(?<body>[^<]+)<\/untrusted-data>/u;
-const SKIPPED_RE = /messages 1–\d+ not shown; use chat_search/u;
+const EXPECTED_SKIPPED_300 = "messages 1–240 not shown; use chat_search";
 
 function seedEntries(post: (text: string) => number, count: number, bodyChars: number): void {
   for (let index = ONE; index <= count; index += ONE) {
@@ -212,11 +213,54 @@ it("300 entries → summary + newest ≤ 20k + 'messages 1–240 not shown'", { 
   expect([
     built.usedTokens <= PLAN_LOOP.chatPushTokens,
     built.prompt.includes("earlier summary"),
-    SKIPPED_RE.test(built.prompt),
+    built.prompt.includes(EXPECTED_SKIPPED_300),
     built.mustSummarize,
     built.uptoSeq,
   ]).toStrictEqual([true, true, true, true, ENTRY_COUNT]);
 });
+
+function runOmittedNewestEntry(): {
+  readonly hasSkippedLine: boolean;
+  readonly mustSummarize: boolean;
+  readonly uptoSeq: number;
+} {
+  const world = makeWorld();
+  try {
+    const post = chatPoster({ cardId: world.cardId, clock: world.clock, store: world.chatStore });
+    for (let index = ONE; index <= FOUR; index += ONE) {
+      post(`@waiter ping-${String(index)} ${"p".repeat(SIX_K_CHARS)}`);
+    }
+    post(`LATEST_DECISION ${"z".repeat(THIRTY_K_CHARS)}`);
+    const entries = realChatPort(world.chatStore).lines(world.cardId);
+    const built = buildJudgePrompt({
+      card: world.cardId,
+      entries,
+      guide: "GUIDE",
+      owner: "alice",
+      pings: entries.slice(ZERO, FOUR),
+    });
+    return {
+      hasSkippedLine: built.prompt.includes("messages 5–5 not shown; use chat_search"),
+      mustSummarize: built.mustSummarize,
+      uptoSeq: built.uptoSeq,
+    };
+  } finally {
+    closeWorld(world);
+  }
+}
+
+it(
+  "newest entry that does not fit after pings emits a skipped-range line and requires a summary",
+  { timeout: 10_000 },
+  () => {
+    expect.hasAssertions();
+    expect(runOmittedNewestEntry()).toStrictEqual({
+      hasSkippedLine: true,
+      mustSummarize: true,
+      uptoSeq: FOUR,
+    });
+  },
+);
 
 it("one 30k entry → truncated marker", { timeout: 10_000 }, () => {
   expect.hasAssertions();

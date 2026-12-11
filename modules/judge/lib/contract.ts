@@ -125,6 +125,7 @@ export type JudgeOutcome =
       readonly ok: false;
       readonly reason: "error" | "no-decide" | "aborted";
       readonly detail: string;
+      readonly missingSummary?: boolean;
       readonly sessionFile: string | null;
     };
 
