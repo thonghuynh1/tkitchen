@@ -225,13 +225,15 @@ export class JudgeRouter {
     const now = this.deps.clock.now().toISOString();
     const recovery = await recoverStore({
       isCurrent: (): boolean => this.isCurrent(generation),
+      onRecovered: (): void => {
+        this.projector.rebuildAll();
+      },
       recover: (): void => {
         this.deps.store.recoverAtStart(now);
       },
       retryLater: async (task): Promise<void> => this.retryLater(task),
     });
     if (recovery === "superseded") return;
-    this.projector.rebuildAll();
     await this.ensureReadiness();
     if (!this.isCurrent(generation)) return;
     await replayUnposted(

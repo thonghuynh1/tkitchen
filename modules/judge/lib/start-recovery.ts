@@ -4,6 +4,7 @@ const BUSY_ERRCODE = 5;
 
 interface StartRecovery {
   readonly isCurrent: () => boolean;
+  readonly onRecovered: () => void;
   readonly recover: () => void;
   readonly retryLater: (task: () => boolean) => Promise<void>;
 }
@@ -63,6 +64,7 @@ async function recoverStore(recovery: StartRecovery): Promise<"recovered" | "sup
   if (latest.attempt.kind === "failed") {
     throw latest.attempt.error;
   }
+  recovery.onRecovered();
   return "recovered";
 }
 
