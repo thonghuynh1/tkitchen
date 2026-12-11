@@ -4,7 +4,7 @@ step: agents-dst-and-real-run
 slice: 6
 parent_tickets: [10-agents-plan-a-card]
 covers_decisions: [D82, D83, D84, D87, D89, D99]
-status: open
+status: closed
 blocked_by: [30-verifier-findings-and-hard-block, 31-stored-session-resume, 32-judge-chat-budget-and-gate, 33-work-pauses-and-run-limits]
 labels: [ready-for-agent]
 ---
@@ -35,26 +35,31 @@ Covers `10-agents-plan-a-card/R15–R22`, `INV-029..INV-034`, `PRG-006`, `PRG-00
 
 ## Acceptance criteria
 
-- [ ] Sweep
+- [x] Sweep
   - Run: `DST_SEEDS=300 DST_TRACE_OUT=.verification-evidence/slice-6/traces pnpm exec vitest run --config vitest.sim.config.ts sim/agents-plan.sim.ts`
   - Expected: 0 violations, temp root empty; armed floors each hit at least once across the sweep (blocked three in a row, program switch, ≥ 200k, setup failure at launch, 2 h stop, budget refusal, other-card read); the sweep fails if a floor is missed
   - Fails when: any oracle is removed or a fault is not injected (floor check)
-- [ ] Replay
+- [x] Replay
   - Run: `DST_SEED=<a failing seed> pnpm exec vitest run --config vitest.sim.config.ts sim/agents-plan.sim.ts`
   - Expected: the same schedule and result as in the sweep
   - Fails when: "Replay" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Plan-model conformance
+- [x] Plan-model conformance
   - Run: `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/agents-plan.mjs --trace <dir>/agents-plan.jsonl --partial-state --require-actions verifyClean,verifyWarning,verifyBlocker,submit,forceSubmitRefused,judgeRevise,plannerSaveSmall,plannerSaveBig,changeProgram,escalate,ownerAnswers`
   - Expected: conforms; every action seen across the seed traces taken together
   - Fails when: "Plan-model conformance" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Guard-model conformance
+- [x] Guard-model conformance
   - Run: `node C:/Hackathon/hackathon-grill-me/dist/formal/cli.js .scratch/waiter-board/model/agents-guard.mjs --trace <dir>/agents-guard.jsonl --partial-state --require-actions startRun,launchRejected,finishClean,failOther,deadlineKill,failSetup,ownerRetry,judgeSearch,judgeRead,readRefused,injectedOtherCard,grantExpires,callAfterExpiry`
   - Expected: conforms; every action seen across the seed traces taken together
   - Fails when: "Guard-model conformance" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Gate
+- [x] Gate
   - Run: `pnpm run check`
   - Expected: `RESULT: PASS`
   - Fails when: "Gate" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
+
+## QA review
+
+- **Verified at `71dffffcbd42793aa758ad9d8692d159b4e1e877`.** Seed 5 ties the `escalate` trace to a persisted waiter post before the owner's answer. Removing INV-029 or PRG-007 in memory makes the guard-break test fail for the corresponding injection.
+- The 300-seed sweep, seed-42 replay, both conformance checks, and the commit-pinned gate passed. See the [independent re-review](../../../.verification-evidence/qa34b-71dffff/review.md).
 
 ## Blocked by
 

@@ -4,7 +4,7 @@ step: stored-session-resume
 slice: 6
 parent_tickets: [10-agents-plan-a-card]
 covers_decisions: [D82, D95, D100, D101]
-status: open
+status: closed
 blocked_by: [29-waiter-opens-a-plan-and-role-guides]
 labels: [ready-for-agent]
 ---
@@ -55,30 +55,36 @@ Covers `10-agents-plan-a-card/R4, R5, R16`, `INV-030`.
 
 ## Acceptance criteria
 
-- [ ] Resume choice (INV-030)
+- [x] Resume choice (INV-030)
   - Test: `modules/judge/tests/resume-choice.test.ts` (new) → "same program under cap → last run", "other program → null", "context 200000 → null", "nothing stored → null", "model differs, same program → last run", "cap 1 → null", "TKITCHEN_RESUME_CAP_TOKENS=500000 is ignored (cap stays 200000)"
   - Fails when: mutants in `agents-plan-mutants.mjs` ("without checking the program", "past 200k") are reproduced
   - Expected: every case named above passes against real SQLite rows and the real wiring
-- [ ] Upload boundary
+- [x] Upload boundary
   - Test: `modules/board-http/tests/tk-server.test.ts` → "session upload 1.5 MB accepted and bound to the token's run", "21 MB → 413 and finish still clean", "malformed gzip → 400", "missing X-Executor → 400", "JSON routes keep the 1 MiB cap"
   - Expected: every case named above passes against real SQLite rows and the real wiring
   - Fails when: "Upload boundary" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] CLI discovery
+- [x] CLI discovery
   - Test: `modules/cli/tests/tk-cli.test.ts` → "work finish finds the newest .jsonl in TK_SESSION_DIR, reads id, last model_change and last totalTokens, uploads, then finishes", "no session file → finishes without upload"
   - Expected: every case named above passes against real SQLite rows and the real wiring
   - Fails when: "CLI discovery" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Launcher resume
+- [x] Launcher resume
   - Test: `modules/dispatcher/tests/local-terminal-pi.test.ts` → "resumeFrom run id → stored session written to <sessionDir>/resume-<runId>.jsonl and `pi --session` names that file", "stored session missing → fresh, no --session"
   - Expected: every case named above passes against real SQLite rows and the real wiring
   - Fails when: "Launcher resume" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Store
+- [x] Store
   - Test: `modules/plans/tests/stored-sessions.test.ts` (new) → "stores gzip and facts on the authenticated run", "resume_from on verifier still refused"
   - Expected: every case named above passes against real SQLite rows and the real wiring
   - Fails when: "Store" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
-- [ ] Gate
+- [x] Gate
   - Run: `pnpm exec vitest run modules/judge modules/plans modules/board-http modules/cli modules/dispatcher && pnpm run check`
   - Expected: all pass; `RESULT: PASS`
   - Fails when: "Gate" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
+
+## QA review
+
+- **Verdict: pass** at `78bb0d276e3be3ce4d39c210941f0ed3fbdd796a`. The real CLI storage probe failed on the parent and passed on this commit. The oversize upload warned and preserved the run outcome. Focused suites passed 52/52 on rerun, five-module suites passed 413/413, and `pnpm run check` returned `RESULT: PASS`.
+- The Judge restart trace still fails model conformance. Its counterexample is byte-identical on the parent and reviewed commit, so it is not an issue 31 regression. The plans-move traces passed on all five seeds.
+- Evidence: [QA31 report](../../../.verification-evidence/issue-31-qa-78bb0d2/review.md).
 
 ## Blocked by
 

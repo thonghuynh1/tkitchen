@@ -4,7 +4,7 @@ step: failure-pauses
 slice: 6
 parent_tickets: [10-agents-plan-a-card]
 covers_decisions: [D89, D91, D104]
-status: open
+status: closed
 blocked_by: [29-waiter-opens-a-plan-and-role-guides]
 labels: [ready-for-agent]
 ---
@@ -82,6 +82,12 @@ Covers `10-agents-plan-a-card/R11, R18, R22`, `INV-032`, `PRG-007`.
   - Run: `pnpm exec vitest run modules/dispatcher modules/plans modules/judge && pnpm test:sim && pnpm run check`
   - Expected: all pass; `RESULT: PASS`
   - Fails when: "Gate" is removed or stubbed (the cases assert stored rows and real calls, not mocks)
+
+## QA review
+
+- **Verdict: pass** at `55e41e39bb13a97b0e3fba6e4331acfeb040641c`. The same owner decision lifted a newer host pause before the repair and left it active after the repair. A fresh owner decision still lifts it.
+- All three real Pi probes, 307 focused tests, 40 simulation tests, and five plans-move trace seeds passed. The commit-pinned `pnpm run check` receipt replayed `RESULT: PASS`.
+- Evidence: [QA33 re-review](../../../.verification-evidence/qa33-55e41e3/review.md).
 
 ## Blocked by
 
