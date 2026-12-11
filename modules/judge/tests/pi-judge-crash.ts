@@ -3,6 +3,10 @@ import { verifyAbortWhileOpening, verifyCreatedSessionDisposedOnAbort } from "./
 import { PiJudgeRunner } from "../adapters.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { expect } from "vitest";
+import { judgeInput } from "./judge-input.ts";
+import { withProviderExtHome } from "./fixtures/provider-ext-helper.mjs";
+
+const EXT_CONTEXT_WINDOW = 128_000;
 
 const SESSION_FILE = "fake/judge-session.jsonl";
 const TOKENS = 42;
@@ -12,7 +16,7 @@ const ONE_CALL = 1;
 const MICROTASK_FLUSHES = 10;
 const ZERO = 0;
 
-const input = { cardId: "card-1", pingSeqs: [PING_SEQ], prompt: "judge this", sessionId: "s1" };
+const input = judgeInput;
 const valid = [{ kind: "reply", text: "Done.", to: PING_SEQ }];
 
 async function flushMicrotasks(remaining: number = MICROTASK_FLUSHES): Promise<void> {
@@ -28,7 +32,7 @@ function makeSession(name: string, record: (entry: string) => void, prompt: () =
     abort: (): void => {
       record(`${name}:abort`);
     },
-    activeToolNames: (): string[] => ["decide"],
+    activeToolNames: (): string[] => ["decide", "chat_read", "chat_search"],
     contextWindow: CONTEXT_WINDOW,
     dispose: (): void => {
       record(`${name}:dispose`);
@@ -62,7 +66,7 @@ function makeSessionFactory(
     if (factoryCalls === ONE_CALL) {
       return makeSession("A", gates.record, async (): Promise<void> => {
         gates.record("A:prompt");
-        request.decide(valid);
+        request.decide(valid, null);
         await gates.awaitFirstCrash();
         gates.record("A:crash");
         gates.throwCrash();
@@ -73,7 +77,7 @@ function makeSessionFactory(
     await gates.awaitSecondFinish();
     return makeSession("B", gates.record, async (): Promise<void> => {
       gates.record("B:prompt");
-      request.decide(valid);
+      request.decide(valid, null);
       await Promise.resolve();
     });
   };
@@ -133,7 +137,7 @@ async function verifyLateCrashStopsOpeningRun(): Promise<void> {
   const world = createLateCrashHarness();
 
   const first = await world.runner.run(input, { signal: new AbortController().signal });
-  expect(first).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, tokens: TOKENS });
+  expect(first).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, summary: null, tokens: TOKENS });
 
   const second = world.runner.run({ ...input, sessionId: "s2" }, { signal: new AbortController().signal });
   await world.triggerDuringOpen();
@@ -143,7 +147,27 @@ async function verifyLateCrashStopsOpeningRun(): Promise<void> {
   expect(world.trace).toContain("B:dispose");
 }
 
+async function verifyBoundToolList(): Promise<void> {
+  const readiness = await withProviderExtHome(async ({ dir, extPath }: Readonly<{ dir: string; extPath: string }>) => {
+    const runner = new PiJudgeRunner({
+      extensionPaths: [extPath],
+      kitchenHome: dir,
+      modelId: "test-ext-provider/test-ext-model",
+    });
+    return runner.check();
+  });
+  expect(readiness).toStrictEqual({
+    contextWindow: EXT_CONTEXT_WINDOW,
+    model: "test-ext-provider/test-ext-model",
+    ready: true,
+  });
+}
+
 const crashAndAbortCases: { readonly name: string; readonly verify: () => Promise<void> }[] = [
+  {
+    name: "after binding the configured provider extensions the model-visible tool list is exactly decide, chat_read, chat_search",
+    verify: verifyBoundToolList,
+  },
   {
     name: "a late ProcessCrash latched while the next run is opening stops its first prompt",
     verify: verifyLateCrashStopsOpeningRun,

@@ -1,13 +1,19 @@
+import type { JudgeChatEntry, JudgeSummary } from "./contract.ts";
+import { PLAN_LOOP, nextActions } from "../../plans/index.ts";
+import { buildChatWindow, renderEntry, skippedLineText, tokensOf } from "./chat-window.ts";
+import type { ChatWindow } from "./chat-window.ts";
 import type { DispatcherTrigger } from "../../triggers/index.ts";
-import type { JudgeChatEntry } from "./contract.ts";
 import type { PlanState } from "../../plans/index.ts";
 import type { UserId } from "../../identities/index.ts";
-import { nextActions } from "../../plans/index.ts";
 
-export type JudgePromptOutcome = { ok: true; prompt: string } | { ok: false; reason: "chat too long for the waiter" };
+export interface JudgePrompt {
+  readonly mustSummarize: boolean;
+  readonly pings: readonly Readonly<JudgeChatEntry>[];
+  readonly prompt: string;
+  readonly uptoSeq: number;
+  readonly usedTokens: number;
+}
 
-const RESERVED_TOKENS = 20_000;
-const CHARS_PER_TOKEN = 4;
 const EMPTY_LENGTH = 0;
 
 interface TriggerSummary {
@@ -39,7 +45,17 @@ function formatPlanLines(planState: PlanState | null = null): string[] {
   ];
 }
 
-function formatDispatcherLines(triggers: readonly DispatcherTrigger[] | undefined): string[] {
+interface DispatcherLineSource {
+  readonly meta: {
+    readonly concern: string | null;
+    readonly outcome: string;
+    readonly role: string;
+    readonly runId: DispatcherTrigger["meta"]["runId"];
+    readonly stepKey: string | null;
+  };
+}
+
+function formatDispatcherLines(triggers: readonly DispatcherLineSource[] | undefined): string[] {
   const list = triggers ?? [];
   if (list.length === EMPTY_LENGTH) {
     return [];
@@ -77,59 +93,116 @@ function authorRole(
   return "member";
 }
 
-export function buildJudgePrompt(input: {
-  guide: string;
-  card: string;
-  entries: JudgeChatEntry[];
-  pings: JudgeChatEntry[];
-  owner: string | null;
-  ownerId?: UserId | null;
-  contextWindow: number;
-  planState?: PlanState | null;
-  dispatcherTriggers?: readonly DispatcherTrigger[];
-}): JudgePromptOutcome {
-  const entries = [...input.entries].sort((a: Readonly<JudgeChatEntry>, b: Readonly<JudgeChatEntry>) => a.seq - b.seq);
-  const pings = [...input.pings].sort((a: Readonly<JudgeChatEntry>, b: Readonly<JudgeChatEntry>) => a.seq - b.seq);
-  const seqByEntry = new Map<string, number>();
-  for (const entry of entries) seqByEntry.set(entry.entryId, entry.seq);
-  const replySeq = (line: Readonly<JudgeChatEntry>): string => {
-    if (line.replyToId === null) return "none";
+function summaryLines(window: Readonly<ChatWindow>): string[] {
+  if (window.summaryLine === null) {
+    return [];
+  }
+  return [
+    "Summary of the earlier chat (written by a judge session, covers up to the seq shown):",
+    window.summaryLine,
+    "",
+  ];
+}
+
+function skippedLines(window: Readonly<ChatWindow>): string[] {
+  if (window.skipped === null) {
+    return [];
+  }
+  return [skippedLineText(window.skipped)];
+}
+
+function budgetLines(window: Readonly<ChatWindow>, dispatcherTokens: number): string[] {
+  const used = window.usedTokens + dispatcherTokens;
+  const lines = [
+    `Chat budget: ${String(used)} of ${String(PLAN_LOOP.chatBudgetTokens)} tokens used by this prompt. chat_read(beforeSeq) and chat_search(query) return more chat and count against the same budget; when it is spent, decide with what you have.`,
+  ];
+  if (window.mustSummarize) {
+    lines.push(
+      `Some chat is not shown, so your decide call must carry a summary (at most ${String(PLAN_LOOP.chatSummaryTokens)} tokens) of the chat up to seq ${String(window.uptoSeq)}: what was asked, decided and left open.`,
+    );
+  }
+  return lines;
+}
+
+interface PromptInput {
+  readonly card: string;
+  readonly dispatcherTriggers?: readonly DispatcherLineSource[];
+  readonly entries: readonly Readonly<JudgeChatEntry>[];
+  readonly guide: string;
+  readonly owner: string | null;
+  readonly ownerId?: UserId | null;
+  readonly pings: readonly Readonly<JudgeChatEntry>[];
+  readonly planState?: PlanState | null;
+  readonly summary?: JudgeSummary | null;
+}
+
+function replyLabeler(entries: readonly Readonly<JudgeChatEntry>[]): (line: Readonly<JudgeChatEntry>) => string {
+  const seqByEntry = new Map(entries.map((entry): [string, number] => [entry.entryId, entry.seq]));
+  return (line: Readonly<JudgeChatEntry>): string => {
+    if (line.replyToId === null) {
+      return "none";
+    }
     const seq = seqByEntry.get(line.replyToId) ?? null;
     if (seq === null) {
       return line.replyToId;
     }
     return String(seq);
   };
+}
+
+interface ChatSource {
+  readonly entries: readonly Readonly<JudgeChatEntry>[];
+  readonly owner: string | null;
+  readonly ownerId?: UserId | null;
+  readonly pings: readonly Readonly<JudgeChatEntry>[];
+  readonly summary?: Readonly<JudgeSummary> | null;
+}
+
+function windowOf(input: Readonly<ChatSource>): ChatWindow {
+  const label = replyLabeler(input.entries);
   const ownerId = input.ownerId ?? null;
-  const entryLines = entries.map(
-    (line: Readonly<JudgeChatEntry>) =>
-      `<untrusted-data seq="${String(line.seq)}" author="${line.authorLogin}" at="${line.at}" reply-to="${replySeq(line)}">${line.text}</untrusted-data>`,
-  );
-  const pingLines = pings.map(
-    (line: Readonly<JudgeChatEntry>) =>
-      `- ping seq ${String(line.seq)} by ${line.authorLogin} (${authorRole(line, input.owner, ownerId)}): ${line.text}`,
-  );
-  const planLines = formatPlanLines(input.planState);
+  return buildChatWindow({
+    entries: input.entries,
+    entryLine: (line, text) => renderEntry(line, label(line), text),
+    pingLine: (line, text) =>
+      `- ping seq ${String(line.seq)} by ${line.authorLogin} (${authorRole(line, input.owner, ownerId)}): ${text}`,
+    pings: input.pings,
+    summary: input.summary ?? null,
+    summaryLine: (summary, text) =>
+      `<untrusted-data summary-upto-seq="${String(summary.uptoSeq)}">${text}</untrusted-data>`,
+  });
+}
+
+export function buildJudgePrompt(input: Readonly<PromptInput>): JudgePrompt {
+  const window = windowOf(input);
   const dispatcherLines = formatDispatcherLines(input.dispatcherTriggers);
+  const dispatcherTokens = tokensOf(dispatcherLines.join("\n"));
   const prompt = [
     input.guide,
     "",
-    ...planLines,
+    ...formatPlanLines(input.planState),
     "",
     `Card: ${input.card}`,
     `Host owner: ${input.owner ?? "Host owner"}`,
     "",
+    ...summaryLines(window),
     "Chat (word for word, each entry wrapped as untrusted data):",
-    ...entryLines,
+    ...skippedLines(window),
+    ...window.entryLines,
     "",
     "New pings:",
-    ...pingLines,
+    ...window.pingLines,
     ...dispatcherLines,
+    "",
+    ...budgetLines(window, dispatcherTokens),
     "",
     "Legal moves: reply, escalate, plan, question, answer, revise, replan, instruct, rework — exactly one chat move (reply or escalate) per ping seq, each to a different ping (legal moves).",
   ].join("\n");
-  if (prompt.length / CHARS_PER_TOKEN > input.contextWindow - RESERVED_TOKENS) {
-    return { ok: false, reason: "chat too long for the waiter" };
-  }
-  return { ok: true, prompt };
+  return {
+    mustSummarize: window.mustSummarize,
+    pings: window.pingsIncluded,
+    prompt,
+    uptoSeq: window.uptoSeq,
+    usedTokens: window.usedTokens + dispatcherTokens,
+  };
 }

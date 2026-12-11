@@ -17,5 +17,11 @@ export type {
   WaiterPingMeta,
 } from "./lib/trigger.ts";
 export type { Disposition, JudgeDisposition, NoticeDisposition, RouterDisposition } from "./lib/disposition.ts";
-export type { JudgeSessionRow, PingAnswerRow, PingAnswerState } from "./lib/judge-rows.ts";
+export type {
+  JudgeSessionRow,
+  JudgeSummaryRow,
+  JudgeSummaryText,
+  PingAnswerRow,
+  PingAnswerState,
+} from "./lib/judge-rows.ts";
 export type { RoundStatus, Store } from "./lib/contract.ts";

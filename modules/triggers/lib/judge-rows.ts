@@ -1,3 +1,5 @@
+import type { PlanId } from "../../plans/index.ts";
+
 export type PingAnswerState = "judging" | "judged" | "not_answered";
 export interface PingAnswerRow {
   triggerId: string;
@@ -21,4 +23,16 @@ export interface JudgeSessionRow {
   endedAt: string | null;
   postOutcome: "posted" | "suppressed" | null;
   postedAt: string | null;
+  summary: string | null;
+  summaryUptoSeq: number | null;
+  planId: PlanId | null;
+}
+export interface JudgeSummaryText {
+  readonly text: string;
+  readonly uptoSeq: number;
+}
+export interface JudgeSummaryRow extends JudgeSummaryText {
+  cardKey: string;
+  sessionKey: string;
+  at: string;
 }

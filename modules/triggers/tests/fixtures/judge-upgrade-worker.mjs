@@ -9,6 +9,6 @@ writeFileSync(join(dir, "ready-" + name), "1");
 const signal = new Int32Array(new SharedArrayBuffer(4));
 while (!existsSync(join(dir, "go"))) Atomics.wait(signal, 0, 0, 2);
 const store = new KitchenStore(dbPath);
-if (store.userVersion() !== 2) process.exit(2);
+if (store.userVersion() !== 3) process.exit(2);
 store.close();
 writeFileSync(join(dir, "done-" + name), "1");

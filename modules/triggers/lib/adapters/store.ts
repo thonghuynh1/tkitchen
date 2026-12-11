@@ -1,12 +1,13 @@
-import { DatabaseSync } from "node:sqlite";
-import { mkdirSync } from "node:fs";
-import { dirname } from "node:path";
 import { isBusyError } from "./busy.ts";
 import type { BoardTrigger, DispatcherTrigger, GitTrigger, Trigger, TriggerBySource } from "../trigger.ts";
 import { isPlanId, isRunId } from "../../../plans/index.ts";
+import type { PlanId } from "../../../plans/index.ts";
 import { parseTriggerMeta } from "../trigger.ts";
 import type { Disposition, JudgeDisposition, NoticeDisposition, RouterDisposition } from "../disposition.ts";
-import type { JudgeSessionRow, PingAnswerRow } from "../judge-rows.ts";
+import type { JudgeSessionRow, JudgeSummaryText, PingAnswerRow } from "../judge-rows.ts";
+import { KITCHEN_SCHEMA_VERSION, openKitchenDb, upgradeKitchen } from "./store-upgrade.ts";
+import type { KitchenDb } from "./store-upgrade.ts";
+import { markSessionApplied, planIdOf, readSummary, writeSummary } from "./judge-summary-store.ts";
 import type { BranchState } from "../../../branches/index.ts";
 import type { RoundStatus } from "../contract.ts";
 
@@ -17,7 +18,6 @@ type ReadonlyDisposition<T = Disposition> = T extends Disposition
       readonly meta: Readonly<T["meta"]>;
     }
   : never;
-const JUDGE_SCHEMA_VERSION = 2;
 const DEFAULT_BUSY_TIMEOUT_MS = 5000;
 const INT32_BYTES = 4;
 const BUSY_WAIT_MS = 25;
@@ -94,22 +94,8 @@ function readTrigger(r: Row): Trigger {
   throw new Error("bad event source");
 }
 
-const DDL = [
-  "CREATE TABLE event (id TEXT PRIMARY KEY, seq INTEGER NOT NULL UNIQUE, source TEXT NOT NULL, threads TEXT NOT NULL, actor TEXT NOT NULL, human INTEGER NOT NULL, addressed TEXT, at TEXT NOT NULL, text TEXT, channel TEXT, url TEXT, machine TEXT NOT NULL, meta TEXT NOT NULL)",
-  "CREATE TABLE disposition (event_id TEXT NOT NULL REFERENCES event(id), thread TEXT NOT NULL, consumer TEXT NOT NULL, filtered INTEGER NOT NULL, outcome TEXT NOT NULL, outcome_event_id TEXT, rule_id TEXT NOT NULL, policy_version INTEGER NOT NULL, handbacks TEXT NOT NULL DEFAULT '[]', at TEXT NOT NULL, meta TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (event_id, thread, consumer))",
-  "CREATE TABLE repo_heads (repo TEXT NOT NULL, branch TEXT NOT NULL, oid TEXT NOT NULL, seen_at TEXT NOT NULL, PRIMARY KEY (repo, branch))",
-  "CREATE TABLE branch_state (repo TEXT NOT NULL, branch TEXT NOT NULL, base TEXT, base_evidence TEXT, head_oid TEXT NOT NULL, base_oid TEXT, behind_by INTEGER, status TEXT NOT NULL CHECK (status IN ('up_to_date','behind','needs_base','ambiguous')), since TEXT NOT NULL, last_event_id TEXT, PRIMARY KEY (repo, branch))",
-  "CREATE TABLE round_status (repo TEXT PRIMARY KEY, last_complete_at TEXT, last_error TEXT)",
-];
-
-const JUDGE_DDL = [
-  "CREATE TABLE judge_hold (card_id TEXT PRIMARY KEY, token TEXT NOT NULL, started_at TEXT NOT NULL)",
-  "CREATE TABLE judge_session (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('running','applied','failed')), moves TEXT, failure TEXT, session_file TEXT, tokens INTEGER, started_at TEXT NOT NULL, deadline_at TEXT NOT NULL, ended_at TEXT, post_result TEXT CHECK (post_result IN ('posted','suppressed')), posted_at TEXT)",
-  "CREATE TABLE ping_answer (trigger_id TEXT PRIMARY KEY REFERENCES event(id), card_id TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('judging','judged','not_answered')), session_id TEXT, reason TEXT)",
-];
-
 export class KitchenStore {
-  private db: DatabaseSync;
+  private db: KitchenDb;
   private readonly busyTimeoutMs: number;
   private readonly busyAttempts: number;
   private readonly now: (() => string) | null;
@@ -122,8 +108,7 @@ export class KitchenStore {
     const { busyTimeoutMs = DEFAULT_BUSY_TIMEOUT_MS, retryBusy = true } = options;
     this.busyTimeoutMs = busyTimeoutMs;
     this.busyAttempts = busyAttemptsFor(retryBusy);
-    mkdirSync(dirname(dbPath), { recursive: true });
-    this.db = new DatabaseSync(dbPath);
+    this.db = openKitchenDb(dbPath);
     this.openWithin(options.upgradeBusyMs);
   }
   private openWithin(upgradeBusyMs: number | undefined): void {
@@ -138,22 +123,14 @@ export class KitchenStore {
     this.db.exec(`PRAGMA busy_timeout = ${String(this.busyTimeoutMs)}`);
   }
   private upgrade(): void {
-    if (this.userVersion() >= JUDGE_SCHEMA_VERSION) return;
+    if (this.userVersion() >= KITCHEN_SCHEMA_VERSION) return;
     const attempts = this.busyAttempts;
     for (let attempt = 1; ; attempt += 1) {
       let began = false;
       try {
         this.db.exec("BEGIN IMMEDIATE");
         began = true;
-        const version = this.userVersion();
-        if (version === 0) {
-          for (const stmt of DDL) this.db.exec(stmt);
-          for (const stmt of JUDGE_DDL) this.db.exec(stmt);
-          this.db.exec("PRAGMA user_version = 2");
-        } else if (version === 1) {
-          for (const stmt of JUDGE_DDL) this.db.exec(stmt);
-          this.db.exec("PRAGMA user_version = 2");
-        }
+        upgradeKitchen(this.db, this.userVersion());
         this.db.exec("COMMIT");
         return;
       } catch (e) {
@@ -354,6 +331,8 @@ export class KitchenStore {
     dispositions: JudgeDisposition[];
     tokens: number | null;
     sessionFile: string | null;
+    summary?: JudgeSummaryText | null;
+    planId?: PlanId | null;
     now: string;
   }): "applied" | "refused" {
     return this.inTx(() => {
@@ -379,16 +358,32 @@ export class KitchenStore {
       if (JSON.stringify(covered) !== JSON.stringify(wanted)) return "refused";
       if (input.dispositions.length !== wanted.length) return "refused";
       if (input.dispositions.some((d) => d.thread !== "board:" + session.cardId)) return "refused";
-      this.db
-        .prepare(
-          "UPDATE judge_session SET status = 'applied', moves = ?, tokens = ?, session_file = ?, ended_at = ? WHERE id = ?",
-        )
-        .run(input.movesJson, input.tokens, input.sessionFile, input.now, input.sessionId);
+      markSessionApplied(this.db, input.sessionId, input);
       const judge = this.db.prepare("UPDATE ping_answer SET state = 'judged' WHERE trigger_id = ? AND session_id = ?");
       for (const triggerId of input.triggerIds) judge.run(triggerId, input.sessionId);
       for (const d of input.dispositions) this.insertDisposition(d);
       this.db.prepare("DELETE FROM judge_hold WHERE card_id = ? AND token = ?").run(session.cardId, input.token);
       return "applied";
+    });
+  }
+  public lastSummary(cardKey: string): JudgeSummaryText | null {
+    const found = readSummary(this.db, cardKey);
+    if (found === null) {
+      return null;
+    }
+    return { text: found.text, uptoSeq: found.uptoSeq };
+  }
+  public saveSummary(
+    input: Readonly<{ cardKey: string; sessionKey: string; summary: JudgeSummaryText; at: string }>,
+  ): void {
+    this.inTx(() => {
+      writeSummary(this.db, {
+        at: input.at,
+        cardKey: input.cardKey,
+        sessionKey: input.sessionKey,
+        text: input.summary.text,
+        uptoSeq: input.summary.uptoSeq,
+      });
     });
   }
   failSession(input: { sessionId: string; token: string; failure: string; reason: string; endedAt: string }): void {
@@ -745,8 +740,12 @@ function readJudgeSession(r: Row): JudgeSessionRow {
     endedAt: textOrNull(r, "ended_at"),
     postOutcome: postedState,
     postedAt: textOrNull(r, "posted_at"),
+    summary: textOrNull(r, "summary"),
+    summaryUptoSeq: intOrNull(r, "summary_upto_seq"),
+    planId: planIdOf(textOrNull(r, "plan_id")),
   };
 }
+
 function readBranchState(r: Row): BranchState {
   const status = textCol(r, "status");
   if (status !== "up_to_date" && status !== "behind" && status !== "needs_base" && status !== "ambiguous")

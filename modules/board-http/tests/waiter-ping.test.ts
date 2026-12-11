@@ -10,7 +10,7 @@ import { ChatService, isChatEntryId } from "../../chat/index.ts";
 import { SqliteIdentityStore } from "../../identities/adapters.ts";
 import { IdentityService, userIdFromGithub } from "../../identities/index.ts";
 import type { GitHubOAuthPort, GitHubProfile } from "../../identities/index.ts";
-import { JudgeRouter } from "../../judge/index.ts";
+import { JudgeRouter, memoryChatPort } from "../../judge/index.ts";
 import type { JudgeReadiness } from "../../judge/index.ts";
 import { InMemoryLiveHub } from "../../live/index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
@@ -643,17 +643,16 @@ describe("waiter ping through the board", () => {
         },
       },
       cards: { isLive: () => true },
-      chat: {
-        lines: () =>
-          chatStore.listEntriesAfter(letter.cardId, 0).map((entry) => ({
-            entryId: entry.id,
-            seq: entry.seq,
-            authorLogin: entry.authorLogin,
-            at: entry.createdAt,
-            replyToId: entry.replyToId,
-            text: entry.text,
-          })),
-      },
+      chat: memoryChatPort(() =>
+        chatStore.listEntriesAfter(letter.cardId, 0).map((entry) => ({
+          entryId: entry.id,
+          seq: entry.seq,
+          authorLogin: entry.authorLogin,
+          at: entry.createdAt,
+          replyToId: entry.replyToId,
+          text: entry.text,
+        })),
+      ),
       owner: { login: () => "owner" },
       clock: fixedClock,
       scheduler: {

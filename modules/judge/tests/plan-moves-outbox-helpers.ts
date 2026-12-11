@@ -1,7 +1,7 @@
 import type { JudgeChatEntry, JudgeMove, JudgePlans, JudgeReplies, JudgeRunner } from "../index.ts";
+import { JudgeRouter, memoryChatPort } from "../index.ts";
 import { isPlanId, isRunId, isWorkId } from "../../plans/index.ts";
 import { BackgroundScheduler } from "../../platform/adapters.ts";
-import { JudgeRouter } from "../index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { SqlitePlanStore } from "../../plans/adapters.ts";
@@ -78,7 +78,7 @@ function makePlansPort(store: Readonly<SqlitePlanStore>, onWorkQueued: () => voi
   };
 }
 
-function makeRunner(moves: readonly JudgeMove[], tokens: number): JudgeRunner {
+function makeRunner(moves: readonly JudgeMove[], tokens: number, summary: string | null): JudgeRunner {
   return {
     check: async () => {
       await Promise.resolve();
@@ -86,7 +86,7 @@ function makeRunner(moves: readonly JudgeMove[], tokens: number): JudgeRunner {
     },
     run: async () => {
       await Promise.resolve();
-      return { moves: [...moves], ok: true, sessionFile: null, tokens };
+      return { moves: [...moves], ok: true, sessionFile: null, summary, tokens };
     },
   };
 }
@@ -112,6 +112,7 @@ interface HarnessConfig {
   readonly chatEntries: readonly Readonly<JudgeChatEntry>[];
   readonly crashFirstPost: boolean;
   readonly moves: readonly JudgeMove[];
+  readonly summary?: string | null;
   readonly tokens: number;
 }
 
@@ -129,7 +130,7 @@ function makeRouterHarness(
   const postedReplies = new Map<string, string>();
   let wakes = ZERO;
   let shouldCrash = config.crashFirstPost;
-  const runner = makeRunner(config.moves, config.tokens);
+  const runner = makeRunner(config.moves, config.tokens, config.summary ?? null);
   function noop(): void {
     wakes += ZERO;
   }
@@ -139,7 +140,7 @@ function makeRouterHarness(
         ...makeRuntimePorts(),
         caps: CAPS,
         cards: { isLive: (): boolean => true },
-        chat: { lines: (): JudgeChatEntry[] => config.chatEntries.map((entry) => ({ ...entry })) },
+        chat: memoryChatPort((): JudgeChatEntry[] => config.chatEntries.map((entry) => ({ ...entry }))),
         guide: "Be helpful.",
         labels: { setAnswer: noop },
         owner: { id: OWNER, login: (): string => "owner" },
@@ -274,6 +275,7 @@ export {
   ENTRY,
   ONE,
   OWNER,
+  PING_KEY,
   PLAN,
   ZERO,
   crashFirstOpenPort,

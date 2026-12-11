@@ -1,17 +1,17 @@
 import type { JudgeSessionLike, JudgeSessionRequest } from "../adapters.ts";
 import { expect, vi } from "vitest";
 import { PiJudgeRunner } from "../adapters.ts";
+import { judgeInput } from "./judge-input.ts";
 
 const CONTEXT_WINDOW = 100_000;
-const PING_SEQ = 3;
-const input = { cardId: "card-1", pingSeqs: [PING_SEQ], prompt: "judge this", sessionId: "s1" };
+const input = judgeInput;
 
 function lateSession(record: (entry: string) => void): JudgeSessionLike {
   return {
     abort: (): void => {
       record("abort");
     },
-    activeToolNames: (): string[] => ["decide"],
+    activeToolNames: (): string[] => ["decide", "chat_read", "chat_search"],
     contextWindow: CONTEXT_WINDOW,
     dispose: (): void => {
       record("dispose");

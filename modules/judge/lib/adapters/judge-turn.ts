@@ -17,6 +17,11 @@ interface JudgeSessionLike {
   readonly activeToolNames: () => string[];
 }
 
+interface AcceptedDecision {
+  readonly moves: readonly JudgeMove[];
+  readonly summary: string | null;
+}
+
 type SessionSignal = Readonly<Pick<AbortSignal, "aborted" | "addEventListener" | "removeEventListener">>;
 
 interface RunSessionInput {
@@ -25,12 +30,12 @@ interface RunSessionInput {
   readonly session: JudgeSessionLike;
   readonly prompt: string;
   readonly control: { readonly signal: SessionSignal };
-  readonly accepted: () => readonly JudgeMove[] | null;
+  readonly accepted: () => AcceptedDecision | null;
   readonly acceptedSignal: Promise<unknown>;
 }
 
 interface OutcomeForInput {
-  readonly accepted: readonly JudgeMove[] | null;
+  readonly accepted: AcceptedDecision | null;
   readonly aborted: boolean;
   readonly failure: string | null;
   readonly promptError: string | null;
@@ -43,7 +48,13 @@ function outcomeFor(args: Readonly<OutcomeForInput>): JudgeOutcome {
     return { detail: "aborted by the caller", ok: false, reason: "aborted", sessionFile: args.sessionFile };
   }
   if (args.accepted !== null) {
-    return { moves: [...args.accepted], ok: true, sessionFile: args.sessionFile, tokens: args.tokens };
+    return {
+      moves: [...args.accepted.moves],
+      ok: true,
+      sessionFile: args.sessionFile,
+      summary: args.accepted.summary,
+      tokens: args.tokens,
+    };
   }
   if (args.promptError !== null) {
     return { detail: args.promptError, ok: false, reason: "error", sessionFile: args.sessionFile };
@@ -214,4 +225,4 @@ async function runJudgeSession(args: Readonly<RunSessionInput>): Promise<JudgeOu
 }
 
 export { JUDGE_NUDGE, runJudgeSession };
-export type { JudgeSessionLike };
+export type { AcceptedDecision, JudgeSessionLike };

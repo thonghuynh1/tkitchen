@@ -1,20 +1,19 @@
+import type { AcceptedDecision, JudgeSessionLike } from "./judge-turn.ts";
 import {
   DefaultResourceLoader,
   SessionManager,
   createAgentSession,
-  defineTool,
   getAgentDir,
 } from "@earendil-works/pi-coding-agent";
-import type { JudgeInput, JudgeMove, JudgeOutcome, JudgeReadiness, JudgeRunner } from "../contract.ts";
-import { ProcessCrash } from "../../../platform/index.ts";
+import { CHECK_ONLY_TOOLS, JUDGE_TOOL_NAMES, buildJudgeTools, decideFor, toolListProblem } from "./judge-tools.ts";
+import type { JudgeChatTools, JudgeInput, JudgeOutcome, JudgeReadiness, JudgeRunner } from "../contract.ts";
 import { existsSync, readFileSync } from "node:fs";
-import { Type } from "typebox";
+import { ProcessCrash } from "../../../platform/index.ts";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { parseMoveList, validateMoves } from "../moves.ts";
-import { runJudgeSession } from "./judge-turn.ts";
 import { openUnlessAborted } from "./open-race.ts";
-import type { JudgeSessionLike } from "./judge-turn.ts";
+import { runJudgeSession } from "./judge-turn.ts";
+import { validateMoves } from "../moves.ts";
 
 const JUDGE_THINKING_LEVEL = "medium";
 
@@ -29,7 +28,15 @@ interface JudgeSessionRequest {
   readonly guide: string;
   readonly ephemeral: boolean;
   readonly onCreated: (dispose: () => void) => void;
-  readonly decide: (moves: unknown) => string;
+  readonly chatTools: JudgeChatTools;
+  readonly decide: (moves: unknown, summary: string | null) => string;
+}
+
+interface SessionOpening {
+  readonly chatTools: JudgeChatTools;
+  readonly decide: (moves: unknown, summary: string | null) => string;
+  readonly ephemeral: boolean;
+  readonly onCreated: (dispose: () => void) => void;
 }
 
 type JudgeSessionFactory = (request: JudgeSessionRequest) => Promise<JudgeSessionLike>;
@@ -42,78 +49,6 @@ interface PiJudgeRunnerOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly guide?: string | undefined;
 }
-
-const optionalBriefSchema = Type.Optional(Type.String());
-const nullableStringSchema = Type.Union([Type.String(), Type.Null()]);
-const optionalNullableStringSchema = Type.Optional(nullableStringSchema);
-const stringArraySchema = Type.Array(Type.String());
-
-const replyMoveSchema = Type.Object({
-  kind: Type.Literal("reply"),
-  text: Type.String({ description: "The reply text to post on the card" }),
-  to: Type.Number({ description: "The ping sequence this move answers" }),
-});
-const escalateMoveSchema = Type.Object({
-  kind: Type.Literal("escalate"),
-  reason: Type.String({ description: "Why a person must look at this ping" }),
-  to: Type.Number({ description: "The ping sequence this move answers" }),
-});
-const planMoveSchema = Type.Object({
-  brief: optionalBriefSchema,
-  kind: Type.Literal("plan"),
-  to: Type.Optional(Type.Number({ description: "The owner ping sequence when opening a plan" })),
-});
-const reviseMoveSchema = Type.Object({ brief: optionalBriefSchema, kind: Type.Literal("revise") });
-const replanMoveSchema = Type.Object({
-  brief: optionalBriefSchema,
-  kind: Type.Literal("replan"),
-  to: Type.Number({ description: "The owner ping sequence requesting replan" }),
-});
-const instructMoveSchema = Type.Object({
-  brief: optionalBriefSchema,
-  kind: Type.Literal("instruct"),
-  stepKey: Type.String(),
-});
-const reworkMoveSchema = Type.Object({
-  brief: optionalBriefSchema,
-  kind: Type.Literal("rework"),
-  stepKey: Type.String(),
-});
-const questionMoveSchema = Type.Object({
-  assumption: optionalNullableStringSchema,
-  kind: Type.Literal("question"),
-  options: stringArraySchema,
-  recommended: optionalNullableStringSchema,
-  text: Type.String(),
-});
-const answerMoveSchema = Type.Object({
-  answer: Type.String(),
-  kind: Type.Literal("answer"),
-  number: Type.Number(),
-  to: Type.Number({ description: "The ping sequence carrying the answer" }),
-});
-const decideEscalationMoveSchema = Type.Object({
-  kind: Type.Literal("decide_escalation"),
-  reason: Type.Union([Type.Literal("revise"), Type.Literal("submit")]),
-  to: Type.Number({ description: "The owner ping sequence answering the escalation" }),
-});
-
-const moveSchema = Type.Union([
-  replyMoveSchema,
-  escalateMoveSchema,
-  planMoveSchema,
-  reviseMoveSchema,
-  replanMoveSchema,
-  instructMoveSchema,
-  reworkMoveSchema,
-  questionMoveSchema,
-  answerMoveSchema,
-  decideEscalationMoveSchema,
-]);
-
-const decideSchema = Type.Object({
-  moves: Type.Array(moveSchema, { description: "One move per ping sequence in the prompt" }),
-});
 
 type Session = Awaited<ReturnType<typeof createAgentSession>>["session"];
 
@@ -235,17 +170,6 @@ function bridgeNotReadyReason(env: Readonly<Record<string, string | undefined>>,
   return `Claude bridge profile for ${provider} is not logged in (${dir}); log in with CLAUDE_CONFIG_DIR set to that folder (claude auth login)`;
 }
 
-function parseMoves(moves: unknown): JudgeMove[] | string {
-  if (!Array.isArray(moves)) {
-    return "decide must carry an array of moves";
-  }
-  const parsed = parseMoveList(moves);
-  if (parsed === null) {
-    return "each move must be a valid chat move or plan move";
-  }
-  return parsed;
-}
-
 function wrapRealSession(session: Session, contextWindow: number): JudgeSessionLike {
   return {
     abort: (): void => {
@@ -302,6 +226,7 @@ async function resourceLoaderFor(
 
 async function bindSession(session: Session, ref: ModelRef, refText: string): Promise<JudgeSessionLike> {
   await session.bindExtensions({});
+  session.setActiveToolsByName([...JUDGE_TOOL_NAMES]);
   const model = session.modelRuntime.getModel(ref.provider, ref.modelPart);
   if (model === undefined) {
     throw new Error(
@@ -321,29 +246,17 @@ async function openRealSession(request: JudgeSessionRequest): Promise<JudgeSessi
   if (ref === undefined) {
     throw new Error(`TKITCHEN_JUDGE_MODEL is not a provider/model ref: ${request.modelId}`);
   }
-  const decideTool = defineTool({
-    description: "Record the judge's decision: one move per ping sequence in the prompt, then stop.",
-    execute: async (_toolCallId, params) => {
-      const text = request.decide(params.moves);
-      return { content: [{ text, type: "text" as const }], details: {} };
-    },
-    label: "Decide",
-    name: "decide",
-    parameters: decideSchema,
-    promptSnippet: "Call decide exactly once with one move per ping, then stop.",
-  });
-
   const resourceLoader = await resourceLoaderFor(request.extensionPaths, request.kitchenHome, request.guide);
   const sessionManager = request.ephemeral
     ? SessionManager.inMemory(request.kitchenHome)
     : SessionManager.create(request.kitchenHome, join(request.kitchenHome, "sessions", "judge"));
   const { session } = await createAgentSession({
-    customTools: [decideTool],
+    customTools: buildJudgeTools({ chatTools: request.chatTools, decide: request.decide }),
     cwd: request.kitchenHome,
     resourceLoader,
     sessionManager,
     thinkingLevel: JUDGE_THINKING_LEVEL,
-    tools: ["decide"],
+    tools: [...JUDGE_TOOL_NAMES],
   });
   request.onCreated(() => {
     session.dispose();
@@ -354,41 +267,6 @@ async function openRealSession(request: JudgeSessionRequest): Promise<JudgeSessi
     session.dispose();
     throw error;
   }
-}
-
-interface DecideForInput {
-  readonly ownerId?: JudgeInput["ownerId"];
-  readonly pingAuthors?: JudgeInput["pingAuthors"];
-  readonly pingSeqs: readonly number[];
-  readonly planState?: JudgeInput["planState"];
-  readonly control: { readonly signal: AbortSignal };
-  readonly record: (moves: JudgeMove[]) => void;
-  readonly accepted: () => boolean;
-}
-
-function decideFor(args: DecideForInput): (moves: unknown) => string {
-  return (moves: unknown): string => {
-    if (args.control.signal.aborted) {
-      return "The session was aborted; this decision is ignored.";
-    }
-    if (args.accepted()) {
-      return "Decision already recorded.";
-    }
-    const parsed = parseMoves(moves);
-    if (typeof parsed === "string") {
-      return parsed;
-    }
-    const validation = validateMoves(parsed, [...args.pingSeqs], {
-      ownerId: args.ownerId,
-      pingAuthors: args.pingAuthors,
-      planState: args.planState,
-    });
-    if (!validation.ok) {
-      return validation.error;
-    }
-    args.record(parsed);
-    return "Decision recorded.";
-  };
 }
 
 class PiJudgeRunner implements JudgeRunner {
@@ -422,18 +300,15 @@ class PiJudgeRunner implements JudgeRunner {
     return bridgeNotReadyReason(this.env, ref.provider);
   }
 
-  private async openSession(
-    ephemeral: boolean,
-    decide: (moves: unknown) => string,
-    onCreated: (dispose: () => void) => void,
-  ): Promise<JudgeSessionLike> {
+  private async openSession(opening: Readonly<SessionOpening>): Promise<JudgeSessionLike> {
     if (this.modelId === undefined) {
       throw new Error("TKITCHEN_JUDGE_MODEL is not set");
     }
     return this.sessionFactory({
-      decide,
-      ephemeral,
-      onCreated,
+      chatTools: opening.chatTools,
+      decide: opening.decide,
+      ephemeral: opening.ephemeral,
+      onCreated: opening.onCreated,
       extensionPaths: this.extensionPaths,
       guide: this.guide,
       kitchenHome: this.home,
@@ -484,16 +359,22 @@ class PiJudgeRunner implements JudgeRunner {
   private async openCheckSession(): Promise<JudgeReadiness> {
     let session: JudgeSessionLike;
     try {
-      session = await this.openSession(
-        true,
-        () => "Decision recorded.",
-        () => undefined,
-      );
+      session = await this.openSession({
+        chatTools: CHECK_ONLY_TOOLS,
+        decide: () => "Decision recorded.",
+        ephemeral: true,
+        onCreated: () => undefined,
+      });
     } catch (error) {
       this.rethrowCrash(error);
       return { ready: false, reason: error instanceof Error ? error.message : String(error) };
     }
     this.rethrowCrash(undefined, session);
+    const problem = toolListProblem(session);
+    if (problem !== null) {
+      session.dispose();
+      return { ready: false, reason: problem };
+    }
     const readiness: JudgeReadiness = { contextWindow: session.contextWindow, model: this.modelId ?? "", ready: true };
     session.dispose();
     return readiness;
@@ -509,27 +390,36 @@ class PiJudgeRunner implements JudgeRunner {
       if (problem !== undefined) {
         return { detail: problem, ok: false, reason: "error", sessionFile: null };
       }
-      let accepted: JudgeMove[] | null = null;
+      let accepted: AcceptedDecision | null = null;
       let session: JudgeSessionLike | null = null;
       const acceptedGate = Promise.withResolvers<unknown>();
       const decide = decideFor({
+        aborted: () => control.signal.aborted,
         accepted: () => accepted !== null,
-        control,
-        ownerId: input.ownerId,
-        pingAuthors: input.pingAuthors,
-        pingSeqs: input.pingSeqs,
-        planState: input.planState,
-        record: (moves) => {
-          accepted = moves;
+        chatTools: input.chatTools,
+        mustSummarize: input.mustSummarize,
+        record: (moves, summary) => {
+          accepted = { moves, summary };
           acceptedGate.resolve("accepted");
           if (session !== null) {
             session.abort();
           }
         },
+        validate: (moves) => {
+          const validation = validateMoves(moves, [...input.pingSeqs], {
+            ownerId: input.ownerId,
+            pingAuthors: input.pingAuthors,
+            planState: input.planState,
+          });
+          if (validation.ok) {
+            return null;
+          }
+          return validation.error;
+        },
       });
       try {
         const opened = await openUnlessAborted(
-          (onCreated) => this.openSession(false, decide, onCreated),
+          (onCreated) => this.openSession({ chatTools: input.chatTools, decide, ephemeral: false, onCreated }),
           control.signal,
           (crash) => {
             this.lateCrash ??= crash;
@@ -552,6 +442,11 @@ class PiJudgeRunner implements JudgeRunner {
         };
       }
       this.rethrowCrash(undefined, session);
+      const toolProblem = toolListProblem(session);
+      if (toolProblem !== null) {
+        session.dispose();
+        return { detail: toolProblem, ok: false, reason: "error", sessionFile: null };
+      }
       return await runJudgeSession({
         accepted: () => accepted,
         acceptedSignal: acceptedGate.promise,

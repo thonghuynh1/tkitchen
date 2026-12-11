@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { loadJudgeGuide, PiJudgeRunner } from "../modules/judge/adapters.ts";
-import { buildJudgePrompt, validateMoves } from "../modules/judge/index.ts";
+import { JudgeGate, buildJudgePrompt, memoryChatPort, mintGrant, validateMoves } from "../modules/judge/index.ts";
 import type { JudgeChatEntry } from "../modules/judge/index.ts";
 import { ProcessCrash } from "../modules/platform/index.ts";
 import { kitchenHome } from "../modules/platform/adapters.ts";
@@ -57,14 +57,29 @@ async function main(): Promise<number> {
     entries,
     pings: pingEntry === undefined ? [] : [pingEntry],
     owner: "alice",
-    contextWindow: ready.contextWindow,
   });
-  if (!built.ok) {
-    print("prompt", built);
-    return 1;
-  }
+  const gate = new JudgeGate({
+    cards: { isLive: (): boolean => true },
+    chat: memoryChatPort((): JudgeChatEntry[] => entries),
+    clock: { now: (): Date => new Date() },
+    sessionLive: (): boolean => true,
+  });
+  const grant = mintGrant({
+    cardKey: "probe-card",
+    expiresAt: new Date(Date.now() + 300_000).toISOString(),
+    planId: null,
+    sessionKey: "probe-fixture",
+    spentTokens: built.usedTokens,
+  });
   const outcome = await runner.run(
-    { sessionId: "probe-fixture", cardId: "probe-card", prompt: built.prompt, pingSeqs: [2] },
+    {
+      chatTools: gate.toolsFor(grant),
+      sessionId: "probe-fixture",
+      cardId: "probe-card",
+      mustSummarize: built.mustSummarize,
+      prompt: built.prompt,
+      pingSeqs: [2],
+    },
     { signal: AbortSignal.timeout(240_000) },
   );
   print("run", outcome);

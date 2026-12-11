@@ -1,7 +1,7 @@
 import type { JudgeChatEntry, JudgePlans, JudgeReplies } from "../index.ts";
+import { JudgeRouter, memoryChatPort } from "../index.ts";
 import { expect, it, vi } from "vitest";
 import { isPlanId, isRunId, isWorkId } from "../../plans/index.ts";
-import { JudgeRouter } from "../index.ts";
 import { KitchenStore } from "../../triggers/adapters.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { SqlitePlanStore } from "../../plans/adapters.ts";
@@ -76,7 +76,7 @@ function buildRouter(parts: Parts): JudgeRouter {
   return new JudgeRouter({
     caps: { maxParallel: ONE, maxPerHour: 10, timeoutMs: 60_000 },
     cards: { isLive: (): boolean => true },
-    chat: { lines: (): JudgeChatEntry[] => [] },
+    chat: memoryChatPort((): JudgeChatEntry[] => []),
     clock: { now: (): Date => new Date(AT) },
     guide: "Be helpful.",
     ids: { next: (): string => "judgesession00000001" },

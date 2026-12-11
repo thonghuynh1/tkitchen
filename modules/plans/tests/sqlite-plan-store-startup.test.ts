@@ -6,6 +6,8 @@ import { SqlitePlanStore } from "../adapters.ts";
 import { initialPlan } from "./sqlite-plan-store-setup.ts";
 import { withPlanStore } from "./sqlite-plan-store-sandbox.ts";
 
+const THIRD_NUMBER = 3;
+
 const SQLITE_BUSY = 5;
 const HOLD_MS = 800;
 
@@ -125,8 +127,8 @@ function assertSharedSchema(
     makeVersionedFile(sandbox, path, version);
   }
   const { kitchen, plans } = openBoth(sandbox, path, plansFirst);
-  expect(userVersion(sandbox, path)).toBe(SECOND_NUMBER);
-  expect(kitchen.userVersion()).toBe(SECOND_NUMBER);
+  expect(userVersion(sandbox, path)).toBe(THIRD_NUMBER);
+  expect(kitchen.userVersion()).toBe(THIRD_NUMBER);
   expect(plans.load(PLAN)).toBeNull();
 }
 
@@ -189,8 +191,6 @@ it("closes its handle when start-up fails, so the file can be removed", { timeou
     await expect(rm(sandbox.dir, { force: true, recursive: true })).resolves.toBeUndefined();
   });
 });
-
-const THIRD_NUMBER = 3;
 
 const V2_PLAN_DDL = [
   "CREATE TABLE plan_schema (version INTEGER NOT NULL)",

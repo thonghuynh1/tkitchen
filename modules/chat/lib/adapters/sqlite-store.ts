@@ -19,6 +19,9 @@ const DDL = [
   "CREATE TABLE IF NOT EXISTS waiter_delivery (entry_id TEXT PRIMARY KEY REFERENCES messages(id), status TEXT NOT NULL CHECK (status IN ('pending','delivered','failed')), attempts INTEGER NOT NULL DEFAULT 0, due_at TEXT NOT NULL, delivered_at TEXT)",
 ];
 
+const ENTRY_SELECT =
+  "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status, w.answer AS waiter_answer, w.answer_reason AS waiter_answer_reason, w.waiter_rev AS waiter_rev FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE ";
+
 type Row = Record<string, unknown>;
 
 function textCol(row: Row, name: string): string {
@@ -323,12 +326,24 @@ export class SqliteChatStore implements ChatStore, WaiterMailbox {
     return row === undefined ? null : waiterFromRow(row);
   }
 
+  public readEntriesBefore(cardId: CardId, beforeSeq: number, limit: number): ChatEntry[] {
+    return this.entriesWhere("m.card_id = ? AND m.seq < ? ORDER BY m.seq DESC LIMIT ?", [cardId, beforeSeq, limit]);
+  }
+
+  public searchEntries(cardId: CardId, query: string, limit: number): ChatEntry[] {
+    return this.entriesWhere("m.card_id = ? AND instr(lower(m.text), lower(?)) > 0 ORDER BY m.seq DESC LIMIT ?", [
+      cardId,
+      query,
+      limit,
+    ]);
+  }
+
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[] {
-    const rows = this.db
-      .prepare(
-        "SELECT m.id, m.card_id, m.seq, m.parent_id, m.author_id, m.author_login, m.text, m.mentions_waiter, m.created_at, w.status AS waiter_status, w.answer AS waiter_answer, w.answer_reason AS waiter_answer_reason, w.waiter_rev AS waiter_rev FROM messages m LEFT JOIN waiter_delivery w ON w.entry_id = m.id WHERE m.card_id = ? AND m.seq > ? ORDER BY m.seq ASC",
-      )
-      .all(cardId, afterSeq);
+    return this.entriesWhere("m.card_id = ? AND m.seq > ? ORDER BY m.seq ASC", [cardId, afterSeq]);
+  }
+
+  private entriesWhere(clause: string, parameters: readonly (string | number)[]): ChatEntry[] {
+    const rows = this.db.prepare(`${ENTRY_SELECT}${clause}`).all(...parameters);
     return rows.map((row) => entryFromRow(row));
   }
 }

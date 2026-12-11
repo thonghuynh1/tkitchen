@@ -13,7 +13,8 @@ import { KitchenStore } from "../../triggers/adapters.ts";
 import type { BoardTrigger } from "../../triggers/index.ts";
 import { waiterPing, waiterPingId } from "../../waiter/index.ts";
 import { JudgeRouter } from "../index.ts";
-import type { JudgeMove, JudgeOutcome, JudgeRunner, JudgeStore } from "../index.ts";
+import type { JudgeInput, JudgeMove, JudgeOutcome, JudgeRunner, JudgeStore } from "../index.ts";
+import { realChatPort } from "./real-chat-port.ts";
 
 export const T0 = "2026-01-01T00:00:00.000Z";
 
@@ -48,6 +49,10 @@ class TestClock {
   }
 }
 
+function noSummary(): null {
+  return null;
+}
+
 class ScriptedRunner implements JudgeRunner {
   readiness: { ready: true; model: string; contextWindow: number } | { ready: false; reason: string } = {
     ready: true,
@@ -62,9 +67,12 @@ class ScriptedRunner implements JudgeRunner {
     return Promise.resolve(this.readiness);
   }
   signals: AbortSignal[] = [];
+  public inputs: JudgeInput[] = [];
+  public summaryFor: (input: JudgeInput) => string | null = noSummary;
   fault: "error" | "no-decide" | null = null;
-  async run(input: { pingSeqs: number[] }, { signal }: { signal: AbortSignal }): Promise<JudgeOutcome> {
+  async run(input: JudgeInput, { signal }: { signal: AbortSignal }): Promise<JudgeOutcome> {
     this.signals.push(signal);
+    this.inputs.push(input);
     const fault = this.fault;
     this.calls.push(input.pingSeqs.length);
     if (this.gate !== null) await this.gate;
@@ -74,7 +82,7 @@ class ScriptedRunner implements JudgeRunner {
         ? { kind: "escalate", to: seq, reason: "a person must decide" }
         : { kind: "reply", to: seq, text: "answer to " + String(seq) },
     );
-    return { ok: true, moves, tokens: 12, sessionFile: "session.jsonl" };
+    return { ok: true, moves, summary: this.summaryFor(input), tokens: 12, sessionFile: "session.jsonl" };
   }
   holdRun(): void {
     this.gate = new Promise<void>((resolve) => {
@@ -181,17 +189,7 @@ export function makeWorld(ownerLogin: string | null = "alice"): World {
           return found !== null && found.archivedAt === null;
         },
       },
-      chat: {
-        lines: (card) =>
-          chatStore.listEntriesAfter(requireCardId(card), 0).map((entry) => ({
-            entryId: entry.id,
-            seq: entry.seq,
-            authorLogin: entry.authorLogin,
-            at: entry.createdAt,
-            replyToId: entry.replyToId,
-            text: entry.text,
-          })),
-      },
+      chat: realChatPort(chatStore),
       owner: { login: () => base.ownerLogin },
       clock,
       scheduler: clock,

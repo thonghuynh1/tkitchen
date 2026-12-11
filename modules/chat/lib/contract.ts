@@ -46,6 +46,8 @@ export interface ChatStore {
     createdAt: string;
   }): { entry: ChatEntry; inserted: boolean };
   listEntriesAfter(cardId: CardId, afterSeq: number): ChatEntry[];
+  readonly readEntriesBefore: (cardId: CardId, beforeSeq: number, limit: number) => ChatEntry[];
+  readonly searchEntries: (cardId: CardId, query: string, limit: number) => ChatEntry[];
   waiterLabel(entryKey: string): WaiterLabel | null;
 }
 

@@ -122,7 +122,7 @@ describe("board triggers in kitchen.db", () => {
     await writers;
     const reopened = new KitchenStore(path);
     const all = reopened.listTriggers();
-    expect(reopened.userVersion()).toBe(2);
+    expect(reopened.userVersion()).toBe(3);
     expect(all).toHaveLength(perWriter * 2);
     expect(reopened.hasEvent("board-a-0")).toBe(true);
     expect(reopened.hasEvent("board-b-0")).toBe(true);

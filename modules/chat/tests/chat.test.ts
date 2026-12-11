@@ -11,6 +11,8 @@ import { SqliteChatStore } from "../adapters.ts";
 import { ChatService, isChatEntryId, parseMentionsWaiter } from "../index.ts";
 import type { ChatCardAccess, ChatEntry, ChatEntryId, ChatStore, NewChatEntry } from "../index.ts";
 
+const FROM_START = 0;
+
 class CountingIds {
   private counter = 0;
   next(): string {
@@ -76,6 +78,27 @@ class MemoryChatStore implements ChatStore {
       .filter((row) => row.cardId === cardId && row.seq > afterSeq)
       .toSorted((left, right) => left.seq - right.seq)
       .map((row) => ({ ...row, waiter: null }));
+  }
+
+  public readEntriesBefore(cardId: CardId, beforeSeq: number, limit: number): ChatEntry[] {
+    const older: ChatEntry[] = [];
+    for (const entry of this.listEntriesAfter(cardId, FROM_START).toReversed()) {
+      if (entry.seq < beforeSeq && older.length < limit) {
+        older.push(entry);
+      }
+    }
+    return older;
+  }
+
+  public searchEntries(cardId: CardId, query: string, limit: number): ChatEntry[] {
+    const wanted = query.toLowerCase();
+    const found: ChatEntry[] = [];
+    for (const entry of this.listEntriesAfter(cardId, FROM_START).toReversed()) {
+      if (entry.text.toLowerCase().includes(wanted) && found.length < limit) {
+        found.push(entry);
+      }
+    }
+    return found;
   }
 }
 

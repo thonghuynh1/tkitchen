@@ -224,6 +224,8 @@ export class SimCardStore implements CardStore {
   }
 }
 
+const FROM_START = 0;
+
 type SimStoredEntry = NewChatEntry & { seq: number; waiter: WaiterLabel | null };
 
 export class SimChatStore implements ChatStore {
@@ -311,6 +313,27 @@ export class SimChatStore implements ChatStore {
       .filter((entry) => entry.seq > afterSeq)
       .sort((left, right) => left.seq - right.seq)
       .map((entry) => ({ ...entry }));
+  }
+
+  public readEntriesBefore(cardId: CardId, beforeSeq: number, limit: number): ChatEntry[] {
+    const older: ChatEntry[] = [];
+    for (const entry of this.listEntriesAfter(cardId, FROM_START).toReversed()) {
+      if (entry.seq < beforeSeq && older.length < limit) {
+        older.push(entry);
+      }
+    }
+    return older;
+  }
+
+  public searchEntries(cardId: CardId, query: string, limit: number): ChatEntry[] {
+    const wanted = query.toLowerCase();
+    const found: ChatEntry[] = [];
+    for (const entry of this.listEntriesAfter(cardId, FROM_START).toReversed()) {
+      if (entry.text.toLowerCase().includes(wanted) && found.length < limit) {
+        found.push(entry);
+      }
+    }
+    return found;
   }
 }
 

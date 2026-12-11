@@ -1,5 +1,13 @@
 import type { Clock, Scheduler } from "../../platform/index.ts";
-import type { JudgeChatEntry, JudgeMove, JudgeOwner, JudgePlans, JudgeReplies, JudgeStore } from "./contract.ts";
+import type {
+  JudgeChatEntry,
+  JudgeMove,
+  JudgeOwner,
+  JudgePlans,
+  JudgeReplies,
+  JudgeStore,
+  JudgeSummary,
+} from "./contract.ts";
 import type { PlanId } from "../../plans/index.ts";
 import { ProcessCrash } from "../../platform/index.ts";
 import { postChatMoves } from "./session-outbox.ts";
@@ -15,6 +23,7 @@ interface PostedSession {
   readonly moves: readonly JudgeMove[];
   readonly planId?: PlanId | null | undefined;
   readonly sessionKey: string;
+  readonly summary: JudgeSummary | null;
 }
 
 interface PosterHost {
@@ -34,7 +43,7 @@ interface ReplyPosterDeps {
   readonly project: (cardKey: string, entryKey: string) => void;
   readonly replies: JudgeReplies;
   readonly scheduler: Scheduler;
-  readonly store: Pick<JudgeStore, "markPosted">;
+  readonly store: Pick<JudgeStore, "markPosted" | "saveSummary">;
 }
 
 interface DeferredWake {
@@ -104,8 +113,24 @@ class ReplyPoster {
       this.record(session, "suppressed", now);
       return;
     }
-    this.record(session, "posted", now);
+    this.recordPosted(session, now);
     this.project(session, posted.chatMoves);
+  }
+
+  private recordPosted(session: PostedSession, at: string): void {
+    this.saveSummary(session, at);
+    this.record(session, "posted", at);
+  }
+
+  private saveSummary(session: PostedSession, at: string): void {
+    if (session.summary !== null) {
+      this.deps.store.saveSummary({
+        at,
+        cardKey: session.cardKey,
+        sessionKey: session.sessionKey,
+        summary: session.summary,
+      });
+    }
   }
 
   private record(session: PostedSession, kind: "posted" | "suppressed", at: string): void {
@@ -150,3 +175,4 @@ class ReplyPoster {
 }
 
 export { ReplyPoster };
+export type { PostedSession };

@@ -4,15 +4,17 @@ import { describe, expect, it } from "vitest";
 import { ProcessCrash } from "../../platform/index.ts";
 import type { Scheduler } from "../../platform/index.ts";
 import type { BoardTrigger } from "../../triggers/index.ts";
-import { JudgeRouter, waiterReplyId } from "../index.ts";
+import { JudgeRouter, memoryChatPort, waiterReplyId } from "../index.ts";
 import type { JudgeRunner, JudgeStore } from "../index.ts";
 import { closeWorld, makeWorld, postPing, sessionCount, T0 } from "./router-world.ts";
+import { runMissingSummaryRetry, runSummaryUptoPromptSnapshot } from "./router-summary-cases.ts";
 import { waiterPingId } from "../../waiter/index.ts";
 
 const READY = { contextWindow: 1_000_000, model: "scripted", ready: true } as const;
 const STALLED_CHECK = 2;
 const SETTLE_DELAY_MS = 0;
 const SECOND_RETRY_MS = 2000;
+const SNAPSHOT_UPTO_SEQ = 121;
 
 function stalledSecondCheck() {
   const world = makeWorld();
@@ -145,7 +147,7 @@ describe("JudgeRouter", () => {
         labels: { setAnswer: () => undefined },
         replies: { post: () => "posted" },
         cards: { isLive: () => true },
-        chat: { lines: () => [] },
+        chat: memoryChatPort(() => []),
         owner: { login: () => null },
         clock: world.clock,
         scheduler: world.clock,
@@ -169,7 +171,7 @@ describe("JudgeRouter", () => {
         labels: { setAnswer: () => undefined },
         replies: { post: () => "posted" },
         cards: { isLive: () => true },
-        chat: { lines: () => [] },
+        chat: memoryChatPort(() => []),
         owner: { login: () => null },
         clock: world.clock,
         scheduler: world.clock,
@@ -456,4 +458,27 @@ describe("JudgeRouter", () => {
       closeWorld(world);
     }
   });
+
+  it("skipped entries and decide without summary → refused, judge retried once", { timeout: 10_000 }, async () => {
+    expect.hasAssertions();
+    const outcome = await runMissingSummaryRetry();
+    expect(outcome).toStrictEqual({
+      attempts: STALLED_CHECK,
+      inputCount: STALLED_CHECK,
+      retryMentionedSummary: true,
+      saved: { text: "summary up to newest prompt entry", uptoSeq: SNAPSHOT_UPTO_SEQ },
+    });
+  });
+
+  it(
+    "upto_seq is the newest entry in the prompt even if a message arrives during the session",
+    { timeout: 10_000 },
+    async () => {
+      expect.hasAssertions();
+      await expect(runSummaryUptoPromptSnapshot()).resolves.toStrictEqual({
+        text: "summary of 1..121",
+        uptoSeq: SNAPSHOT_UPTO_SEQ,
+      });
+    },
+  );
 });

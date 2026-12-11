@@ -18,6 +18,7 @@ import {
   seedPing,
   withStores,
 } from "./plan-moves-outbox-helpers.ts";
+import { SUMMARY_REPLAY_CASES, runCrashSummaryReplay } from "./plan-moves-outbox-summary.ts";
 import {
   THREE,
   escalationReplayInput,
@@ -290,4 +291,9 @@ it("replay after the escalation decision is written does not write it twice", { 
       ONE,
     ]);
   });
+});
+
+it.each(SUMMARY_REPLAY_CASES)("$name", { timeout: 10_000 }, async (row) => {
+  expect.hasAssertions();
+  await expect(runCrashSummaryReplay(row.summary)).resolves.toStrictEqual(row.expected);
 });

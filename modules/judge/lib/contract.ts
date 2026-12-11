@@ -63,9 +63,42 @@ export interface JudgePlans {
 
 export type JudgeReadiness = { ready: true; model: string; contextWindow: number } | { ready: false; reason: string };
 
+export interface JudgeSummary {
+  readonly text: string;
+  readonly uptoSeq: number;
+}
+
+export interface JudgeMeter {
+  readonly spend: (tokens: number) => void;
+  readonly spent: () => number;
+}
+
+export interface JudgeGrant {
+  readonly budgetTokens: number;
+  readonly cardKey: string;
+  readonly expiresAt: string;
+  readonly meter: JudgeMeter;
+  readonly planId: PlanId | null;
+  readonly sessionKey: string;
+}
+
+export interface JudgeChatRefusal {
+  readonly refused: string;
+}
+
+export type JudgeChatReading = readonly Readonly<JudgeChatEntry>[] | JudgeChatRefusal;
+
+export interface JudgeChatTools {
+  readonly checkDecide: () => JudgeChatRefusal | null;
+  readonly readChat: (beforeSeq: number) => JudgeChatReading;
+  readonly searchChat: (query: string) => JudgeChatReading;
+}
+
 export interface JudgeInput {
   readonly sessionId: string;
   readonly cardId: string;
+  readonly chatTools: JudgeChatTools;
+  readonly mustSummarize: boolean;
   readonly prompt: string;
   readonly pingSeqs: number[];
   readonly planState?: PlanState | null;
@@ -76,7 +109,8 @@ export interface JudgeInput {
 export type JudgeOutcome =
   | {
       readonly ok: true;
-      readonly moves: JudgeMove[];
+      readonly moves: readonly JudgeMove[];
+      readonly summary?: string | null;
       readonly tokens: number | null;
       readonly sessionFile: string | null;
     }
@@ -105,8 +139,14 @@ export interface JudgeStore {
     readonly dispositions: JudgeDisposition[];
     readonly tokens: number | null;
     readonly sessionFile: string | null;
+    readonly summary?: JudgeSummary | null;
+    readonly planId?: PlanId | null;
     readonly now: string;
   }): "applied" | "refused";
+  readonly lastSummary: (cardKey: string) => JudgeSummary | null;
+  readonly saveSummary: (
+    input: Readonly<{ cardKey: string; sessionKey: string; summary: JudgeSummary; at: string }>,
+  ) => void;
   failSession(input: {
     readonly sessionId: string;
     readonly token: string;
@@ -160,6 +200,8 @@ export interface JudgeChatEntry {
 
 export interface JudgeChat {
   lines(cardKey: string): JudgeChatEntry[];
+  readonly readBefore: (cardKey: string, beforeSeq: number, limit: number) => JudgeChatEntry[];
+  readonly search: (cardKey: string, query: string, limit: number) => JudgeChatEntry[];
 }
 
 export interface JudgeOwner {

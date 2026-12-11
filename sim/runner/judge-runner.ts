@@ -10,7 +10,7 @@ import { ChatService, isChatEntryId } from "../../modules/chat/index.ts";
 import type { ChatEntryId } from "../../modules/chat/index.ts";
 import { userIdFromGithub } from "../../modules/identities/index.ts";
 import type { Viewer } from "../../modules/identities/index.ts";
-import { JudgeRouter, waiterReplyId } from "../../modules/judge/index.ts";
+import { JudgeRouter, memoryChatPort, waiterReplyId } from "../../modules/judge/index.ts";
 import type {
   JudgeInput,
   JudgeMove,
@@ -25,6 +25,8 @@ import { Deliverer, waiterPingId } from "../../modules/waiter/index.ts";
 import { CrashError, CrashInjector } from "../faults/crash.ts";
 import { VirtualClock } from "../world/clock.ts";
 import { SeededIds, SeededRandom } from "../world/rng.ts";
+
+const EMPTY_EXPIRED = 0;
 
 export type JudgeBrokenGuard =
   | "no-hold"
@@ -339,7 +341,10 @@ export class JudgeWorld {
         if (deadline && outcome === "applied") {
           const db = new DatabaseSync(world.kitchenPath);
           try {
-            db.prepare("UPDATE judge_session SET ended_at = ? WHERE id = ?").run(input.now, input.sessionId);
+            db.prepare("UPDATE judge_session SET ended_at = ? WHERE id = ?").run(
+              world.clock.now().toISOString(),
+              input.sessionId,
+            );
           } finally {
             db.close();
           }
@@ -359,6 +364,10 @@ export class JudgeWorld {
       markNotAnswered: (input) => inner.markNotAnswered(input),
       clearNotAnswered: (trigger) => inner.clearNotAnswered(trigger),
       eligiblePings: () => inner.eligiblePings(),
+      lastSummary: (card) => inner.lastSummary(card),
+      saveSummary: (input) => {
+        inner.saveSummary(input);
+      },
       unpostedSessions: () => inner.unpostedSessions(),
       markPosted: (session, posted, at) => {
         world.crossing("before-mark-posted");
@@ -494,19 +503,25 @@ export class JudgeWorld {
           return found !== null && found !== undefined && found.archivedAt === null;
         },
       },
-      chat: {
-        lines: (card) =>
-          chatStoreRef.listEntriesAfter(requireCardId(card), 0).map((entry) => ({
-            entryId: entry.id,
-            seq: entry.seq,
-            authorLogin: entry.authorLogin,
-            at: entry.createdAt,
-            replyToId: entry.replyToId,
-            text: entry.text,
-          })),
-      },
+      chat: memoryChatPort((card) =>
+        chatStoreRef.listEntriesAfter(requireCardId(card), 0).map((entry) => ({
+          entryId: entry.id,
+          seq: entry.seq,
+          authorLogin: entry.authorLogin,
+          at: entry.createdAt,
+          replyToId: entry.replyToId,
+          text: entry.text,
+        })),
+      ),
       owner: { login: () => "owner" },
-      clock: this.clock,
+      clock: {
+        now: () => {
+          if (this.broken === "ignore-deadline" && this.expired.size > EMPTY_EXPIRED) {
+            return new Date(this.clock.nowMs() - DEADLINE_MS);
+          }
+          return this.clock.now();
+        },
+      },
       scheduler: {
         sleep: (ms) => {
           if (ms === DEADLINE_MS || (ms === ABORT_GRACE_MS && this.broken !== "free-on-abort")) {

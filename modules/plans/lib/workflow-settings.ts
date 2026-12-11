@@ -5,8 +5,11 @@ const EDITING_TOOLS = ["read", "bash", "grep", "find", "ls", "edit", "write"] as
 const PLAN_LOOP = {
   blockedChecks: 3,
   chatBudgetTokens: 60_000,
+  chatEntryTokens: 8000,
   chatPageTokens: 8000,
+  chatPingLineTokens: 4000,
   chatPushTokens: 20_000,
+  chatSummaryTokens: 8000,
   failuresToPause: 3,
   gates: {
     ownerApprove: true,

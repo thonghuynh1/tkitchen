@@ -7,7 +7,14 @@ import {
 } from "../../../platform/adapters.ts";
 import type { CardId, CardService } from "../../../cards/index.ts";
 import type { ChatEntry, ChatEntryId, ChatService } from "../../../chat/index.ts";
-import type { JudgeCaps, JudgeOwner, JudgePlans, JudgeRunner, JudgeStore } from "../../../judge/index.ts";
+import type {
+  JudgeCaps,
+  JudgeChatEntry,
+  JudgeOwner,
+  JudgePlans,
+  JudgeRunner,
+  JudgeStore,
+} from "../../../judge/index.ts";
 import { JudgeRouter, NotReadyJudgeRunner } from "../../../judge/index.ts";
 import { PiJudgeRunner, loadJudgeGuide } from "../../../judge/adapters.ts";
 import type { InMemoryLiveHub } from "../../../live/index.ts";
@@ -117,6 +124,28 @@ function requireEntryId(raw: string): ChatEntryId {
   return raw;
 }
 
+interface StoredLine {
+  readonly authorId: ChatEntry["authorId"];
+  readonly authorLogin: string;
+  readonly createdAt: string;
+  readonly id: ChatEntry["id"];
+  readonly replyToId: ChatEntry["replyToId"];
+  readonly seq: number;
+  readonly text: string;
+}
+
+function toJudgeLines(entries: readonly StoredLine[]): JudgeChatEntry[] {
+  return entries.map((entry: StoredLine) => ({
+    entryId: entry.id,
+    seq: entry.seq,
+    authorId: entry.authorId,
+    authorLogin: entry.authorLogin,
+    at: entry.createdAt,
+    replyToId: entry.replyToId,
+    text: entry.text,
+  }));
+}
+
 function buildBoardJudge(deps: BoardJudgeDeps): JudgeRouter {
   const extra: { plans?: JudgePlans; log?: (message: string) => void } = {};
   if (deps.plans) {
@@ -167,16 +196,11 @@ function buildBoardJudge(deps: BoardJudgeDeps): JudgeRouter {
       isLive: (cardKey) => isCardId(cardKey) && deps.cardStore.getCard(cardKey)?.archivedAt === null,
     },
     chat: {
-      lines: (cardKey) =>
-        deps.chatStore.listEntriesAfter(requireCardId(cardKey), 0).map((entry) => ({
-          entryId: entry.id,
-          seq: entry.seq,
-          authorId: entry.authorId,
-          authorLogin: entry.authorLogin,
-          at: entry.createdAt,
-          replyToId: entry.replyToId,
-          text: entry.text,
-        })),
+      lines: (cardKey) => toJudgeLines(deps.chatStore.listEntriesAfter(requireCardId(cardKey), 0)),
+      readBefore: (cardKey, beforeSeq, limit) =>
+        toJudgeLines(deps.chatStore.readEntriesBefore(requireCardId(cardKey), beforeSeq, limit)),
+      search: (cardKey, query, limit) =>
+        toJudgeLines(deps.chatStore.searchEntries(requireCardId(cardKey), query, limit)),
     },
   });
 }

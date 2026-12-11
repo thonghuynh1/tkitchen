@@ -4,6 +4,11 @@ export type {
   JudgeChat,
   JudgeChatEntry,
   JudgeChatMove,
+  JudgeChatReading,
+  JudgeChatRefusal,
+  JudgeChatTools,
+  JudgeGrant,
+  JudgeMeter,
   JudgeInput,
   JudgeLabels,
   JudgeMove,
@@ -15,12 +20,15 @@ export type {
   JudgeReplies,
   JudgeRunner,
   JudgeStore,
+  JudgeSummary,
 } from "./lib/contract.ts";
 export { isChatMove, isPlanMove, validateMoves } from "./lib/moves.ts";
 export { withVisibleNote } from "./lib/handback-note.ts";
 export { judgePlanId, judgeWorkId, replayPlanMoves } from "./lib/plan-outbox.ts";
+export { memoryChatPort } from "./lib/chat-port.ts";
+export { JudgeGate, mintGrant } from "./lib/judge-gate.ts";
 export { buildJudgePrompt } from "./lib/prompt.ts";
-export type { JudgePromptOutcome } from "./lib/prompt.ts";
+export type { JudgePrompt } from "./lib/prompt.ts";
 export { waiterReplyId } from "./lib/reply-id.ts";
 export { chooseResume, resolveResumeCap } from "./lib/resume-choice.ts";
 export { GUIDE_ROLES, isGuideRole, roleGuide } from "./lib/role-guides.ts";

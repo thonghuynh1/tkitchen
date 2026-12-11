@@ -2,6 +2,7 @@ import { JUDGE_NUDGE, PiJudgeRunner } from "../adapters.ts";
 import type { JudgeSessionFactory, JudgeSessionLike, JudgeSessionRequest } from "../adapters.ts";
 import { expect, it, vi } from "vitest";
 import { crashAndAbortCases } from "./pi-judge-crash.ts";
+import { judgeInput } from "./judge-input.ts";
 
 interface FakeDecider {
   readonly decide: (moves: unknown) => string;
@@ -40,7 +41,7 @@ function makeSession(behavior: FakeBehavior, handle: FakeDecider, callbacks: Fak
     abort: (): void => {
       callbacks.noteAbort();
     },
-    activeToolNames: (): string[] => ["decide"],
+    activeToolNames: (): string[] => ["decide", "chat_read", "chat_search"],
     contextWindow: CONTEXT_WINDOW,
     dispose: (): void => {
       callbacks.noteDispose();
@@ -61,13 +62,13 @@ function makeSession(behavior: FakeBehavior, handle: FakeDecider, callbacks: Fak
 function fakeWorld(behavior: FakeBehavior): { handle: FakeHandle; runner: PiJudgeRunner } {
   let aborts = 0;
   let disposedFlag = false;
-  let currentDecide: (moves: unknown) => string = noSessionYet;
+  let currentDecide: (moves: unknown, summary: string | null) => string = noSessionYet;
   const prompts: string[] = [];
   const toolTexts: string[] = [];
   const handle: FakeHandle = {
     abortCalls: (): number => aborts,
     decide: (moves: unknown): string => {
-      const text = currentDecide(moves);
+      const text = currentDecide(moves, null);
       toolTexts.push(text);
       return text;
     },
@@ -99,7 +100,7 @@ function fakeWorld(behavior: FakeBehavior): { handle: FakeHandle; runner: PiJudg
   return { handle, runner };
 }
 
-const input = { cardId: "card-1", pingSeqs: [PING_SEQ], prompt: "judge this", sessionId: "s1" };
+const input = judgeInput;
 const valid = [{ kind: "reply", text: "Done.", to: PING_SEQ }];
 
 async function decideValid(handle: FakeDecider): Promise<void> {
@@ -128,7 +129,7 @@ async function neverDecide(): Promise<void> {
 async function verifyValid(): Promise<void> {
   const world = fakeWorld(decideValid);
   const outcome = await world.runner.run(input, { signal: new AbortController().signal });
-  expect(outcome).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, tokens: TOKENS });
+  expect(outcome).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, summary: null, tokens: TOKENS });
   expect(world.handle.disposed()).toBe(true);
   expect(world.handle.prompts).toStrictEqual(["judge this"]);
 }
@@ -136,7 +137,7 @@ async function verifyValid(): Promise<void> {
 async function verifyInvalidThenValid(): Promise<void> {
   const world = fakeWorld(decideInvalidThenValid);
   const outcome = await world.runner.run(input, { signal: new AbortController().signal });
-  expect(outcome).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, tokens: TOKENS });
+  expect(outcome).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, summary: null, tokens: TOKENS });
   expect(world.handle.toolTexts[FIRST]).toContain("outside the session");
   expect(world.handle.toolTexts[SECOND]).toBe("Decision recorded.");
 }
@@ -144,14 +145,14 @@ async function verifyInvalidThenValid(): Promise<void> {
 async function verifySecondIgnored(): Promise<void> {
   const world = fakeWorld(decideTwice);
   const outcome = await world.runner.run(input, { signal: new AbortController().signal });
-  expect(outcome).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, tokens: TOKENS });
+  expect(outcome).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, summary: null, tokens: TOKENS });
   expect(world.handle.toolTexts[SECOND]).toBe("Decision already recorded.");
 }
 
 async function verifyNudgeThenValid(): Promise<void> {
   const world = fakeWorld(decideOnNudge);
   const outcome = await world.runner.run(input, { signal: new AbortController().signal });
-  expect(outcome).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, tokens: TOKENS });
+  expect(outcome).toStrictEqual({ moves: valid, ok: true, sessionFile: SESSION_FILE, summary: null, tokens: TOKENS });
   expect(world.handle.prompts).toStrictEqual(["judge this", JUDGE_NUDGE]);
 }
 

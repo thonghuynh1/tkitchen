@@ -46,22 +46,108 @@ function makeV1(path: string): void {
   db.close();
 }
 
+const V2_DDL = [
+  "CREATE TABLE judge_hold (card_id TEXT PRIMARY KEY, token TEXT NOT NULL, started_at TEXT NOT NULL)",
+  "CREATE TABLE judge_session (id TEXT PRIMARY KEY, card_id TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('running','applied','failed')), moves TEXT, failure TEXT, session_file TEXT, tokens INTEGER, started_at TEXT NOT NULL, deadline_at TEXT NOT NULL, ended_at TEXT, post_result TEXT CHECK (post_result IN ('posted','suppressed')), posted_at TEXT)",
+  "CREATE TABLE ping_answer (trigger_id TEXT PRIMARY KEY REFERENCES event(id), card_id TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('judging','judged','not_answered')), session_id TEXT, reason TEXT)",
+];
+const V3_VERSION = 3;
+const SUMMARY_SEQ = 4;
+
+function makeV2(filePath: string): void {
+  makeV1(filePath);
+  const db = new DatabaseSync(filePath);
+  for (const stmt of V2_DDL) {
+    db.exec(stmt);
+  }
+  db.exec("PRAGMA user_version = 2");
+  db.prepare(
+    "INSERT INTO judge_session (id, card_id, status, moves, failure, session_file, tokens, started_at, deadline_at, ended_at, post_result, posted_at) VALUES (?, ?, 'applied', ?, NULL, NULL, 10, ?, ?, ?, 'posted', ?)",
+  ).run(
+    "s-old",
+    "card-1",
+    "[]",
+    "2026-01-01T00:00:00.000Z",
+    "2026-01-01T00:03:00.000Z",
+    "2026-01-01T00:00:10.000Z",
+    "2026-01-01T00:00:11.000Z",
+  );
+  db.close();
+}
+
+function sessionColumns(filePath: string): unknown[] {
+  const raw = new DatabaseSync(filePath);
+  const columns = raw
+    .prepare("PRAGMA table_info(judge_session)")
+    .all()
+    .map((col: Readonly<Record<string, unknown>>) => col["name"]);
+  raw.close();
+  return columns;
+}
+
+interface V2UpgradeSnapshot {
+  readonly columns: readonly unknown[];
+  readonly reopenVersion: number;
+  readonly summary: ReturnType<KitchenStore["lastSummary"]>;
+  readonly tables: readonly string[];
+  readonly triggerCount: number;
+  readonly version: number;
+}
+
+function verifyV2Upgrade(filePath: string): V2UpgradeSnapshot {
+  const store = new KitchenStore(filePath);
+  const version = store.userVersion();
+  const tables = store.tableNames();
+  store.saveSummary({
+    at: "2026-01-01T00:01:00.000Z",
+    cardKey: "card-1",
+    sessionKey: "s-old",
+    summary: { text: "decided on v3", uptoSeq: SUMMARY_SEQ },
+  });
+  store.close();
+  const again = new KitchenStore(filePath);
+  const snapshot: V2UpgradeSnapshot = {
+    columns: sessionColumns(filePath),
+    reopenVersion: again.userVersion(),
+    summary: again.lastSummary("card-1"),
+    tables,
+    triggerCount: again.countRows("event"),
+    version,
+  };
+  again.close();
+  return snapshot;
+}
+
 describe("judge store upgrade", () => {
   it("upgrades a v1 kitchen.db with events and dispositions", () => {
     const path = join(mkdtempSync(join(tmpdir(), "tk-judge-up-")), "kitchen.db");
     makeV1(path);
     const store = new KitchenStore(path);
-    expect(store.userVersion()).toBe(2);
-    expect(store.tableNames()).toEqual(expect.arrayContaining(["judge_hold", "judge_session", "ping_answer"]));
-    expect(store.countRows("event")).toBe(3);
+    expect(store.userVersion()).toBe(V3_VERSION);
+    expect(store.tableNames()).toEqual(
+      expect.arrayContaining(["judge_hold", "judge_session", "judge_summary", "ping_answer"]),
+    );
+    expect(store.countRows("event")).toBe(V3_VERSION);
     expect(store.listDispositions()).toHaveLength(1);
-    expect(store.listTriggers()).toHaveLength(3);
+    expect(store.listTriggers()).toHaveLength(V3_VERSION);
     store.close();
     const again = new KitchenStore(path);
-    expect(again.userVersion()).toBe(2);
-    expect(again.countRows("event")).toBe(3);
+    expect(again.userVersion()).toBe(V3_VERSION);
+    expect(again.countRows("event")).toBe(V3_VERSION);
     expect(again.listDispositions()).toHaveLength(1);
     again.close();
+  });
+
+  it("v2 → v3 adds the judge_session columns and judge_summary; reopen is a no-op", { timeout: 10_000 }, () => {
+    expect.hasAssertions();
+    const path = join(tmpdir(), `tk-judge-up-v2-${String(process.pid)}.db`);
+    makeV2(path);
+    const snap = verifyV2Upgrade(path);
+    expect(snap.version).toBe(V3_VERSION);
+    expect(snap.reopenVersion).toBe(V3_VERSION);
+    expect(snap.tables).toContain("judge_summary");
+    expect(["summary", "summary_upto_seq", "plan_id"].every((col) => snap.columns.includes(col))).toBe(true);
+    expect(snap.summary).toStrictEqual({ text: "decided on v3", uptoSeq: SUMMARY_SEQ });
   });
 
   it("two processes open a v1 file at once", async () => {
@@ -94,9 +180,11 @@ describe("judge store upgrade", () => {
     writeFileSync(join(dir, "go"), "1");
     await openers;
     const store = new KitchenStore(path);
-    expect(store.userVersion()).toBe(2);
+    expect(store.userVersion()).toBe(3);
     expect(store.tableNames().filter((t) => t === "judge_session")).toHaveLength(1);
-    expect(store.tableNames()).toEqual(expect.arrayContaining(["judge_hold", "judge_session", "ping_answer"]));
+    expect(store.tableNames()).toEqual(
+      expect.arrayContaining(["judge_hold", "judge_session", "judge_summary", "ping_answer"]),
+    );
     expect(store.countRows("event")).toBe(3);
     store.close();
   }, 30000);

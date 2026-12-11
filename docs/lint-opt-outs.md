@@ -42,6 +42,8 @@ Every Oxlint category is `"error"` in `.oxlintrc.json` ([ADR 0006](adr/0006-ever
   - `promise/prefer-await-to-then` and `promise/prefer-await-to-callbacks`, in `tk-server.ts` only: the request callback must return nothing, so `.catch` is the one way to start async work from it (see `server.ts`).
 - `modules/cli/lib/adapters/tk-client.ts` and `session-file.ts`, the CLI edge for run-token verbs:
   - `import/no-nodejs-modules`: `plan save --file` reads the plan draft from the path the person names, and `work finish` discovers and gzips the Pi session file from `TK_SESSION_DIR`, so these adapters need `node:fs/promises`, `node:path`, `node:util` and `node:zlib`.
+- `modules/triggers/lib/adapters/store-upgrade.ts`, the kitchen store's open-and-upgrade edge:
+  - `import/no-nodejs-modules` and `node/no-sync`: it creates the store's folder (`node:fs`, `node:path`) and opens `node:sqlite` synchronously, as `KitchenStore`'s constructor must return a ready store.
 - `modules/dispatcher/lib/adapters/*.ts`, the Dispatcher's process edge:
   - `import/no-nodejs-modules`: `local-terminal-pi.ts` exists to start and probe an OS process (`node:child_process`, `node:events`, `node:fs/promises`, `node:path`), and `run-mint.ts` draws the run id and token from `node:crypto` randomness, which the pure `lib/` may not.
 

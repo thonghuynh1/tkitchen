@@ -9,7 +9,7 @@ describe("sqlite store", () => {
   it("migrates once and dedupes triggers with monotonic seq", () => {
     const path = join(mkdtempSync(join(tmpdir(), "tk-store-")), "kitchen.db");
     const s1 = new KitchenStore(path);
-    expect(s1.userVersion()).toBe(2);
+    expect(s1.userVersion()).toBe(3);
     expect(s1.tableNames()).toEqual(
       expect.arrayContaining(["event", "disposition", "repo_heads", "branch_state", "round_status"]),
     );
@@ -39,7 +39,7 @@ describe("sqlite store", () => {
     expect(seqs).toEqual([1, 2]);
     s1.close();
     const s2 = new KitchenStore(path);
-    expect(s2.userVersion()).toBe(2);
+    expect(s2.userVersion()).toBe(3);
     expect(s2.countRows("event")).toBe(2);
     s2.close();
   });

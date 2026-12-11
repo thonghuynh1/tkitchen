@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildJudgePrompt } from "../index.ts";
 import type { JudgeChatEntry } from "../index.ts";
 
+const PUSH_TOKENS = 20_000;
+
 function line(seq: number): JudgeChatEntry {
   return {
     entryId: "entry-" + String(seq).padStart(4, "0"),
@@ -14,7 +16,7 @@ function line(seq: number): JudgeChatEntry {
 }
 
 describe("buildJudgePrompt", () => {
-  it("buildJudgePrompt order and too-long", () => {
+  it("buildJudgePrompt order; a 40k window no longer refuses and the push stays 20k", () => {
     const entries = Array.from({ length: 120 }, (_, i) => line(i + 1));
     const built = buildJudgePrompt({
       guide: "GUIDE-TEXT",
@@ -22,10 +24,7 @@ describe("buildJudgePrompt", () => {
       entries,
       pings: [entries[1]!],
       owner: "alice",
-      contextWindow: 1_000_000,
     });
-    expect(built.ok).toBe(true);
-    if (!built.ok) return;
     expect(built.prompt.startsWith("GUIDE-TEXT")).toBe(true);
     expect(built.prompt).toContain("none yet");
     expect(built.prompt.indexOf("none yet")).toBeLessThan(built.prompt.indexOf("line 1"));
@@ -39,9 +38,8 @@ describe("buildJudgePrompt", () => {
       entries: [{ ...line(1), text: "x".repeat(200_000) }],
       pings: [line(1)],
       owner: null,
-      contextWindow: 40_000,
     });
-    expect(long.ok).toBe(false);
+    expect(long.usedTokens).toBeLessThanOrEqual(PUSH_TOKENS);
   });
 
   it("orders entries and pings by seq even when input is reversed", () => {
@@ -52,10 +50,7 @@ describe("buildJudgePrompt", () => {
       entries,
       pings: [line(2), line(1)],
       owner: "alice",
-      contextWindow: 1_000_000,
     });
-    expect(built.ok).toBe(true);
-    if (!built.ok) return;
     const order = [...built.prompt.matchAll(/<untrusted-data seq="(\d+)"/g)].map((match) => Number(match[1]));
     expect(order).toEqual([1, 2]);
     expect(built.prompt.indexOf("- ping seq 1")).toBeLessThan(built.prompt.indexOf("- ping seq 2"));
@@ -65,7 +60,6 @@ describe("buildJudgePrompt", () => {
 
 const FIRST_SEQ = 1;
 const SECOND_SEQ = 2;
-const LARGE_WINDOW = 1_000_000;
 const EXPECTED_MOVES = [
   "reply",
   "escalate",
@@ -79,9 +73,6 @@ const EXPECTED_MOVES = [
 ] as const;
 
 function promptText(outcome: Readonly<ReturnType<typeof buildJudgePrompt>>): string {
-  if (!outcome.ok) {
-    throw new Error(outcome.reason);
-  }
   return outcome.prompt;
 }
 
@@ -110,7 +101,6 @@ it("each ping line names its author as owner or member", { timeout: 10_000 }, ()
   const prompt = promptText(
     buildJudgePrompt({
       card: "card-1",
-      contextWindow: LARGE_WINDOW,
       entries: [ownerEntry, memberEntry],
       guide: "GUIDE-TEXT",
       owner: "alice",
@@ -129,7 +119,6 @@ it(
     const prompt = promptText(
       buildJudgePrompt({
         card: "card-1",
-        contextWindow: LARGE_WINDOW,
         entries: [line(FIRST_SEQ)],
         guide: "GUIDE-TEXT",
         owner: "alice",

@@ -223,6 +223,14 @@
       }
     },
     {
+      "files": ["modules/triggers/lib/adapters/store-upgrade.ts"],
+      "rules": {
+        "import/no-nodejs-modules": "off",
+        "local/no-builtin-module-loophole": "off",
+        "node/no-sync": "off"
+      }
+    },
+    {
       "files": ["modules/dispatcher/lib/adapters/*.ts"],
       "rules": {
         "import/no-nodejs-modules": "off",
