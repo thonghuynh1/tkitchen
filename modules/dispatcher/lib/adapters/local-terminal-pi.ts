@@ -2,10 +2,10 @@ import { EXIT_CODE_FILE, readSessionArtifacts, stopProcessTree } from "./pi-proc
 import type { Environment, PreflightInput } from "./pi-preflight.ts";
 import type { RunCheck, RunHandle, RunLauncher, RunLiveness, RunSpec } from "../contract.ts";
 import { cwd as currentWorkingDirectory, env as hostEnv, kill as killProcess, platform } from "node:process";
+import { ensureRunWorkspace, prependPath, tkitchenShimDir } from "./tkitchen-shim.ts";
 import { quotePwsh, runPiPreflight } from "./pi-preflight.ts";
 import { Buffer } from "node:buffer";
 import type { StoredSessionReader } from "./stored-session-file.ts";
-import { mkdir } from "node:fs/promises";
 import { once } from "node:events";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -35,6 +35,7 @@ interface DetachedStart {
 }
 
 interface LocalTerminalPiOptions {
+  readonly cliEntry?: string;
   readonly cwd?: string;
   readonly env?: Environment;
   readonly piCommand?: string;
@@ -89,6 +90,7 @@ function buildLaunchWithResume(
   resumeFile: string | null,
 ): TerminalLaunch {
   const sessionDir = path.join(options.sessionRoot, spec.runId);
+  const shimDir = tkitchenShimDir(options.sessionRoot);
   const script = piScript({
     piCommand: options.piCommand ?? "pi",
     resumeFile,
@@ -100,7 +102,7 @@ function buildLaunchWithResume(
     command: options.pwshCommand ?? "pwsh",
     cwd: options.cwd ?? null,
     env: {
-      ...(options.env ?? hostEnv),
+      ...prependPath(options.env ?? hostEnv, shimDir),
       TK_EXECUTOR: "pi",
       TK_PLAN_ID: spec.planId,
       TK_RUN_TOKEN: spec.token,
@@ -263,7 +265,7 @@ class LocalTerminalPiLauncher implements RunLauncher {
     const sessionDir = path.join(this.options.sessionRoot, spec.runId);
     const preview = buildLaunchWithResume(spec, this.options, null);
     await this.checkPreflight(spec, preview);
-    await mkdir(sessionDir, { recursive: true });
+    await ensureRunWorkspace(sessionDir, this.options.sessionRoot, this.options.cliEntry);
     const handle = await this.spawnForRun(spec, sessionDir);
     this.sessionDirs.set(handle, sessionDir);
     return { handle };

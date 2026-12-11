@@ -1,10 +1,17 @@
 import { NONE, ONE, THREE } from "./ids.ts";
+import { buildTerminalLaunch, tkitchenShimDir } from "../adapters.ts";
 import { expect, it } from "vitest";
-import { buildTerminalLaunch } from "../adapters.ts";
 import { specOf } from "./spec-of.ts";
 
 function scriptOf(args: readonly string[]): string {
   return String(args[args.length - ONE]);
+}
+
+function pathDelimiter(): string {
+  if (process.platform === "win32") {
+    return ";";
+  }
+  return ":";
 }
 
 it("opens pwsh on interactive pi with the session dir and the role tools", { timeout: 10_000 }, () => {
@@ -25,8 +32,9 @@ it(
   () => {
     expect.hasAssertions();
     const launch = buildTerminalLaunch(specOf(), { env: { PATH: "/bin" }, sessionRoot: "/runs" });
+    const shimDir = tkitchenShimDir("/runs");
     expect(launch.env).toStrictEqual({
-      PATH: "/bin",
+      PATH: `${shimDir}${pathDelimiter()}/bin`,
       TK_EXECUTOR: "pi",
       TK_PLAN_ID: "plan-launch-0001",
       TK_RUN_TOKEN: "secret-run-token",
@@ -68,6 +76,16 @@ it("uses the commands and directory it was given", { timeout: 10_000 }, () => {
 it("inherits the host environment when options.env is omitted", { timeout: 10_000 }, () => {
   expect.hasAssertions();
   const launch = buildTerminalLaunch(specOf(), { sessionRoot: "/runs" });
-  expect(Object.keys(launch.env).some((key) => key.toLowerCase() === "path")).toBe(true);
+  const pathKeys = Object.keys(launch.env).filter((key) => key.toLowerCase() === "path");
+  expect(pathKeys).toHaveLength(ONE);
   expect(launch.env["TK_RUN_TOKEN"]).toBe("secret-run-token");
+});
+
+it("prepends the shim dir to a mixed-case Path key without duplicating PATH", { timeout: 10_000 }, () => {
+  expect.hasAssertions();
+  const systemDir = String.raw`C:\Windows\System32`;
+  const launch = buildTerminalLaunch(specOf(), { env: { Path: systemDir }, sessionRoot: "/runs" });
+  const pathKeys = Object.keys(launch.env).filter((key) => key.toLowerCase() === "path");
+  expect(pathKeys).toStrictEqual(["Path"]);
+  expect(launch.env["Path"]).toBe(`${tkitchenShimDir("/runs")}${pathDelimiter()}${systemDir}`);
 });

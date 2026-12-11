@@ -46,3 +46,7 @@ Covers `10-agents-plan-a-card/R14`.
 ## Blocked by
 
 - Local: `34-agents-dst-and-model-conformance.md` (all AFK work and `pnpm run check` green first)
+
+## Findings
+
+- **Smoke run gap (`tkitchen` not on worker `PATH`)**: Workers launched by `LocalTerminalPiLauncher` were prompted with `Run \`tkitchen guide\` and do what it says`, but `tkitchen` was not on the child `PATH` on hosts without a global `npm link` of `package.json`'s `bin` entry, so the real planner could not run `tkitchen guide`. Fixed in `modules/dispatcher/lib/adapters/` (`tkitchen-shim.ts`, `local-terminal-pi.ts`) by generating `tkitchen.cmd` and `tkitchen` shims under `<sessionRoot>/_bin` pointing Node at `modules/cli/lib/adapters/main.ts` and prepending that directory to the launched worker's `PATH`.

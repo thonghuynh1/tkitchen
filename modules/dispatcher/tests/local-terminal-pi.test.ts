@@ -1,7 +1,16 @@
 import { LocalTerminalPiLauncher, startDetached } from "../adapters.ts";
+import { NONE, ONE } from "./ids.ts";
+import {
+  atomicObservationScript,
+  captureLaunchedEnv,
+  createStartRecorder,
+  firstStartScript,
+  gzipText,
+  missingSessionReader,
+  pathEntryOf,
+  sessionReaderFor,
+} from "./local-terminal-pi-helpers.ts";
 import { expect, it } from "vitest";
-import type { DetachedStart } from "../adapters.ts";
-import { ONE } from "./ids.ts";
 import type { RunCheck } from "../index.ts";
 import { specOf } from "./spec-of.ts";
 
@@ -28,10 +37,6 @@ async function inScratch(body: (root: string) => Promise<void>): Promise<void> {
   }
 }
 
-function scriptOf(args: readonly string[]): string {
-  return String(args[args.length - ONE]);
-}
-
 async function exitedPid(): Promise<number> {
   const child = spawn(process.execPath, ["-e", ""], { stdio: "ignore", windowsHide: true });
   await nodeStreams.once(child, "exit");
@@ -51,23 +56,35 @@ async function waitUntilExited(
   return waitUntilExited(launcher, handle, attemptsLeft - ONE);
 }
 
+async function runPwshCapture(
+  command: string,
+  launchEnv: Readonly<Record<string, string | undefined>>,
+): Promise<{ readonly code: unknown; readonly stdout: string }> {
+  const child = spawn("pwsh", ["-NoLogo", "-NoProfile", "-Command", command], {
+    env: launchEnv,
+    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  const out: string[] = [];
+  child.stdout.setEncoding("utf8");
+  child.stdout.on("data", (chunk: string) => {
+    out.push(chunk);
+  });
+  const closed = await nodeStreams.once(child, "close");
+  return { code: closed[NONE], stdout: out.join("") };
+}
+
 it(
   "starts a visible window, makes the session dir and returns the process id as the handle",
   { timeout: 10_000 },
   async () => {
     expect.hasAssertions();
     await inScratch(async (root) => {
-      const starts: DetachedStart[] = [];
-      const launcher = new LocalTerminalPiLauncher({
-        sessionRoot: root,
-        startDetached: async (start): Promise<number> => {
-          starts.push(start);
-          return PID;
-        },
-      });
+      const recorder = createStartRecorder();
+      const launcher = new LocalTerminalPiLauncher({ sessionRoot: root, startDetached: recorder.startDetached });
       await expect(launcher.startRun(specOf())).resolves.toStrictEqual({ handle: String(PID) });
-      expect(starts).toHaveLength(ONE);
-      expect(starts.map((start) => start.visible)).toStrictEqual([true]);
+      expect(recorder.starts).toHaveLength(ONE);
+      expect(recorder.starts.map((start) => start.visible)).toStrictEqual([true]);
       const made = await stat(path.join(root, "runlaunch00000001"));
       expect(made.isDirectory()).toBe(true);
     });
@@ -135,12 +152,6 @@ it("startDetached rejects when the command does not exist", { timeout: 10_000 },
   await expect(missing).rejects.toThrow("ENOENT");
 });
 
-function atomicObservationScript(outFile: string): string {
-  const tmp = `${outFile}.tmp`.replaceAll("'", "''");
-  const dst = outFile.replaceAll("'", "''");
-  return `@{ in = [Console]::IsInputRedirected; out = [Console]::IsOutputRedirected; args = @($args); plan = $env:TK_PLAN_ID; token = $env:TK_RUN_TOKEN; url = $env:TK_URL; work = $env:WORK_ID } | ConvertTo-Json -Compress | Set-Content -LiteralPath '${tmp}'; Move-Item -LiteralPath '${tmp}' -Destination '${dst}' -Force\n`;
-}
-
 it(
   "launches a visible pwsh window that invokes the stand-in with env and unredirected console",
   { timeout: 15_000 },
@@ -168,55 +179,26 @@ it(
   },
 );
 
-async function gzipText(text: string): Promise<Uint8Array> {
-  const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
-}
-
-function firstStartScript(starts: readonly DetachedStart[]): string {
-  const [first] = starts;
-  if (!first) {
-    throw new Error("expected a detached start");
-  }
-  return scriptOf(first.args);
-}
-
-function sessionReaderFor(expectedKey: string, bytes: Readonly<Uint8Array>): (key: string) => Uint8Array | null {
-  return (key: string): Uint8Array | null => {
-    if (key === expectedKey) {
-      return new Uint8Array(bytes);
-    }
-    return null;
-  };
-}
-
-function missingSessionReader(): null {
-  return null;
-}
-
 it(
   "resumeFrom run id → stored session written to <sessionDir>/resume-<runId>.jsonl and `pi --session` names that file",
   { timeout: 10_000 },
   async () => {
     expect.hasAssertions();
     await inScratch(async (root) => {
-      const starts: DetachedStart[] = [];
+      const recorder = createStartRecorder();
       const priorRunId = "runprior00000001";
       const sessionJsonl = '{"type":"session","version":3,"id":"sess-prior"}\n';
       const compressed = await gzipText(sessionJsonl);
       const launcher = new LocalTerminalPiLauncher({
         sessionRoot: root,
-        startDetached: async (start): Promise<number> => {
-          starts.push(start);
-          return PID;
-        },
+        startDetached: recorder.startDetached,
         storedSession: sessionReaderFor(priorRunId, compressed),
       });
       await launcher.startRun(specOf({ resumeFrom: priorRunId }));
       const expectedFile = path.join(root, "runlaunch00000001", `resume-${priorRunId}.jsonl`);
       await expect(readFile(expectedFile, "utf8")).resolves.toBe(sessionJsonl);
-      expect(starts).toHaveLength(ONE);
-      expect(firstStartScript(starts)).toContain(`--session '${expectedFile}'`);
+      expect(recorder.starts).toHaveLength(ONE);
+      expect(firstStartScript(recorder.starts)).toContain(`--session '${expectedFile}'`);
     });
   },
 );
@@ -224,18 +206,15 @@ it(
 it("stored session missing → fresh, no --session", { timeout: 10_000 }, async () => {
   expect.hasAssertions();
   await inScratch(async (root) => {
-    const starts: DetachedStart[] = [];
+    const recorder = createStartRecorder();
     const launcher = new LocalTerminalPiLauncher({
       sessionRoot: root,
-      startDetached: async (start): Promise<number> => {
-        starts.push(start);
-        return PID;
-      },
+      startDetached: recorder.startDetached,
       storedSession: missingSessionReader,
     });
     await launcher.startRun(specOf({ resumeFrom: "runmissing000001" }));
-    expect(starts).toHaveLength(ONE);
-    expect(firstStartScript(starts)).not.toContain("--session '");
+    expect(recorder.starts).toHaveLength(ONE);
+    expect(firstStartScript(recorder.starts)).not.toContain("--session '");
   });
 });
 
@@ -287,5 +266,34 @@ it("startRun pre-flight rejects missing pi before spawning a window", { timeout:
   await inScratch(async (root) => {
     const launcher = new LocalTerminalPiLauncher({ piCommand: "tkitchen-no-such-pi-binary", sessionRoot: root });
     await expect(launcher.startRun(specOf())).rejects.toThrow("tkitchen-no-such-pi-binary not found");
+  });
+});
+
+it("startRun writes real tkitchen.cmd and tkitchen shims and prepends them to PATH", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await inScratch(async (root) => {
+    const launchEnv = await captureLaunchedEnv(root);
+    const shimDir = path.join(root, "_bin");
+    expect(pathEntryOf(launchEnv).split(path.delimiter)[NONE]).toBe(shimDir);
+    const cmdBody = await readFile(path.join(shimDir, "tkitchen.cmd"), "utf8");
+    const shBody = await readFile(path.join(shimDir, "tkitchen"), "utf8");
+    expect(cmdBody).toContain(`@echo off\r\n"${process.execPath}"`);
+    expect(cmdBody).toContain(path.join("modules", "cli", "lib", "adapters", "main.ts"));
+    expect(shBody).toMatch(/^#!\/bin\/sh\nexec /u);
+    expect(shBody).toContain("modules/cli/lib/adapters/main.ts");
+  });
+});
+
+it("launch env PATH resolves tkitchen to the shim and runs tkitchen guide planner", { timeout: 15_000 }, async () => {
+  expect.hasAssertions();
+  await inScratch(async (root) => {
+    const launchEnv = await captureLaunchedEnv(root);
+    const resolved = await runPwshCapture("(Get-Command tkitchen).Source", launchEnv);
+    expect(resolved.code).toBe(NONE);
+    expect(resolved.stdout.trim()).toContain(path.join(root, "_bin"));
+    const guide = await runPwshCapture("tkitchen guide planner", launchEnv);
+    expect(guide.code).toBe(NONE);
+    expect(guide.stdout).toContain("# Planner guide");
+    expect(guide.stdout).toContain("tkitchen work start");
   });
 });
