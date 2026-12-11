@@ -82,6 +82,17 @@ Covers `10-agents-plan-a-card/R9, R10, R19, R20`, `INV-033`, `INV-034`.
 
 ## QA review
 
+- **Fail on re-review** at `95d7cb51f04e5af4c3a55fac1ee77098e5039f55`. Issue 32 remains open. See the [independent QA evidence](../../../.verification-evidence/issue-32-qa.md).
+- **Chat window: Pass.** The four required SQLite cases pass, including the exact 1–240 skipped range. An omitted newest row now triggers a skipped-range line and a summary without advancing the snapshot past the newest shown row.
+- **Gate and budget: Fail.** The meter, three-tool allowlist, and named formal mutant checks pass. The gate refuses a replaced plan before the first commit attempt. If that attempt hits SQLite contention and the plan changes during backoff, the retry still applies the judgment and posts the stale reply. It does not queue work for the replacement plan.
+- **Summary durability: Pass.** The 40k Pi adapter case opens a second session after a summary refusal and saves that session's summary. Snapshot and restart replay tests pass, including old rows without summaries.
+- **Upgrade: Pass.** A real v2 database gains the v3 columns and summary table; reopening preserves the summary.
+- **DST seeds: Pass.** 300 seeds, zero violations.
+- **Gate: Pass.** All 126 focused tests passed. The commit-pinned gate replay reports `RESULT: PASS`. `router.ts` has 797 lines and `store.ts` has 766.
+- **Separate trace conformance: Fail.** The judge model rejected the restart trace at `boardStarts`. The trace still showed `thinking` where the model expected `none`.
+
+Previous review:
+
 - **Fail** at `15d909172da35566fd61c6ca4968a79b467a7519`. See the [independent QA evidence](../../../.verification-evidence/issue-32-qa.md).
 - **Chat window: Fail.** The 300-row fixture reports 1–241, not 1–240. A newest entry that does not fit can be omitted without a skipped-range line.
 - **Gate and budget: Fail.** The token meter and named mutant check passed, but a stale grant can post against a replacement plan and queue work there.
