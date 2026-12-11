@@ -104,11 +104,11 @@ function buildJudgePlans(
       return planStore.listActivePauses(cardKey).length > EMPTY_PAUSES;
     },
     lastFinishedPlannerSession: (planId) => planStore.lastFinishedPlannerSession(planId),
-    liftPauses: (cardKey, at) => {
+    liftPauses: (cardKey, at, liftKey) => {
       if (!isCardId(cardKey)) {
         return false;
       }
-      return planStore.liftPauses(cardKey, at);
+      return planStore.liftPauses(cardKey, at, liftKey);
     },
     loadState: (planId) => planStore.loadState(planId),
     loadStateForCard: (cardKey) => {

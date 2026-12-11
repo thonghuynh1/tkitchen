@@ -277,7 +277,7 @@ export interface PlanStore {
   readonly finishRun: (input: FinishRunInput) => boolean;
   readonly finishRunAndPause: (input: FinishRunAndPauseInput) => boolean;
   readonly lastFinishedPlannerSession: (planId: PlanId) => StoredSessionFacts | null;
-  readonly liftPauses: (cardId: CardId, at: string) => boolean;
+  readonly liftPauses: (cardId: CardId, at: string, liftKey?: string) => boolean;
   readonly listActivePauses: (cardId?: CardId) => readonly WorkPause[];
   readonly listActiveRuns: () => readonly WorkRun[];
   readonly listRuns: (planId: PlanId) => readonly WorkRun[];

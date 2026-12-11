@@ -135,6 +135,12 @@ it("startDetached rejects when the command does not exist", { timeout: 10_000 },
   await expect(missing).rejects.toThrow("ENOENT");
 });
 
+function atomicObservationScript(outFile: string): string {
+  const tmp = `${outFile}.tmp`.replaceAll("'", "''");
+  const dst = outFile.replaceAll("'", "''");
+  return `@{ in = [Console]::IsInputRedirected; out = [Console]::IsOutputRedirected; args = @($args); plan = $env:TK_PLAN_ID; token = $env:TK_RUN_TOKEN; url = $env:TK_URL; work = $env:WORK_ID } | ConvertTo-Json -Compress | Set-Content -LiteralPath '${tmp}'; Move-Item -LiteralPath '${tmp}' -Destination '${dst}' -Force\n`;
+}
+
 it(
   "launches a visible pwsh window that invokes the stand-in with env and unredirected console",
   { timeout: 15_000 },
@@ -143,16 +149,13 @@ it(
     await inScratch(async (root) => {
       const outFile = path.join(root, "observed.json");
       const standIn = path.join(root, "fake-pi.ps1");
-      await writeFile(
-        standIn,
-        `@{ in = [Console]::IsInputRedirected; out = [Console]::IsOutputRedirected; args = @($args); plan = $env:TK_PLAN_ID; token = $env:TK_RUN_TOKEN; url = $env:TK_URL; work = $env:WORK_ID } | ConvertTo-Json -Compress | Set-Content -LiteralPath '${outFile.replaceAll("'", "''")}'\n`,
-      );
+      await writeFile(standIn, atomicObservationScript(outFile));
       const launcher = new LocalTerminalPiLauncher({ piCommand: standIn, sessionRoot: root });
       const { handle } = await launcher.startRun(specOf({ prompt: 'Check "quotes" and apostrophe\'s' }));
       expect(Number(handle)).toBeGreaterThan(ONE);
       const raw = await waitForFile(outFile, WAIT_ATTEMPTS);
-      const observed: unknown = JSON.parse(raw);
-      expect(observed).toMatchObject({
+      await waitUntilExited(launcher, handle, WAIT_ATTEMPTS);
+      expect(JSON.parse(raw)).toMatchObject({
         in: false,
         out: false,
         plan: "plan-launch-0001",

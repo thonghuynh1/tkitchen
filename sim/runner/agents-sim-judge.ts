@@ -124,7 +124,7 @@ function buildJudgePlansForSim(getPlans: () => SqlitePlanStore, getProgram: () =
     enqueueWork: (input) => getPlans().enqueueWork(input),
     hasActivePause: (cardKey) => isCardId(cardKey) && getPlans().listActivePauses(cardKey).length > ZERO,
     lastFinishedPlannerSession: (planId) => getPlans().lastFinishedPlannerSession(planId),
-    liftPauses: (cardKey, at) => isCardId(cardKey) && getPlans().liftPauses(cardKey, at),
+    liftPauses: (cardKey, at, liftKey) => isCardId(cardKey) && getPlans().liftPauses(cardKey, at, liftKey),
     loadState: (planId) => getPlans().loadState(planId),
     loadStateForCard: (cardKey) => {
       if (!isCardId(cardKey)) {

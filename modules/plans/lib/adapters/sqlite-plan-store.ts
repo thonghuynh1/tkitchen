@@ -235,8 +235,8 @@ class SqlitePlanStore implements PlanStore {
   public listActivePauses(cardId?: CardId): readonly WorkPause[] {
     return this.inRead(() => listActivePauses(this.db, cardId));
   }
-  public liftPauses(cardId: CardId, at: string): boolean {
-    return this.inTx(() => liftPauses(this.db, cardId, at));
+  public liftPauses(cardId: CardId, at: string, liftKey?: string): boolean {
+    return this.inTx(() => liftPauses(this.db, { at, cardId, liftKey }));
   }
   public storeRunSession(input: StoreSessionInput): boolean {
     return this.inTx(() => storeRunSession(this.db, input));

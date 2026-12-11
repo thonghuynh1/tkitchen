@@ -57,7 +57,7 @@ export interface JudgePlans {
   readonly enqueueWork: (input: EnqueueWorkInput) => EnqueueWorkOutcome;
   readonly hasActivePause?: (card: string) => boolean;
   readonly lastFinishedPlannerSession?: (planId: PlanId) => StoredSessionFacts | null;
-  readonly liftPauses?: (card: string, at: string) => boolean;
+  readonly liftPauses?: (card: string, at: string, liftKey?: string) => boolean;
   readonly loadState?: (planId: PlanId) => PlanState | null;
   readonly loadStateForCard: (card: string) => PlanState | null;
   readonly open: (input: PlanOpenInput) => "opened" | "refused";

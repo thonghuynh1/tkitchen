@@ -67,12 +67,28 @@ function listActivePauses(db: DatabaseSync, cardId?: CardId): readonly WorkPause
   ).map((row) => pauseFromRow(row));
 }
 
-function liftPauses(db: DatabaseSync, cardId: CardId, at: string): boolean {
+interface LiftPausesRequest {
+  readonly at: string;
+  readonly cardId: CardId;
+  readonly liftKey?: string | undefined;
+}
+
+function recordLiftKey(db: DatabaseSync, request: LiftPausesRequest & { readonly liftKey: string }): boolean {
+  const written = db
+    .prepare("INSERT OR IGNORE INTO work_pause_lift (lift_key, card_id, at) VALUES (?, ?, ?)")
+    .run(request.liftKey, request.cardId, request.at);
+  return Number(written.changes) > ZERO;
+}
+
+function liftPauses(db: DatabaseSync, request: LiftPausesRequest): boolean {
+  if (typeof request.liftKey === "string" && !recordLiftKey(db, { ...request, liftKey: request.liftKey })) {
+    return false;
+  }
   const written = db
     .prepare(
       "UPDATE work_pause SET lifted_at = ? WHERE lifted_at IS NULL AND (scope = 'host' OR (scope = 'card' AND key = ?))",
     )
-    .run(at, cardId);
+    .run(request.at, request.cardId);
   return Number(written.changes) > ZERO;
 }
 

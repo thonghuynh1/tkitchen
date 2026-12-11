@@ -43,6 +43,7 @@ const DDL = [
   "CREATE INDEX IF NOT EXISTS plan_run_by_status ON plan_run(status)",
   "CREATE TABLE IF NOT EXISTS work_pause (scope TEXT NOT NULL CHECK (scope IN ('host','card')), key TEXT NOT NULL, reason TEXT NOT NULL, at TEXT NOT NULL, lifted_at TEXT, PRIMARY KEY (scope, key, at))",
   "CREATE INDEX IF NOT EXISTS work_pause_active ON work_pause(scope, key) WHERE lifted_at IS NULL",
+  "CREATE TABLE IF NOT EXISTS work_pause_lift (lift_key TEXT PRIMARY KEY, card_id TEXT NOT NULL, at TEXT NOT NULL)",
 ];
 
 function ensureDatabaseDirectory(dbPath: string): void {

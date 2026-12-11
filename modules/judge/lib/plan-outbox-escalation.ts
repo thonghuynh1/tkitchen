@@ -48,9 +48,13 @@ function applyDecideEscalationMove(
   });
 }
 
-function applyUnpauseMove(plans: JudgePlans, input: ReplayPlanMovesInput): void {
+function unpauseLiftKey(sessionKey: string, index: number): string {
+  return `judge-unpause:${sessionKey}:${String(index)}`;
+}
+
+function applyUnpauseMove(plans: JudgePlans, input: ReplayPlanMovesInput, index: number): void {
   if (typeof plans.liftPauses === "function") {
-    plans.liftPauses(input.cardKey, input.at);
+    plans.liftPauses(input.cardKey, input.at, unpauseLiftKey(input.sessionKey, index));
   }
 }
 
@@ -64,7 +68,7 @@ function applyCardPlanMove(
     return "done";
   }
   if (entry.move.kind === "unpause") {
-    applyUnpauseMove(plans, input);
+    applyUnpauseMove(plans, input, entry.index);
     return "queued";
   }
   return null;
