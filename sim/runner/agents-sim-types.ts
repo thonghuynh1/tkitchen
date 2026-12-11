@@ -26,7 +26,8 @@ type AgentsBrokenGuard =
   | "allow-paused-claim"
   | "leak-other-card"
   | "skip-2h-stop"
-  | "skip-budget-cap";
+  | "skip-budget-cap"
+  | "skip-escalation-post";
 
 interface AgentsSeedOptions {
   readonly brokenGuard?: AgentsBrokenGuard | undefined;

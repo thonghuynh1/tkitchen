@@ -134,7 +134,9 @@ async function doFailOther(ctx: GuardContext): Promise<void> {
 }
 
 async function verifyDeadlineStopped(ctx: GuardContext, handle: string): Promise<void> {
-  await ctx.dispatcher().round();
+  if (ctx.brokenGuard !== "skip-2h-stop") {
+    await ctx.dispatcher().round();
+  }
   if (!ctx.launcher().stopped.has(handle)) {
     ctx.pushViolation(`seed ${String(ctx.seed)}: PRG-007 2h deadline did not call stopRun`);
   }
@@ -148,10 +150,6 @@ async function doDeadlineKill(ctx: GuardContext): Promise<void> {
     return;
   }
   ctx.clock().advanceMs(PLAN_LOOP.stopAfterMs + ONE);
-  if (ctx.brokenGuard === "skip-2h-stop") {
-    ctx.pushViolation(`seed ${String(ctx.seed)}: PRG-007 2h deadline did not stop hung run`);
-    return;
-  }
   await verifyDeadlineStopped(ctx, active.handle);
 }
 

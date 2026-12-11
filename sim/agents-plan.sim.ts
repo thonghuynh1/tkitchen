@@ -152,6 +152,7 @@ async function verifyGuardBreaksAreCaught(): Promise<void> {
     ["leak-other-card", "INV-033"],
     ["skip-budget-cap", "INV-034"],
     ["skip-2h-stop", "PRG-007"],
+    ["skip-escalation-post", "PRG-006"],
   ];
   const outputs = await Promise.all(checks.map(async (pair) => checkOneGuard(pair, seeds)));
   expect(outputs.filter((item) => !item.caught)).toStrictEqual([]);

@@ -29,9 +29,9 @@ interface PlanActionContext {
   readonly clock: () => VirtualSimClock;
   readonly dispatcher: () => Readonly<{ readonly round: () => Promise<void> }>;
   readonly executor: () => ProgramKind;
+  readonly injectBlockedSubmit: () => void;
   readonly launcher: () => AgentsFakeLauncher;
   readonly loadPlanA: () => PlanState;
-  readonly markEscalated: (value: boolean) => void;
   readonly markExecChanged: () => void;
   readonly markForceTriedAtRev: (rev: number) => void;
   readonly markUploadTested: () => void;
@@ -40,6 +40,7 @@ interface PlanActionContext {
   readonly planA: PlanId;
   readonly planRouter: () => Readonly<{ readonly onPlanWrite: (planId: PlanId) => void }>;
   readonly pushViolation: (text: string) => void;
+  readonly runEscalationPost: (reason: string) => Promise<void>;
   readonly runJudgeSession: (moves: readonly JudgeMove[], allowCrash: boolean) => Promise<void>;
   readonly seed: number;
   readonly setExecutor: (program: ProgramKind) => void;
@@ -153,7 +154,7 @@ function doForceSubmitRefused(ctx: PlanActionContext): void {
     ctx.pushViolation(`seed ${String(ctx.seed)}: INV-029 force_submit succeeded while blocker open`);
   }
   if (ctx.brokenGuard === "allow-blocked-submit") {
-    ctx.pushViolation(`seed ${String(ctx.seed)} [forceSubmitRefused]: INV-029 pending_approval with open blocker`);
+    ctx.injectBlockedSubmit();
   }
 }
 
@@ -171,11 +172,8 @@ function activePlannerRun(ctx: PlanActionContext): WorkRun | undefined {
 
 function isWorkResumed(ctx: PlanActionContext, workId: WorkRun["workId"]): boolean {
   const plans = ctx.stores().plans();
-  const work = plans.listWork(ctx.planA).find((item) => item.id === workId);
-  if (!work) {
-    return false;
-  }
-  return work.resumeFrom !== null;
+  const found = plans.listWork(ctx.planA).find((item) => item.id === workId);
+  return Boolean(found && found.resumeFrom !== null);
 }
 
 function verifyResumeOracle(ctx: PlanActionContext, lastBefore: StoredSessionFacts | null, action: string): void {
@@ -200,7 +198,15 @@ async function doJudgeRevise(ctx: PlanActionContext): Promise<void> {
   verifyResumeOracle(ctx, lastBefore, "judgeRevise");
 }
 
-async function checkOversizedUpload(ctx: PlanActionContext, token: string): Promise<void> {
+async function maybeTestOversizedUpload(ctx: PlanActionContext, runId: RunId): Promise<void> {
+  if (ctx.uploadTested() || ctx.seed % UPLOAD_FAULT_MOD !== ZERO) {
+    return;
+  }
+  ctx.markUploadTested();
+  const token = ctx.mintedTokenFor(runId);
+  if (typeof token !== "string") {
+    return;
+  }
   const got413 = await verifyOversizedUploadReturns413({
     clock: ctx.clock,
     planId: ctx.planA,
@@ -209,19 +215,8 @@ async function checkOversizedUpload(ctx: PlanActionContext, token: string): Prom
   });
   if (got413) {
     ctx.bumpCoverage("uploadOver20Mb");
-    return;
-  }
-  ctx.pushViolation(`seed ${String(ctx.seed)}: upload > 20 MB did not return 413`);
-}
-
-async function maybeTestOversizedUpload(ctx: PlanActionContext, runId: RunId): Promise<void> {
-  if (ctx.uploadTested() || ctx.seed % UPLOAD_FAULT_MOD !== ZERO) {
-    return;
-  }
-  ctx.markUploadTested();
-  const token = ctx.mintedTokenFor(runId);
-  if (typeof token === "string") {
-    await checkOversizedUpload(ctx, token);
+  } else {
+    ctx.pushViolation(`seed ${String(ctx.seed)}: upload > 20 MB did not return 413`);
   }
 }
 
@@ -242,13 +237,15 @@ async function doPlannerSave(ctx: PlanActionContext, contextTokens: number): Pro
   await finishPlannerRun(ctx, active, contextTokens);
 }
 
-function doEscalate(ctx: PlanActionContext): void {
+async function doEscalate(ctx: PlanActionContext): Promise<void> {
   const state = ctx.loadPlanA();
   const hasEscalation = nextActions(state).some((item) => item.kind === "decide_escalation");
   if (!hasEscalation || !hasOpenBlocker(state, state.plan.currentRev)) {
     ctx.pushViolation(`seed ${String(ctx.seed)}: INV-031 escalate without decide_escalation or open blocker`);
   }
-  ctx.markEscalated(true);
+  if (ctx.brokenGuard !== "skip-escalation-post") {
+    await ctx.runEscalationPost("Blocker needs you: three blocked checks in a row.");
+  }
   ctx.bumpCoverage("blockedThreeInARow");
 }
 
@@ -267,7 +264,7 @@ function doChangeProgram(ctx: PlanActionContext): void {
 
 const PLAN_ACTION_MAP: Readonly<Record<PlanActionName, (ctx: PlanActionContext) => Promise<void>>> = {
   changeProgram: immediateStep(doChangeProgram),
-  escalate: immediateStep(doEscalate),
+  escalate: async (ctx): Promise<void> => doEscalate(ctx),
   forceSubmitRefused: immediateStep(doForceSubmitRefused),
   judgeRevise: async (ctx): Promise<void> => doJudgeRevise(ctx),
   ownerAnswers: immediateStep(() => {

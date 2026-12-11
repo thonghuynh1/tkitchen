@@ -1,3 +1,4 @@
+import type { PlanId } from "../../modules/plans/index.ts";
 import { SqlitePlanStore } from "../../modules/plans/adapters.ts";
 
 const { existsSync: exists, mkdtempSync: makeTemp, rmSync: remove } = process.getBuiltinModule("node:fs");
@@ -93,10 +94,20 @@ function runsSnapshot(reader: Reader): string {
   return JSON.stringify(rows);
 }
 
+function forcePlanPendingApproval(dbPath: string, planId: PlanId): void {
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.prepare("UPDATE plan SET status = 'pending_approval' WHERE id = ?").run(planId);
+  } finally {
+    db.close();
+  }
+}
+
 export {
   DatabaseSync,
   SimStore,
   cachedStatement,
+  forcePlanPendingApproval,
   plansSimRootEmpty,
   removeFailure,
   runsSnapshot,

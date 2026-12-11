@@ -7,6 +7,13 @@ import { classifyFailure } from "../../modules/dispatcher/index.ts";
 const ZERO = 0;
 const ONE = 1;
 const ADVISORY_FIELD = "warning";
+const ESCALATION_TEXT_PATTERN = /blocker needs you/iu;
+
+interface EscalationChatEntry {
+  readonly authorLogin: string;
+  readonly createdAt: string;
+  readonly text: string;
+}
 
 type ProgramKind = "claude" | "pi";
 type PlanTraceStatus = "draft" | "escalated" | "pending_approval";
@@ -44,7 +51,7 @@ interface AgentsTraceEntry<State> {
 }
 
 interface PlanProjectionInput {
-  readonly escalated: boolean;
+  readonly chatEntries: readonly EscalationChatEntry[];
   readonly executor: ProgramKind;
   readonly lastSession: StoredSessionFacts | null;
   readonly planState: PlanState;
@@ -78,6 +85,16 @@ function latestEscalationDecisionAt(planState: PlanState): string | null {
     }
   }
   return latest;
+}
+
+function hasPersistedEscalation(entries: readonly EscalationChatEntry[], planState: PlanState): boolean {
+  const resetAt = latestEscalationDecisionAt(planState);
+  return entries.some(
+    (entry) =>
+      entry.authorLogin === "waiter" &&
+      ESCALATION_TEXT_PATTERN.test(entry.text) &&
+      (resetAt === null || entry.createdAt > resetAt),
+  );
 }
 
 function blockedStreakFrom(planState: PlanState): number {
@@ -161,10 +178,11 @@ function storedExecOf(lastSession: StoredSessionFacts | null): ProgramKind {
 }
 
 function projectAgentsPlanState(input: PlanProjectionInput): AgentsPlanTraceState {
-  const { escalated, executor, lastSession, planState, runs, work } = input;
+  const { chatEntries, executor, lastSession, planState, runs, work } = input;
   const rev = planState.plan.currentRev;
   const activePlanner = runs.some((run) => run.role === "planner" && run.endedAt === null);
   const answers = planState.decisions.filter((decision) => decision.kind === "decide_escalation").length;
+  const escalated = hasPersistedEscalation(chatEntries, planState);
   return {
     [ADVISORY_FIELD]: currentRevHasAdvisory(planState),
     answers,
@@ -226,7 +244,13 @@ function projectAgentsGuardState(input: GuardProjectionInput): AgentsGuardTraceS
   };
 }
 
-export { budgetUnitFor, nonSetupConsecutiveFails, projectAgentsGuardState, projectAgentsPlanState };
+export {
+  budgetUnitFor,
+  hasPersistedEscalation,
+  nonSetupConsecutiveFails,
+  projectAgentsGuardState,
+  projectAgentsPlanState,
+};
 export type {
   AgentsGuardTraceState,
   AgentsPlanTraceState,

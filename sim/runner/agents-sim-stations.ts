@@ -1,8 +1,8 @@
+import type { PlanId, PlanState, RunId, WorkId } from "../../modules/plans/index.ts";
 import type { AgentsFakeLauncher } from "./agents-sim-launcher.ts";
 import type { AgentsStoreBundle } from "./agents-sim-world.ts";
 import { Dispatcher } from "../../modules/dispatcher/index.ts";
 import { PLAN_LOOP } from "../../modules/plans/index.ts";
-import type { PlanId } from "../../modules/plans/index.ts";
 import { PlanRouter } from "../../modules/router/index.ts";
 import { ProcessCrash } from "../../modules/platform/index.ts";
 import type { RunMint } from "../../modules/dispatcher/index.ts";
@@ -106,4 +106,30 @@ async function verifyOversizedUploadReturns413(input: OversizedUploadInput): Pro
   }
 }
 
-export { buildSimStations, verifyOversizedUploadReturns413 };
+interface EscalationTriggerInput {
+  readonly at: string;
+  readonly cardId: PlanState["plan"]["cardId"];
+  readonly planId: PlanId;
+  readonly runId: RunId;
+  readonly stores: AgentsStoreBundle;
+  readonly workId: WorkId;
+}
+
+function insertVerifierEscalationTrigger(input: EscalationTriggerInput): ReturnType<typeof runFinishedTrigger> {
+  const trigger = runFinishedTrigger({
+    at: input.at,
+    cardId: input.cardId,
+    concern: null,
+    machine: "sim-host",
+    outcome: "clean",
+    planId: input.planId,
+    role: "verifier",
+    runId: input.runId,
+    stepKey: null,
+    workId: input.workId,
+  });
+  input.stores.kitchen().insertEvent(trigger);
+  return trigger;
+}
+
+export { buildSimStations, insertVerifierEscalationTrigger, verifyOversizedUploadReturns413 };

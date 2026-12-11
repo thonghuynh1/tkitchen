@@ -146,7 +146,6 @@ class GuardDriver {
       return state;
     }
     if (this.input.brokenGuard === "skip-2h-stop") {
-      this.input.pushViolation(`seed ${String(this.input.seed)}: PRG-007 running worker never ended within horizon`);
       return state;
     }
     await executeGuardAction("finishClean", this.context(), state);

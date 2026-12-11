@@ -241,13 +241,13 @@ interface SettleProbe {
 }
 
 function isSettled(probe: SettleProbe): boolean {
-  const unposted = probe.stores.kitchen().unpostedSessions().length > ZERO;
+  const kitchen = probe.stores.kitchen();
+  const unposted = kitchen.unpostedSessions().length > ZERO;
   if (probe.expectUnpostedOnly) {
     return unposted;
   }
-  const busy = probe.judgeRouter().sessionSlots().length > ZERO;
-  const eligible = probe.stores.kitchen().eligiblePings().length > ZERO;
-  return !busy && !unposted && !eligible;
+  const hasEligible = kitchen.eligiblePings().length > ZERO || kitchen.eligibleDispatcherTriggers().length > ZERO;
+  return probe.judgeRouter().sessionSlots().length === ZERO && !unposted && !hasEligible;
 }
 
 async function waitTurn(turn: number, probe: SettleProbe): Promise<void> {

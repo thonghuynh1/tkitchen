@@ -107,6 +107,10 @@ function createSimCard(input: CreateCardInput): CardId {
   return created.card.id;
 }
 
-export { plansSimRootEmpty as agentsSimRootEmpty, removeFailure as removeSeedDir } from "./plans-storage.ts";
+export {
+  plansSimRootEmpty as agentsSimRootEmpty,
+  forcePlanPendingApproval,
+  removeFailure as removeSeedDir,
+} from "./plans-storage.ts";
 export { closeAgentsStores, createSimCard, makeSeedDir, openAgentsStores };
 export type { AgentsStoreBundle, StorePaths };

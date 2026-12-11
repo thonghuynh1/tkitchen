@@ -3,6 +3,7 @@ import type { AgentsGuardTraceState, AgentsPlanTraceState, AgentsTraceEntry, Pro
 import { ONE, ZERO, emptyAgentsCoverage } from "./agents-sim-types.ts";
 import { bootstrapRevOne, executePlanAction, verifyResumeOracle } from "./agents-plan-actions.ts";
 import { enabledPlanActions, isPlanTerminal } from "./agents-plan-schedule.ts";
+import { hasPersistedEscalation, projectAgentsPlanState } from "./agents-trace.ts";
 import type { AgentsRuntime } from "./agents-sim-runtime.ts";
 import type { JudgeMove } from "../../modules/judge/index.ts";
 import type { PlanActionContext } from "./agents-plan-actions.ts";
@@ -12,7 +13,6 @@ import { SeededRandom } from "../world/rng.ts";
 import { checkAgentsPlanOracles } from "./agents-oracles.ts";
 import { createAgentsRuntime } from "./agents-sim-runtime.ts";
 import { driveGuardPart } from "./agents-guard-drive.ts";
-import { projectAgentsPlanState } from "./agents-trace.ts";
 
 const MAX_PLAN_STEPS = 24;
 const CRASH_FAULT_CHANCE = 0.25;
@@ -27,7 +27,6 @@ class AgentsSimWorld {
   private readonly seed: number;
   private executor: ProgramKind = "pi";
   private execChanged = false;
-  private escalated = false;
   private crashArmed = false;
   private pingSeq = ZERO;
   private forceTriedAtRev = ZERO;
@@ -121,11 +120,11 @@ class AgentsSimWorld {
       clock: () => this.runtime.clock,
       dispatcher: () => this.runtime.dispatcher(),
       executor: () => this.executor,
+      injectBlockedSubmit: (): void => {
+        this.runtime.injectBlockedSubmit();
+      },
       launcher: () => this.runtime.launcher,
       loadPlanA: () => this.loadPlanA(),
-      markEscalated: (value): void => {
-        this.escalated = value;
-      },
       markExecChanged: (): void => {
         this.execChanged = true;
       },
@@ -142,6 +141,7 @@ class AgentsSimWorld {
       pushViolation: (text): void => {
         this.violations.push(text);
       },
+      runEscalationPost: async (reason): Promise<void> => this.runtime.runEscalationPost(reason),
       runJudgeSession: async (moves, allowCrash): Promise<void> => this.runJudgeSession(moves, allowCrash),
       seed: this.seed,
       setExecutor: (program): void => {
@@ -152,19 +152,30 @@ class AgentsSimWorld {
     };
   }
 
-  private recordPlan(action: string | null): AgentsPlanTraceState {
+  private currentPlanSnapshot(): {
+    readonly escalated: boolean;
+    readonly planState: PlanState;
+    readonly projected: AgentsPlanTraceState;
+  } {
     const planState = this.loadPlanA();
+    const chatEntries = this.runtime.planCardEntries();
+    const escalated = hasPersistedEscalation(chatEntries, planState);
     const projected = projectAgentsPlanState({
-      escalated: this.escalated,
+      chatEntries,
       executor: this.executor,
       lastSession: this.runtime.stores().plans().lastFinishedPlannerSession(this.runtime.planA),
       planState,
       runs: this.runtime.stores().plans().listRuns(this.runtime.planA),
       work: this.runtime.stores().plans().listWork(this.runtime.planA),
     });
+    return { escalated, planState, projected };
+  }
+
+  private recordPlan(action: string | null): AgentsPlanTraceState {
+    const { escalated, planState, projected } = this.currentPlanSnapshot();
     this.planTrace.push({ action, state: projected });
     this.violations.push(
-      ...checkAgentsPlanOracles({ action: action ?? "init", escalated: this.escalated, planState, seed: this.seed }),
+      ...checkAgentsPlanOracles({ action: action ?? "init", escalated, planState, seed: this.seed }),
     );
     return projected;
   }
@@ -191,6 +202,15 @@ class AgentsSimWorld {
       return this.doOwnerAnswers();
     }
     await executePlanAction(action, this.planContext());
+    if (action === "escalate") {
+      const snapshot = this.currentPlanSnapshot();
+      if (!snapshot.escalated) {
+        this.violations.push(
+          `seed ${String(this.seed)} [escalate]: PRG-006 missing persisted 'blocker needs you' escalation post`,
+        );
+        return snapshot.projected;
+      }
+    }
     return this.recordPlan(action);
   }
 
@@ -223,8 +243,16 @@ class AgentsSimWorld {
     await this.dispatchJudgeMoves([{ kind: "reply", text: "On it.", to: seq }, ...moves], allowCrash);
   }
 
-  private async doOwnerAnswers(): Promise<AgentsPlanTraceState> {
-    const lastBefore = this.runtime.stores().plans().lastFinishedPlannerSession(this.runtime.planA);
+  private requirePersistedEscalationBeforeAnswer(): void {
+    if (!this.currentPlanSnapshot().escalated) {
+      this.violations.push(
+        `seed ${String(this.seed)} [ownerAnswers]: PRG-006 missing persisted 'blocker needs you' escalation post before owner answer`,
+      );
+    }
+  }
+
+  private async submitOwnerEscalationAnswer(): Promise<void> {
+    this.runtime.clock.nextIso();
     this.pingSeq += ONE;
     const seq = this.runtime.postPing(
       `esc-slip-${String(this.seed)}-${String(this.pingSeq)}`,
@@ -238,7 +266,12 @@ class AgentsSimWorld {
       ],
       true,
     );
-    this.escalated = false;
+  }
+
+  private async doOwnerAnswers(): Promise<AgentsPlanTraceState> {
+    this.requirePersistedEscalationBeforeAnswer();
+    const lastBefore = this.runtime.stores().plans().lastFinishedPlannerSession(this.runtime.planA);
+    await this.submitOwnerEscalationAnswer();
     this.coverage.ownerAnswer += ONE;
     this.recordPlan("ownerAnswers");
     await this.runtime.dispatcher().round();

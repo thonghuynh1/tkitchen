@@ -6,18 +6,26 @@ import {
   asCardId,
   asPlanId,
   asRunId,
+  asWorkId,
   createSimClock,
   createSimScheduler,
   padId,
 } from "./agents-sim-ids.ts";
 import type { PlanId, RunId } from "../../modules/plans/index.ts";
 import { ScriptedJudgeRunner, buildSimJudgeRouter, postOwnerPing, waitForJudgeSettled } from "./agents-sim-judge.ts";
-import { closeAgentsStores, createSimCard, makeSeedDir, openAgentsStores, removeSeedDir } from "./agents-sim-world.ts";
+import { buildSimStations, insertVerifierEscalationTrigger } from "./agents-sim-stations.ts";
+import {
+  closeAgentsStores,
+  createSimCard,
+  forcePlanPendingApproval,
+  makeSeedDir,
+  openAgentsStores,
+  removeSeedDir,
+} from "./agents-sim-world.ts";
 import { AgentsFakeLauncher } from "./agents-sim-launcher.ts";
 import type { CardId } from "../../modules/cards/index.ts";
 import { ProcessCrash } from "../../modules/platform/index.ts";
 import type { ProgramKind } from "./agents-trace.ts";
-import { buildSimStations } from "./agents-sim-stations.ts";
 
 const ZERO = 0;
 const ONE = 1;
@@ -128,6 +136,28 @@ class AgentsRuntime {
 
   public postPing(slip: string, text: string): number {
     return postOwnerPing({ cardId: this.cardA, slip, stores: this.storeBundle, text }).seq;
+  }
+
+  public planCardEntries(): ReturnType<ReturnType<AgentsStoreBundle["chatStore"]>["listEntriesAfter"]> {
+    return this.storeBundle.chatStore().listEntriesAfter(this.cardA, ZERO);
+  }
+
+  public injectBlockedSubmit(): void {
+    forcePlanPendingApproval(this.paths.kitchenPath, this.planA);
+  }
+
+  public async runEscalationPost(reason: string): Promise<void> {
+    const trigger = insertVerifierEscalationTrigger({
+      at: this.clock.nextIso(),
+      cardId: this.cardA,
+      planId: this.planA,
+      runId: asRunId(this.nextId("vr")),
+      stores: this.storeBundle,
+      workId: asWorkId(this.nextId("vw")),
+    });
+    this.judgeRunner.arm({ moves: [{ kind: "escalate", reason, to: ZERO }] });
+    this.stations.planRouter.routeTrigger(trigger);
+    await waitForJudgeSettled({ expectUnpostedOnly: false, judgeRouter: () => this.judge, stores: this.storeBundle });
   }
 
   public async runMoves(moves: readonly JudgeMove[], expectUnpostedOnly: boolean): Promise<void> {
