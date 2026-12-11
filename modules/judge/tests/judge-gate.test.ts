@@ -10,6 +10,7 @@ import {
 import { closeWorld, makeWorld, postPing } from "./router-world.ts";
 import { expect, it } from "vitest";
 import type { PingAnswerRow } from "../../triggers/index.ts";
+import { runPlanReplacedDuringCommitBackoff } from "./judge-gate-backoff.ts";
 import { runPlanReplacedDuringSession } from "./judge-gate-plan.ts";
 
 async function waitForCall(calls: readonly number[]): Promise<void> {
@@ -122,6 +123,17 @@ it("decide refused when the card's plan is replaced during the session", { timeo
   expect.hasAssertions();
   await expect(runPlanReplacedDuringSession()).resolves.toStrictEqual({
     checkDecideRefused: true,
+    planBWorkCount: ZERO,
+    waiterCount: ZERO,
+  });
+});
+
+it("decide refused when the card's plan is replaced during commit backoff", { timeout: 10_000 }, async () => {
+  expect.hasAssertions();
+  await expect(runPlanReplacedDuringCommitBackoff()).resolves.toStrictEqual({
+    appliedSessions: ZERO,
+    checkDecideAllowedBeforeLock: true,
+    checkDecideRefusedAfterSwap: true,
     planBWorkCount: ZERO,
     waiterCount: ZERO,
   });

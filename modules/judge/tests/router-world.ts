@@ -283,3 +283,16 @@ export function judgeRows(world: World): { sessions: Record<string, unknown>[]; 
     db.close();
   }
 }
+
+export function openBusyKitchen(dir: string, now: () => string, busyTimeoutMs: number): KitchenStore {
+  return new KitchenStore(join(dir, "kitchen.db"), { busyTimeoutMs, retryBusy: false }, now);
+}
+
+export function holdKitchenWriteLock(dir: string): () => void {
+  const locker = new DatabaseSync(join(dir, "kitchen.db"));
+  locker.exec("BEGIN IMMEDIATE");
+  return (): void => {
+    locker.exec("ROLLBACK");
+    locker.close();
+  };
+}

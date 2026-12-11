@@ -726,20 +726,14 @@ export class JudgeRouter {
           );
         return;
       }
-      const refusedAtCommit = this.gate.check(session.grant);
-      if (refusedAtCommit !== null) {
-        if (now > session.deadlineAt) this.failSession(session, "timed out", "waiter timed out");
-        else this.failSession(session, refusedAtCommit.refused, "waiter error");
-        return;
-      }
       const currentPlan = this.loadPlanState(session.cardKey);
       const committed = await commitSession(
         { scheduler: this.deps.scheduler, store: this.deps.store },
         {
           aborted: (): boolean => signal.aborted,
           cardKey: session.cardKey,
+          checkGrant: (): boolean => this.gate.check(session.grant) === null,
           dispatchers: session.dispatcherTriggers,
-          linesBySeq: session.linesBySeq,
           moves: outcome.moves,
           now: (): Date => this.deps.clock.now(),
           pings: session.pings,
@@ -782,9 +776,12 @@ export class JudgeRouter {
       } else if (this.deps.clock.now().toISOString() > session.deadlineAt) {
         this.failSession(session, "timed out", "waiter timed out");
       } else {
-        this.endSession(session, () => {
-          this.deps.store.releaseHold(session.cardKey, session.sessionKey);
-        });
+        const refused = this.gate.check(session.grant);
+        if (refused === null)
+          this.endSession(session, () => {
+            this.deps.store.releaseHold(session.cardKey, session.sessionKey);
+          });
+        else this.failSession(session, refused.refused, "waiter error");
       }
     } catch (error) {
       this.noteError(error);

@@ -156,8 +156,8 @@ interface CommitDeps {
 interface CommitInput {
   readonly aborted: () => boolean;
   readonly cardKey: string;
+  readonly checkGrant: () => boolean;
   readonly dispatchers: readonly HandbackRef[];
-  readonly linesBySeq: ReadonlyMap<number, Readonly<JudgeChatEntry>>;
   readonly moves: readonly JudgeMove[];
   readonly now: () => Date;
   readonly pings: readonly PingRef[];
@@ -222,8 +222,11 @@ async function commitSession(deps: Readonly<CommitDeps>, input: Readonly<CommitI
     { scheduler: deps.scheduler },
     {
       aborted: input.aborted,
-      applyAt: (commitAt: string): "applied" | "refused" =>
-        deps.store.applyJudgment({
+      applyAt: (commitAt: string): "applied" | "refused" => {
+        if (!input.checkGrant()) {
+          return "refused";
+        }
+        return deps.store.applyJudgment({
           dispositions: apply.dispositions,
           movesJson: serializeCommittedMoves(moves, input.planId),
           now: commitAt,
@@ -234,7 +237,8 @@ async function commitSession(deps: Readonly<CommitDeps>, input: Readonly<CommitI
           token: input.sessionKey,
           tokens: input.tokens,
           triggerIds: apply.triggerIds,
-        }),
+        });
+      },
       now: input.now,
     },
     FIRST_ATTEMPT,
@@ -251,7 +255,6 @@ function summaryOfRow(row: Readonly<JudgeSessionRow>): JudgeSummary | null {
   }
   return { text: row.summary, uptoSeq: row.summaryUptoSeq };
 }
-
 function replayableSession(
   row: Readonly<JudgeSessionRow>,
   linesBySeq: Map<number, JudgeChatEntry>,
@@ -269,19 +272,16 @@ function replayableSession(
     summary: summaryOfRow(row),
   };
 }
-
 function replayLines(chat: Pick<JudgeChat, "lines">, cardKey: string): Map<number, JudgeChatEntry> {
   return new Map(
     chat.lines(cardKey).map((line: Readonly<JudgeChatEntry>): [number, JudgeChatEntry] => [line.seq, line]),
   );
 }
-
 interface ReplayDeps {
   readonly chat: Pick<JudgeChat, "lines">;
   readonly isCurrent: () => boolean;
   readonly post: (session: PostedSession) => Promise<void>;
 }
-
 async function replayUnposted(
   deps: Readonly<ReplayDeps>,
   sessions: readonly Readonly<JudgeSessionRow>[],
