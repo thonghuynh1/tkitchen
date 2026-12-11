@@ -82,6 +82,14 @@ Covers `10-agents-plan-a-card/R9, R10, R19, R20`, `INV-033`, `INV-034`.
 
 ## QA review
 
+- **Fail on re-review** at `bdfea4c45c79ecfa09df956ff4c5cf0408eccfb0`. Issue 32 remains open. See the [independent QA evidence](../../../.verification-evidence/issue-32-qa.md).
+- **Gate and budget: Pass.** The grant is rechecked after a real SQLite lock and plan replacement. The stale judgment does not apply or post a reply, and no work is queued for the replacement plan. The named unmetered-read mutant is killed.
+- **Chat window, summary durability, and upgrade: Pass.** The focused SQLite and Pi adapter cases pass.
+- **DST seeds and gate: Pass.** 300 seeds ran with zero violations, all 127 focused tests passed on rerun, and the pinned gate replay reports `RESULT: PASS`. `router.ts` has 794 lines and `store.ts` has 766.
+- **Separate trace conformance: Fail.** The restart trace still reports `thinking` at `boardStarts` where the model requires `none`. The other three judge traces conform.
+
+Previous review:
+
 - **Fail on re-review** at `95d7cb51f04e5af4c3a55fac1ee77098e5039f55`. Issue 32 remains open. See the [independent QA evidence](../../../.verification-evidence/issue-32-qa.md).
 - **Chat window: Pass.** The four required SQLite cases pass, including the exact 1–240 skipped range. An omitted newest row now triggers a skipped-range line and a summary without advancing the snapshot past the newest shown row.
 - **Gate and budget: Fail.** The meter, three-tool allowlist, and named formal mutant checks pass. The gate refuses a replaced plan before the first commit attempt. If that attempt hits SQLite contention and the plan changes during backoff, the retry still applies the judgment and posts the stale reply. It does not queue work for the replacement plan.

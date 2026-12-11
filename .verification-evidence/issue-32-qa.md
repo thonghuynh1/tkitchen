@@ -1,5 +1,23 @@
 # Issue 32 QA: Judge chat budget and gate
 
+## Re-review at `bdfea4c45c79ecfa09df956ff4c5cf0408eccfb0`
+
+**Verdict: fail.** The SQLite commit retry fix passes. The previously reported restart trace mismatch still reproduces, so issue 32 remains open. Issues 29 and 30 remain closed. No product source or live database changed during review.
+
+| Criterion | Result | Evidence |
+| --- | --- | --- |
+| Chat window | Pass | Focused SQLite suite passes the exact skipped range, oversized row, short chat, ping split, and omitted newest row. |
+| Gate and budget | Pass | The same independent SQLite backoff probe from the previous review gets real error 5 on the first write. After A is replaced with B, `checkDecide` refuses. The session ends `failed`, with no post result, saved plan, waiter reply, or B work. The new focused regression passes. The formal model kills the unmetered-read mutant and all six others. |
+| Summary durability | Pass | Focused tests pass for the 40k Pi retry, prompt snapshot, restart outbox summary, and old rows without summaries. |
+| Upgrade | Pass | The focused v2-to-v3 SQLite migration and reopen test passes. |
+| DST seeds | Pass | 300 seeds, zero violations, two tests passed. Each of five crash points ran 50 times and each of 11 faults 30 times. |
+| Gate | Pass | 127 focused tests passed on rerun with private `TMP` and `TEMP`. The first run failed in `order-slip.test.ts` with Windows `ENOTEMPTY` during cleanup. The commit-pinned full gate replay reports `RESULT: PASS`. `router.ts` is 794 lines and `store.ts` is 766. |
+| Restart trace conformance | **Fail** | The judge model still rejects step 4, `boardStarts`: expected labels `["none","none"]`, got `["thinking","none"]`. The deadline, failure, and happy traces pass. |
+
+For the trace check, QA called the existing SQLite-backed scenario functions in `sim/runner/judge-trace.ts` with Node and used `writeJudgeTraceJsonl` to emit the same scripted traces as the Vitest trace branch. This avoids the Vitest reporter error seen in the previous review without changing the scenario or model. The restart mismatch is identical to the one observed at `95d7cb5`; this repair did not introduce it. `restartAfterStop` captures `boardStarts` after invoking but before awaiting `router.start()`. Compare the actual recovery and label projection to the model's `boardStarts` transition before deciding whether the trace capture or recovery needs a change.
+
+Receipts: focused rerun `7de4a992-1509-40cb-8a0b-c5721b6c3500`; locked-commit probe `40b562ec-a6ff-481f-a646-a1712bb4a59e`; agents guard mutants `e7e68d06-1e12-4c90-aa8c-f592af174888`; 300-seed sweep `9b3ffcd2-7107-4e1a-a118-ab822d17cb13`; gate replay `74aabdd4-9078-4414-847a-6e9c0b77f6cc`; trace generation `96ff7726-cb98-4cfd-8ca9-7bd04dba5616`; failed restart conformance `33c44955-037d-4e11-a0a5-02c0133a1d8c`.
+
 ## Re-review at `95d7cb51f04e5af4c3a55fac1ee77098e5039f55`
 
 **Verdict: fail.** Leave issue 32 open. Issues 29 and 30 were already closed and remain closed. No product source or live database changed.
