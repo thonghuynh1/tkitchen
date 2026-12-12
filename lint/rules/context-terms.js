@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-const CONTEXT_FILE = new URL("../../CONTEXT.md", import.meta.url);
+const CONTEXT_FILE = new URL("../../GLOSSARY.md", import.meta.url);
 const TERM_LINE = /^\*\*(.+?)\*\*:\s*$/;
 const AVOID_LINE = /^_Avoid_:\s*(.+)$/;
 export function avoidedTerms(text) {
@@ -59,9 +59,9 @@ function declaredName(node) {
 const contextTermsRule = {
   meta: {
     type: "suggestion",
-    docs: { description: "Disallow identifiers that use a word CONTEXT.md lists under _Avoid_." },
+    docs: { description: "Disallow identifiers that use a word GLOSSARY.md lists under _Avoid_." },
     schema: [],
-    messages: { avoided: '"{{name}}" uses "{{phrase}}", which CONTEXT.md avoids; the term is {{term}}.' },
+    messages: { avoided: '"{{name}}" uses "{{phrase}}", which GLOSSARY.md avoids; the term is {{term}}.' },
   },
   create(context) {
     const terms = contextTerms();
