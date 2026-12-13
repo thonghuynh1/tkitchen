@@ -253,3 +253,4 @@ function toolListProblem(session: Readonly<Pick<JudgeSessionLike, "activeToolNam
 }
 
 export { CHECK_ONLY_TOOLS, JUDGE_TOOL_NAMES, buildJudgeTools, decideFor, toolListProblem };
+export { tryFastPathOutcome } from "../fast-path.ts";

@@ -36,4 +36,6 @@ export type { GuideRole } from "./lib/role-guides.ts";
 export { JudgeRouter } from "./lib/router.ts";
 export type { JudgeRouterDeps } from "./lib/router.ts";
 
+export { tryFastPathJudge, tryFastPathOutcome } from "./lib/fast-path.ts";
+export type { FastPathContext, FastPathDecision } from "./lib/fast-path.ts";
 export { NotReadyJudgeRunner } from "./lib/not-ready.ts";

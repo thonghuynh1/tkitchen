@@ -5,7 +5,14 @@ import {
   createAgentSession,
   getAgentDir,
 } from "@earendil-works/pi-coding-agent";
-import { CHECK_ONLY_TOOLS, JUDGE_TOOL_NAMES, buildJudgeTools, decideFor, toolListProblem } from "./judge-tools.ts";
+import {
+  CHECK_ONLY_TOOLS,
+  JUDGE_TOOL_NAMES,
+  buildJudgeTools,
+  decideFor,
+  toolListProblem,
+  tryFastPathOutcome,
+} from "./judge-tools.ts";
 import type { JudgeChatTools, JudgeInput, JudgeOutcome, JudgeReadiness, JudgeRunner } from "../contract.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { ProcessCrash } from "../../../platform/index.ts";
@@ -269,6 +276,21 @@ async function openRealSession(request: JudgeSessionRequest): Promise<JudgeSessi
   }
 }
 
+function fastPathOutcomeOf(input: JudgeInput): JudgeOutcome | null {
+  return tryFastPathOutcome(
+    {
+      hasActivePause: input.hasActivePause === true,
+      mustSummarize: input.mustSummarize,
+      ownerId: input.ownerId ?? null,
+      pingAuthors: input.pingAuthors ?? new Map<number, string>(),
+      pingSeqs: input.pingSeqs,
+      planState: input.planState ?? null,
+      prompt: input.prompt,
+    },
+    input.chatTools.checkDecide() === null,
+  );
+}
+
 class PiJudgeRunner implements JudgeRunner {
   private readonly modelId: string | undefined;
   private readonly extensionPaths: readonly string[];
@@ -389,6 +411,10 @@ class PiJudgeRunner implements JudgeRunner {
       const problem = this.problem();
       if (problem !== undefined) {
         return { detail: problem, ok: false, reason: "error", sessionFile: null };
+      }
+      const fastOutcome = fastPathOutcomeOf(input);
+      if (fastOutcome !== null) {
+        return fastOutcome;
       }
       let accepted: AcceptedDecision | null = null;
       let missingSummary = false;
