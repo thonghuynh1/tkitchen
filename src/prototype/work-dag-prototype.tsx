@@ -2,17 +2,17 @@ import { useEffect, useMemo, useState } from "react";
 import { after, every } from "@/lib/adapters/browser-env";
 import {
   Bot,
+  ChatBubbleIcon,
   CheckCircle2,
   Clock,
   GitBranch,
   Layers,
-  MessageSquare,
   Play,
   RotateCcw,
   Send,
   Sparkles,
   Square,
-} from "lucide-react";
+} from "@/components/ui/icons";
 import {
   INITIAL_BOARD_CARDS,
   INITIAL_CHAT,
@@ -504,7 +504,7 @@ export function WorkDagPrototype(): React.JSX.Element {
                     tabA === "chat" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
-                  <MessageSquare className="size-3.5" />
+                  <ChatBubbleIcon className="size-3.5" />
                   Chat ({String(posts.length)})
                 </button>
                 <button
@@ -626,7 +626,7 @@ export function WorkDagPrototype(): React.JSX.Element {
                     tabC === "chat" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >
-                  <MessageSquare className="size-3.5" />
+                  <ChatBubbleIcon className="size-3.5" />
                   Chat ({String(posts.length)})
                 </button>
                 <button

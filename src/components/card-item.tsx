@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link2, Lock, MessageSquare, Trash2, UserMinus } from "lucide-react";
+import { ChatBubbleIcon, Link2, Lock, Trash2, UserMinus } from "@/components/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -63,7 +63,7 @@ export function CardItem({
               onOpenChat(card.id);
             }}
           >
-            <MessageSquare className="size-3.5" />
+            <ChatBubbleIcon className="size-3.5" />
             Chat
           </Button>
         </div>

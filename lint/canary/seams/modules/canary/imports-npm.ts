@@ -1,3 +1,3 @@
-import { clsx } from "clsx";
+import { createElement } from "react";
 
-export const example = clsx("example");
+export const example = createElement("span");

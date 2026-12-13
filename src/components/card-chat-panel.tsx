@@ -1,5 +1,14 @@
 import { useRef, useState } from "react";
-import { Check, CircleX, Clock, CornerDownRight, LoaderCircle, MessageSquareReply, Send, X } from "lucide-react";
+import {
+  ChatReplyIcon,
+  Check,
+  CircleX,
+  Clock,
+  CloseIcon,
+  CornerDownRight,
+  LoaderCircle,
+  Send,
+} from "@/components/ui/icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,7 +58,7 @@ function waiterLabelView(label: WebWaiterLabel): WaiterLabelView {
     case "thinking":
       return { text: "thinking…", variant: "secondary", Icon: LoaderCircle };
     case "replied":
-      return { text: "replied", variant: "default", Icon: MessageSquareReply };
+      return { text: "replied", variant: "default", Icon: ChatReplyIcon };
     case "not_answered":
       return {
         text: label.reason === undefined ? "not answered" : "not answered · " + label.reason,
@@ -207,7 +216,7 @@ export function CardChatPanel({
           <p className="text-xs text-muted-foreground">Live thread ({entries.length})</p>
         </div>
         <Button variant="ghost" size="icon" aria-label="Close chat" onClick={onClose}>
-          <X className="size-4" />
+          <CloseIcon className="size-4" />
         </Button>
       </CardHeader>
       <CardContent className="flex max-h-96 flex-col gap-3 overflow-y-auto py-4">

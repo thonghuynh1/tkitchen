@@ -1,31 +1,23 @@
-import { cva } from "class-variance-authority";
-import type { VariantProps } from "class-variance-authority";
-import * as React from "react";
+import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-const badgeVariants = cva(
-  "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-  {
-    variants: {
-      variant: {
-        default: "border-transparent bg-primary text-primary-foreground",
-        secondary: "border-transparent bg-secondary text-secondary-foreground",
-        outline: "border-border text-foreground",
-        destructive: "border-transparent bg-destructive text-white",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
-  },
-);
+type BadgeVariant = "default" | "secondary" | "outline" | "destructive";
 
-function Badge({
-  className,
-  variant,
-  ...props
-}: React.ComponentProps<"span"> & VariantProps<typeof badgeVariants>): React.JSX.Element {
-  return <span data-slot="badge" className={cn(badgeVariants({ variant, className }))} {...props} />;
+const BADGE_BASE = "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap";
+
+const BADGE_VARIANTS: Readonly<Record<BadgeVariant, string>> = {
+  default: "border-transparent bg-primary text-primary-foreground",
+  destructive: "border-transparent bg-destructive text-white",
+  outline: "border-border text-foreground",
+  secondary: "border-transparent bg-secondary text-secondary-foreground",
+};
+
+type BadgeProps = React.ComponentProps<"span"> & {
+  readonly variant?: BadgeVariant;
+};
+
+function Badge({ className, variant = "default", ...props }: BadgeProps): React.JSX.Element {
+  return <span data-slot="badge" className={cn(BADGE_BASE, BADGE_VARIANTS[variant], className)} {...props} />;
 }
 
 export { Badge };
