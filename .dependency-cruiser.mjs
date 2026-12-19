@@ -2,6 +2,7 @@ const MODULES = "modules";
 const INTERNALS = `^${MODULES}/[^/]+/[^/]+/`;
 const TESTS = `^${MODULES}/[^/]+/tests/`;
 const TESTING = `^${MODULES}/testing/`;
+const TESTING_ENTRY = `^${MODULES}/[^/]+/testing[.]ts$`;
 const WEB = "(^|/)src/";
 const PURE_LIB = "^modules/[^/]+/lib/(?!adapters/)";
 const PURE_ENTRY = "^modules/[^/]+/index\\.ts$";
@@ -41,6 +42,18 @@ const config = {
       name: "testing-only-from-tests",
       severity: "error",
       to: { path: TESTING },
+    },
+    {
+      from: { path: TESTING },
+      name: "testing-is-pure",
+      severity: "error",
+      to: { path: `^${MODULES}/`, pathNot: TESTING },
+    },
+    {
+      from: { pathNot: [TESTS, TESTING_ENTRY] },
+      name: "testing-entry-only-from-tests",
+      severity: "error",
+      to: { path: TESTING_ENTRY },
     },
     {
       from: { path: String.raw`\.test\.ts$`, pathNot: [TESTS, "^scripts/tests/", "^deploy/", "^src/tests/"] },

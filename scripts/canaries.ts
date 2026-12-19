@@ -61,6 +61,8 @@ const seamCanaries: readonly Canary[] = [
   { code: "entry-points-only-from-app", file: `${SEAMS}/deep-import.ts` },
   { code: "no-circular", file: `${SEAMS}/loop-a.ts` },
   { code: "testing-only-from-tests", file: `${SEAMS}/uses-testing.ts` },
+  { code: "testing-is-pure", file: `${SEAMS}/modules/testing/imports-app.ts` },
+  { code: "testing-entry-only-from-tests", file: `${SEAMS}/modules/canary/uses-module-testing.ts` },
   { code: "tests-only-in-tests-folders", file: `${SEAMS}/stray.test.ts` },
   { code: "web-is-private", file: `${SEAMS}/imports-web.ts` },
   { code: "web-never-imports-node", file: `${SEAMS}/src/uses-node.ts` },

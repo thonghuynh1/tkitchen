@@ -12,6 +12,7 @@
     "lint": "node scripts/lint-ratchet.ts",
     "test": "vitest run --coverage",
     "sim:changed": "node scripts/sim-changed.ts",
+    "test:changed": "node scripts/test-changed.ts",
     "test:sim": "node scripts/sim-changed.ts --full",
     "test:sim:deep": "node scripts/check.ts --job=sim --all",
     "build:web": "vite build",
