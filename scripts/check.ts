@@ -1,6 +1,25 @@
+import { spawn, spawnSync } from "node:child_process";
 import { env } from "node:process";
-import { spawnSync } from "node:child_process";
+import { once } from "node:events";
+import path from "node:path";
+import { text } from "node:stream/consumers";
 
+interface StepOutcome {
+  readonly output: string;
+  readonly passed: boolean;
+  readonly step: string;
+}
+
+const PARALLEL_STEPS: ReadonlySet<string> = new Set([
+  "lint",
+  "types",
+  "seams",
+  "structure",
+  "knip",
+  "format",
+  "canaries",
+  "web",
+]);
 const STEPS: ReadonlyMap<string, string> = new Map([
   ["lint", "node scripts/lint-ratchet.ts"],
   ["types", "tsc --noEmit --incremental && tsc -p src/tsconfig.json --noEmit --incremental"],
@@ -9,15 +28,16 @@ const STEPS: ReadonlyMap<string, string> = new Map([
   ["knip", "knip --production --include exports,types,files,dependencies"],
   ["format", "oxfmt --check ."],
   ["canaries", "node scripts/canaries.ts"],
-  ["tests", "vitest run --coverage"],
-  ["sim", "node scripts/sim-changed.ts"],
   ["web", "vite build"],
+  ["tests", "node scripts/test-changed.ts"],
+  ["sim", "node scripts/sim-changed.ts"],
 ]);
 const ALL = "--all";
 const JOB = "--job=";
 const SUCCESS = 0;
 const FAILURE = 1;
 const NONE = 0;
+const RUN_ALL = process.argv.includes(ALL);
 
 function requestedSteps(): readonly string[] {
   const job = process.argv.find((argument) => argument.startsWith(JOB)) ?? "";
@@ -27,47 +47,78 @@ function requestedSteps(): readonly string[] {
   return [job.slice(JOB.length)];
 }
 
-function withPnpmExec(command: string): string {
-  return command
-    .split(" && ")
-    .map((part) => `pnpm exec ${part}`)
-    .join(" && ");
+function envWithLocalBin(baseEnv: Readonly<NodeJS.ProcessEnv>): Readonly<NodeJS.ProcessEnv> {
+  const binDir = path.resolve("node_modules", ".bin");
+  const pathKey = Object.keys(baseEnv).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+  const current = baseEnv[pathKey] ?? "";
+  if (current === "") {
+    return { ...baseEnv, [pathKey]: binDir };
+  }
+  return { ...baseEnv, [pathKey]: `${binDir}${path.delimiter}${current}` };
 }
 
-function stepEnv(step: string): Readonly<NodeJS.ProcessEnv> {
+function stepEnv(step: string, baseEnv: Readonly<NodeJS.ProcessEnv>): Readonly<NodeJS.ProcessEnv> {
   if (step !== "sim") {
-    return env;
+    return baseEnv;
   }
-  if (process.argv.includes(ALL)) {
-    return { ...env, HEGEL_DEFAULT_PROFILE: "deep" };
+  if (RUN_ALL) {
+    return { ...baseEnv, HEGEL_DEFAULT_PROFILE: "deep" };
   }
-  return { ...env, HEGEL_DEFAULT_PROFILE: "fast" };
+  return { ...baseEnv, HEGEL_DEFAULT_PROFILE: "fast" };
 }
 
 function stepCommand(step: string): string {
   const command = STEPS.get(step) ?? "";
-  if (step === "sim" && process.argv.includes(ALL)) {
+  if (!RUN_ALL) {
+    return command;
+  }
+  if (step === "tests") {
+    return "vitest run --coverage";
+  }
+  if (step === "sim") {
     return `${command} --full`;
   }
   return command;
 }
 
-function passes(step: string): boolean {
+async function runParallelStep(step: string, baseEnv: Readonly<NodeJS.ProcessEnv>): Promise<StepOutcome> {
   const command = stepCommand(step);
   if (command === "") {
-    console.log(`${step}: FAIL\nNo such step. Steps: ${[...STEPS.keys()].join(", ")}`);
-    return false;
+    return { output: `No such step. Steps: ${[...STEPS.keys()].join(", ")}`, passed: false, step };
   }
-  const run = spawnSync(withPnpmExec(command), { encoding: "utf8", env: stepEnv(step), shell: true });
-  if (run.status === SUCCESS) {
-    console.log(`${step}: PASS`);
+  const child = spawn(command, { env: stepEnv(step, baseEnv), shell: true });
+  const [stdout, stderr] = await Promise.all([text(child.stdout), text(child.stderr), once(child, "close")]);
+  return { output: `${stdout}${stderr}`, passed: child.exitCode === SUCCESS, step };
+}
+
+function runSerialStep(step: string, baseEnv: Readonly<NodeJS.ProcessEnv>): StepOutcome {
+  const command = stepCommand(step);
+  if (command === "") {
+    return { output: `No such step. Steps: ${[...STEPS.keys()].join(", ")}`, passed: false, step };
+  }
+  const run = spawnSync(command, { encoding: "utf8", env: stepEnv(step, baseEnv), shell: true });
+  return { output: `${run.stdout}${run.stderr}`, passed: run.status === SUCCESS, step };
+}
+
+function reportOutcome(outcome: StepOutcome): boolean {
+  if (outcome.passed) {
+    console.log(`${outcome.step}: PASS`);
     return true;
   }
-  console.log(`${step}: FAIL\n${run.stdout}${run.stderr}`);
+  console.log(`${outcome.step}: FAIL\n${outcome.output}`);
   return false;
 }
 
-const failed = requestedSteps().filter((step) => !passes(step));
+const localEnv = envWithLocalBin(env);
+const requested = requestedSteps();
+const parallelWave = requested.filter((step) => PARALLEL_STEPS.has(step));
+const serialWave = requested.filter((step) => !PARALLEL_STEPS.has(step));
+
+const parallelOutcomes = await Promise.all(parallelWave.map(async (step) => runParallelStep(step, localEnv)));
+const serialOutcomes = serialWave.map((step) => runSerialStep(step, localEnv));
+const failed = [...parallelOutcomes, ...serialOutcomes]
+  .filter((outcome) => !reportOutcome(outcome))
+  .map((outcome) => outcome.step);
 if (failed.length === NONE) {
   console.log("RESULT: PASS");
 } else {

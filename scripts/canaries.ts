@@ -1,9 +1,19 @@
+import { env } from "node:process";
+import { once } from "node:events";
+import path from "node:path";
 import { readdirSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { text } from "node:stream/consumers";
 
 interface Canary {
   readonly code: string;
   readonly file: string;
+}
+
+interface CanaryQuery {
+  readonly command: string;
+  readonly prefix?: string;
+  readonly report: string;
 }
 
 const ROOT = "lint/canary";
@@ -70,27 +80,54 @@ function reported(line: string, pattern: Readonly<RegExp>, prefix: string): read
   return [key(code, `${prefix}${file}`)];
 }
 
-function caught(command: string, report: string, prefix = ""): readonly string[] {
-  const run = spawnSync(`pnpm exec ${command}`, { encoding: "utf8", shell: true });
-  const pattern = new RegExp(report, "u");
-  return `${run.stdout}${run.stderr}`.split("\n").flatMap((line) => reported(line, pattern, prefix));
+function envWithLocalBin(): Readonly<NodeJS.ProcessEnv> {
+  const binDir = path.resolve("node_modules", ".bin");
+  const pathKey = Object.keys(env).find((name) => name.toUpperCase() === "PATH") ?? "PATH";
+  const current = env[pathKey] ?? "";
+  if (current === "") {
+    return { ...env, [pathKey]: binDir };
+  }
+  return { ...env, [pathKey]: `${binDir}${path.delimiter}${current}` };
+}
+
+async function runOutput(command: string, localEnv: Readonly<NodeJS.ProcessEnv>): Promise<string> {
+  const child = spawn(command, { env: localEnv, shell: true });
+  const [stdout, stderr] = await Promise.all([text(child.stdout), text(child.stderr), once(child, "close")]);
+  return `${stdout}${stderr}`;
+}
+
+async function caught(query: CanaryQuery, localEnv: Readonly<NodeJS.ProcessEnv>): Promise<readonly string[]> {
+  const output = await runOutput(query.command, localEnv);
+  const pattern = new RegExp(query.report, "u");
+  const prefix = query.prefix ?? "";
+  return output.split("\n").flatMap((line) => reported(line, pattern, prefix));
 }
 
 function escaped(canaries: readonly Canary[], seen: readonly string[]): readonly Canary[] {
   return canaries.filter((canary) => !seen.includes(key(canary.code, canary.file)));
 }
 
+const localEnv = envWithLocalBin();
+const [lintSeen, tscSeen, seamsRootSeen, seamsModulesSeen] = await Promise.all([
+  caught({ command: `oxlint -c ${ROOT}/.oxlintrc.json --format=unix ${ROOT}/modules`, report: LINT_REPORT }, localEnv),
+  caught({ command: `tsc -p ${ROOT}/tsc/tsconfig.json --noEmit --pretty false`, report: TSC_REPORT }, localEnv),
+  caught(
+    { command: `depcruise ${SEAMS} --config .dependency-cruiser.mjs --output-type err`, report: SEAMS_REPORT },
+    localEnv,
+  ),
+  caught(
+    {
+      command: `depcruise modules --config ${SEAMS}/.dependency-cruiser.mjs --output-type err`,
+      prefix: `${SEAMS}/`,
+      report: SEAMS_REPORT,
+    },
+    localEnv,
+  ),
+]);
 const missed = [
-  ...escaped(lintCanaries, caught(`oxlint -c ${ROOT}/.oxlintrc.json --format=unix ${ROOT}/modules`, LINT_REPORT)),
-  ...escaped(tscCanaries, caught(`tsc -p ${ROOT}/tsc/tsconfig.json --noEmit --pretty false`, TSC_REPORT)),
-  ...escaped(seamCanaries, [
-    ...caught(`depcruise ${SEAMS} --config .dependency-cruiser.mjs --output-type err`, SEAMS_REPORT),
-    ...caught(
-      `depcruise modules --config ${SEAMS}/.dependency-cruiser.mjs --output-type err`,
-      SEAMS_REPORT,
-      `${SEAMS}/`,
-    ),
-  ]),
+  ...escaped(lintCanaries, lintSeen),
+  ...escaped(tscCanaries, tscSeen),
+  ...escaped(seamCanaries, [...seamsRootSeen, ...seamsModulesSeen]),
 ];
 for (const canary of missed) {
   console.error(`canaries: no ${canary.code} for the planted violation in ${canary.file}`);

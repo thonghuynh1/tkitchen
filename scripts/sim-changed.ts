@@ -1,12 +1,17 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  cleanHeadSha,
+  collectChangedFiles,
+  defaultBaseRef,
+  isAncestorOfHead,
+  readSimChangedStamp,
+  readSimStamp,
+  writeSimChangedStamp,
+  writeSimStamp,
+} from "./sim-stamp.ts";
+import type { ChangedFile } from "./sim-stamp.ts";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
-
-interface ChangedFile {
-  readonly path: string;
-  readonly status: string;
-}
 
 interface SimChangedConfig {
   readonly escalationFiles: readonly string[];
@@ -40,6 +45,7 @@ const DEFAULT_SIM_CHANGED_CONFIG: SimChangedConfig = {
     "vitest.sim.config.ts",
     "hegel.toml",
     "scripts/sim-changed.ts",
+    "scripts/sim-stamp.ts",
     "scripts/pre-push-sim.ts",
   ],
   escalationPrefixes: ["sim/dst/", "sim/world/", "sim/runner/"],
@@ -47,12 +53,12 @@ const DEFAULT_SIM_CHANGED_CONFIG: SimChangedConfig = {
 };
 
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/u;
-const STAMP_SEGMENTS = ["node_modules", ".cache", "sim-pass-sha"] as const;
+const IGNORED_PREFIXES = [".scratch/", ".verification-evidence/", "docs/"] as const;
+const SHORT_SHA_START = 0;
+const SHORT_SHA_LENGTH = 7;
 const SUCCESS = 0;
 const FAILURE = 1;
 const NONE = 0;
-const FIRST = 0;
-const SECOND = 1;
 const THIRD = 2;
 const ENTRY_ARG_INDEX = 1;
 const NEXT_OFFSET = 1;
@@ -69,14 +75,11 @@ function unique(items: readonly string[]): readonly string[] {
   return [...new Set(items)];
 }
 
-function escalationReason(file: ChangedFile, config: SimChangedConfig): string | null {
-  const normalized = normalizePath(file.path);
-  if (file.status === DELETED) {
-    return `deleted:${normalized}`;
-  }
-  if (file.status.startsWith(RENAMED)) {
-    return `renamed:${normalized}`;
-  }
+function isIgnoredPath(normalized: string): boolean {
+  return IGNORED_PREFIXES.some((prefix) => normalized.startsWith(prefix)) || !CODE_FILE.test(normalized);
+}
+
+function configEscalationReason(normalized: string, config: SimChangedConfig): string | null {
   if (config.escalationFiles.includes(normalized)) {
     return `config:${normalized}`;
   }
@@ -86,16 +89,30 @@ function escalationReason(file: ChangedFile, config: SimChangedConfig): string |
   return null;
 }
 
+function codeChangeEscalationReason(file: ChangedFile, normalized: string): string | null {
+  if (file.status === DELETED) {
+    return `deleted:${normalized}`;
+  }
+  if (file.status.startsWith(RENAMED)) {
+    return `renamed:${normalized}`;
+  }
+  return null;
+}
+
 function classifyFile(file: ChangedFile, config: SimChangedConfig): ClassifiedFile {
   const normalized = normalizePath(file.path);
-  const reason = escalationReason(file, config);
-  if (reason !== null) {
-    return { bucket: "reason", value: reason };
+  const configReason = configEscalationReason(normalized, config);
+  if (configReason !== null) {
+    return { bucket: "reason", value: configReason };
   }
-  if (CODE_FILE.test(normalized)) {
-    return { bucket: "related", value: normalized };
+  if (isIgnoredPath(normalized)) {
+    return { bucket: "ignored", value: normalized };
   }
-  return { bucket: "ignored", value: normalized };
+  const changeReason = codeChangeEscalationReason(file, normalized);
+  if (changeReason !== null) {
+    return { bucket: "reason", value: changeReason };
+  }
+  return { bucket: "related", value: normalized };
 }
 
 function valuesFor(entries: readonly ClassifiedFile[], bucket: ClassifiedFile["bucket"]): readonly string[] {
@@ -116,131 +133,35 @@ function planSimRun(files: readonly ChangedFile[], config: SimChangedConfig): Si
   return { ignored, kind: "none" };
 }
 
-function stampPath(cwd: string): string {
-  return path.join(cwd, ...STAMP_SEGMENTS);
-}
-
-function readSimStamp(cwd: string): string | null {
-  const file = stampPath(cwd);
-  if (!existsSync(file)) {
-    return null;
-  }
-  const sha = readFileSync(file, "utf8").trim();
-  if (sha === "") {
-    return null;
-  }
-  return sha;
-}
-
-function writeSimStamp(cwd: string, sha: string): void {
-  const file = stampPath(cwd);
-  mkdirSync(path.dirname(file), { recursive: true });
-  writeFileSync(file, `${sha.trim()}\n`, "utf8");
-}
-
-function runGit(cwd: string, args: readonly string[]): { readonly ok: boolean; readonly stdout: string } {
-  const run = spawnSync("git", args, { cwd, encoding: "utf8" });
-  return { ok: run.status === SUCCESS, stdout: run.stdout.trim() };
-}
-
-function refExists(cwd: string, ref: string): boolean {
-  return runGit(cwd, ["rev-parse", "--verify", "--quiet", ref]).ok;
-}
-
-function originHeadRef(cwd: string): string | null {
-  const originHead = runGit(cwd, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]);
-  if (originHead.ok && originHead.stdout !== "" && refExists(cwd, originHead.stdout)) {
-    return originHead.stdout;
-  }
-  return null;
-}
-
-function defaultBaseRef(cwd: string): string {
-  const head = originHeadRef(cwd);
-  if (head !== null) {
-    return head;
-  }
-  if (refExists(cwd, "origin/main")) {
-    return "origin/main";
-  }
-  if (refExists(cwd, "main")) {
-    return "main";
-  }
-  return "HEAD";
-}
-
-function toChangedFile(status: string, firstPath: string, secondPath: string): ChangedFile | null {
-  if (status === "" || firstPath === "") {
-    return null;
-  }
-  if (status.startsWith(RENAMED) && secondPath !== "") {
-    return { path: secondPath, status: RENAMED };
-  }
-  return { path: firstPath, status };
-}
-
-function parseNameStatusLine(line: string): ChangedFile | null {
-  const trimmed = line.trim();
-  if (trimmed === "") {
-    return null;
-  }
-  const parts = trimmed.split("\t");
-  return toChangedFile(parts[FIRST] ?? "", parts[SECOND] ?? "", parts[THIRD] ?? "");
-}
-
-function parseNameStatusOutput(output: string): readonly ChangedFile[] {
-  return output
-    .split(/\r?\n/u)
-    .map((line) => parseNameStatusLine(line))
-    .filter((entry): entry is ChangedFile => entry !== null);
-}
-
-function untrackedFiles(cwd: string): readonly ChangedFile[] {
-  const listed = runGit(cwd, ["ls-files", "--others", "--exclude-standard"]);
-  if (!listed.ok || listed.stdout === "") {
-    return [];
-  }
-  return listed.stdout
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter((line) => line !== "")
-    .map((filePath) => ({ path: filePath, status: "A" }));
-}
-
-function committedChanges(cwd: string, baseRef: string): readonly ChangedFile[] {
-  if (baseRef === "HEAD") {
-    return [];
-  }
-  return parseNameStatusOutput(runGit(cwd, ["diff", "--name-status", `${baseRef}...HEAD`]).stdout);
-}
-
-function collectChangedFiles(cwd: string, baseRef: string): readonly ChangedFile[] {
-  const staged = parseNameStatusOutput(runGit(cwd, ["diff", "--cached", "--name-status"]).stdout);
-  const unstaged = parseNameStatusOutput(runGit(cwd, ["diff", "--name-status"]).stdout);
-  return [...committedChanges(cwd, baseRef), ...staged, ...unstaged, ...untrackedFiles(cwd)];
-}
-
 function runVitest(cwd: string, args: readonly string[]): number {
   const vitestEntry = path.join(cwd, "node_modules", "vitest", "vitest.mjs");
   const run = spawnSync(process.execPath, [vitestEntry, ...args], { cwd, stdio: "inherit" });
   return run.status ?? FAILURE;
 }
 
-function stampHeadIfClean(cwd: string): void {
-  const status = runGit(cwd, ["status", "--porcelain"]);
-  if (!status.ok || status.stdout !== "") {
+function stampHeadIfClean(cwd: string, includeFull: boolean): void {
+  const head = cleanHeadSha(cwd);
+  if (head === null) {
     return;
   }
-  const head = runGit(cwd, ["rev-parse", "HEAD"]);
-  if (head.ok && head.stdout !== "") {
-    writeSimStamp(cwd, head.stdout);
+  writeSimChangedStamp(cwd, head);
+  if (includeFull) {
+    writeSimStamp(cwd, head);
   }
 }
 
 function runFullSim(cwd: string, config: SimChangedConfig): number {
   const status = runVitest(cwd, ["run", ...config.vitestArgs]);
   if (status === SUCCESS) {
-    stampHeadIfClean(cwd);
+    stampHeadIfClean(cwd, true);
+  }
+  return status;
+}
+
+function runRelatedSim(cwd: string, files: readonly string[], config: SimChangedConfig): number {
+  const status = runVitest(cwd, ["related", "--run", "--passWithNoTests", ...config.vitestArgs, ...files]);
+  if (status === SUCCESS) {
+    stampHeadIfClean(cwd, false);
   }
   return status;
 }
@@ -248,13 +169,46 @@ function runFullSim(cwd: string, config: SimChangedConfig): number {
 function executePlan(cwd: string, plan: SimPlan, config: SimChangedConfig): number {
   if (plan.kind === "none") {
     console.log("sim: no code changes, skipping");
+    stampHeadIfClean(cwd, false);
     return SUCCESS;
   }
   if (plan.kind === "related") {
-    return runVitest(cwd, ["related", "--run", "--passWithNoTests", ...config.vitestArgs, ...plan.files]);
+    return runRelatedSim(cwd, plan.files, config);
   }
   console.log(`sim: full run (${plan.reasons.join(", ")})`);
   return runFullSim(cwd, config);
+}
+
+function hasCachedSimPass(cwd: string): string | null {
+  const head = cleanHeadSha(cwd);
+  if (head === null) {
+    return null;
+  }
+  if (readSimStamp(cwd) === head || readSimChangedStamp(cwd) === head) {
+    return head;
+  }
+  return null;
+}
+
+function resolveBaseRef(cwd: string, explicitBase: string): string {
+  if (explicitBase !== "") {
+    return explicitBase;
+  }
+  const stamp = readSimStamp(cwd);
+  if (stamp !== null && isAncestorOfHead(cwd, stamp)) {
+    return stamp;
+  }
+  return defaultBaseRef(cwd);
+}
+
+function runScopedSim(cwd: string, baseRef: string, config: SimChangedConfig): number {
+  const cachedHead = hasCachedSimPass(cwd);
+  if (cachedHead !== null) {
+    console.log(`sim: PASS (cached for ${cachedHead.slice(SHORT_SHA_START, SHORT_SHA_LENGTH)})`);
+    return SUCCESS;
+  }
+  const resolvedBase = resolveBaseRef(cwd, baseRef);
+  return executePlan(cwd, planSimRun(collectChangedFiles(cwd, resolvedBase), config), config);
 }
 
 function runSimChanged(cwd: string, options: RunSimOptions = {}): number {
@@ -262,9 +216,7 @@ function runSimChanged(cwd: string, options: RunSimOptions = {}): number {
   if (options.forceFull === true) {
     return runFullSim(cwd, config);
   }
-  const baseRef = options.baseRef ?? defaultBaseRef(cwd);
-  const plan = planSimRun(collectChangedFiles(cwd, baseRef), config);
-  return executePlan(cwd, plan, config);
+  return runScopedSim(cwd, options.baseRef ?? "", config);
 }
 
 function readBaseArg(argv: readonly string[]): string {
@@ -293,5 +245,7 @@ if (isMainModule()) {
   process.exitCode = runSimChanged(process.cwd(), parseCliArgs(process.argv.slice(THIRD)));
 }
 
-export { DEFAULT_SIM_CHANGED_CONFIG, defaultBaseRef, planSimRun, readSimStamp, runSimChanged, writeSimStamp };
-export type { ChangedFile, RunSimOptions, SimChangedConfig, SimPlan };
+export { DEFAULT_SIM_CHANGED_CONFIG, planSimRun, runSimChanged };
+export { defaultBaseRef, readSimChangedStamp, readSimStamp, writeSimChangedStamp, writeSimStamp } from "./sim-stamp.ts";
+export type { ChangedFile } from "./sim-stamp.ts";
+export type { RunSimOptions, SimChangedConfig, SimPlan };

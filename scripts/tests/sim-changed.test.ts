@@ -1,4 +1,11 @@
-import { DEFAULT_SIM_CHANGED_CONFIG, planSimRun, readSimStamp, writeSimStamp } from "../sim-changed.ts";
+import {
+  DEFAULT_SIM_CHANGED_CONFIG,
+  planSimRun,
+  readSimChangedStamp,
+  readSimStamp,
+  writeSimChangedStamp,
+  writeSimStamp,
+} from "../sim-changed.ts";
 import { expect, it } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -73,15 +80,33 @@ it("escalates to a full sim run for escalation files and prefixes", { timeout: 1
   });
 });
 
-it("roundtrips the sim pass SHA stamp in a temporary directory", { timeout: 1000 }, () => {
+it("ignores deleted or renamed non-code, scratch, and docs files without escalating", { timeout: 1000 }, () => {
+  expect.hasAssertions();
+
+  const plan = planSimRun(
+    [
+      { path: ".scratch/kitchen-modules/overview.md", status: "D" },
+      { path: ".scratch/kitchen-modules/probe.ts", status: "D" },
+      { path: "docs/old.md", status: "R100" },
+    ],
+    DEFAULT_SIM_CHANGED_CONFIG,
+  );
+  expect(plan).toStrictEqual({
+    ignored: [".scratch/kitchen-modules/overview.md", ".scratch/kitchen-modules/probe.ts", "docs/old.md"],
+    kind: "none",
+  });
+});
+
+it("roundtrips the sim pass SHA stamps in a temporary directory", { timeout: 1000 }, () => {
   expect.hasAssertions();
 
   const dir = mkdtempSync(path.join(tmpdir(), "sim-stamp-"));
+  const sha = "0123456789abcdef0123456789abcdef01234567";
   try {
-    expect(readSimStamp(dir)).toBeNull();
-    const sha = "0123456789abcdef0123456789abcdef01234567";
+    expect([readSimStamp(dir), readSimChangedStamp(dir)]).toStrictEqual([null, null]);
     writeSimStamp(dir, sha);
-    expect(readSimStamp(dir)).toBe(sha);
+    writeSimChangedStamp(dir, sha);
+    expect([readSimStamp(dir), readSimChangedStamp(dir)]).toStrictEqual([sha, sha]);
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }

@@ -1,7 +1,7 @@
 {
   "required": [{ "name": "check", "run": "pnpm check" }],
   "tests": {
-    "required": true,
-    "runners": ["pnpm test"]
+    "required": false,
+    "runners": []
   }
 }
