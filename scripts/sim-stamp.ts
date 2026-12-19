@@ -147,8 +147,17 @@ function collectChangedFiles(cwd: string, baseRef: string): readonly ChangedFile
   return [...committedChanges(cwd, baseRef), ...staged, ...unstaged, ...untrackedFiles(cwd)];
 }
 
+const PORCELAIN_ARGS = [
+  "status",
+  "--porcelain",
+  "--",
+  ".",
+  ":(exclude).scratch",
+  ":(exclude).verification-evidence",
+] as const;
+
 function cleanHeadSha(cwd: string): string | null {
-  const status = runGit(cwd, ["status", "--porcelain"]);
+  const status = runGit(cwd, PORCELAIN_ARGS);
   if (!status.ok || status.stdout !== "") {
     return null;
   }
