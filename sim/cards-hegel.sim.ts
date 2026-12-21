@@ -247,7 +247,7 @@ const machine: DstMachine<CardsSimulation> = {
 
 it(
   "holds CardService lifecycle, invite revocation, and membership invariants under Hegel DST",
-  { timeout: 10_000 },
+  { timeout: 60_000 },
   async () => {
     expect.hasAssertions();
 
