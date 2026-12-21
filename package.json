@@ -19,6 +19,7 @@
     "board": "node --env-file-if-exists=.env modules/cli/lib/adapters/main.ts board",
     "host": "node --env-file-if-exists=.env deploy/host-board.ts",
     "verify:structure": "node scripts/check-module-structure.mjs",
+    "verify:ui": "node scripts/verify-board-ui.ts",
     "seams": "depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.mjs",
     "lint:baseline": "node scripts/lint-ratchet.ts --write",
     "check": "node scripts/check.ts",
