@@ -25,10 +25,14 @@ const ESCALATION_FILES: ReadonlySet<string> = new Set([
   "tsconfig.json",
   "src/tsconfig.json",
   "vitest.config.ts",
-  "scripts/test-changed.ts",
+  "scripts/check.ts",
+  "scripts/dst.ts",
+  "scripts/resource-budget.ts",
+  "scripts/sim-changed.ts",
   "scripts/sim-stamp.ts",
+  "scripts/test-changed.ts",
 ]);
-const ESCALATION_PREFIXES = ["fixtures/", "modules/testing/", "scripts/"] as const;
+const ESCALATION_PREFIXES = ["fixtures/", "modules/testing/"] as const;
 const IGNORED_PREFIXES = [".scratch/", ".verification-evidence/", "docs/"] as const;
 const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/u;
 const SHORT_SHA_START = 0;
@@ -37,6 +41,10 @@ const SUCCESS = 0;
 const FAILURE = 1;
 const NONE = 0;
 const ENTRY_ARG_INDEX = 1;
+const ARGV_START = 2;
+const NEXT_OFFSET = 1;
+const FULL_FLAG = "--full";
+const SEPARATOR = "--";
 const DELETED = "D";
 const RENAMED = "R";
 
@@ -126,16 +134,18 @@ function runRelatedTests(cwd: string, files: readonly string[]): number {
   return code;
 }
 
-function runFullTests(cwd: string, reasons: readonly string[]): number {
-  console.log(`tests: full run (${reasons.join(", ")})`);
-  const code = runVitest(cwd, ["run"]);
+function runFullTests(cwd: string, reasons: readonly string[], passthrough: readonly string[] = []): number {
+  if (reasons.length > NONE) {
+    console.log(`tests: full run (${reasons.join(", ")})`);
+  }
+  const code = runVitest(cwd, ["run", ...passthrough]);
   if (code === SUCCESS) {
     stampHead(cwd, true);
   }
   return code;
 }
 
-function executeTestPlan(cwd: string, plan: TestPlan): number {
+function executeTestPlan(cwd: string, plan: TestPlan, passthrough: readonly string[]): number {
   if (plan.kind === "none") {
     console.log("tests: no code changes, skipping");
     stampHead(cwd, false);
@@ -144,10 +154,28 @@ function executeTestPlan(cwd: string, plan: TestPlan): number {
   if (plan.kind === "related") {
     return runRelatedTests(cwd, plan.files);
   }
-  return runFullTests(cwd, plan.reasons);
+  return runFullTests(cwd, plan.reasons, passthrough);
 }
 
-function runChangedTests(cwd: string): number {
+function parseCliArgs(argv: readonly string[]): {
+  readonly forceFull: boolean;
+  readonly passthrough: readonly string[];
+} {
+  const sepIndex = argv.indexOf(SEPARATOR);
+  if (sepIndex >= NONE) {
+    return {
+      forceFull: argv.slice(NONE, sepIndex).includes(FULL_FLAG),
+      passthrough: argv.slice(sepIndex + NEXT_OFFSET),
+    };
+  }
+  return { forceFull: argv.includes(FULL_FLAG), passthrough: [] };
+}
+
+function runChangedTests(cwd: string, argv: readonly string[] = []): number {
+  const { forceFull, passthrough } = parseCliArgs(argv);
+  if (forceFull) {
+    return runFullTests(cwd, [], passthrough);
+  }
   const cached = cachedTestHead(cwd);
   if (cached !== null) {
     console.log(`tests: PASS (cached for ${cached.slice(SHORT_SHA_START, SHORT_SHA_LENGTH)})`);
@@ -155,7 +183,7 @@ function runChangedTests(cwd: string): number {
   }
   const files = collectChangedFiles(cwd, resolveBaseRef(cwd));
   const plan = planChangedTests(files);
-  return executeTestPlan(cwd, plan);
+  return executeTestPlan(cwd, plan, passthrough);
 }
 
 function isMainModule(): boolean {
@@ -164,7 +192,7 @@ function isMainModule(): boolean {
 }
 
 if (isMainModule()) {
-  process.exitCode = runChangedTests(process.cwd());
+  process.exitCode = runChangedTests(process.cwd(), process.argv.slice(ARGV_START));
 }
 
 export { planChangedTests, runChangedTests };

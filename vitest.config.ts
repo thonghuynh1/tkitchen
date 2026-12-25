@@ -1,15 +1,23 @@
+import { argv, env } from "node:process";
 import { configDefaults, defineConfig, mergeConfig } from "vitest/config";
 import { createDstTraceReporter } from "./scripts/dst-trace-reporter.ts";
-import { env } from "node:process";
+import { resolveMaxSlots } from "./scripts/resource-budget.ts";
+
+function concurrencyMode(): "coverage" | "unit" {
+  if (argv.includes("--coverage")) {
+    return "coverage";
+  }
+  return "unit";
+}
 
 const traceOutput = env["DST_TRACE_OUT"] ?? "";
 
 const shared = defineConfig({
   test: {
     coverage: {
-      provider: "v8",
-      include: ["modules/**/lib/**/*.ts", "src/**/*.{ts,tsx}"],
       exclude: ["**/tests/**", "**/*.test.*", "modules/testing/**"],
+      include: ["modules/**/lib/**/*.ts", "src/**/*.{ts,tsx}"],
+      provider: "v8",
     },
     exclude: [
       ...configDefaults.exclude,
@@ -19,7 +27,7 @@ const shared = defineConfig({
       ".verification-skills/**",
       ".playwright-mcp/**",
     ],
-    maxWorkers: 4,
+    maxWorkers: resolveMaxSlots(concurrencyMode()),
     provide: { dstTracing: traceOutput !== "" },
     reporters: ["default", createDstTraceReporter(traceOutput)],
   },

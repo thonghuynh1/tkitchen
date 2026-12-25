@@ -44,6 +44,8 @@ const DEFAULT_SIM_CHANGED_CONFIG: SimChangedConfig = {
     "vitest.config.ts",
     "vitest.sim.config.ts",
     "hegel.toml",
+    "scripts/dst.ts",
+    "scripts/resource-budget.ts",
     "scripts/sim-changed.ts",
     "scripts/sim-stamp.ts",
     "scripts/pre-push-sim.ts",

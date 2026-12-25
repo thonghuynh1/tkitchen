@@ -11,6 +11,7 @@
     "format:check": "oxfmt --check .",
     "lint": "node scripts/lint-ratchet.ts",
     "test": "vitest run --coverage",
+    "dst": "node scripts/dst.ts",
     "sim:changed": "node scripts/sim-changed.ts",
     "test:changed": "node scripts/test-changed.ts",
     "test:sim": "node scripts/sim-changed.ts --full",

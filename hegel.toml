@@ -1,5 +1,7 @@
 default = "fast"
 
+[profiles.smoke]
+
 [profiles.fast]
 
 [profiles.deep]

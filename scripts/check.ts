@@ -3,6 +3,7 @@ import { env } from "node:process";
 import { once } from "node:events";
 import path from "node:path";
 import { text } from "node:stream/consumers";
+import { withHeavyRunLock } from "./resource-budget.ts";
 
 interface StepOutcome {
   readonly output: string;
@@ -62,9 +63,9 @@ function stepEnv(step: string, baseEnv: Readonly<NodeJS.ProcessEnv>): Readonly<N
     return baseEnv;
   }
   if (RUN_ALL) {
-    return { ...baseEnv, HEGEL_DEFAULT_PROFILE: "deep" };
+    return { ...baseEnv, DST_NO_SHRINK: "0", DST_PROFILE: "deep", HEGEL_DEFAULT_PROFILE: "deep" };
   }
-  return { ...baseEnv, HEGEL_DEFAULT_PROFILE: "fast" };
+  return { ...baseEnv, DST_NO_SHRINK: "1", DST_PROFILE: "fast", HEGEL_DEFAULT_PROFILE: "fast", SIM_NO_SHRINK: "1" };
 }
 
 function stepCommand(step: string): string {
@@ -73,7 +74,7 @@ function stepCommand(step: string): string {
     return command;
   }
   if (step === "tests") {
-    return "vitest run --coverage";
+    return "node scripts/test-changed.ts --full -- --coverage";
   }
   if (step === "sim") {
     return `${command} --full`;
@@ -114,8 +115,15 @@ const requested = requestedSteps();
 const parallelWave = requested.filter((step) => PARALLEL_STEPS.has(step));
 const serialWave = requested.filter((step) => !PARALLEL_STEPS.has(step));
 
+function runSerialWave(wave: readonly string[], baseEnv: Readonly<NodeJS.ProcessEnv>): readonly StepOutcome[] {
+  if (RUN_ALL) {
+    return withHeavyRunLock("check:all", () => wave.map((step) => runSerialStep(step, baseEnv)));
+  }
+  return wave.map((step) => runSerialStep(step, baseEnv));
+}
+
 const parallelOutcomes = await Promise.all(parallelWave.map(async (step) => runParallelStep(step, localEnv)));
-const serialOutcomes = serialWave.map((step) => runSerialStep(step, localEnv));
+const serialOutcomes = runSerialWave(serialWave, localEnv);
 const failed = [...parallelOutcomes, ...serialOutcomes]
   .filter((outcome) => !reportOutcome(outcome))
   .map((outcome) => outcome.step);

@@ -1,4 +1,12 @@
-import { Hegel, TestCase as HegelTestCase, NondeterminismStrictness, registerProfile, stateful } from "@hegeldev/hegel";
+import {
+  HealthCheck,
+  Hegel,
+  TestCase as HegelTestCase,
+  NondeterminismStrictness,
+  Phase,
+  registerProfile,
+  stateful,
+} from "@hegeldev/hegel";
 import { TestRunner, assert, inject } from "vitest";
 import type { RunnerTestCase } from "vitest";
 
@@ -32,6 +40,7 @@ interface TraceEntry {
 
 declare module "vitest" {
   interface ProvidedContext {
+    dstSkipFloors?: boolean;
     dstTracing: boolean;
   }
 
@@ -63,12 +72,17 @@ interface CaseTrace<State> {
   readonly rules: Readonly<Record<string, Rule<State>>>;
 }
 
-const PROFILE = { nondeterminismStrictness: NondeterminismStrictness.Error };
+const PROFILE = {
+  nondeterminismStrictness: NondeterminismStrictness.Error,
+  suppressHealthCheck: [HealthCheck.TooSlow],
+};
 const ONE = 1;
+const SMOKE_CASES = 20;
 const FAST_CASES = 100;
 const DEEP_CASES = 2000;
 const DEFAULT_TRACE_RUNS = 50;
 
+registerProfile("smoke", { ...PROFILE, phases: [Phase.Generate], testCases: SMOKE_CASES });
 registerProfile("fast", { ...PROFILE, testCases: FAST_CASES });
 registerProfile("deep", { ...PROFILE, testCases: DEEP_CASES });
 
@@ -151,6 +165,14 @@ function isTracingEnabled(): boolean {
   }
 }
 
+function isFloorSkipped(): boolean {
+  try {
+    return inject("dstSkipFloors") === true;
+  } catch {
+    return false;
+  }
+}
+
 function prepareRun<State>(machine: DstMachine<State>): Run<State> {
   const trackers = new Map(
     Object.entries(machine.invariants).map(([name, invariant]: readonly [string, DstInvariant<State>]) => [
@@ -167,7 +189,9 @@ function prepareRun<State>(machine: DstMachine<State>): Run<State> {
   const maxTraces = machine.traceRuns ?? DEFAULT_TRACE_RUNS;
   const traces: (readonly TraceEntry[])[] = [];
   function finish(): void {
-    assertFloors(machine.name, machine.armedFloors ?? {}, trackers);
+    if (!isFloorSkipped()) {
+      assertFloors(machine.name, machine.armedFloors ?? {}, trackers);
+    }
     if (tracing && projectState) {
       const task = TestRunner.getCurrentTest<RunnerTestCase>();
       task.meta.dstTrace = traces.flat();

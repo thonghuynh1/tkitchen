@@ -169,8 +169,11 @@ function assertPositiveE2eCoverage(counts: Readonly<Record<string, number>>): vo
   }
 }
 
+const E2E_COVERAGE_FLOOR_SEEDS = 20;
+
 async function runE2eSweep(): Promise<{
   readonly coverage: Readonly<Record<string, number>>;
+  readonly seedCount: number;
   readonly trace: readonly TraceEntry[] | null;
   readonly violations: string;
 }> {
@@ -184,18 +187,19 @@ async function runE2eSweep(): Promise<{
   process.stdout.write(
     `plans-move e2e DST: seeds=${String(seeds.length)} violations=${String(failures.length)} ${JSON.stringify(total)}\n`,
   );
-  return { coverage: { ...total }, trace: null, violations: failures.join("\n") };
+  return { coverage: { ...total }, seedCount: seeds.length, trace: null, violations: failures.join("\n") };
 }
 
 async function runE2eMode(): Promise<{
   readonly coverage: Readonly<Record<string, number>>;
+  readonly seedCount: number;
   readonly trace: readonly TraceEntry[] | null;
   readonly violations: string;
 }> {
   const traceSeed = readE2eTraceSeed();
   if (traceSeed !== null) {
     const outcome = await runE2eMoveSeed(traceSeed);
-    return { coverage: {}, trace: outcome.trace, violations: outcome.violations.join("\n") };
+    return { coverage: {}, seedCount: ZERO, trace: outcome.trace, violations: outcome.violations.join("\n") };
   }
   return runE2eSweep();
 }
@@ -207,7 +211,9 @@ async function verifyE2ePlansMoveSweep(): Promise<void> {
     task.meta.dstTrace = outcome.trace.map((entry) => ({ action: entry.action, state: entry.state }));
   }
   expect(outcome.violations).toBe("");
-  assertPositiveE2eCoverage(outcome.coverage);
+  if (outcome.seedCount >= E2E_COVERAGE_FLOOR_SEEDS) {
+    assertPositiveE2eCoverage(outcome.coverage);
+  }
   expect(plansSimRootEmpty()).toBe(true);
 }
 

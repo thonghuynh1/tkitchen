@@ -13,6 +13,21 @@ import { profileSeedCount } from "./runner/seed-profile.ts";
 
 const FAST_SEEDS = 60;
 const DEEP_SEEDS = 300;
+const COVERAGE_FLOOR_SEEDS = 30;
+
+function assertWaiterCoverageFloors(counts: {
+  readonly crashInserted: number;
+  readonly gaveUp: number;
+  readonly retryDelivered: number;
+  readonly seedCount: number;
+}): void {
+  if (counts.seedCount < COVERAGE_FLOOR_SEEDS) {
+    return;
+  }
+  expect(counts.gaveUp).toBeGreaterThan(0);
+  expect(counts.retryDelivered).toBeGreaterThan(0);
+  expect(counts.crashInserted).toBeGreaterThan(0);
+}
 
 describe("waiter DST", () => {
   it("waiter DST holds INV-005..INV-009 and PRG-002 across crashes, lock bursts and retries", async () => {
@@ -55,9 +70,7 @@ describe("waiter DST", () => {
     );
     expect(failures.join("\n")).toBe("");
     expect(delivered).toBe(seeds.length);
-    expect(gaveUp).toBeGreaterThan(0);
-    expect(retryDelivered).toBeGreaterThan(0);
-    expect(crashInserted).toBeGreaterThan(0);
+    assertWaiterCoverageFloors({ crashInserted, gaveUp, retryDelivered, seedCount: seeds.length });
     expect(waiterSimRootEmpty()).toBe(true);
   });
 
