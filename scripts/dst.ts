@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { env } from "node:process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { runSimChanged } from "./sim-changed.ts";
+import { runScopedTests } from "./test-scope.ts";
 import { spawnSync } from "node:child_process";
 import { withHeavyRunLock } from "./resource-budget.ts";
 
@@ -215,14 +215,7 @@ function runReplay(cwd: string, command: Extract<DstCommand, { readonly kind: "r
 }
 
 function runChanged(cwd: string, command: Extract<DstCommand, { readonly kind: "changed" }>): number {
-  env["HEGEL_DEFAULT_PROFILE"] = "fast";
-  env["DST_PROFILE"] = "fast";
-  env["DST_NO_SHRINK"] = "1";
-  env["SIM_NO_SHRINK"] = "1";
-  if (command.baseRef === "") {
-    return runSimChanged(cwd);
-  }
-  return runSimChanged(cwd, { baseRef: command.baseRef });
+  return runScopedTests(cwd, { baseRef: command.baseRef, kind: "sim" });
 }
 
 function buildDeepEnv(command: Extract<DstCommand, { readonly kind: "deep" }>): Record<string, string> {

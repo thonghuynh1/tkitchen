@@ -1,3 +1,4 @@
+import { cleanHeadSha, readFullPassStamp, writeFullPassStamp } from "./sim-stamp.ts";
 import { spawn, spawnSync } from "node:child_process";
 import { env } from "node:process";
 import { once } from "node:events";
@@ -30,15 +31,19 @@ const STEPS: ReadonlyMap<string, string> = new Map([
   ["format", "oxfmt --check ."],
   ["canaries", "node scripts/canaries.ts"],
   ["web", "vite build"],
-  ["tests", "node scripts/test-changed.ts"],
-  ["sim", "node scripts/sim-changed.ts"],
+  ["tests", "node scripts/test-scope.ts --unit"],
+  ["sim", "node scripts/test-scope.ts --sim"],
 ]);
 const ALL = "--all";
+const MERGE = "--merge";
 const JOB = "--job=";
+const SHORT_SHA_START = 0;
+const SHORT_SHA_LEN = 7;
 const SUCCESS = 0;
 const FAILURE = 1;
 const NONE = 0;
-const RUN_ALL = process.argv.includes(ALL);
+const IS_MERGE = process.argv.includes(MERGE);
+const RUN_ALL = process.argv.includes(ALL) || IS_MERGE;
 
 function requestedSteps(): readonly string[] {
   const job = process.argv.find((argument) => argument.startsWith(JOB)) ?? "";
@@ -58,26 +63,16 @@ function envWithLocalBin(baseEnv: Readonly<NodeJS.ProcessEnv>): Readonly<NodeJS.
   return { ...baseEnv, [pathKey]: `${binDir}${path.delimiter}${current}` };
 }
 
-function stepEnv(step: string, baseEnv: Readonly<NodeJS.ProcessEnv>): Readonly<NodeJS.ProcessEnv> {
-  if (step !== "sim") {
-    return baseEnv;
-  }
-  if (RUN_ALL) {
-    return { ...baseEnv, DST_NO_SHRINK: "0", DST_PROFILE: "deep", HEGEL_DEFAULT_PROFILE: "deep" };
-  }
-  return { ...baseEnv, DST_NO_SHRINK: "1", DST_PROFILE: "fast", HEGEL_DEFAULT_PROFILE: "fast", SIM_NO_SHRINK: "1" };
-}
-
 function stepCommand(step: string): string {
   const command = STEPS.get(step) ?? "";
   if (!RUN_ALL) {
     return command;
   }
   if (step === "tests") {
-    return "node scripts/test-changed.ts --full -- --coverage";
+    return "node scripts/test-scope.ts --unit --full -- --coverage";
   }
   if (step === "sim") {
-    return `${command} --full`;
+    return "node scripts/test-scope.ts --sim --full";
   }
   return command;
 }
@@ -87,7 +82,7 @@ async function runParallelStep(step: string, baseEnv: Readonly<NodeJS.ProcessEnv
   if (command === "") {
     return { output: `No such step. Steps: ${[...STEPS.keys()].join(", ")}`, passed: false, step };
   }
-  const child = spawn(command, { env: stepEnv(step, baseEnv), shell: true });
+  const child = spawn(command, { env: baseEnv, shell: true });
   const [stdout, stderr] = await Promise.all([text(child.stdout), text(child.stderr), once(child, "close")]);
   return { output: `${stdout}${stderr}`, passed: child.exitCode === SUCCESS, step };
 }
@@ -97,7 +92,7 @@ function runSerialStep(step: string, baseEnv: Readonly<NodeJS.ProcessEnv>): Step
   if (command === "") {
     return { output: `No such step. Steps: ${[...STEPS.keys()].join(", ")}`, passed: false, step };
   }
-  const run = spawnSync(command, { encoding: "utf8", env: stepEnv(step, baseEnv), shell: true });
+  const run = spawnSync(command, { encoding: "utf8", env: baseEnv, shell: true });
   return { output: `${run.stdout}${run.stderr}`, passed: run.status === SUCCESS, step };
 }
 
@@ -110,11 +105,6 @@ function reportOutcome(outcome: StepOutcome): boolean {
   return false;
 }
 
-const localEnv = envWithLocalBin(env);
-const requested = requestedSteps();
-const parallelWave = requested.filter((step) => PARALLEL_STEPS.has(step));
-const serialWave = requested.filter((step) => !PARALLEL_STEPS.has(step));
-
 function runSerialWave(wave: readonly string[], baseEnv: Readonly<NodeJS.ProcessEnv>): readonly StepOutcome[] {
   if (RUN_ALL) {
     return withHeavyRunLock("check:all", () => wave.map((step) => runSerialStep(step, baseEnv)));
@@ -122,14 +112,45 @@ function runSerialWave(wave: readonly string[], baseEnv: Readonly<NodeJS.Process
   return wave.map((step) => runSerialStep(step, baseEnv));
 }
 
-const parallelOutcomes = await Promise.all(parallelWave.map(async (step) => runParallelStep(step, localEnv)));
-const serialOutcomes = runSerialWave(serialWave, localEnv);
-const failed = [...parallelOutcomes, ...serialOutcomes]
-  .filter((outcome) => !reportOutcome(outcome))
-  .map((outcome) => outcome.step);
-if (failed.length === NONE) {
-  console.log("RESULT: PASS");
-} else {
-  console.log(`RESULT: FAIL (${failed.join(", ")})`);
-  process.exitCode = FAILURE;
+function isMergeCached(cwd: string, requested: readonly string[]): boolean {
+  if (!IS_MERGE || requested.length !== STEPS.size) {
+    return false;
+  }
+  const head = cleanHeadSha(cwd);
+  if (head !== null && readFullPassStamp(cwd) === head) {
+    console.log(`merge: PASS (cached full check for ${head.slice(SHORT_SHA_START, SHORT_SHA_LEN)})`);
+    console.log("RESULT: PASS");
+    return true;
+  }
+  return false;
+}
+
+function stampFullPass(cwd: string, requested: readonly string[]): void {
+  if (!RUN_ALL || requested.length !== STEPS.size) {
+    return;
+  }
+  const head = cleanHeadSha(cwd);
+  if (head !== null) {
+    writeFullPassStamp(cwd, head);
+  }
+}
+
+const cwd = process.cwd();
+const requested = requestedSteps();
+if (!isMergeCached(cwd, requested)) {
+  const localEnv = envWithLocalBin(env);
+  const parallelWave = requested.filter((step) => PARALLEL_STEPS.has(step));
+  const serialWave = requested.filter((step) => !PARALLEL_STEPS.has(step));
+  const parallelOutcomes = await Promise.all(parallelWave.map(async (step) => runParallelStep(step, localEnv)));
+  const serialOutcomes = runSerialWave(serialWave, localEnv);
+  const failed = [...parallelOutcomes, ...serialOutcomes]
+    .filter((outcome) => !reportOutcome(outcome))
+    .map((outcome) => outcome.step);
+  if (failed.length === NONE) {
+    stampFullPass(cwd, requested);
+    console.log("RESULT: PASS");
+  } else {
+    console.log(`RESULT: FAIL (${failed.join(", ")})`);
+    process.exitCode = FAILURE;
+  }
 }

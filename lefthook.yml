@@ -23,7 +23,7 @@ pre-commit:
             run: scripts/quiet.sh scripts/seams-staged.sh
 pre-push:
   jobs:
-    - name: sim
+    - name: merge-check
       only:
         - ref: main
-      run: node scripts/pre-push-sim.ts
+      run: node scripts/check.ts --merge
