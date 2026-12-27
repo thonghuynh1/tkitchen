@@ -228,7 +228,7 @@ function runScoped(cwd: string, kind: StampKind, options: ScopeOptions): number 
     console.log(`${kind}: PASS (cached for ${cached.slice(SHORT_SHA_START, SHORT_SHA_LEN)})`);
     return SUCCESS;
   }
-  const { baseLabel, files } = resolveScopeFiles(cwd, options.baseRef ?? "");
+  const { baseLabel, files } = resolveScopeFiles(cwd, options.baseRef ?? "", kind);
   const plan = planDirectScope(cwd, files, kind);
   if (plan.files.length === ZERO) {
     console.log(`${kind}: 0 direct test files against ${baseLabel}, skipping`);
