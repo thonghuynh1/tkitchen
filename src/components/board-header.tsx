@@ -3,18 +3,35 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { MeUser } from "../../modules/identities/web";
 
-export interface BoardHeaderProps {
+interface BoardHeaderProps {
   readonly user: MeUser;
+  readonly projectionsCount?: number | null;
   readonly onOpenNewCard: () => void;
   readonly onSignOut: () => void;
 }
 
-export function BoardHeader({ user, onOpenNewCard, onSignOut }: BoardHeaderProps): React.JSX.Element {
+function ProjectionsLink({ count }: { readonly count: number | null }): React.JSX.Element | null {
+  if (count === null) {
+    return null;
+  }
+  return (
+    <a
+      href="/projections"
+      data-testid="header-projections-link"
+      className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-medium hover:bg-accent"
+    >
+      Projections ({count})
+    </a>
+  );
+}
+
+function BoardHeader({ user, projectionsCount = null, onOpenNewCard, onSignOut }: BoardHeaderProps): React.JSX.Element {
   return (
     <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Waiter Board</h1>
         {user.isOwner ? <Badge variant="secondary">Owner</Badge> : null}
+        <ProjectionsLink count={projectionsCount} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {user.isOwner ? (
@@ -34,3 +51,5 @@ export function BoardHeader({ user, onOpenNewCard, onSignOut }: BoardHeaderProps
     </header>
   );
 }
+
+export { BoardHeader };

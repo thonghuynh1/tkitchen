@@ -121,7 +121,7 @@
   },
   "overrides": [
     {
-      "files": ["lint/**/*.js", "*.mjs"],
+      "files": ["lint/**/*.js", "*.mjs", "fabric/**/*.js", "fabric/**/*.mjs"],
       "rules": {
         "typescript/no-unsafe-argument": "off",
         "typescript/no-unsafe-assignment": "off",
@@ -132,7 +132,15 @@
       }
     },
     {
-      "files": ["scripts/**", "lint/**", "*.mjs", "vitest.config.ts", "vitest.sim.config.ts", "vite.config.ts"],
+      "files": [
+        "scripts/**",
+        "lint/**",
+        "*.mjs",
+        "fabric/scripts/*.mjs",
+        "vitest.config.ts",
+        "vitest.sim.config.ts",
+        "vite.config.ts"
+      ],
       "rules": {
         "import/no-nodejs-modules": "off",
         "local/no-builtin-module-loophole": "off",
@@ -146,6 +154,7 @@
         "vitest.config.ts",
         "vite.config.ts",
         "lint/**/*.js",
+        "fabric/src/boot.js",
         ".dependency-cruiser.mjs",
         ".dependency-cruiser.aliases.mjs",
         "vitest.sim.config.ts"

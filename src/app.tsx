@@ -1,26 +1,3 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AuthScreen } from "@/components/auth-screen";
-import { BoardHeader } from "@/components/board-header";
-import { CardChatPanel } from "@/components/card-chat-panel";
-import { CardItem } from "@/components/card-item";
-import { InviteInvalidScreen } from "@/components/invite-invalid-screen";
-import { NewCardDialog } from "@/components/new-card-dialog";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import {
-  closeCardSharing,
-  createCard,
-  createInviteLink,
-  deleteCard,
-  fetchCards,
-  fetchChatEntries,
-  fetchMe,
-  moveCard,
-  postChatEntry,
-  postLogout,
-  retryWaiterPing,
-  redeemInvite,
-  removeCardMember,
-} from "@/lib/board-api";
 import {
   BOARD_COLUMNS,
   closeCardSharingInList,
@@ -32,13 +9,39 @@ import {
   removeCardMemberFromList,
   upsertCard,
 } from "@/lib/board-state";
-import type { AppSession } from "@/lib/board-state";
-import { isCardMemberId, isWebCardId, parseWebCard } from "../modules/cards/web";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../modules/cards/web";
-import { parseWebChatEntry } from "../modules/chat/web";
-import type { WebChatEntry, WebChatEntryId, WebWaiterLabel } from "../modules/chat/web";
+import { CardProjectionsEmbed, projectionsBadgeCount, useProjectionsIndex } from "@/components/card-projections-embed";
 import { LIVE_FRAME_KINDS, parseLiveFrame } from "../modules/live/web";
+import type { WebChatEntry, WebChatEntryId, WebWaiterLabel } from "../modules/chat/web";
 import type { WebLiveFrame, WebLiveFrameKind } from "../modules/live/web";
+import {
+  closeCardSharing,
+  createCard,
+  createInviteLink,
+  deleteCard,
+  fetchCards,
+  fetchChatEntries,
+  fetchMe,
+  moveCard,
+  postChatEntry,
+  postLogout,
+  redeemInvite,
+  removeCardMember,
+  retryWaiterPing,
+} from "@/lib/board-api";
+import { isCardMemberId, isWebCardId, parseWebCard } from "../modules/cards/web";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { AppSession } from "@/lib/board-state";
+import { AuthScreen } from "@/components/auth-screen";
+import { BoardHeader } from "@/components/board-header";
+import { CardChatPanel } from "@/components/card-chat-panel";
+import type { CardPanelTab } from "@/components/card-chat-panel";
+import { CardItem } from "@/components/card-item";
+import { InviteInvalidScreen } from "@/components/invite-invalid-screen";
+import { NewCardDialog } from "@/components/new-card-dialog";
+import { matchPlanForCard } from "@/lib/projections-link";
+import { parseWebChatEntry } from "../modules/chat/web";
 
 function hasDataPayload(domEvt: Event): domEvt is MessageEvent<unknown> {
   return "data" in domEvt;
@@ -48,6 +51,8 @@ export function App(): React.JSX.Element {
   const [session, setSession] = useState<AppSession>({ kind: "loading" });
   const [cards, setCards] = useState<WebCard[]>([]);
   const [openCardId, setOpenCardId] = useState<WebCardId | null>(null);
+  const [openCardTab, setOpenCardTab] = useState<CardPanelTab>("chat");
+  const projections = useProjectionsIndex(session.kind === "board");
   const [entriesByCard, setEntriesByCard] = useState<Record<string, WebChatEntry[]>>({});
   const [chatLoading, setChatLoading] = useState(false);
   const [chatError, setChatError] = useState<string | null>(null);
@@ -260,13 +265,22 @@ export function App(): React.JSX.Element {
     };
   }, [session.kind, applyLiveFrame, loadBoardCards, loadCardChat]);
 
-  function openChatForCard(cardId: WebCardId): void {
+  function openCardPanel(cardId: WebCardId, tab: CardPanelTab): void {
     setBoardNotice(null);
+    setOpenCardTab(tab);
     setOpenCardId(cardId);
     void loadCardChat(cardId, 0);
     if (session.kind === "board" && session.user.isOwner) {
       void loadBoardCards();
     }
+  }
+
+  function openChatForCard(cardId: WebCardId): void {
+    openCardPanel(cardId, "chat");
+  }
+
+  function openPlanForCard(cardId: WebCardId): void {
+    openCardPanel(cardId, "plan");
   }
 
   async function onCreateCard(title: string): Promise<void> {
@@ -419,6 +433,7 @@ export function App(): React.JSX.Element {
     <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-6 p-6">
       <BoardHeader
         user={session.user}
+        projectionsCount={projectionsBadgeCount(projections)}
         onOpenNewCard={() => {
           setNewCardError(null);
           setNewCardOpen(true);
@@ -476,7 +491,9 @@ export function App(): React.JSX.Element {
                         isSelected={openCardId === card.id}
                         copiedInviteUrl={copiedInvites[card.id] ?? null}
                         loginByUserId={loginByUserId}
+                        matchedPlan={matchPlanForCard(card.title, projections.plans)}
                         onOpenChat={openChatForCard}
+                        onOpenPlan={openPlanForCard}
                         onMoveColumn={onMoveColumn}
                         onCopyInvite={onCopyInvite}
                         onRemoveMember={onRemoveMember}
@@ -494,11 +511,20 @@ export function App(): React.JSX.Element {
 
       {openCard !== null ? (
         <CardChatPanel
-          key={openCard.id}
+          key={`${openCard.id}:${openCardTab}`}
           card={openCard}
           entries={entriesByCard[openCard.id] ?? []}
           loading={chatLoading}
           errorNotice={chatError}
+          initialTab={openCardTab}
+          planSlot={
+            projections.available && (
+              <CardProjectionsEmbed
+                matchedPlan={matchPlanForCard(openCard.title, projections.plans)}
+                plans={projections.plans}
+              />
+            )
+          }
           onClose={() => {
             setOpenCardId(null);
           }}

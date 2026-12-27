@@ -19,11 +19,64 @@ import type { WaiterMentionMatch } from "@/lib/board-state";
 import type { WebCard, WebCardId } from "../../modules/cards/web";
 import type { WebChatEntry, WebChatEntryId, WebWaiterLabel } from "../../modules/chat/web";
 
-export interface CardChatPanelProps {
+type CardPanelTab = "chat" | "plan";
+
+function tabButtonVariant(activeTab: CardPanelTab, tab: CardPanelTab): "default" | "ghost" {
+  if (activeTab === tab) {
+    return "default";
+  }
+  return "ghost";
+}
+
+function CardViewTabs({
+  activeTab,
+  onSelect,
+  visible,
+}: {
+  readonly activeTab: CardPanelTab;
+  readonly onSelect: (tab: CardPanelTab) => void;
+  readonly visible: boolean;
+}): React.JSX.Element | null {
+  if (!visible) {
+    return null;
+  }
+  return (
+    <div role="tablist" aria-label="Card views" className="flex items-center gap-1 rounded-md border p-0.5">
+      <Button
+        variant={tabButtonVariant(activeTab, "chat")}
+        size="sm"
+        role="tab"
+        aria-selected={activeTab === "chat"}
+        data-testid="card-tab-chat"
+        onClick={() => {
+          onSelect("chat");
+        }}
+      >
+        Chat
+      </Button>
+      <Button
+        variant={tabButtonVariant(activeTab, "plan")}
+        size="sm"
+        role="tab"
+        aria-selected={activeTab === "plan"}
+        data-testid="card-tab-plan"
+        onClick={() => {
+          onSelect("plan");
+        }}
+      >
+        Plan
+      </Button>
+    </div>
+  );
+}
+
+interface CardChatPanelProps {
   readonly card: WebCard;
   readonly entries: readonly WebChatEntry[];
   readonly loading: boolean;
   readonly errorNotice: string | null;
+  readonly initialTab?: CardPanelTab;
+  readonly planSlot?: React.ReactNode;
   readonly onClose: () => void;
   readonly onPostEntry: (
     cardId: WebCardId,
@@ -139,15 +192,18 @@ function EntryRow({ entry, isReply, onReply, onRetryWaiter }: EntryRowProps): Re
   );
 }
 
-export function CardChatPanel({
+function CardChatPanel({
   card,
   entries,
   loading,
   errorNotice,
+  initialTab = "chat",
+  planSlot = null,
   onClose,
   onPostEntry,
   onRetryWaiter,
 }: CardChatPanelProps): React.JSX.Element {
+  const [activeTab, setActiveTab] = useState<CardPanelTab>(initialTab);
   const [draft, setDraft] = useState("");
   const [mentionMatch, setMentionMatch] = useState<WaiterMentionMatch | null>(null);
   const [replyingTo, setReplyingTo] = useState<WebChatEntry | null>(null);
@@ -211,103 +267,114 @@ export function CardChatPanel({
   return (
     <Card data-testid="card-chat-panel" data-card-id={card.id} className="flex flex-col">
       <CardHeader className="flex-row items-center justify-between border-b pb-3">
-        <div>
-          <CardTitle>{card.title}</CardTitle>
-          <p className="text-xs text-muted-foreground">Live thread ({entries.length})</p>
+        <div className="flex items-center gap-3">
+          <div>
+            <CardTitle>{card.title}</CardTitle>
+            <p className="text-xs text-muted-foreground">Live thread ({entries.length})</p>
+          </div>
+          <CardViewTabs activeTab={activeTab} onSelect={setActiveTab} visible={planSlot !== null} />
         </div>
         <Button variant="ghost" size="icon" aria-label="Close chat" onClick={onClose}>
           <CloseIcon className="size-4" />
         </Button>
       </CardHeader>
-      <CardContent className="flex max-h-96 flex-col gap-3 overflow-y-auto py-4">
-        {loading ? <p className="text-sm text-muted-foreground">Loading thread...</p> : null}
-        {!loading && threads.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No entries yet. Start the thread or mention @waiter.</p>
-        ) : null}
-        {threads.map(({ root, replies }) => (
-          <div key={root.id} className="flex flex-col gap-1.5">
-            <EntryRow entry={root} isReply={false} onReply={setReplyingTo} onRetryWaiter={onRetryWaiter} />
-            {replies.map((reply) => (
-              <EntryRow
-                key={reply.id}
-                entry={reply}
-                isReply={true}
-                onReply={setReplyingTo}
-                onRetryWaiter={onRetryWaiter}
-              />
+      {activeTab === "plan" && planSlot}
+      {activeTab === "chat" && (
+        <>
+          <CardContent className="flex max-h-96 flex-col gap-3 overflow-y-auto py-4">
+            {loading ? <p className="text-sm text-muted-foreground">Loading thread...</p> : null}
+            {!loading && threads.length === 0 ? (
+              <p className="text-sm text-muted-foreground">No entries yet. Start the thread or mention @waiter.</p>
+            ) : null}
+            {threads.map(({ root, replies }) => (
+              <div key={root.id} className="flex flex-col gap-1.5">
+                <EntryRow entry={root} isReply={false} onReply={setReplyingTo} onRetryWaiter={onRetryWaiter} />
+                {replies.map((reply) => (
+                  <EntryRow
+                    key={reply.id}
+                    entry={reply}
+                    isReply={true}
+                    onReply={setReplyingTo}
+                    onRetryWaiter={onRetryWaiter}
+                  />
+                ))}
+              </div>
             ))}
-          </div>
-        ))}
-        {errorNotice !== null ? <p className="text-xs text-destructive">{errorNotice}</p> : null}
-      </CardContent>
-      <CardFooter className="flex-col items-stretch gap-2">
-        {replyingTo !== null ? (
-          <div className="flex items-center justify-between rounded bg-background px-2.5 py-1 text-xs">
-            <span className="truncate text-muted-foreground">
-              Replying to {replyingTo.authorLogin}: {replyingTo.text}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Cancel reply"
-              onClick={() => {
-                setReplyingTo(null);
-              }}
-            >
-              Cancel
-            </Button>
-          </div>
-        ) : null}
-        <div className="relative flex flex-col gap-2">
-          {mentionMatch !== null ? (
-            <div
-              role="listbox"
-              aria-label="Mention picker"
-              data-testid="mention-picker"
-              className="absolute bottom-full left-0 z-20 mb-1 w-52 rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
-            >
-              <button
-                type="button"
-                role="option"
-                aria-selected="true"
-                data-testid="mention-option-waiter"
-                onMouseDown={(mouseEvt) => {
-                  mouseEvt.preventDefault();
-                  pickWaiterMention();
+            {errorNotice !== null ? <p className="text-xs text-destructive">{errorNotice}</p> : null}
+          </CardContent>
+          <CardFooter className="flex-col items-stretch gap-2">
+            {replyingTo !== null ? (
+              <div className="flex items-center justify-between rounded bg-background px-2.5 py-1 text-xs">
+                <span className="truncate text-muted-foreground">
+                  Replying to {replyingTo.authorLogin}: {replyingTo.text}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Cancel reply"
+                  onClick={() => {
+                    setReplyingTo(null);
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            ) : null}
+            <div className="relative flex flex-col gap-2">
+              {mentionMatch !== null ? (
+                <div
+                  role="listbox"
+                  aria-label="Mention picker"
+                  data-testid="mention-picker"
+                  className="absolute bottom-full left-0 z-20 mb-1 w-52 rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+                >
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected="true"
+                    data-testid="mention-option-waiter"
+                    onMouseDown={(mouseEvt) => {
+                      mouseEvt.preventDefault();
+                      pickWaiterMention();
+                    }}
+                    onClick={pickWaiterMention}
+                    className="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-sm hover:bg-accent"
+                  >
+                    <span className="font-medium">@waiter</span>
+                    <span className="text-xs text-muted-foreground">Mention waiter</span>
+                  </button>
+                </div>
+              ) : null}
+              <Textarea
+                ref={composerRef}
+                aria-label="Chat composer"
+                placeholder="Write a note... Type @ to mention @waiter"
+                value={draft}
+                disabled={sending}
+                onChange={(changeEvt) => {
+                  const area = changeEvt.currentTarget;
+                  updateDraft(area.value, area.selectionStart ?? area.value.length);
                 }}
-                onClick={pickWaiterMention}
-                className="flex w-full cursor-pointer items-center justify-between rounded px-2 py-1.5 text-left text-sm hover:bg-accent"
-              >
-                <span className="font-medium">@waiter</span>
-                <span className="text-xs text-muted-foreground">Mention waiter</span>
-              </button>
+                onKeyDown={onComposerKeyDown}
+              />
+              <div className="flex justify-end">
+                <Button
+                  disabled={sending || draft.trim() === ""}
+                  onClick={() => {
+                    void submitDraft();
+                  }}
+                >
+                  <Send className="size-3.5" />
+                  Send
+                </Button>
+              </div>
             </div>
-          ) : null}
-          <Textarea
-            ref={composerRef}
-            aria-label="Chat composer"
-            placeholder="Write a note... Type @ to mention @waiter"
-            value={draft}
-            disabled={sending}
-            onChange={(changeEvt) => {
-              const area = changeEvt.currentTarget;
-              updateDraft(area.value, area.selectionStart ?? area.value.length);
-            }}
-            onKeyDown={onComposerKeyDown}
-          />
-          <div className="flex justify-end">
-            <Button
-              disabled={sending || draft.trim() === ""}
-              onClick={() => {
-                void submitDraft();
-              }}
-            >
-              <Send className="size-3.5" />
-              Send
-            </Button>
-          </div>
-        </div>
-      </CardFooter>
+          </CardFooter>
+        </>
+      )}
     </Card>
   );
 }
+
+export { CardChatPanel };
+export type { CardPanelTab };

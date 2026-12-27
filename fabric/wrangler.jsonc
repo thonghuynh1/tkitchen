@@ -1,0 +1,20 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "tkitchen-fabric",
+  "main": "src/boot.js",
+  "compatibility_date": "2026-12-27",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": true,
+  },
+  "worker_loaders": [{ "binding": "LOADER" }],
+  "durable_objects": {
+    "bindings": [{ "name": "BOOT", "class_name": "Boot" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Boot"] }],
+  "vars": {
+    "LOCAL_DEV": "true",
+  },
+}

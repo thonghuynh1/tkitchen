@@ -3,16 +3,19 @@ import { ChatBubbleIcon, Link2, Lock, Trash2, UserMinus } from "@/components/ui/
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { BOARD_COLUMNS } from "@/lib/board-state";
 import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../../modules/cards/web";
+import type { ProjectionPlanSummary } from "@/lib/projections-link";
+import { BOARD_COLUMNS } from "@/lib/board-state";
 
-export interface CardItemProps {
+interface CardItemProps {
   readonly card: WebCard;
   readonly isOwner: boolean;
   readonly isSelected: boolean;
   readonly copiedInviteUrl: string | null;
   readonly loginByUserId: Readonly<Record<string, string>>;
+  readonly matchedPlan?: ProjectionPlanSummary | null;
   readonly onOpenChat: (cardId: WebCardId) => void;
+  readonly onOpenPlan?: ((cardId: WebCardId) => void) | null;
   readonly onMoveColumn: (cardId: WebCardId, column: CardColumn) => Promise<void>;
   readonly onCopyInvite: (cardId: WebCardId) => Promise<void>;
   readonly onRemoveMember: (cardId: WebCardId, memberId: CardMemberId) => Promise<void>;
@@ -20,13 +23,50 @@ export interface CardItemProps {
   readonly onDeleteCard: (cardId: WebCardId) => Promise<void>;
 }
 
-export function CardItem({
+const ZERO_OPEN = 0;
+
+function formatPlanLabel(openDecisions: number): string {
+  if (openDecisions > ZERO_OPEN) {
+    return `Plan (${String(openDecisions)} open)`;
+  }
+  return "Plan";
+}
+
+function CardPlanButton({
+  cardId,
+  matchedPlan,
+  onOpenPlan,
+}: {
+  readonly cardId: WebCardId;
+  readonly matchedPlan: ProjectionPlanSummary | null;
+  readonly onOpenPlan: ((cardId: WebCardId) => void) | null;
+}): React.JSX.Element | null {
+  if (matchedPlan === null || onOpenPlan === null) {
+    return null;
+  }
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      data-testid={`card-plan-btn-${cardId}`}
+      onClick={() => {
+        onOpenPlan(cardId);
+      }}
+    >
+      {formatPlanLabel(matchedPlan.openDecisions)}
+    </Button>
+  );
+}
+
+function CardItem({
   card,
   isOwner,
   isSelected,
   copiedInviteUrl,
   loginByUserId,
+  matchedPlan = null,
   onOpenChat,
+  onOpenPlan = null,
   onMoveColumn,
   onCopyInvite,
   onRemoveMember,
@@ -55,17 +95,20 @@ export function CardItem({
           >
             <CardTitle>{card.title}</CardTitle>
           </button>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={"Open chat for " + card.title}
-            onClick={() => {
-              onOpenChat(card.id);
-            }}
-          >
-            <ChatBubbleIcon className="size-3.5" />
-            Chat
-          </Button>
+          <div className="flex items-center gap-1">
+            <CardPlanButton cardId={card.id} matchedPlan={matchedPlan} onOpenPlan={onOpenPlan} />
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={"Open chat for " + card.title}
+              onClick={() => {
+                onOpenChat(card.id);
+              }}
+            >
+              <ChatBubbleIcon className="size-3.5" />
+              Chat
+            </Button>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-1" aria-label="Move column">
           {BOARD_COLUMNS.map(({ column, title }) => (
@@ -187,3 +230,5 @@ export function CardItem({
     </Card>
   );
 }
+
+export { CardItem };

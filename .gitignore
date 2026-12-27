@@ -11,3 +11,6 @@ coverage/
 # Fixture repos that verification runs create; each has its own .git
 .verification-evidence/**/dev/
 .verification-evidence/**/mate/
+
+fabric/public/
+fabric/.wrangler/
