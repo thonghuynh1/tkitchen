@@ -20,6 +20,9 @@ import { FaultyKitchenInbox, ignoreOrderSlip, SecondTxChatStore } from "../fault
 import { VirtualClock } from "../world/clock.ts";
 import { SeededIds, SeededRandom } from "../world/rng.ts";
 
+const RM_MAX_RETRIES = 6;
+const RM_RETRY_DELAY_MS = 50;
+
 export type WaiterBrokenGuard =
   | "random-id"
   | "second-tx"
@@ -472,7 +475,7 @@ class WaiterWorld {
   cleanup(): void {
     this.liveHub.closeAll();
     this.closeStores();
-    rmSync(this.dir, { recursive: true, force: true });
+    rmSync(this.dir, { force: true, maxRetries: RM_MAX_RETRIES, recursive: true, retryDelay: RM_RETRY_DELAY_MS });
   }
 }
 
