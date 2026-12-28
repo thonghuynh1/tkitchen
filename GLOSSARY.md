@@ -116,7 +116,7 @@ The one waiter session that answers a Board card's Waiter pings: it reads the ca
 _Avoid_: bot session, waiter agent
 
 **Plan**:
-The written plan of work for one Board card. A card has at most one open Plan (status `draft`, `pending_approval` or `approved`); a `skipped` or `closed` Plan stays readable. The Host owner approves it once.
+The written plan of work for one Board card. A card has at most one open Plan (status `draft`, `pending_approval` or `approved`); a `skipped` or `closed` Plan stays readable. During `draft` grilling, an `owner` or `editor` clicks Verify Plan (`request_verify`) once all Plan questions are settled to launch the fresh verifier; blocker-fix revisions carry the verify request forward until clean or a human question. An `owner` or `editor` approves and hands over the Plan.
 _Avoid_: task list
 
 **Plan revision**:
@@ -132,20 +132,28 @@ The progress of one Plan step (`pending`, `in_progress`, `ready_for_review`, `in
 _Avoid_: step progress
 
 **Plan question**:
-A question the Judge asks about a Plan, answered by the Host owner or by the Judge for a card member; an assumption counts as the answer until the Host owner replaces it. A save counts an answer as used only when the save names the answer it read, or the answer was recorded before the save's base revision.
+A question the Judge asks about a Plan, answered by an `owner` or `editor` (or by the Judge for an `editor`); an assumption counts as the answer until an `owner` or `editor` replaces it. A save counts an answer as used only when the save names the answer it read, or the answer was recorded before the save's base revision.
 _Avoid_: plan prompt
 
 **Plan validation**:
-One verdict, `ready` or `not_ready`, that a session other than the writer gives a Plan revision, with its Plan findings; it is `not_ready` exactly when a blocker is open. A session gives one per revision, and three `not_ready` in a row ask the Host owner to decide.
+One verdict, `ready` or `not_ready`, that a session other than the writer gives a Plan revision, with its Plan findings; it is `not_ready` exactly when a blocker is open. A session gives one per revision, and three `not_ready` in a row ask an `owner` or `editor` to decide.
 _Avoid_: plan review
 
 **Plan finding**:
-One point a verifier raises on a Plan revision, either a `blocker` or a `warning`. A later save marks it addressed in a revision or ignored with a reason. A Plan revision with an open blocker is never submitted, approved or handed over, and the Host owner cannot force it; warnings never block.
+One point a verifier raises on a Plan revision, either a `blocker` or a `warning`. A later save marks it addressed in a revision or ignored with a reason. A Plan revision with an open blocker is never submitted, approved or handed over, and nobody can force it; warnings never block.
 _Avoid_: plan concern, review note
 
 **Plan decision**:
-The record of one act on a Plan by the Host owner or the router: approve, reject, force submit, hand over, skip, close or decide an escalation, with the revision it applies to.
+The record of one act on a Plan by an `owner`, `editor`, or the router: `request_verify`, `approve`, `reject` (with mandatory comment), `force_submit`, `hand_over`, `skip`, `close`, or `decide_escalation`, with the revision it applies to and an immutable `{ id, name, kind }` actor snapshot. Agents and router are refused with `human_required` on human-only moves.
 _Avoid_: owner ruling
+
+**Card role**:
+One Board user's permission on a Board card: `owner` (the Host owner — full control plus archiving, removing members, Close sharing, and changing roles), `editor` (default on Invite link — chats, triggers `@waiter`, answers Plan questions, requests verification, approves, rejects with a comment, hands over, unpauses), or `viewer` (reads and chats only — cannot trigger `@waiter` or mutate the Plan).
+_Avoid_: access level
+
+**Workspace plugin**:
+One swappable right-pane panel rendered beside Card chat inside a Board card's split modal (Slice 7 ships the Plan / Projections plugin; Work DAG and Playwright verification register into the same slot later).
+_Avoid_: side widget
 
 **Next action**:
 One item on a Plan's to-do list, naming what to do and who takes it (a person, the router or the Judge); the router acts only on listed ones.
@@ -184,7 +192,7 @@ What a Judge session may touch: one Board card and its Plan, until the session e
 _Avoid_: judge scope
 
 **Work pause**:
-A stop on new Work runs, for one Board card after three failed runs in a row, or for the whole host after a setup failure (login, quota, unknown model, missing program). The Host owner lifts it by asking the waiter to retry.
+A stop on new Work runs, for one Board card after three failed runs in a row, or for the whole host after a setup failure (login, quota, unknown model, missing program). An `owner` or `editor` lifts it by clicking Unpause or asking the waiter to retry.
 _Avoid_: circuit breaker, cooldown
 
 **Plan router**:

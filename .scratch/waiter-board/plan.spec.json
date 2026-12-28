@@ -1,0 +1,350 @@
+{
+  "behavior": {
+    "unchanged": []
+  },
+  "decisions": [
+    {
+      "axis": "",
+      "id": "D105",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "single-truth",
+          "label": "Yes — kitchen.db is sole truth; Plan/Projections reads & writes tkitchen plan API live"
+        },
+        {
+          "effect": "",
+          "id": "dual-store",
+          "label": "Separate plan.decisions.json + kitchen.db"
+        }
+      ],
+      "question": "Should clicking an option in Plan/Projections or answering in Chat both update kitchen.db as one source of truth?",
+      "status": "decided",
+      "choice": "single-truth"
+    },
+    {
+      "axis": "",
+      "id": "D106",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "split-modal-plugin",
+          "label": "Big split modal: Chat left + pluggable right-pane slot (Plan now, Work DAG/other plugins later)"
+        },
+        {
+          "effect": "",
+          "id": "below-board-tabs",
+          "label": "Below-board tabbed panel (Chat | Plan)"
+        }
+      ],
+      "question": "How should opening a card lay out Chat and Plan?",
+      "status": "decided",
+      "choice": "split-modal-plugin"
+    },
+    {
+      "axis": "",
+      "id": "D107",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "three-roles-default-editor",
+          "label": "owner / editor (default on invite) / viewer (chat only, no @waiter); Members dropdown; core 422 HumanRequired"
+        }
+      ],
+      "question": "Who can act in the Plan pane and call @waiter?",
+      "status": "decided",
+      "choice": "three-roles-default-editor"
+    },
+    {
+      "axis": "",
+      "id": "D108",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "live-latest-plus-comment",
+          "label": "SSE auto-updates modal to latest rev; Reject requires comment; in-flight rev race returns 409 stale + refresh"
+        }
+      ],
+      "question": "How do Reject comments and newer revisions behave in open modals?",
+      "status": "decided",
+      "choice": "live-latest-plus-comment"
+    },
+    {
+      "axis": "",
+      "id": "D109",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "filter-toggle-plus-badges",
+          "label": "All / Needs you filter toggle + per-card badges; Todo / Doing / Done stay 3 human-moved columns"
+        }
+      ],
+      "question": "How should cards needing human action surface on the board?",
+      "status": "decided",
+      "choice": "filter-toggle-plus-badges"
+    },
+    {
+      "axis": "",
+      "id": "D110",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "single-plan-view-read",
+          "label": "GET /v1/cards/:id/plan returns PlanView + previousRevision + pauses + findings in one payload"
+        }
+      ],
+      "question": "How does the Plan/Projections plugin fetch revision diff, findings, and pauses?",
+      "status": "decided",
+      "choice": "single-plan-view-read"
+    },
+    {
+      "axis": "",
+      "id": "D111",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "sse-plan-updated",
+          "label": "plan_updated SSE frame triggers refetch with monotonic version guard; card_removed/role-change closes or downgrades modal"
+        }
+      ],
+      "question": "How do open modals stay in sync across browser tabs and handle card removal?",
+      "status": "decided",
+      "choice": "sse-plan-updated"
+    },
+    {
+      "axis": "",
+      "id": "D112",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "d78-seams-in-slice",
+          "label": "Add scripted judge + headless launcher seams to tkitchen board and run full Playwright plan journey"
+        }
+      ],
+      "question": "How do we clear Slice 5's 4 BLOCKED CLI checks and verify the browser plan flow?",
+      "status": "decided",
+      "choice": "d78-seams-in-slice"
+    },
+    {
+      "axis": "",
+      "id": "D113",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "plan-plugin-first",
+          "label": "Keep Slice 7 focused on Split Modal + Plan/Projections + roles + Needs-you + D78 seams; Work DAG & Playwright station follow"
+        }
+      ],
+      "question": "Should Work DAG and the Playwright verification station join Slice 7 or stay separate follow-up tickets?",
+      "status": "decided",
+      "choice": "plan-plugin-first"
+    },
+    {
+      "axis": "",
+      "id": "D114",
+      "kind": "design",
+      "options": [
+        {
+          "effect": "",
+          "id": "explicit-verify-then-auto-fix",
+          "label": "Verify Plan button enables once 0 open questions; click starts fresh verifier; blockers auto-trigger planner fix loop or human question"
+        }
+      ],
+      "question": "How should Verify Plan fire during live grilling?",
+      "status": "decided",
+      "choice": "explicit-verify-then-auto-fix"
+    }
+  ],
+  "meta": {
+    "baseRef": "79fa3cd",
+    "feature": "11-the-board-runs-a-plan",
+    "id": "11-the-board-runs-a-plan",
+    "publishState": "draft",
+    "repos": [
+      "tkitchen"
+    ],
+    "schemaVersion": "0.1",
+    "targets": [
+      {
+        "entryFile": "src/index.ts",
+        "id": "tkitchen",
+        "label": "tkitchen",
+        "stack": "typescript"
+      }
+    ],
+    "title": "The board runs a plan",
+    "updatedAt": "2026-12-28T18:39:06.847Z"
+  },
+  "references": [],
+  "plan": {
+    "steps": [
+      {
+        "files": [
+          "src/lib/board-state.ts"
+        ],
+        "status": "planned",
+        "id": "ROLES-AND-HUMAN-GATE",
+        "modules": [
+          "src/lib"
+        ],
+        "summary": "End-to-end 3-role card membership (`owner | editor | viewer`) from `board.db` migration through `CardService`, `ChatService`, `board-plans-router.ts`, `board-http` (`PATCH /v1/cards/:cardId/members/:userId/role` + `card_",
+        "title": "[tkitchen] 3-role card permissions, viewer gates, and core 422 human_required",
+        "walkingSkeleton": true
+      },
+      {
+        "decisionIds": [
+          "D114"
+        ],
+        "status": "planned",
+        "id": "VERIFY-GATE-AND-PLAN-ACTIONS",
+        "modules": [],
+        "summary": "End-to-end `request_verify` grilling gate (`verify_requested_rev`, `plan_seq`), mandatory Reject comment, extended single-read `PlanView` (`previousRevision`, `pauses`, `planSeq`), browser routes `GET /v1/cards/:cardId/p",
+        "title": "[tkitchen] Explicit Verify Plan gate, browser plan HTTP/SSE routes, and DST conformance"
+      },
+      {
+        "files": [
+          "src/lib/board-api.ts",
+          "src/lib/board-state.ts",
+          "src/lib/workspace-plugins.ts",
+          "src/components/card-split-modal.tsx",
+          "src/components/card-members-popover.tsx",
+          "src/components/plan-workspace-plugin.tsx",
+          "src/components/card-chat-panel.tsx",
+          "src/app.tsx",
+          "src/tests/board-state.test.ts",
+          "src/tests/plan-workspace-plugin.test.ts"
+        ],
+        "status": "planned",
+        "id": "SPLIT-MODAL-AND-PLAN-PLUGIN",
+        "modules": [
+          "src/lib",
+          "src/components",
+          "src/app.tsx",
+          "src/tests"
+        ],
+        "summary": "Replace the below-board `CardChatPanel` with the Big Split Card Modal (`Chat` left | pluggable `CardWorkspacePlugin` right-pane slot), add `modules/plans/web.ts` per `.dependency-cruiser.mjs`, wire the `Plan / Projection",
+        "title": "[tkitchen] Big Split Card Modal, Members role dropdown, and Plan/Projections plugin"
+      },
+      {
+        "files": [
+          "scripts/lib/board-ui-fixture.ts",
+          "src/components/board-header.tsx",
+          "src/components/card-item.tsx",
+          "src/app.tsx",
+          "scripts/lib/board-ui-auth.ts"
+        ],
+        "status": "planned",
+        "id": "NEEDS-YOU-FILTER-AND-BADGES",
+        "modules": [
+          "scripts/lib",
+          "src/components",
+          "src/app.tsx"
+        ],
+        "summary": "Attach derived `needsYou` summary on `GET /v1/cards` computed purely from `nextActions(facts)` + `listActivePauses(cardId)`, add the `All (N) | Needs you (M)` header filter toggle and per-card badges (the 3 human-moved c",
+        "title": "[tkitchen] Derived Needs-you board filter, card badges, and Fabric/fixture parity"
+      },
+      {
+        "status": "planned",
+        "id": "REAL-BOARD-SEAMS-AND-E2E",
+        "modules": [],
+        "summary": "Wire `planStore` + `onPlanChanged` into `tkitchen board` (`run.ts`), add offline scripted-judge (`TKITCHEN_JUDGE_SCRIPT`) and headless run-launcher (`TKITCHEN_WORKER_LAUNCHER`) test seams, unblock all 4 previously `BLOCK",
+        "title": "[tkitchen] D78 real-board CLI test seams, plans-move journey unblock, and full regression gate"
+      }
+    ],
+    "incidents": [
+      {
+        "forks": [
+          {
+            "guardActor": "SqlitePlanStore",
+            "guardSummary": "Checks rev=2 against current_rev=3 and returns 409 stale so modal refreshes to rev 3",
+            "harm": "Owner accidentally approves rev 3 changes they never read",
+            "key": "fork-stale-race",
+            "label": "rev 3 lands during in-flight Approve click",
+            "leftFrames": [
+              {
+                "action": "Clicks Approve while viewing rev 2",
+                "actor": "Owner",
+                "effect": "Approve request sent without rev check",
+                "key": "l1"
+              },
+              {
+                "action": "Saves rev 3 (adds auth migration)",
+                "actor": "Planner",
+                "effect": "current_rev becomes 3",
+                "key": "l2"
+              },
+              {
+                "action": "Approves current plan blindly",
+                "actor": "Server",
+                "effect": "rev 3 approved unread",
+                "key": "l3",
+                "diverges": true
+              }
+            ],
+            "leftLabel": "Without guard",
+            "leftProvenance": "guard-removed",
+            "rightFrames": [
+              {
+                "action": "Clicks Approve sending rev=2",
+                "actor": "Owner",
+                "effect": "Request carries visible rev=2",
+                "key": "r1"
+              },
+              {
+                "action": "Saves rev 3 (adds auth migration)",
+                "actor": "Planner",
+                "effect": "current_rev becomes 3",
+                "key": "r2"
+              },
+              {
+                "action": "Checks rev 2 != 3 and refuses 409 stale",
+                "actor": "SqlitePlanStore",
+                "effect": "Nothing approved; modal refreshes to rev 3",
+                "key": "r3",
+                "diverges": true
+              }
+            ],
+            "rightLabel": "With this plan",
+            "rightProvenance": "intended",
+            "specRefs": [],
+            "triggerEvent": "rev 3 commits adding auth migration while Approve(rev=2) is in flight"
+          }
+        ],
+        "id": "INC-STALE-APPROVE",
+        "invariantIds": [],
+        "prefix": [
+          {
+            "action": "Opens split modal on card 'Add dark mode'",
+            "actor": "Owner",
+            "effect": "Modal shows rev 2 (pending approval)",
+            "key": "p1"
+          }
+        ],
+        "question": "What if rev 3 commits in the 50ms while an Approve click on rev 2 is in flight?",
+        "title": "Split-second revision race on Approve"
+      }
+    ],
+    "spine": {
+      "deletions": [
+        "No separate `plan.decisions.json` for a card's plan (zero split-brain between Chat and Plan pane).",
+        "No below-board layout-jumping `CardChatPanel` (replaced by the Big Split Card Modal).",
+        "No mutable `workflow_state` column on cards (`\"Needs you\"` is purely derived from `nextActions(facts)` + `listActivePauses`).",
+        "No automatic verifier spawning mid-grill before an `owner` or `editor` clicks **Verify Plan**.",
+        "Out of this slice: Work DAG plugin (`wayfinder/06-card-shows-its-work-dag.md`) and card-level Playwright verification station (`wayfinder/17-playwright-verification-station.md`)."
+      ],
+      "invariants": [
+        "`INV-035` (3-role boundary + core `422 human_required` against agents + immutable `{ id, name, kind }` `actor_snapshot`), `INV-036` (stale `rev` `409` + mandatory non-empty Reject comment), `INV-037` (explicit `Verify Plan` gate with 0 open questions + blocker-fix carry-forward), `INV-038` (monotonic `planSeq` live sync + immediate demotion/archive cut-off), and `PRG-008` (settled verified plan reaches `handed_over` or surfaces a human question), proven by `.scratch/waiter-board/model/board-plan-ui.mjs` + `sim/board-plan-ui.sim.ts`."
+      ],
+      "primitive": "`kitchen.db` (`modules/plans`) is the single source of truth for a card's plan, questions/answers, explicit verification trigger (`verify_requested_rev`), findings, approvals, and derived `nextActions`; `board.db` (`modules/cards`) owns card membership and per-card roles (`owner | editor | viewer`)."
+    }
+  }
+}

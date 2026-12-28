@@ -32,3 +32,4 @@ A member who opens a card with a run sees `Chat | Work DAG | Live Queue`, update
 ## Comments
 
 - 2026-12-04 (user): deferred, "maybe this can be later". Unclaimed after the background digest; no decision taken. The plan store and work rows come first, so this ticket's K-dag-source can be grilled against real work rows.
+- 2026-12-29 (D106, D113): stays its own follow-up slice; mounts cleanly as a second right-pane `Workspace plugin` inside Slice 7's Big Split Card Modal reading `modules/plans` step/work rows.

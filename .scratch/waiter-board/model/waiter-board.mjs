@@ -13,6 +13,7 @@ import { planning, running } from "./plans.mjs";
 import plansMove from "./plans-move.mjs";
 import agentsPlan from "./agents-plan.mjs";
 import agentsGuard from "./agents-guard.mjs";
+import boardPlanUi from "./board-plan-ui.mjs";
 
 // Parts that promise the same id (ticket 08's two plan parts) must all hold it.
 function allOf(lifted) {
@@ -83,6 +84,6 @@ export function sequence(parts) {
   };
 }
 
-export const parts = { board: slice1, mailbox, judge, plans: planning, planRun: running, plansMove, agentsPlan, agentsGuard };
+export const parts = { board: slice1, mailbox, judge, plans: planning, planRun: running, plansMove, agentsPlan, agentsGuard, boardPlanUi };
 
 export default sequence(parts);
