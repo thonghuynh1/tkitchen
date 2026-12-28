@@ -1,6 +1,7 @@
 import { stripMount } from "./boot-gates.js";
 
 const HTTP_OK = 200;
+const HTTP_NO_CONTENT = 204;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
 const PROJECTIONS_PREFIX = "/projections";
@@ -68,6 +69,9 @@ async function serveRootAsset(request, env, url) {
 async function serveStaticAssets(request, env, url) {
   if (request.method !== "GET") {
     return null;
+  }
+  if (url.pathname === "/favicon.ico") {
+    return new Response(null, { status: HTTP_NO_CONTENT });
   }
   if (url.pathname.startsWith("/assets/")) {
     return serveRootAsset(request, env, url);

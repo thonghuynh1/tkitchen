@@ -132,9 +132,19 @@ function readSlugGroup(pattern, pathname) {
   return decodeURIComponent(matched.groups.slug);
 }
 
+function isValidSpecShape(spec) {
+  const meta = readObj(spec, "meta");
+  const behavior = readObj(spec, "behavior");
+  if (meta === null || behavior === null) {
+    return false;
+  }
+  return readStr(meta, "schemaVersion", "") === "0.1" && Array.isArray(readObj(meta, "targets"));
+}
+
 export {
   checkAuth,
   defaultDecisions,
+  isValidSpecShape,
   parseOptionalJson,
   readObj,
   readSlugGroup,

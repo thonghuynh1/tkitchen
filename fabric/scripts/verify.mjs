@@ -26,6 +26,7 @@ const SAMPLE_SPEC = {
         { action: "approve", effects: ["mark_approved"], from: "draft", id: "t1", roles: ["owner"], to: "approved" },
       ],
     },
+    unchanged: [{ id: "UNC-1", rule: "Approved plans remain immutable.", scope: "lifecycle" }],
   },
   decisions: [
     {
@@ -44,8 +45,13 @@ const SAMPLE_SPEC = {
     baseRef: "main",
     feature: "fabric-probe",
     id: "fabric-probe",
+    prompt: "Verify Dynamic Fabric Projections sub-app end to end.",
     publishState: "draft",
     repos: ["tkitchen"],
+    schemaVersion: "0.1",
+    targets: [
+      { entryFile: "fabric/src/boot.js", id: "tkitchen-fabric", label: "tkitchen Fabric", stack: "Cloudflare Workers" },
+    ],
     title: "Fabric Probe Plan",
     updatedAt: "2026-12-28T00:00:00.000Z",
   },

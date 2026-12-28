@@ -95,7 +95,7 @@ function routeSessionPath(pathname, user) {
     return Response.json({ authenticated: true, ok: true, user });
   }
   if (pathname === "/v1/stream") {
-    return new Response("retry: 5000\n: connected\n\n", {
+    return new Response("retry: 30000\n: connected\n\n", {
       headers: { "cache-control": "no-cache", "content-type": "text/event-stream; charset=utf-8" },
     });
   }

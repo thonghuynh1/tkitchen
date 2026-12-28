@@ -1,6 +1,7 @@
 import {
   checkAuth,
   defaultDecisions,
+  isValidSpecShape,
   parseOptionalJson,
   readObj,
   readSlugGroup,
@@ -63,8 +64,11 @@ class App extends DurableObject {
   async #publishPlan(slug, request) {
     const body = await request.json().catch(() => null);
     const spec = readObj(body, "spec");
-    if (spec === null) {
-      return Response.json({ error: "spec required", ok: false }, { status: HTTP_BAD_REQUEST });
+    if (!isValidSpecShape(spec)) {
+      return Response.json(
+        { error: "valid plan.spec.json (meta.schemaVersion='0.1' and meta.targets[]) required", ok: false },
+        { status: HTTP_BAD_REQUEST },
+      );
     }
     const now = new Date().toISOString();
     this.ctx.storage.sql.exec(
@@ -123,6 +127,21 @@ class App extends DurableObject {
     return null;
   }
 
+  #deletePlan(slug) {
+    this.ctx.storage.sql.exec("DELETE FROM plans WHERE slug = ?", slug);
+    return Response.json({ deleted: slug, ok: true });
+  }
+
+  #routeReadOrDelete(method, slug) {
+    if (method === "GET") {
+      return this.#getPlan(slug);
+    }
+    if (method === "DELETE") {
+      return this.#deletePlan(slug);
+    }
+    return null;
+  }
+
   async #routePlanSlug(request, pathname) {
     if (request.method === "PUT") {
       const putRes = await this.#routePutSlug(request, pathname);
@@ -130,9 +149,12 @@ class App extends DurableObject {
         return putRes;
       }
     }
-    const getSlug = readSlugGroup(PLAN_ROUTE, pathname);
-    if (request.method === "GET" && getSlug !== null) {
-      return this.#getPlan(getSlug);
+    const slug = readSlugGroup(PLAN_ROUTE, pathname);
+    if (slug !== null) {
+      const res = this.#routeReadOrDelete(request.method, slug);
+      if (res !== null) {
+        return res;
+      }
     }
     return Response.json({ error: "not found", ok: false }, { status: HTTP_NOT_FOUND });
   }
@@ -142,7 +164,7 @@ class App extends DurableObject {
       return null;
     }
     if (pathname === "/api/events") {
-      return new Response("retry: 5000\n: connected\n\n", {
+      return new Response("retry: 30000\n: connected\n\n", {
         headers: { "cache-control": "no-cache", "content-type": "text/event-stream; charset=utf-8" },
       });
     }
