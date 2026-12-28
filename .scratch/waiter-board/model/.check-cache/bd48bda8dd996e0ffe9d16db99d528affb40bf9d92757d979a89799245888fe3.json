@@ -1,0 +1,1 @@
+{"label":"verifier runs automatically while open questions remain or before Verify Plan click","expect":"INV-037","status":"killed","killed":true,"caughtBy":["INV-037"],"stateCount":4,"durationMs":0.18,"cached":false}

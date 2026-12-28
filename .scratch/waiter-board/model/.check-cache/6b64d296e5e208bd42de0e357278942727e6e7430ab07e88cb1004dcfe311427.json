@@ -1,0 +1,1 @@
+{"label":"Reject with empty comment succeeds","expect":"INV-036","status":"killed","killed":true,"caughtBy":["INV-036"],"stateCount":21,"durationMs":0.54,"cached":false}

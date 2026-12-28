@@ -1,0 +1,1 @@
+{"label":"agent/router is allowed to approve without 422 HumanRequired","expect":"INV-035","status":"killed","killed":true,"caughtBy":["INV-035"],"stateCount":19,"durationMs":0.97,"cached":false}

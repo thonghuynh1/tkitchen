@@ -1,0 +1,1 @@
+{"label":"out-of-order HTTP GET rolls back uiPlanVersion","expect":"INV-038","status":"killed","killed":true,"caughtBy":["INV-038"],"stateCount":17,"durationMs":0.49,"cached":false}

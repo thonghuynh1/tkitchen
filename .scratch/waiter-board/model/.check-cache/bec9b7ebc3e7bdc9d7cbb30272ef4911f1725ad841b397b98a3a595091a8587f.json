@@ -1,0 +1,1 @@
+{"label":"verifyClean forgets to submit to pending_approval so plan stalls","expect":"PRG-008","status":"killed","killed":true,"caughtBy":["PRG-008"],"stateCount":2825,"durationMs":92.85,"cached":false,"truncationReason":"maxDepth"}

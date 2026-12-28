@@ -1,0 +1,1 @@
+{"label":"stale Approve on uiRev != rev approves the unread newer revision","expect":"INV-036","status":"killed","killed":true,"caughtBy":["INV-036"],"stateCount":129,"durationMs":4.09,"cached":false}

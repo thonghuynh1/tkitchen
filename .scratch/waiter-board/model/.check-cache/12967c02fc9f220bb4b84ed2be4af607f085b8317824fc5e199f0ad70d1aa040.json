@@ -1,0 +1,1 @@
+{"label":"viewer is allowed to mutate plan or call @waiter","expect":"INV-035","status":"killed","killed":true,"caughtBy":["INV-035"],"stateCount":7,"durationMs":1.09,"cached":false}
