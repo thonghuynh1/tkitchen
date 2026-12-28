@@ -48,10 +48,20 @@ function statusFromOutcome(outcome) {
   return HTTP_BAD_REQUEST;
 }
 
+const PROJECTIONS_BACK_LINK_SCRIPT =
+  '<script>(function(){if(window.self!==window.top){return;}function mount(){var a=document.createElement("a");a.href="/";a.textContent="\u2190 Waiter Board";a.setAttribute("data-testid","back-to-board");a.style.cssText="position:fixed;bottom:14px;left:14px;z-index:9999;padding:7px 13px;border-radius:999px;background:#111827;color:#fff;font:600 12px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.22)";document.body.appendChild(a);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",mount);}else{mount();}})();</script>';
+
+function injectBackLink(html) {
+  if (html.includes("</body>")) {
+    return html.replace("</body>", `${PROJECTIONS_BACK_LINK_SCRIPT}</body>`);
+  }
+  return `${html}${PROJECTIONS_BACK_LINK_SCRIPT}`;
+}
+
 async function serveProjectionsShell(request, env, url) {
   const res = await env.ASSETS.fetch(new Request(new URL("/projections/projections.html", url), request));
   const rawHtml = await res.text();
-  const html = rawHtml.replaceAll('"/assets/', '"/projections/assets/');
+  const html = injectBackLink(rawHtml.replaceAll('"/assets/', '"/projections/assets/'));
   const headers = new Headers(res.headers);
   headers.set("link", '</projections/_fabric>; rel="fabric"');
   headers.delete("content-length");
