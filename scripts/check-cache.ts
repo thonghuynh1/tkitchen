@@ -49,6 +49,8 @@ const GLOBAL_SALT_FILES: ReadonlySet<string> = new Set([
   "scripts/check-cache.ts",
   "scripts/check-cache-store.ts",
   "scripts/sim-stamp.ts",
+  "scripts/test-cache.ts",
+  "scripts/test-cache-runner.ts",
   "scripts/test-scope.ts",
 ]);
 const DEFAULT_CANARY_FILES = [

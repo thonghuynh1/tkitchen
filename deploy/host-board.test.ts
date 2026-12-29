@@ -15,7 +15,7 @@ function host(env: Record<string, string>): { status: number | null; stderr: str
     });
     return { status: run.status, stderr: run.stderr };
   } finally {
-    rmSync(home, { recursive: true, force: true });
+    rmSync(home, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
   }
 }
 

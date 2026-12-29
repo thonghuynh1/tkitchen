@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from "node:fs";
 import { InMemoryLiveHub } from "../../modules/live/index.ts";
 import { createSeededBoardDeps } from "./board-ui-auth.ts";
+import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { removeTempDir } from "../temp-dir.ts";
 import { startBoardServer } from "../../modules/board-http/adapters.ts";
 
 const EPHEMERAL_PORT = 0;
@@ -29,7 +30,7 @@ async function startDisposableBoard(webRoot: string): Promise<EphemeralBoard> {
     close: async (): Promise<void> => {
       await server.close();
       deps.closeStores();
-      rmSync(tmpDir, { force: true, recursive: true });
+      removeTempDir(tmpDir);
     },
     sessionToken: deps.sessionToken,
     url: `${server.url}/`,

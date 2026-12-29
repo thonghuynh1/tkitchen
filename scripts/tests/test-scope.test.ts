@@ -13,9 +13,10 @@ import {
   writeTestChangedStamp,
   writeTestStamp,
 } from "../sim-stamp.ts";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { parseScopeArgs, planDirectScope, shouldRecordStamp } from "../test-scope.ts";
 import path from "node:path";
+import { removeTempDir } from "../temp-dir.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 
@@ -63,7 +64,7 @@ it("selects only direct module tests and matching sim files", { timeout: 10_000 
       "sim/plans.sim.ts",
     ]);
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });
 
@@ -89,7 +90,7 @@ it("roundtrips full, sim, and test SHA stamps in a temporary directory", { timeo
     writeAllStamps(dir, sha);
     expect(readAllStamps(dir)).toStrictEqual([sha, sha, sha, sha, sha]);
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });
 
@@ -124,6 +125,6 @@ it("scopes against last-green-sha across multiple commits instead of HEAD~1", { 
     expect(scoped.baseLabel).toBe(`last-green:${greenSha.slice(SHORT_SHA_START, SHORT_SHA_LEN)}`);
     expect(scoped.files.map((entry) => entry.path)).toContain("modules/plans/lib/a.ts");
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });

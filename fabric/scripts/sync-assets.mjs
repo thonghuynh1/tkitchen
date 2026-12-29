@@ -12,7 +12,7 @@ const PROJECTIONS_CANDIDATES = [
 
 function copyClean(src, dst) {
   if (existsSync(dst)) {
-    rmSync(dst, { force: true, recursive: true });
+    rmSync(dst, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
   }
   mkdirSync(path.dirname(dst), { recursive: true });
   cpSync(src, dst, { recursive: true });

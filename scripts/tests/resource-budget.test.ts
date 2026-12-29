@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { planSlotBudget, withHeavyRunLock } from "../resource-budget.ts";
 import path from "node:path";
+import { removeTempDir } from "../temp-dir.ts";
 import { tmpdir } from "node:os";
 
 const GIB = 1_073_741_824;
@@ -65,6 +66,6 @@ it("acquires, reclaims stale locks, and releases the heavy run lock", { timeout:
     });
     expect(outcome).toBe("ok");
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });

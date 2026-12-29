@@ -1,8 +1,9 @@
 import type { AcquireOutcome, AgentClaim } from "../claim.ts";
 import { acquireClaim, listClaims, releaseClaim, renewClaim } from "../claim.ts";
 import { expect, it } from "vitest";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import path from "node:path";
+import { removeTempDir } from "../temp-dir.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 
@@ -23,49 +24,71 @@ function seedOverlaps(dir: string): {
   readonly first: AcquireOutcome;
   readonly nonOverlap: AcquireOutcome;
   readonly overlap: AcquireOutcome;
+  readonly sameWorktree: AcquireOutcome;
 } {
   const first = acquireClaim(dir, {
     agent: "codex-a",
-    files: ["modules/plans/lib/move.ts", "./modules/cli/index.ts"],
+    files: ["app/modules/tasks/lib/service.ts", "./app/modules/http/index.ts"],
     name: "task-1",
     nowMs: START,
     ttlMinutes: SHORT_TTL,
   });
   const overlap = acquireClaim(dir, {
     agent: "agy-b",
-    files: ["modules/plans/lib/move.ts"],
+    files: ["app/modules/tasks/lib/service.ts"],
+    name: "task-2",
+    nowMs: START,
+    ttlMinutes: SHORT_TTL,
+    worktreeMode: "shared",
+  });
+  const sameWorktree = acquireClaim(dir, {
+    agent: "agy-b",
+    files: ["app/modules/other/index.ts"],
     name: "task-2",
     nowMs: START,
     ttlMinutes: SHORT_TTL,
   });
   const nonOverlap = acquireClaim(dir, {
     agent: "agy-b",
-    files: ["modules/other/index.ts"],
+    files: ["app/modules/other/index.ts"],
     name: "task-2",
     nowMs: START,
     ttlMinutes: SHORT_TTL,
+    worktreeMode: "shared",
   });
-  return { first, nonOverlap, overlap };
+  return { first, nonOverlap, overlap, sameWorktree };
 }
 
-it("acquires non-overlapping claims and rejects file overlap", { timeout: 10_000 }, () => {
+it("rejects file overlap and same-worktree collisions unless shared mode is requested", { timeout: 10_000 }, () => {
   expect.hasAssertions();
   const dir = createGitDir();
   try {
-    const { first, nonOverlap, overlap } = seedOverlaps(dir);
-    expect(first.ok).toBe(true);
-    expect(overlap.ok).toBe(false);
-    expect(overlap.conflicts).toHaveLength(ONE);
-    expect(nonOverlap.ok).toBe(true);
+    const { first, nonOverlap, overlap, sameWorktree } = seedOverlaps(dir);
+    expect([first.ok, overlap.ok, sameWorktree.ok, nonOverlap.ok]).toStrictEqual([true, false, false, true]);
+    expect([overlap.conflicts.length, sameWorktree.worktreeConflicts.length]).toStrictEqual([ONE, ONE]);
     expect(listClaims(dir, START)).toHaveLength(TWO);
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });
 
 function seedLifecycle(dir: string): { readonly renewed: AgentClaim; readonly takeover: AcquireOutcome } {
-  acquireClaim(dir, { agent: "a", files: ["a.ts"], name: "task-1", nowMs: START, ttlMinutes: SHORT_TTL });
-  acquireClaim(dir, { agent: "b", files: ["b.ts"], name: "task-2", nowMs: START, ttlMinutes: SHORT_TTL });
+  acquireClaim(dir, {
+    agent: "a",
+    files: ["a.ts"],
+    name: "task-1",
+    nowMs: START,
+    ttlMinutes: SHORT_TTL,
+    worktreeMode: "shared",
+  });
+  acquireClaim(dir, {
+    agent: "b",
+    files: ["b.ts"],
+    name: "task-2",
+    nowMs: START,
+    ttlMinutes: SHORT_TTL,
+    worktreeMode: "shared",
+  });
   const renewed = renewClaim(dir, { name: "task-1", nowMs: START, ttlMinutes: LONG_TTL });
   const takeover = acquireClaim(dir, {
     agent: "c",
@@ -73,6 +96,7 @@ function seedLifecycle(dir: string): { readonly renewed: AgentClaim; readonly ta
     name: "task-3",
     nowMs: LATER,
     ttlMinutes: SHORT_TTL,
+    worktreeMode: "shared",
   });
   return { renewed, takeover };
 }
@@ -88,6 +112,6 @@ it("renews, auto-expires stale claims for takeover, and releases cleanly", { tim
     expect(releaseClaim(dir, "task-1")).toBe(true);
     expect(releaseClaim(dir, "task-1")).toBe(false);
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });

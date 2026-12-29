@@ -1,9 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import config from "../../.dependency-cruiser.mjs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { cruise } from "dependency-cruiser";
 import { describe, expect, it } from "vitest";
+import { removeTempDir } from "../temp-dir.ts";
 
 type Tree = Readonly<Record<string, string>>;
 interface Violation {
@@ -53,7 +54,7 @@ async function violations(extra: Tree): Promise<Violation[]> {
     const output = result.output as { summary: { violations: Violation[] } };
     return output.summary.violations;
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    removeTempDir(root);
   }
 }
 

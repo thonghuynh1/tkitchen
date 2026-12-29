@@ -1,9 +1,10 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { inspect } from "../check-module-structure.mjs";
+import { removeTempDir } from "../temp-dir.ts";
 
 const LIB = "modules/rounds/lib/x.ts";
 
@@ -78,7 +79,7 @@ describe("structure CLI", () => {
       expect(status).toBe(1);
       expect(output).toContain("use the Clock/Scheduler/Random/Ids port");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      removeTempDir(root);
     }
   });
 });

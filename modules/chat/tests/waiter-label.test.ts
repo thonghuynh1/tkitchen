@@ -109,7 +109,7 @@ describe("waiter label projection", () => {
       ]);
     } finally {
       chatStore.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
     }
   });
 
@@ -142,7 +142,7 @@ describe("waiter label projection", () => {
       expect(reopened.waiterLabel(entryId)).toEqual({ status: "replied", rev: 5 });
     } finally {
       reopened.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
     }
   });
 
@@ -165,7 +165,7 @@ describe("waiter label projection", () => {
       expect(chatStore.waiterLabel("entry-label-9999")).toBeNull();
     } finally {
       chatStore.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
     }
   });
 });

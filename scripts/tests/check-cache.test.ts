@@ -10,8 +10,9 @@ import {
   recordCachedPass,
 } from "../check-cache.ts";
 import { expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { removeTempDir } from "../temp-dir.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 
@@ -90,7 +91,7 @@ it("keeps all hashes stable across scratch commits and only busts format on doc 
     ]);
     expect(afterDoc["format"]).not.toBe(base["format"]);
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });
 
@@ -105,7 +106,7 @@ it("busts code hash on module edits without busting canaries hash", { timeout: 1
     expect(afterCode["code"]).not.toBe(base["code"]);
     expect(afterCode["canaries"]).toBe(base["canaries"]);
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });
 
@@ -126,6 +127,6 @@ it("detects dirty working-tree files and stores passes in git common dir", { tim
     expect(checkDirtyBehavior(dir)).toStrictEqual([true, true, false, false]);
     expect(cacheDirFor(dir)).toContain(path.join(".git", "check-cache"));
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });

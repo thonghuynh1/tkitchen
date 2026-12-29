@@ -77,7 +77,7 @@ class FakeGhForge implements ScriptedForge {
     else process.env["FAKE_GH_PRS_FILE"] = this.saved.prsFile;
     if (this.saved.fail === undefined) delete process.env["FAKE_GH_FAIL"];
     else process.env["FAKE_GH_FAIL"] = this.saved.fail;
-    rmSync(this.dir, { recursive: true, force: true });
+    rmSync(this.dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
   }
 }
 

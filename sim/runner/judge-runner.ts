@@ -127,6 +127,8 @@ function judgeSimRoot(): string {
 
 const REMOVE_ATTEMPTS = 40;
 const REMOVE_WAIT_MS = 250;
+const REMOVE_RM_RETRIES = 20;
+const REMOVE_RM_DELAY_MS = 100;
 const REMOVE_FIRST_ATTEMPT = 0;
 const REMOVE_ATTEMPT_STEP = 1;
 const REMOVE_WAIT_ARRAY = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
@@ -135,7 +137,7 @@ function removeSimDir(dir: string): void {
   let lastError: unknown = null;
   for (let attempt = REMOVE_FIRST_ATTEMPT; attempt < REMOVE_ATTEMPTS; attempt += REMOVE_ATTEMPT_STEP) {
     try {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, maxRetries: REMOVE_RM_RETRIES, recursive: true, retryDelay: REMOVE_RM_DELAY_MS });
       return;
     } catch (error) {
       lastError = error;

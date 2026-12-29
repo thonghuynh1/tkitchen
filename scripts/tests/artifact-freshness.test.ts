@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { checkArtifactFreshness } from "../artifact-freshness.ts";
 import { computeCodeFingerprint } from "../check-cache.ts";
 import { createHash } from "node:crypto";
 import path from "node:path";
+import { removeTempDir } from "../temp-dir.ts";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 
@@ -49,7 +50,7 @@ it("accepts fresh artifacts and flags stale HEAD or mutated input hashes", { tim
       checkArtifactFreshness(dir, writeArtifact(dir, { headSha, inputHashes: { "app/a.ts": "badhash" } })).fresh,
     ).toBe(false);
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });
 
@@ -69,6 +70,6 @@ it("keeps codeHash artifacts fresh across doc commits and flags code changes", {
     expect(afterDoc).toBe(true);
     expect(afterCodeReason).toContain("STALE: codeHash");
   } finally {
-    rmSync(dir, { force: true, recursive: true });
+    removeTempDir(dir);
   }
 });

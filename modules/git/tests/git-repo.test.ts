@@ -105,7 +105,7 @@ class RealScriptedRepo implements ScriptedGitRepo {
     await this.branchFrom(name, fromBranch);
   }
   dispose(): Promise<void> {
-    rmSync(this.root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    rmSync(this.root, { force: true, maxRetries: 20, recursive: true, retryDelay: 200 });
     return Promise.resolve();
   }
 }

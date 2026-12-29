@@ -17,6 +17,7 @@ interface CacheRecordFile {
 const CACHE_FILE_VERSION = 1;
 const CACHE_DIR_NAME = "check-cache";
 const MAX_CACHED_ENTRIES = 64;
+const MAX_BATCH_ENTRIES = 4096;
 const MAX_GIT_BUFFER = 33_554_432;
 const SUCCESS = 0;
 const ZERO = 0;
@@ -226,13 +227,21 @@ function compareCacheEntry(left: readonly [string, number], right: readonly [str
   return right[ONE] - left[ONE];
 }
 
-function pruneEntries(entries: Readonly<Record<string, number>>): Record<string, number> {
-  const sorted = Object.entries(entries).toSorted(compareCacheEntry).slice(ZERO, MAX_CACHED_ENTRIES);
+function pruneEntries(
+  entries: Readonly<Record<string, number>>,
+  limit: number = MAX_CACHED_ENTRIES,
+): Record<string, number> {
+  const sorted = Object.entries(entries).toSorted(compareCacheEntry).slice(ZERO, limit);
   const pruned: Record<string, number> = {};
   for (const [key, timestamp] of sorted) {
     pruned[key] = timestamp;
   }
   return pruned;
+}
+
+function readCachedHashes(cwd: string, step: string): ReadonlySet<string> {
+  const entries = readCacheFile(cacheFilePath(cwd, step));
+  return new Set(Object.keys(entries));
 }
 
 function hasCachedPass(cwd: string, step: string, hash: string): boolean {
@@ -242,20 +251,44 @@ function hasCachedPass(cwd: string, step: string, hash: string): boolean {
   return Object.hasOwn(readCacheFile(cacheFilePath(cwd, step)), hash);
 }
 
-function recordCachedPass(cwd: string, step: string, hash: string): void {
-  if (hash === "") {
-    return;
-  }
-  const cacheFile = cacheFilePath(cwd, step);
+function writeCacheEntries(cacheFile: string, entries: Readonly<Record<string, number>>, limit: number): void {
   mkdirSync(path.dirname(cacheFile), { recursive: true });
-  const next: CacheRecordFile = {
-    entries: pruneEntries({ ...readCacheFile(cacheFile), [hash]: Date.now() }),
-    version: CACHE_FILE_VERSION,
-  };
+  const next: CacheRecordFile = { entries: pruneEntries(entries, limit), version: CACHE_FILE_VERSION };
   const tmpFile = `${cacheFile}.${String(process.pid)}.${String(Date.now())}.tmp`;
   writeFileSync(tmpFile, `${JSON.stringify(next, null, TWO)}\n`, "utf8");
   renameSync(tmpFile, cacheFile);
 }
 
-export { cacheDirFor, collectRepoSnapshot, hasCachedPass, isScratchPath, normalizePath, recordCachedPass };
+function recordCachedPass(cwd: string, step: string, hash: string): void {
+  if (hash === "") {
+    return;
+  }
+  const cacheFile = cacheFilePath(cwd, step);
+  writeCacheEntries(cacheFile, { ...readCacheFile(cacheFile), [hash]: Date.now() }, MAX_CACHED_ENTRIES);
+}
+
+function recordCachedPasses(cwd: string, step: string, hashes: readonly string[]): void {
+  const valid = hashes.filter((hash) => hash !== "");
+  if (valid.length === ZERO) {
+    return;
+  }
+  const cacheFile = cacheFilePath(cwd, step);
+  const merged: Record<string, number> = { ...readCacheFile(cacheFile) };
+  const now = Date.now();
+  for (const hash of valid) {
+    merged[hash] = now;
+  }
+  writeCacheEntries(cacheFile, merged, MAX_BATCH_ENTRIES);
+}
+
+export {
+  cacheDirFor,
+  collectRepoSnapshot,
+  hasCachedPass,
+  isScratchPath,
+  normalizePath,
+  readCachedHashes,
+  recordCachedPass,
+  recordCachedPasses,
+};
 export type { RepoSnapshot };

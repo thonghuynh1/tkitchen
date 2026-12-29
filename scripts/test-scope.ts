@@ -1,34 +1,27 @@
 import type { ChangedFile, StampKind } from "./sim-stamp.ts";
 import { cachedPassHead, recordKindStamp, resolveScopeFiles, shouldRecordStamp } from "./sim-stamp.ts";
-import { computeFullTestFingerprint, isFullCacheHit, recordFullTestPass, shortHash } from "./check-cache.ts";
+import { computeFullTestFingerprint, recordFullTestPass } from "./check-cache.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import type { ScopeOptions } from "./test-scope-args.ts";
 import { env } from "node:process";
+import { normalizePath } from "./check-cache-store.ts";
+import { parseScopeArgs } from "./test-scope-args.ts";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { runFullOrFallback } from "./test-cache-runner.ts";
 import { spawnSync } from "node:child_process";
-
-interface ScopeOptions {
-  readonly baseRef?: string;
-  readonly dryRun?: boolean;
-  readonly forceFull?: boolean;
-  readonly kind?: StampKind;
-  readonly noCache?: boolean;
-  readonly passthrough?: readonly string[];
-}
 
 interface ScopePlan {
   readonly directTests: readonly string[];
   readonly files: readonly string[];
   readonly ignored: readonly string[];
 }
-
 interface RunRequest {
   readonly args: readonly string[];
   readonly full: boolean;
   readonly kind: StampKind;
   readonly passthrough: readonly string[];
 }
-
 const IGNORED_PREFIXES = [".scratch/", ".verification-evidence/", "docs/"] as const;
 const FAST_UNIT_PROJECTS = "--project app --project lint --passWithNoTests".split(" ");
 const SIM_CONFIG_ARGS = ["--config", "vitest.sim.config.ts"] as const;
@@ -45,9 +38,6 @@ const TWO = 2;
 const SUCCESS = 0;
 const FAILURE = 1;
 
-function normalizePath(filePath: string): string {
-  return filePath.replaceAll("\\", "/").replace(/^\.\//u, "");
-}
 function isIgnored(filePath: string): boolean {
   return IGNORED_PREFIXES.some((prefix) => filePath.startsWith(prefix)) || !CODE_FILE.test(filePath);
 }
@@ -120,15 +110,6 @@ function simFilesForChange(cwd: string, filePath: string): readonly string[] {
     return simFile.includes(mod) || body.includes(`modules/${mod}`);
   });
 }
-function resolveFiles(cwd: string, filePath: string, kind: StampKind): readonly string[] {
-  if (kind === "sim") {
-    return simFilesForChange(cwd, filePath);
-  }
-  return unitFilesForChange(cwd, filePath);
-}
-function isDirectUnitTest(cwd: string, filePath: string, kind: StampKind): boolean {
-  return kind === "unit" && UNIT_TEST_FILE.test(filePath) && existsSync(path.join(cwd, filePath));
-}
 function sortUnique(values: Iterable<string>): readonly string[] {
   return [...new Set(values)].toSorted((left, right) => left.localeCompare(right));
 }
@@ -136,8 +117,19 @@ function planDirectScope(cwd: string, changed: readonly ChangedFile[], kind: Sta
   const normalized = changed.map((file) => normalizePath(file.path));
   const ignored = sortUnique(normalized.filter((filePath) => isIgnored(filePath)));
   const active = normalized.filter((filePath) => !isIgnored(filePath));
-  const directTests = sortUnique(active.filter((filePath) => isDirectUnitTest(cwd, filePath, kind)));
-  const files = sortUnique(active.flatMap((filePath) => resolveFiles(cwd, filePath, kind)));
+  const directTests = sortUnique(
+    active.filter(
+      (filePath) => kind === "unit" && UNIT_TEST_FILE.test(filePath) && existsSync(path.join(cwd, filePath)),
+    ),
+  );
+  const files = sortUnique(
+    active.flatMap((filePath) => {
+      if (kind === "sim") {
+        return simFilesForChange(cwd, filePath);
+      }
+      return unitFilesForChange(cwd, filePath);
+    }),
+  );
   return { directTests, files, ignored };
 }
 function envForRun(kind: StampKind, full: boolean): Readonly<NodeJS.ProcessEnv> {
@@ -206,6 +198,15 @@ function runDirect(cwd: string, plan: ScopePlan, options: ScopeOptions): number 
   }
   return executeDirectPlan(cwd, plan, { kind, passthrough: options.passthrough ?? [] });
 }
+function logScopeSummary(kind: StampKind, baseLabel: string, files: readonly string[]): void {
+  if (files.length === ZERO) {
+    console.log(`${kind}: 0 direct test files against ${baseLabel}, skipping`);
+    return;
+  }
+  console.log(
+    `${kind}: running ${String(files.length)} direct test file(s) against ${baseLabel}:\n  ${files.join("\n  ")}`,
+  );
+}
 function runScoped(cwd: string, kind: StampKind, options: ScopeOptions): number {
   const cached = cachedPassHead(cwd, kind, options.dryRun === true);
   if (cached !== null) {
@@ -214,29 +215,36 @@ function runScoped(cwd: string, kind: StampKind, options: ScopeOptions): number 
   }
   const { baseLabel, files } = resolveScopeFiles(cwd, options.baseRef ?? "", kind);
   const plan = planDirectScope(cwd, files, kind);
-  if (plan.files.length === ZERO) {
-    console.log(`${kind}: 0 direct test files against ${baseLabel}, skipping`);
-  } else {
-    console.log(
-      `${kind}: running ${String(plan.files.length)} direct test file(s) against ${baseLabel}:\n  ${plan.files.join("\n  ")}`,
-    );
-  }
+  logScopeSummary(kind, baseLabel, plan.files);
   return runDirect(cwd, plan, options);
 }
-const GLOSSARY_POLICY = { extraCodeFiles: ["GLOSSARY.md"] } as const;
 function runFullTests(cwd: string, kind: StampKind, options: ScopeOptions): number {
   const passthrough = options.passthrough ?? [];
-  const cacheable = shouldRecordStamp(passthrough);
-  const fp = computeFullTestFingerprint(cwd, { baseEnv: env, kind, passthrough, policy: GLOSSARY_POLICY });
-  if (cacheable && isFullCacheHit(cwd, fp, options)) {
-    console.log(`${kind}: PASS (cached ${shortHash(fp.hash)})`);
-    return SUCCESS;
-  }
-  const code = runAndStamp(cwd, { args: ["run", ...projectArgsFor(kind, true)], full: true, kind, passthrough });
-  if (cacheable) {
-    recordFullTestPass(cwd, fp, code);
-  }
-  return code;
+  const fp = computeFullTestFingerprint(cwd, {
+    baseEnv: env,
+    kind,
+    passthrough,
+    policy: { extraCodeFiles: ["GLOSSARY.md"] },
+  });
+  const baseArgs = ["run", ...projectArgsFor(kind, true)];
+  return runFullOrFallback(cwd, {
+    allowPerFile: options.dryRun !== true && options.noCache !== true,
+    baseArgs,
+    cacheable: shouldRecordStamp(passthrough),
+    env: envForRun(kind, true),
+    fallback: () => runAndStamp(cwd, { args: baseArgs, full: true, kind, passthrough }),
+    fingerprint: fp,
+    globalSaltFiles: ["GLOSSARY.md", "vite.config.ts"],
+    kind,
+    moduleRoot: "modules/",
+    onPerFilePass: () => {
+      recordKindStamp(cwd, kind, true);
+    },
+    passthrough,
+    recordFullPass: (code) => {
+      recordFullTestPass(cwd, fp, code);
+    },
+  });
 }
 function runScopedTests(cwd: string, options: ScopeOptions = {}): number {
   const kind = options.kind ?? "unit";
@@ -244,44 +252,6 @@ function runScopedTests(cwd: string, options: ScopeOptions = {}): number {
     return runFullTests(cwd, kind, options);
   }
   return runScoped(cwd, kind, options);
-}
-function readBaseFlag(flags: readonly string[]): string {
-  const index = flags.indexOf("--base");
-  if (index < ZERO) {
-    return "";
-  }
-  const value = flags[index + ONE] ?? "";
-  if (value === "") {
-    throw new Error("--base expects a ref");
-  }
-  return value;
-}
-function parseScopeKind(flags: readonly string[]): StampKind {
-  if (flags.includes("--sim")) {
-    return "sim";
-  }
-  return "unit";
-}
-function splitScopeArgv(argv: readonly string[]): readonly [readonly string[], readonly string[]] {
-  const sep = argv.indexOf("--");
-  if (sep >= ZERO) {
-    return [argv.slice(ZERO, sep), argv.slice(sep + ONE)];
-  }
-  return [argv, []];
-}
-function parseScopeArgs(argv: readonly string[]): ScopeOptions {
-  const [flags, passthrough] = splitScopeArgv(argv);
-  const base: ScopeOptions = {
-    baseRef: readBaseFlag(flags),
-    dryRun: flags.includes("--dry-run"),
-    forceFull: flags.includes("--full"),
-    kind: parseScopeKind(flags),
-    passthrough,
-  };
-  if (flags.includes("--no-cache")) {
-    return { ...base, noCache: true };
-  }
-  return base;
 }
 if ((process.argv[ONE] ?? "") !== "" && import.meta.url === pathToFileURL(path.resolve(process.argv[ONE] ?? "")).href) {
   try {
@@ -291,6 +261,8 @@ if ((process.argv[ONE] ?? "") !== "" && import.meta.url === pathToFileURL(path.r
     process.exitCode = FAILURE;
   }
 }
+export { parseScopeArgs } from "./test-scope-args.ts";
 export { shouldRecordStamp } from "./sim-stamp.ts";
-export { parseScopeArgs, planDirectScope, runScopedTests };
-export type { ScopeOptions, ScopePlan };
+export { planDirectScope, runScopedTests };
+export type { ScopeOptions } from "./test-scope-args.ts";
+export type { ScopePlan };

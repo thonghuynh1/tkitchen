@@ -138,7 +138,7 @@ describe("waiter deliverer", () => {
       kitchen.close();
       chatStore.close();
       cardStore.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
     }
   });
 
@@ -196,7 +196,7 @@ describe("waiter deliverer", () => {
       kitchen.close();
       chatStore.close();
       cardStore.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
     }
   });
 
@@ -254,7 +254,7 @@ describe("waiter deliverer", () => {
       kitchen.close();
       chatStore.close();
       cardStore.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
     }
   });
 
@@ -334,7 +334,7 @@ describe("waiter deliverer", () => {
         kitchen.close();
         chatStore.close();
         cardStore.close();
-        rmSync(dir, { recursive: true, force: true });
+        rmSync(dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
       }
     }
   });
@@ -417,7 +417,7 @@ describe("waiter deliverer", () => {
       kitchen.close();
       chatStore.close();
       cardStore.close();
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
     }
   });
 });

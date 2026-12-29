@@ -132,7 +132,7 @@ function makeWorld() {
       chatStore.close();
       cardStore.close();
       store.close();
-      rmSync(home, { recursive: true, force: true });
+      rmSync(home, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
     },
   };
 }

@@ -52,6 +52,7 @@
       }
     ],
     "local/no-unbounded-for": "error",
+    "local/no-raw-rm-sync": "error",
     "local/no-unsafe-as": "error",
     "local/no-overloads": "error",
     "local/no-pick-intersections": "error",

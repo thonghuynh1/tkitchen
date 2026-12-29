@@ -245,7 +245,7 @@ export function closeWorld(world: World): void {
   world.cardStore.close();
   world.chatStore.close();
   world.kitchen.close();
-  rmSync(world.dir, { recursive: true, force: true });
+  rmSync(world.dir, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
 }
 
 export function sessionCount(world: World): number {
