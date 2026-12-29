@@ -25,11 +25,10 @@ Two `dependency-cruiser` rules in `.dependency-cruiser.mjs` enforce this structu
 - `testing-is-pure` forbids `modules/testing/` from importing any other module under `modules/`.
 - `testing-entry-only-from-tests` restricts `modules/<name>/testing.ts` so only `tests/` folders and sibling `testing.ts` files can import module-owned fakes.
 
-## Change scoping and separate SHA stamps
+## Content-addressed SHA caching and stamps
 
-Both `scripts/test-changed.ts` and `scripts/sim-changed.ts` check configuration and shared test inputs first, ignore `.scratch/`, `.verification-evidence/`, `docs/`, and non-code files second (including deletions and renames), and escalate deleted or renamed code files third.
+Checks cache per-step passes by content-addressed input hashes in `<git-common-dir>/check-cache/` (`scripts/check-cache.ts`, bounded to 64 recent hashes per step and shared across worktrees), while legacy `node_modules/.cache/*-pass-sha` stamps continue tracking `last-green-sha` commit ancestry:
 
-Pass stamps under `node_modules/.cache/` stay separate:
-
-- `sim-pass-sha` and `test-pass-sha` record full-suite passes and narrow the diff base on long-lived feature branches.
-- `sim-changed-pass-sha` and `test-changed-pass-sha` record clean-HEAD scoped passes so repeated checks on an unchanged commit skip without re-running Vitest, while never weakening the `main` `pre-push` hook.
+- `.scratch/` and `.verification-evidence/` are skipped completely; `docs/` and `*.md` (excluding `GLOSSARY.md`, which `lint/rules/context-terms.js` reads) stay outside `code`, so doc/scratch commits keep code checks, `canaries`, `web`, `tests:full`, and `sim:full` cached while still running `format` on real doc edits.
+- `tests:scoped` and `sim:scoped` can only satisfy Tier 1 (`pnpm check`), never Tier 2/3 (`--all` / `--merge` / `pre-push`). Pass `--no-cache` to bypass cache reads.
+- `scripts/artifact-freshness.ts` accepts `codeHash` alongside `headSha` so post-verification doc commits do not falsely mark artifacts stale.
