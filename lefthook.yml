@@ -7,6 +7,9 @@ pre-commit:
       run: scripts/refuse-partially-staged.sh
     - name: format
       glob: "*.{js,ts,tsx,cjs,mjs,json,jsonc,md,yml,yaml,css,html}"
+      exclude:
+        - ".scratch/**"
+        - ".verification-evidence/**"
       run: scripts/quiet.sh node_modules/.bin/oxfmt --write --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
     - group:
@@ -14,12 +17,48 @@ pre-commit:
         jobs:
           - name: lint
             glob: "*.{js,ts,tsx,cjs,mjs}"
+            exclude:
+              - ".scratch/**"
+              - ".verification-evidence/**"
             run: scripts/quiet.sh node scripts/lint-ratchet.ts {staged_files}
-          - name: types
-            exclude: ["*.md", "*.mdx", "*.txt"]
-            run: scripts/quiet.sh node_modules/.bin/tsc --noEmit --incremental && scripts/quiet.sh node_modules/.bin/tsc -p src/tsconfig.json --noEmit --incremental
+          - name: types-app
+            glob:
+              - "*.{js,ts,tsx,cjs,mjs}"
+              - "tsconfig.json"
+              - "package.json"
+              - "pnpm-lock.yaml"
+            exclude:
+              - ".scratch/**"
+              - ".verification-evidence/**"
+              - "docs/**"
+              - "src/**"
+            run: scripts/quiet.sh node_modules/.bin/tsc --noEmit --incremental
+          - name: types-web
+            glob:
+              - "*.{js,ts,tsx,cjs,mjs}"
+              - "tsconfig.json"
+              - "src/tsconfig.json"
+              - "vite.config.ts"
+              - "package.json"
+              - "pnpm-lock.yaml"
+            exclude:
+              - ".scratch/**"
+              - ".verification-evidence/**"
+              - "docs/**"
+              - "scripts/**"
+              - "lint/**"
+            run: scripts/quiet.sh node_modules/.bin/tsc -p src/tsconfig.json --noEmit --incremental
           - name: seams
-            exclude: ["*.md", "*.mdx", "*.txt"]
+            glob:
+              - "*.{js,ts,tsx,cjs,mjs}"
+              - "package.json"
+              - "pnpm-lock.yaml"
+              - "tsconfig*.json"
+              - ".dependency-cruiser*"
+            exclude:
+              - ".scratch/**"
+              - ".verification-evidence/**"
+              - "docs/**"
             run: scripts/quiet.sh scripts/seams-staged.sh
 pre-push:
   jobs:

@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { checkArtifactFreshness } from "../artifact-freshness.ts";
+import { computeCodeFingerprint } from "../check-cache.ts";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -30,8 +31,8 @@ function setupTwoCommitRepo(dir: string): {
   readonly oldSha: string;
 } {
   spawnSync("git", ["init", "-q"], { cwd: dir });
-  const oldSha = gitCommit(dir, "modules/a.ts", "export const a = 1;\n");
-  const headSha = gitCommit(dir, "modules/a.ts", "export const a = 2;\n");
+  const oldSha = gitCommit(dir, "app/a.ts", "export const a = 1;\n");
+  const headSha = gitCommit(dir, "app/a.ts", "export const a = 2;\n");
   const aHash = createHash("sha256").update("export const a = 2;\n").digest("hex");
   return { aHash, headSha, oldSha };
 }
@@ -41,12 +42,32 @@ it("accepts fresh artifacts and flags stale HEAD or mutated input hashes", { tim
   const dir = mkdtempSync(path.join(tmpdir(), "artifact-fresh-"));
   try {
     const { aHash, headSha, oldSha } = setupTwoCommitRepo(dir);
-    const artifact = writeArtifact(dir, { headSha, inputHashes: { "modules/a.ts": aHash } });
+    const artifact = writeArtifact(dir, { headSha, inputHashes: { "app/a.ts": aHash } });
     expect(checkArtifactFreshness(dir, artifact).fresh).toBe(true);
     expect(checkArtifactFreshness(dir, writeArtifact(dir, { headSha: oldSha })).reason).toContain("STALE:");
     expect(
-      checkArtifactFreshness(dir, writeArtifact(dir, { headSha, inputHashes: { "modules/a.ts": "badhash" } })).fresh,
+      checkArtifactFreshness(dir, writeArtifact(dir, { headSha, inputHashes: { "app/a.ts": "badhash" } })).fresh,
     ).toBe(false);
+  } finally {
+    rmSync(dir, { force: true, recursive: true });
+  }
+});
+
+function commitAndCheckCodeHash(dir: string, headSha: string): readonly [boolean, string] {
+  const artifact = writeArtifact(dir, { codeHash: computeCodeFingerprint(dir).hash, headSha });
+  gitCommit(dir, "docs/verification.md", "# report\n");
+  const afterDoc = checkArtifactFreshness(dir, artifact).fresh;
+  gitCommit(dir, "app/a.ts", "export const a = 3;\n");
+  return [afterDoc, checkArtifactFreshness(dir, artifact).reason];
+}
+
+it("keeps codeHash artifacts fresh across doc commits and flags code changes", { timeout: 15_000 }, () => {
+  expect.hasAssertions();
+  const dir = mkdtempSync(path.join(tmpdir(), "artifact-codehash-"));
+  try {
+    const [afterDoc, afterCodeReason] = commitAndCheckCodeHash(dir, setupTwoCommitRepo(dir).headSha);
+    expect(afterDoc).toBe(true);
+    expect(afterCodeReason).toContain("STALE: codeHash");
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }

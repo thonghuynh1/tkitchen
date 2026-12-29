@@ -1,5 +1,6 @@
 import type { ChangedFile, StampKind } from "./sim-stamp.ts";
 import { cachedPassHead, recordKindStamp, resolveScopeFiles, shouldRecordStamp } from "./sim-stamp.ts";
+import { computeFullTestFingerprint, isFullCacheHit, recordFullTestPass, shortHash } from "./check-cache.ts";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { env } from "node:process";
 import path from "node:path";
@@ -11,6 +12,7 @@ interface ScopeOptions {
   readonly dryRun?: boolean;
   readonly forceFull?: boolean;
   readonly kind?: StampKind;
+  readonly noCache?: boolean;
   readonly passthrough?: readonly string[];
 }
 
@@ -46,18 +48,15 @@ const FAILURE = 1;
 function normalizePath(filePath: string): string {
   return filePath.replaceAll("\\", "/").replace(/^\.\//u, "");
 }
-
 function isIgnored(filePath: string): boolean {
   return IGNORED_PREFIXES.some((prefix) => filePath.startsWith(prefix)) || !CODE_FILE.test(filePath);
 }
-
 function existingPath(cwd: string, filePath: string): readonly string[] {
   if (existsSync(path.join(cwd, filePath))) {
     return [filePath];
   }
   return [];
 }
-
 function matchGroup(pattern: Readonly<RegExp>, text: string, key: string): string {
   const match = pattern.exec(text);
   if (match === null) {
@@ -69,7 +68,6 @@ function matchGroup(pattern: Readonly<RegExp>, text: string, key: string): strin
   }
   return "";
 }
-
 function listMatchingFiles(rootDir: string, relDir: string, matcher: Readonly<RegExp>): readonly string[] {
   const absoluteDir = path.join(rootDir, relDir);
   if (!existsSync(absoluteDir)) {
@@ -79,7 +77,6 @@ function listMatchingFiles(rootDir: string, relDir: string, matcher: Readonly<Re
     .map((entry) => normalizePath(path.posix.join(relDir, normalizePath(entry))))
     .filter((filePath) => matcher.test(filePath));
 }
-
 function unitFilesForScript(cwd: string, filePath: string): readonly string[] {
   const baseName = path.posix.basename(filePath);
   const stem = baseName.replace(/\.(?:[cm]?[jt]s)$/u, "");
@@ -88,7 +85,6 @@ function unitFilesForScript(cwd: string, filePath: string): readonly string[] {
     return testFile.endsWith(`/${stem}.test.ts`) || body.includes(baseName);
   });
 }
-
 function extraUnitFiles(cwd: string, filePath: string): readonly string[] {
   if (filePath.startsWith("src/")) {
     return listMatchingFiles(cwd, "src", UNIT_TEST_FILE);
@@ -98,7 +94,6 @@ function extraUnitFiles(cwd: string, filePath: string): readonly string[] {
   }
   return [];
 }
-
 function unitFilesForChange(cwd: string, filePath: string): readonly string[] {
   if (UNIT_TEST_FILE.test(filePath)) {
     return existingPath(cwd, filePath);
@@ -112,7 +107,6 @@ function unitFilesForChange(cwd: string, filePath: string): readonly string[] {
   }
   return extraUnitFiles(cwd, filePath);
 }
-
 function simFilesForChange(cwd: string, filePath: string): readonly string[] {
   if (filePath.endsWith(".sim.ts")) {
     return existingPath(cwd, filePath);
@@ -126,22 +120,18 @@ function simFilesForChange(cwd: string, filePath: string): readonly string[] {
     return simFile.includes(mod) || body.includes(`modules/${mod}`);
   });
 }
-
 function resolveFiles(cwd: string, filePath: string, kind: StampKind): readonly string[] {
   if (kind === "sim") {
     return simFilesForChange(cwd, filePath);
   }
   return unitFilesForChange(cwd, filePath);
 }
-
 function isDirectUnitTest(cwd: string, filePath: string, kind: StampKind): boolean {
   return kind === "unit" && UNIT_TEST_FILE.test(filePath) && existsSync(path.join(cwd, filePath));
 }
-
 function sortUnique(values: Iterable<string>): readonly string[] {
   return [...new Set(values)].toSorted((left, right) => left.localeCompare(right));
 }
-
 function planDirectScope(cwd: string, changed: readonly ChangedFile[], kind: StampKind): ScopePlan {
   const normalized = changed.map((file) => normalizePath(file.path));
   const ignored = sortUnique(normalized.filter((filePath) => isIgnored(filePath)));
@@ -150,7 +140,6 @@ function planDirectScope(cwd: string, changed: readonly ChangedFile[], kind: Sta
   const files = sortUnique(active.flatMap((filePath) => resolveFiles(cwd, filePath, kind)));
   return { directTests, files, ignored };
 }
-
 function envForRun(kind: StampKind, full: boolean): Readonly<NodeJS.ProcessEnv> {
   if (kind !== "sim") {
     return env;
@@ -160,7 +149,6 @@ function envForRun(kind: StampKind, full: boolean): Readonly<NodeJS.ProcessEnv> 
   }
   return { ...env, DST_NO_SHRINK: "1", DST_PROFILE: "smoke", HEGEL_DEFAULT_PROFILE: "smoke", SIM_NO_SHRINK: "1" };
 }
-
 function projectArgsFor(kind: StampKind, full: boolean): readonly string[] {
   if (kind === "unit") {
     if (full) {
@@ -173,7 +161,6 @@ function projectArgsFor(kind: StampKind, full: boolean): readonly string[] {
   }
   return [...SIM_CONFIG_ARGS, "--testTimeout", SMOKE_TIMEOUT_MS];
 }
-
 function runAndStamp(cwd: string, request: RunRequest): number {
   const vitestEntry = path.join(cwd, "node_modules", "vitest", "vitest.mjs");
   const run = spawnSync(process.execPath, [vitestEntry, ...request.args, ...request.passthrough], {
@@ -187,7 +174,6 @@ function runAndStamp(cwd: string, request: RunRequest): number {
   }
   return code;
 }
-
 function executeDirectPlan(
   cwd: string,
   plan: ScopePlan,
@@ -209,7 +195,6 @@ function executeDirectPlan(
   }
   return code;
 }
-
 function runDirect(cwd: string, plan: ScopePlan, options: ScopeOptions): number {
   const kind = options.kind ?? "unit";
   if (options.dryRun === true) {
@@ -221,7 +206,6 @@ function runDirect(cwd: string, plan: ScopePlan, options: ScopeOptions): number 
   }
   return executeDirectPlan(cwd, plan, { kind, passthrough: options.passthrough ?? [] });
 }
-
 function runScoped(cwd: string, kind: StampKind, options: ScopeOptions): number {
   const cached = cachedPassHead(cwd, kind, options.dryRun === true);
   if (cached !== null) {
@@ -239,20 +223,28 @@ function runScoped(cwd: string, kind: StampKind, options: ScopeOptions): number 
   }
   return runDirect(cwd, plan, options);
 }
-
+const GLOSSARY_POLICY = { extraCodeFiles: ["GLOSSARY.md"] } as const;
+function runFullTests(cwd: string, kind: StampKind, options: ScopeOptions): number {
+  const passthrough = options.passthrough ?? [];
+  const cacheable = shouldRecordStamp(passthrough);
+  const fp = computeFullTestFingerprint(cwd, { baseEnv: env, kind, passthrough, policy: GLOSSARY_POLICY });
+  if (cacheable && isFullCacheHit(cwd, fp, options)) {
+    console.log(`${kind}: PASS (cached ${shortHash(fp.hash)})`);
+    return SUCCESS;
+  }
+  const code = runAndStamp(cwd, { args: ["run", ...projectArgsFor(kind, true)], full: true, kind, passthrough });
+  if (cacheable) {
+    recordFullTestPass(cwd, fp, code);
+  }
+  return code;
+}
 function runScopedTests(cwd: string, options: ScopeOptions = {}): number {
   const kind = options.kind ?? "unit";
   if (options.forceFull === true) {
-    return runAndStamp(cwd, {
-      args: ["run", ...projectArgsFor(kind, true)],
-      full: true,
-      kind,
-      passthrough: options.passthrough ?? [],
-    });
+    return runFullTests(cwd, kind, options);
   }
   return runScoped(cwd, kind, options);
 }
-
 function readBaseFlag(flags: readonly string[]): string {
   const index = flags.indexOf("--base");
   if (index < ZERO) {
@@ -264,28 +256,33 @@ function readBaseFlag(flags: readonly string[]): string {
   }
   return value;
 }
-
-function parseScopeArgs(argv: readonly string[]): ScopeOptions {
-  const sep = argv.indexOf("--");
-  let flags = argv;
-  let passthrough: readonly string[] = [];
-  if (sep >= ZERO) {
-    flags = argv.slice(ZERO, sep);
-    passthrough = argv.slice(sep + ONE);
-  }
-  let kind: StampKind = "unit";
+function parseScopeKind(flags: readonly string[]): StampKind {
   if (flags.includes("--sim")) {
-    kind = "sim";
+    return "sim";
   }
-  return {
+  return "unit";
+}
+function splitScopeArgv(argv: readonly string[]): readonly [readonly string[], readonly string[]] {
+  const sep = argv.indexOf("--");
+  if (sep >= ZERO) {
+    return [argv.slice(ZERO, sep), argv.slice(sep + ONE)];
+  }
+  return [argv, []];
+}
+function parseScopeArgs(argv: readonly string[]): ScopeOptions {
+  const [flags, passthrough] = splitScopeArgv(argv);
+  const base: ScopeOptions = {
     baseRef: readBaseFlag(flags),
     dryRun: flags.includes("--dry-run"),
     forceFull: flags.includes("--full"),
-    kind,
+    kind: parseScopeKind(flags),
     passthrough,
   };
+  if (flags.includes("--no-cache")) {
+    return { ...base, noCache: true };
+  }
+  return base;
 }
-
 if ((process.argv[ONE] ?? "") !== "" && import.meta.url === pathToFileURL(path.resolve(process.argv[ONE] ?? "")).href) {
   try {
     process.exitCode = runScopedTests(process.cwd(), parseScopeArgs(process.argv.slice(TWO)));
@@ -294,7 +291,6 @@ if ((process.argv[ONE] ?? "") !== "" && import.meta.url === pathToFileURL(path.r
     process.exitCode = FAILURE;
   }
 }
-
 export { shouldRecordStamp } from "./sim-stamp.ts";
 export { parseScopeArgs, planDirectScope, runScopedTests };
 export type { ScopeOptions, ScopePlan };

@@ -1,3 +1,4 @@
+import { computeCodeFingerprint, shortHash } from "./check-cache.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { cleanHeadSha } from "./sim-stamp.ts";
 import { createHash } from "node:crypto";
@@ -39,11 +40,19 @@ function parseJsonObject(artifactPath: string): Readonly<Record<string, unknown>
   }
 }
 
+function readStringField(parsed: Readonly<Record<string, unknown>>, key: string): string | null {
+  const value = parsed[key];
+  if (typeof value === "string" && value.trim() !== "") {
+    return value.trim();
+  }
+  return null;
+}
+
 function readRecordedSha(parsed: Readonly<Record<string, unknown>>): string | null {
   for (const key of SHA_KEYS) {
-    const val = parsed[key];
-    if (typeof val === "string" && val.trim() !== "") {
-      return val.trim();
+    const val = readStringField(parsed, key);
+    if (val !== null) {
+      return val;
     }
   }
   return null;
@@ -53,11 +62,11 @@ function checkOneInputHash(cwd: string, relPath: string, expected: unknown): str
   if (typeof expected !== "string") {
     return null;
   }
-  const filePath = path.resolve(cwd, relPath);
-  if (!existsSync(filePath)) {
+  const inputPath = path.resolve(cwd, relPath);
+  if (!existsSync(inputPath)) {
     return `tracked input missing: ${relPath}`;
   }
-  if (sha256File(filePath) !== expected) {
+  if (sha256File(inputPath) !== expected) {
     return `tracked input changed since verification: ${relPath}`;
   }
   return null;
@@ -87,6 +96,39 @@ function headMismatchReason(recordedSha: string, currentHead: string): string {
   return `STALE: recorded ${rec} != HEAD ${cur}`;
 }
 
+function finalizeFreshness(
+  cwd: string,
+  parsed: Readonly<Record<string, unknown>>,
+  meta: { readonly currentHead: string | null; readonly recordedSha: string },
+): FreshnessVerdict {
+  const hashMismatch = checkInputHashes(cwd, parsed);
+  if (hashMismatch !== null) {
+    return staleVerdict(meta.currentHead, meta.recordedSha, `STALE: ${hashMismatch}`);
+  }
+  return { currentHead: meta.currentHead, fresh: true, reason: "fresh", recordedSha: meta.recordedSha };
+}
+
+function verifyCodeHashArtifact(
+  cwd: string,
+  parsed: Readonly<Record<string, unknown>>,
+  recordedCodeHash: string,
+): FreshnessVerdict {
+  const current = computeCodeFingerprint(cwd, { extraCodeFiles: ["GLOSSARY.md"] });
+  const currentHead = cleanHeadSha(cwd);
+  const recordedSha = readRecordedSha(parsed) ?? recordedCodeHash;
+  if (!current.clean) {
+    return staleVerdict(currentHead, recordedSha, "code working tree is dirty");
+  }
+  if (recordedCodeHash !== current.hash) {
+    return staleVerdict(
+      currentHead,
+      recordedSha,
+      `STALE: codeHash ${shortHash(recordedCodeHash)} != current ${shortHash(current.hash)}`,
+    );
+  }
+  return finalizeFreshness(cwd, parsed, { currentHead, recordedSha });
+}
+
 function verifyHeadAndHashes(
   cwd: string,
   parsed: Readonly<Record<string, unknown>>,
@@ -99,11 +141,19 @@ function verifyHeadAndHashes(
   if (recordedSha !== currentHead) {
     return staleVerdict(currentHead, recordedSha, headMismatchReason(recordedSha, currentHead));
   }
-  const hashMismatch = checkInputHashes(cwd, parsed);
-  if (hashMismatch !== null) {
-    return staleVerdict(currentHead, recordedSha, `STALE: ${hashMismatch}`);
+  return finalizeFreshness(cwd, parsed, { currentHead, recordedSha });
+}
+
+function verifyParsedArtifact(cwd: string, parsed: Readonly<Record<string, unknown>>): FreshnessVerdict {
+  const recordedCodeHash = readStringField(parsed, "codeHash");
+  if (recordedCodeHash !== null) {
+    return verifyCodeHashArtifact(cwd, parsed, recordedCodeHash);
   }
-  return { currentHead, fresh: true, reason: "fresh", recordedSha };
+  const recordedSha = readRecordedSha(parsed);
+  if (recordedSha === null) {
+    return staleVerdict(cleanHeadSha(cwd), null, "artifact missing headSha");
+  }
+  return verifyHeadAndHashes(cwd, parsed, recordedSha);
 }
 
 function checkArtifactFreshness(cwd: string, artifactPath: string): FreshnessVerdict {
@@ -114,11 +164,7 @@ function checkArtifactFreshness(cwd: string, artifactPath: string): FreshnessVer
   if (parsed === null) {
     return staleVerdict(cleanHeadSha(cwd), null, "artifact is not a valid JSON object");
   }
-  const recordedSha = readRecordedSha(parsed);
-  if (recordedSha === null) {
-    return staleVerdict(cleanHeadSha(cwd), null, "artifact missing headSha");
-  }
-  return verifyHeadAndHashes(cwd, parsed, recordedSha);
+  return verifyParsedArtifact(cwd, parsed);
 }
 
 function runFreshnessCli(cwd: string, argv: readonly string[]): number {
