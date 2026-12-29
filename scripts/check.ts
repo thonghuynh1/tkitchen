@@ -42,12 +42,13 @@ interface RunContext {
 }
 
 const CACHE_POLICY: CachePolicy = {
-  canaryFiles: ".oxlintrc.json .dependency-cruiser.mjs GLOSSARY.md tsconfig.json scripts/canaries.ts scripts/lint-ratchet.ts".split(" "),
+  canaryFiles:
+    ".oxlintrc.json .dependency-cruiser.mjs GLOSSARY.md tsconfig.json scripts/canaries.ts scripts/lint-ratchet.ts".split(
+      " ",
+    ),
   extraCodeFiles: ["GLOSSARY.md"],
 };
-const PARALLEL_STEPS: ReadonlySet<string> = new Set(
-  "lint types seams structure knip format canaries web".split(" "),
-);
+const PARALLEL_STEPS: ReadonlySet<string> = new Set("lint types seams structure knip format canaries web".split(" "));
 const STEPS: ReadonlyMap<string, string> = new Map([
   ["lint", "node scripts/lint-ratchet.ts"],
   ["types", "tsc --noEmit --incremental && tsc -p src/tsconfig.json --noEmit --incremental"],
