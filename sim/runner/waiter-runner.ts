@@ -20,8 +20,8 @@ import { FaultyKitchenInbox, ignoreOrderSlip, SecondTxChatStore } from "../fault
 import { VirtualClock } from "../world/clock.ts";
 import { SeededIds, SeededRandom } from "../world/rng.ts";
 
-const RM_MAX_RETRIES = 6;
-const RM_RETRY_DELAY_MS = 50;
+const RM_MAX_RETRIES = 20;
+const RM_RETRY_DELAY_MS = 100;
 
 export type WaiterBrokenGuard =
   | "random-id"
@@ -781,7 +781,7 @@ export function writeWaiterTraceJsonl(filePath: string, trace: readonly WaiterTr
 export function waiterSimRootEmpty(): boolean {
   if (simRoot === null || !existsSync(simRoot)) return true;
   if (readdirSync(simRoot).length !== 0) return false;
-  rmSync(simRoot, { recursive: true, force: true });
+  rmSync(simRoot, { force: true, maxRetries: RM_MAX_RETRIES, recursive: true, retryDelay: RM_RETRY_DELAY_MS });
   simRoot = null;
   return true;
 }
