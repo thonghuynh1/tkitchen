@@ -24,7 +24,6 @@ function seedOverlaps(dir: string): {
   readonly first: AcquireOutcome;
   readonly nonOverlap: AcquireOutcome;
   readonly overlap: AcquireOutcome;
-  readonly sameWorktree: AcquireOutcome;
 } {
   const first = acquireClaim(dir, {
     agent: "codex-a",
@@ -39,14 +38,6 @@ function seedOverlaps(dir: string): {
     name: "task-2",
     nowMs: START,
     ttlMinutes: SHORT_TTL,
-    worktreeMode: "shared",
-  });
-  const sameWorktree = acquireClaim(dir, {
-    agent: "agy-b",
-    files: ["app/modules/other/index.ts"],
-    name: "task-2",
-    nowMs: START,
-    ttlMinutes: SHORT_TTL,
   });
   const nonOverlap = acquireClaim(dir, {
     agent: "agy-b",
@@ -54,18 +45,17 @@ function seedOverlaps(dir: string): {
     name: "task-2",
     nowMs: START,
     ttlMinutes: SHORT_TTL,
-    worktreeMode: "shared",
   });
-  return { first, nonOverlap, overlap, sameWorktree };
+  return { first, nonOverlap, overlap };
 }
 
-it("rejects file overlap and same-worktree collisions unless shared mode is requested", { timeout: 10_000 }, () => {
+it("rejects file overlap and warns without blocking on same-worktree disjoint files", { timeout: 10_000 }, () => {
   expect.hasAssertions();
   const dir = createGitDir();
   try {
-    const { first, nonOverlap, overlap, sameWorktree } = seedOverlaps(dir);
-    expect([first.ok, overlap.ok, sameWorktree.ok, nonOverlap.ok]).toStrictEqual([true, false, false, true]);
-    expect([overlap.conflicts.length, sameWorktree.worktreeConflicts.length]).toStrictEqual([ONE, ONE]);
+    const { first, nonOverlap, overlap } = seedOverlaps(dir);
+    expect([first.ok, overlap.ok, nonOverlap.ok]).toStrictEqual([true, false, true]);
+    expect([overlap.conflicts.length, nonOverlap.worktreeNotices.length]).toStrictEqual([ONE, ONE]);
     expect(listClaims(dir, START)).toHaveLength(TWO);
   } finally {
     removeTempDir(dir);
@@ -73,22 +63,8 @@ it("rejects file overlap and same-worktree collisions unless shared mode is requ
 });
 
 function seedLifecycle(dir: string): { readonly renewed: AgentClaim; readonly takeover: AcquireOutcome } {
-  acquireClaim(dir, {
-    agent: "a",
-    files: ["a.ts"],
-    name: "task-1",
-    nowMs: START,
-    ttlMinutes: SHORT_TTL,
-    worktreeMode: "shared",
-  });
-  acquireClaim(dir, {
-    agent: "b",
-    files: ["b.ts"],
-    name: "task-2",
-    nowMs: START,
-    ttlMinutes: SHORT_TTL,
-    worktreeMode: "shared",
-  });
+  acquireClaim(dir, { agent: "a", files: ["a.ts"], name: "task-1", nowMs: START, ttlMinutes: SHORT_TTL });
+  acquireClaim(dir, { agent: "b", files: ["b.ts"], name: "task-2", nowMs: START, ttlMinutes: SHORT_TTL });
   const renewed = renewClaim(dir, { name: "task-1", nowMs: START, ttlMinutes: LONG_TTL });
   const takeover = acquireClaim(dir, {
     agent: "c",
@@ -96,7 +72,6 @@ function seedLifecycle(dir: string): { readonly renewed: AgentClaim; readonly ta
     name: "task-3",
     nowMs: LATER,
     ttlMinutes: SHORT_TTL,
-    worktreeMode: "shared",
   });
   return { renewed, takeover };
 }

@@ -21,7 +21,6 @@ interface AcquireOptions {
   readonly name: string;
   readonly nowMs?: number;
   readonly ttlMinutes?: number;
-  readonly worktreeMode?: "exclusive" | "shared";
 }
 interface RenewOptions {
   readonly name: string;
@@ -32,7 +31,7 @@ interface AcquireOutcome {
   readonly claim?: AgentClaim;
   readonly conflicts: readonly OverlapConflict[];
   readonly ok: boolean;
-  readonly worktreeConflicts: readonly AgentClaim[];
+  readonly worktreeNotices: readonly AgentClaim[];
 }
 
 const ZERO = 0;
@@ -124,14 +123,7 @@ function normalizeWorktreeKey(worktree: string): string {
   }
   return normalized;
 }
-function findWorktreeConflicts(
-  existing: readonly AgentClaim[],
-  claim: AgentClaim,
-  mode: "exclusive" | "shared",
-): readonly AgentClaim[] {
-  if (mode === "shared") {
-    return [];
-  }
+function findWorktreeNotices(existing: readonly AgentClaim[], claim: AgentClaim): readonly AgentClaim[] {
   const key = normalizeWorktreeKey(claim.worktree);
   return existing.filter((entry) => entry.name !== claim.name && normalizeWorktreeKey(entry.worktree) === key);
 }
@@ -179,11 +171,11 @@ function checkAcquireConflicts(
   cwd: string,
   claim: AgentClaim,
   options: AcquireOptions,
-): { readonly conflicts: readonly OverlapConflict[]; readonly worktreeConflicts: readonly AgentClaim[] } {
+): { readonly conflicts: readonly OverlapConflict[]; readonly worktreeNotices: readonly AgentClaim[] } {
   const existing = listClaims(cwd, options.nowMs ?? Date.now());
   return {
     conflicts: findOverlaps(existing, claim.name, claim.files),
-    worktreeConflicts: findWorktreeConflicts(existing, claim, options.worktreeMode ?? "exclusive"),
+    worktreeNotices: findWorktreeNotices(existing, claim),
   };
 }
 function acquireClaim(cwd: string, options: AcquireOptions): AcquireOutcome {
@@ -192,12 +184,12 @@ function acquireClaim(cwd: string, options: AcquireOptions): AcquireOutcome {
     throw new Error("acquire requires at least one file via --files");
   }
   const claim = makeClaimRecord(cwd, options, files);
-  const { conflicts, worktreeConflicts } = checkAcquireConflicts(cwd, claim, options);
-  if (conflicts.length > ZERO || worktreeConflicts.length > ZERO) {
-    return { conflicts, ok: false, worktreeConflicts };
+  const { conflicts, worktreeNotices } = checkAcquireConflicts(cwd, claim, options);
+  if (conflicts.length > ZERO) {
+    return { conflicts, ok: false, worktreeNotices };
   }
   writeClaimFile(claimsDirFor(cwd), claim);
-  return { claim, conflicts: [], ok: true, worktreeConflicts: [] };
+  return { claim, conflicts: [], ok: true, worktreeNotices };
 }
 function readClaimOrThrow(filePath: string, name: string): AgentClaim {
   if (!existsSync(filePath)) {

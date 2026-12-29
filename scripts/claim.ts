@@ -38,18 +38,11 @@ function runListCli(cwd: string): number {
   }
   return SUCCESS;
 }
-function resolveWorktreeMode(flags: readonly string[]): "exclusive" | "shared" {
-  if (flags.includes("--shared-worktree")) {
-    return "shared";
-  }
-  return "exclusive";
-}
 function buildAcquireOptions(claimName: string, flags: readonly string[]): AcquireOptions {
   const base: AcquireOptions = {
     files: readFlagValue(flags, "--files").split(","),
     name: claimName,
     ttlMinutes: parseTtlFlag(flags),
-    worktreeMode: resolveWorktreeMode(flags),
   };
   const agent = readFlagValue(flags, "--agent");
   if (agent === "") {
@@ -61,15 +54,17 @@ function logAcquireConflicts(outcome: AcquireOutcome): void {
   for (const conflict of outcome.conflicts) {
     console.error(`CONFLICT ${conflict.existing.name} (${conflict.existing.agent}): ${conflict.files.join(", ")}`);
   }
-  for (const holder of outcome.worktreeConflicts) {
-    console.error(`WORKTREE_CONFLICT ${holder.name} (${holder.agent}): ${holder.worktree}`);
-  }
 }
 function runAcquireCli(cwd: string, claimName: string, flags: readonly string[]): number {
   const outcome = acquireClaim(cwd, buildAcquireOptions(claimName, flags));
   if (!outcome.ok || !outcome.claim) {
     logAcquireConflicts(outcome);
     return FAILURE;
+  }
+  for (const holder of outcome.worktreeNotices) {
+    console.warn(
+      `WORKTREE_NOTICE ${holder.name} (${holder.agent}): ${holder.worktree} (stage only your claimed files or use a separate worktree)`,
+    );
   }
   console.log(`CLAIMED ${outcome.claim.name} until ${outcome.claim.expiresAt}`);
   return SUCCESS;
