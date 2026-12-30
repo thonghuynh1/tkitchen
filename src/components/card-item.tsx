@@ -1,8 +1,6 @@
-import { useState } from "react";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "tstack-ui-kit";
 import { ChatBubbleIcon, Link2, Lock, Trash2, UserMinus } from "@/components/ui/icons";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
 import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../../modules/cards/web";
 import type { ProjectionPlanSummary } from "@/lib/projections-link";
 import { BOARD_COLUMNS } from "@/lib/board-state";

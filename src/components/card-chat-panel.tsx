@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { Badge, Button, Card, CardContent, CardFooter, CardHeader, CardTitle, Textarea } from "tstack-ui-kit";
 import {
   ChatReplyIcon,
   Check,
@@ -9,10 +9,7 @@ import {
   LoaderCircle,
   Send,
 } from "@/components/ui/icons";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/input";
+import { useRef, useState } from "react";
 import { newId } from "@/lib/adapters/browser-env";
 import { applyWaiterMention, findWaiterMentionMatch, groupChatThreads } from "@/lib/board-state";
 import type { WaiterMentionMatch } from "@/lib/board-state";

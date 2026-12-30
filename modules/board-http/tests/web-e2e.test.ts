@@ -214,6 +214,7 @@ interface ThemeE2ePage {
   readonly evaluate: (expression: string) => Promise<unknown>;
   readonly focusAndType: (selector: string, text: string) => Promise<void>;
   readonly navigate: (url: string) => Promise<void>;
+  readonly pressKey: (key: string) => Promise<void>;
   readonly reload: () => Promise<void>;
   readonly waitFor: (expression: string, timeoutMs?: number) => Promise<unknown>;
   readonly waitForText: (text: string, timeoutMs?: number) => Promise<void>;
@@ -307,6 +308,65 @@ async function reloadAndReadTheme(page: ThemeE2ePage): Promise<unknown> {
   await page.waitFor("typeof window.__beforeReload === 'undefined'");
   await page.waitForText("New card");
   return page.evaluate("window.__domReadyTheme");
+}
+
+const READ_DIALOG_OPEN_EXPR = `(() => {
+  const dialog = document.querySelector('[role="dialog"]');
+  const input = document.querySelector('input#new-card-title[data-slot="input"]');
+  return {
+    hasDialogRole: dialog !== null,
+    hasInputSlot: input !== null,
+  };
+})()`;
+
+const READ_KIT_CONTROLS_EXPR = `(() => {
+  const card = document.querySelector('[data-card-title="Dialog E2E Card"][data-slot="card"]');
+  const chatPanel = document.querySelector('[data-testid="card-chat-panel"][data-slot="card"]');
+  const textarea = chatPanel ? chatPanel.querySelector('textarea[aria-label="Chat composer"][data-slot="textarea"]') : null;
+  const badges = chatPanel ? chatPanel.querySelectorAll('[data-slot="badge"]').length : 0;
+  return {
+    badgeCount: badges,
+    hasCardSlot: card !== null,
+    hasChatCardSlot: chatPanel !== null,
+    hasTextareaSlot: textarea !== null,
+  };
+})()`;
+
+const EXPECTED_CHAT_BADGE_COUNT = 2;
+const WAITER_RECEIVED_TIMEOUT_MS = 10_000;
+
+async function openNewCardDialog(page: ThemeE2ePage): Promise<unknown> {
+  oauth.setNextLogin("owner");
+  await page.navigate(`${board.url}/`);
+  await page.clickButtonByText("Sign in with GitHub");
+  await page.waitForText("New card");
+  await page.clickButtonByText("New card");
+  await page.waitFor("document.querySelector('[role=\"dialog\"]') !== null");
+  return page.evaluate(READ_DIALOG_OPEN_EXPR);
+}
+
+async function dismissDialogWithEscape(page: ThemeE2ePage): Promise<boolean> {
+  await page.pressKey("Escape");
+  await page.waitFor("document.querySelector('[role=\"dialog\"]') === null");
+  return Boolean(await page.evaluate("document.querySelector('#new-card-title') === null"));
+}
+
+async function createCardFromDialog(page: ThemeE2ePage): Promise<void> {
+  await page.clickButtonByText("New card");
+  await page.waitFor("document.querySelector('[role=\"dialog\"]') !== null");
+  await page.focusAndType("#new-card-title", "Dialog E2E Card");
+  await page.clickButtonByText("Create card");
+  await page.waitForText("Dialog E2E Card");
+  await page.waitFor("document.querySelector('[role=\"dialog\"]') === null");
+}
+
+async function openChatAndReadKitControls(page: ThemeE2ePage): Promise<unknown> {
+  await page.clickSelector('button[aria-label="Open chat for Dialog E2E Card"]');
+  await page.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') !== null");
+  await page.focusAndType('textarea[aria-label="Chat composer"]', "@waiter hello from kit");
+  await page.clickButtonByText("Send");
+  await page.waitForText("received", WAITER_RECEIVED_TIMEOUT_MS);
+  return page.evaluate(READ_KIT_CONTROLS_EXPR);
 }
 
 async function openPlanAndReadSelect(page: ThemeE2ePage): Promise<unknown> {
@@ -868,6 +928,30 @@ describe("board web UI E2E", () => {
         hasRawSelect: false,
         hasTrigger: true,
         triggerTag: "button",
+      });
+    },
+  );
+
+  it(
+    "newCardDialog renders tstack-ui-kit Dialog with Escape dismiss and card creation",
+    { timeout: 120_000 },
+    async () => {
+      expect.hasAssertions();
+      const page = await browser.newPage();
+      const dialogOpen = await openNewCardDialog(page);
+      expect(dialogOpen).toStrictEqual({
+        hasDialogRole: true,
+        hasInputSlot: true,
+      });
+      const afterEscapeClosed = await dismissDialogWithEscape(page);
+      expect(afterEscapeClosed).toBe(true);
+      await createCardFromDialog(page);
+      const controls = await openChatAndReadKitControls(page);
+      expect(controls).toStrictEqual({
+        badgeCount: EXPECTED_CHAT_BADGE_COUNT,
+        hasCardSlot: true,
+        hasChatCardSlot: true,
+        hasTextareaSlot: true,
       });
     },
   );
