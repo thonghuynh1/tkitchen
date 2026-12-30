@@ -142,7 +142,12 @@ const config = {
   options: {
     doNotFollow: { path: "node_modules" },
     parser: "swc",
-    enhancedResolveOptions: { extensions: [".ts", ".tsx", ".mjs", ".js", ".cjs"], mainFields: ["module", "main"] },
+    enhancedResolveOptions: {
+      conditionNames: ["import", "require", "node", "default", "types"],
+      exportsFields: ["exports"],
+      extensions: [".ts", ".tsx", ".mjs", ".js", ".cjs"],
+      mainFields: ["module", "main"],
+    },
     exclude: { path: ["^scripts/tests/fixtures/", String.raw`\.d\.[cm]?ts$`] },
     tsPreCompilationDeps: true,
     tsConfig: { fileName: "tsconfig.json" },

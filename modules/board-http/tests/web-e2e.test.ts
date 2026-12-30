@@ -207,6 +207,118 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true });
 });
 
+interface ThemeE2ePage {
+  readonly addInitScript: (source: string) => Promise<void>;
+  readonly clickButtonByText: (label: string) => Promise<void>;
+  readonly clickSelector: (selector: string) => Promise<void>;
+  readonly evaluate: (expression: string) => Promise<unknown>;
+  readonly focusAndType: (selector: string, text: string) => Promise<void>;
+  readonly navigate: (url: string) => Promise<void>;
+  readonly reload: () => Promise<void>;
+  readonly waitFor: (expression: string, timeoutMs?: number) => Promise<unknown>;
+  readonly waitForText: (text: string, timeoutMs?: number) => Promise<void>;
+}
+
+const PLANS_FETCH_INIT_SCRIPT = `(() => {
+  const originalFetch = window.fetch.bind(window);
+  window.fetch = async (url, options) => {
+    if (typeof url === "string" && url === "/api/plans/index") {
+      return new Response(
+        JSON.stringify({
+          items: [
+            {
+              id: "alpha-plan",
+              title: "Alpha Plan",
+              feature: "alpha",
+              openDecisions: 2,
+              publishState: "published",
+              totalDecisions: 5,
+            },
+            {
+              id: "beta-plan",
+              title: "Beta Plan",
+              feature: "beta",
+              openDecisions: 0,
+              publishState: "published",
+              totalDecisions: 3,
+            },
+          ],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }
+    return originalFetch(url, options);
+  };
+  document.addEventListener("DOMContentLoaded", () => {
+    window.__domReadyTheme = {
+      bodyBg: getComputedStyle(document.body).backgroundColor,
+      dataTheme: document.documentElement.dataset.theme ?? null,
+      hasDarkClass: document.documentElement.classList.contains("dark"),
+    };
+  });
+})()`;
+
+const READ_THEME_SNAPSHOT_EXPR = `(() => {
+  const raw = localStorage.getItem("tstack-ui:theme");
+  let mode = null;
+  if (raw !== null) {
+    mode = JSON.parse(raw).mode ?? null;
+  }
+  return {
+    bodyBg: getComputedStyle(document.body).backgroundColor,
+    dataTheme: document.documentElement.dataset.theme ?? null,
+    hasDarkClass: document.documentElement.classList.contains("dark"),
+    hasToggle: document.querySelector('button[data-slot="theme-toggle"]') !== null,
+    storedMode: mode,
+  };
+})()`;
+
+const READ_PLAN_SELECTOR_EXPR = `(() => {
+  const view = document.querySelector('[data-testid="card-projections-view"]');
+  const trigger = view ? view.querySelector('[aria-label="Select projection plan"]') : null;
+  const rawSelect = view ? view.querySelector("select") : null;
+  const frame = view ? view.querySelector('iframe[data-testid="card-projections-frame"]') : null;
+  return {
+    frameSrc: frame ? frame.getAttribute("src") : null,
+    hasRawSelect: rawSelect !== null,
+    hasTrigger: trigger !== null,
+    triggerTag: trigger ? trigger.tagName.toLowerCase() : null,
+  };
+})()`;
+
+async function readLightThemeState(page: ThemeE2ePage): Promise<unknown> {
+  oauth.setNextLogin("owner");
+  await page.addInitScript(PLANS_FETCH_INIT_SCRIPT);
+  await page.navigate(`${board.url}/`);
+  await page.clickButtonByText("Sign in with GitHub");
+  await page.waitForText("New card");
+  return page.evaluate(READ_THEME_SNAPSHOT_EXPR);
+}
+
+async function toggleToDarkTheme(page: ThemeE2ePage): Promise<unknown> {
+  await page.clickSelector('button[data-slot="theme-toggle"]');
+  await page.waitFor("document.documentElement.dataset.theme === 'dark'");
+  return page.evaluate(READ_THEME_SNAPSHOT_EXPR);
+}
+
+async function reloadAndReadTheme(page: ThemeE2ePage): Promise<unknown> {
+  await page.evaluate("window.__beforeReload = true");
+  await page.reload();
+  await page.waitFor("typeof window.__beforeReload === 'undefined'");
+  await page.waitForText("New card");
+  return page.evaluate("window.__domReadyTheme");
+}
+
+async function openPlanAndReadSelect(page: ThemeE2ePage): Promise<unknown> {
+  await page.clickButtonByText("New card");
+  await page.focusAndType("#new-card-title", "Alpha Card");
+  await page.clickButtonByText("Create card");
+  await page.waitForText("Alpha Card");
+  await page.clickSelector('[data-testid^="card-plan-btn-"]');
+  await page.waitFor("document.querySelector('[data-testid=\"card-projections-view\"]') !== null");
+  return page.evaluate(READ_PLAN_SELECTOR_EXPR);
+}
+
 describe("board web UI E2E", () => {
   beforeEach(() => startWorld(false));
   it("two users sign in, join by invite link, chat live with @waiter picker, and removal clears board and stops chat", async () => {
@@ -721,6 +833,44 @@ describe("board web UI E2E", () => {
     await alicePage.waitFor("document.querySelector('[data-testid=\"card-chat-panel\"]') === null");
     await alicePage.waitForText("No cards yet — ask the owner for an invite.");
   }, 120_000);
+
+  it(
+    "boardHeader ThemeToggle persists dark mode across reload and PlanSelector uses tstack-ui-kit Select",
+    { timeout: 120_000 },
+    async () => {
+      expect.hasAssertions();
+      const page = await browser.newPage();
+      const lightState = await readLightThemeState(page);
+      expect(lightState).toStrictEqual({
+        bodyBg: "rgb(239, 238, 233)",
+        dataTheme: null,
+        hasDarkClass: false,
+        hasToggle: true,
+        storedMode: null,
+      });
+      const darkState = await toggleToDarkTheme(page);
+      expect(darkState).toStrictEqual({
+        bodyBg: "rgb(24, 24, 22)",
+        dataTheme: "dark",
+        hasDarkClass: true,
+        hasToggle: true,
+        storedMode: "dark",
+      });
+      const domReadyTheme = await reloadAndReadTheme(page);
+      expect(domReadyTheme).toStrictEqual({
+        bodyBg: "rgb(24, 24, 22)",
+        dataTheme: "dark",
+        hasDarkClass: true,
+      });
+      const selectorState = await openPlanAndReadSelect(page);
+      expect(selectorState).toStrictEqual({
+        frameSrc: "/projections?plan=alpha-plan",
+        hasRawSelect: false,
+        hasTrigger: true,
+        triggerTag: "button",
+      });
+    },
+  );
 });
 
 async function postGatedPing(): Promise<BrowserPage> {

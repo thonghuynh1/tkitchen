@@ -1,6 +1,5 @@
+import { Badge, Button, ThemeToggle } from "tstack-ui-kit";
 import { LogOut, Plus } from "@/components/ui/icons";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import type { MeUser } from "../../modules/identities/web";
 
 interface BoardHeaderProps {
@@ -43,6 +42,7 @@ function BoardHeader({ user, projectionsCount = null, onOpenNewCard, onSignOut }
         <span data-testid="signed-in-login" className="px-2 text-sm text-muted-foreground">
           {user.login}
         </span>
+        <ThemeToggle />
         <Button variant="outline" size="sm" onClick={onSignOut}>
           <LogOut className="size-3.5" />
           Sign out

@@ -1,6 +1,8 @@
 import type { ProjectionPlanSummary, ProjectionsIndexState } from "@/lib/projections-link";
 import { fetchProjectionsIndex, projectionViewUrl } from "@/lib/projections-link";
 import { useEffect, useState } from "react";
+import { Select } from "tstack-ui-kit";
+import type { SelectItemOption } from "tstack-ui-kit";
 
 const FIRST = 0;
 const EMPTY = 0;
@@ -66,6 +68,13 @@ function useProjectionsIndex(boardActive: boolean): ProjectionsIndexState {
   return state;
 }
 
+function toSelectOption(plan: ProjectionPlanSummary): SelectItemOption {
+  return {
+    label: `${plan.title} (${String(plan.openDecisions)} open)`,
+    value: plan.slug,
+  };
+}
+
 function PlanSelector({
   plans,
   selectedSlug,
@@ -79,20 +88,13 @@ function PlanSelector({
     return <span className="text-muted-foreground">No plans published yet</span>;
   }
   return (
-    <select
+    <Select
       aria-label="Select projection plan"
+      className="h-7 w-auto min-w-48 px-2 py-1 text-xs"
+      items={plans.map((plan) => toSelectOption(plan))}
+      onValueChange={onSelect}
       value={selectedSlug}
-      onChange={(evt) => {
-        onSelect(evt.currentTarget.value);
-      }}
-      className="rounded border bg-background px-2 py-1 text-xs"
-    >
-      {plans.map((plan) => (
-        <option key={plan.slug} value={plan.slug}>
-          {`${plan.title} (${String(plan.openDecisions)} open)`}
-        </option>
-      ))}
-    </select>
+    />
   );
 }
 

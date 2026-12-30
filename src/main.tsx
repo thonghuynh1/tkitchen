@@ -1,12 +1,30 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { App } from "./app";
-import { WorkDagPrototype } from "./prototype/work-dag-prototype";
 import "./index.css";
+import { ThemeProvider, applyStoredTheme } from "tstack-ui-kit";
+import { App } from "./app";
+import { StrictMode } from "react";
+import { WorkDagPrototype } from "./prototype/work-dag-prototype";
+import { createRoot } from "react-dom/client";
 
-const rootElement = document.getElementById("root");
-if (rootElement === null) throw new Error("index.html is missing the #root element");
+function RootContent({ isPrototype }: { readonly isPrototype: boolean }): React.JSX.Element {
+  if (isPrototype) {
+    return <WorkDagPrototype />;
+  }
+  return <App />;
+}
 
-const isPrototype = import.meta.env.DEV && window.location.pathname.startsWith("/prototype/work-dag");
+applyStoredTheme();
 
-createRoot(rootElement).render(<StrictMode>{isPrototype ? <WorkDagPrototype /> : <App />}</StrictMode>);
+const rootElement = document.querySelector("#root");
+if (rootElement === null) {
+  throw new Error("index.html is missing the #root element");
+}
+
+const isPrototype = import.meta.env.DEV && globalThis.location.pathname.startsWith("/prototype/work-dag");
+
+createRoot(rootElement).render(
+  <StrictMode>
+    <ThemeProvider>
+      <RootContent isPrototype={isPrototype} />
+    </ThemeProvider>
+  </StrictMode>,
+);

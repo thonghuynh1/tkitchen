@@ -127,6 +127,14 @@ export class BrowserPage {
     await this.client.send("Page.navigate", { url }, this.session);
   }
 
+  public async addInitScript(source: string): Promise<void> {
+    await this.client.send("Page.addScriptToEvaluateOnNewDocument", { source }, this.session);
+  }
+
+  public async reload(): Promise<void> {
+    await this.client.send("Page.reload", {}, this.session);
+  }
+
   async evaluate(expression: string): Promise<unknown> {
     const reply = await this.client.send(
       "Runtime.evaluate",
