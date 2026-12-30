@@ -1,6 +1,6 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +20,7 @@ import type { LetterStatus, WaiterLetter } from "../../waiter/index.ts";
 import { startBoardServer } from "../adapters.ts";
 import type { BoardServer } from "../index.ts";
 
-import { launchHeadlessBrowser } from "./headless-browser.ts";
+import { launchHeadlessBrowser, sleep } from "./headless-browser.ts";
 import type { BrowserPage, HeadlessBrowser } from "./headless-browser.ts";
 
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..", "..");
@@ -377,6 +377,330 @@ async function openPlanAndReadSelect(page: ThemeE2ePage): Promise<unknown> {
   await page.clickSelector('[data-testid^="card-plan-btn-"]');
   await page.waitFor("document.querySelector('[data-testid=\"card-projections-view\"]') !== null");
   return page.evaluate(READ_PLAN_SELECTOR_EXPR);
+}
+
+const FABRIC_E2E_PORT = 8796;
+const FABRIC_WAIT_STEP_MS = 350;
+const FABRIC_WAIT_TIMEOUT_MS = 25_000;
+const FABRIC_VIEWPORT_WIDTH = 1360;
+const FABRIC_VIEWPORT_HEIGHT = 900;
+const ZERO_BYTES = 0;
+const ZERO_TOGGLES = 0;
+const ONE_TOGGLE = 1;
+const RM_MAX_RETRIES = 10;
+const RM_RETRY_DELAY_MS = 100;
+
+const READ_FABRIC_PARITY_EXPR = `(() => {
+  const frame = document.querySelector('iframe[data-testid="card-projections-frame"]');
+  const idoc = frame ? frame.contentDocument : null;
+  const ws = idoc ? idoc.querySelector(".workspace") : null;
+  const raw = localStorage.getItem("tstack-ui:theme");
+  let mode = null;
+  if (raw !== null) {
+    mode = JSON.parse(raw).mode ?? null;
+  }
+  return {
+    iframeDarkAttr: idoc ? (idoc.documentElement.dataset.theme ?? "") : null,
+    iframeToggleCount: idoc ? idoc.querySelectorAll('[aria-label="Toggle theme"]').length : -1,
+    iframeWorkspaceBg: ws ? getComputedStyle(ws).backgroundColor : null,
+    outerBodyBg: getComputedStyle(document.body).backgroundColor,
+    outerDarkAttr: document.documentElement.dataset.theme ?? null,
+    outerHasDarkClass: document.documentElement.classList.contains("dark"),
+    outerToggleCount: document.querySelectorAll('button[data-slot="theme-toggle"]').length,
+    storedMode: mode,
+  };
+})()`;
+
+const WAIT_PROJECTIONS_IFRAME_EXPR = `(() => {
+  const frame = document.querySelector('iframe[data-testid="card-projections-frame"]');
+  const idoc = frame ? frame.contentDocument : null;
+  return idoc !== null && idoc.querySelector(".workspace") !== null && idoc.querySelector(".topbar") !== null;
+})()`;
+
+const WAIT_BOTH_DARK_EXPR = `(() => {
+  const frame = document.querySelector('iframe[data-testid="card-projections-frame"]');
+  const idoc = frame ? frame.contentDocument : null;
+  return document.documentElement.dataset.theme === "dark" && idoc !== null && idoc.documentElement.dataset.theme === "dark";
+})()`;
+
+const FABRIC_DOM_READY_SCRIPT = `(() => {
+  document.addEventListener("DOMContentLoaded", () => {
+    window.__domReadyTheme = {
+      bodyBg: getComputedStyle(document.body).backgroundColor,
+      dataTheme: document.documentElement.dataset.theme ?? null,
+      hasDarkClass: document.documentElement.classList.contains("dark"),
+    };
+  });
+})()`;
+
+const FABRIC_PROBE_SPEC = {
+  behavior: {
+    statechart: {
+      states: [
+        { id: "draft", kind: "initial" },
+        { id: "approved", kind: "terminal" },
+      ],
+      transitions: [
+        { action: "approve", effects: ["mark_approved"], from: "draft", id: "t1", roles: ["owner"], to: "approved" },
+      ],
+    },
+    unchanged: [{ id: "UNC-1", rule: "Approved plans remain immutable.", scope: "lifecycle" }],
+  },
+  decisions: [
+    {
+      axis: "policy",
+      id: "D1",
+      kind: "design",
+      options: [
+        { effect: "fast", id: "opt-a", label: "Option A" },
+        { effect: "strict", id: "opt-b", label: "Option B" },
+      ],
+      question: "Pick rollout mode?",
+      status: "open",
+    },
+  ],
+  meta: {
+    baseRef: "main",
+    feature: "fabric-probe",
+    id: "fabric-probe",
+    prompt: "Verify Dynamic Fabric Projections theme parity end to end.",
+    publishState: "draft",
+    repos: ["tkitchen"],
+    schemaVersion: "0.1",
+    targets: [
+      { entryFile: "fabric/src/boot.js", id: "tkitchen-fabric", label: "tkitchen Fabric", stack: "Cloudflare Workers" },
+    ],
+    title: "Fabric Probe Plan",
+    updatedAt: "2026-12-28T00:00:00.000Z",
+  },
+  references: [],
+};
+
+function buildWranglerCommand(persistDir: string): { readonly args: string[]; readonly cmd: string } {
+  const flags = `--port ${String(FABRIC_E2E_PORT)} --ip 127.0.0.1 --persist-to ${persistDir} --show-interactive-dev-session=false`;
+  if (process.platform === "win32") {
+    return { args: ["/d", "/s", "/c", `npx wrangler dev ${flags}`], cmd: "cmd.exe" };
+  }
+  return {
+    args: [
+      "wrangler",
+      "dev",
+      "--port",
+      String(FABRIC_E2E_PORT),
+      "--ip",
+      "127.0.0.1",
+      "--persist-to",
+      persistDir,
+      "--show-interactive-dev-session=false",
+    ],
+    cmd: "npx",
+  };
+}
+
+async function removeDirQuietly(dir: string): Promise<boolean> {
+  try {
+    await rm(dir, { force: true, maxRetries: RM_MAX_RETRIES, recursive: true, retryDelay: RM_RETRY_DELAY_MS });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function waitForFabricHealth(baseUrl: string, startedAt: number, getLogs: () => string): Promise<void> {
+  try {
+    const res = await fetch(`${baseUrl}/_kernel/health`);
+    if (res.ok) {
+      return;
+    }
+  } catch {
+    if (Date.now() - startedAt >= FABRIC_WAIT_TIMEOUT_MS) {
+      throw new Error(`Timed out waiting for Dynamic Fabric kernel:\n${getLogs()}`);
+    }
+  }
+  if (Date.now() - startedAt >= FABRIC_WAIT_TIMEOUT_MS) {
+    throw new Error(`Timed out waiting for Dynamic Fabric kernel:\n${getLogs()}`);
+  }
+  await sleep(FABRIC_WAIT_STEP_MS);
+  await waitForFabricHealth(baseUrl, startedAt, getLogs);
+}
+
+interface PublishAppInput {
+  readonly baseUrl: string;
+  readonly entryFile: string;
+  readonly helperFile: string;
+  readonly mount: string;
+}
+
+async function publishFabricApp(input: PublishAppInput): Promise<void> {
+  const appsDir = resolve(REPO_ROOT, "fabric", "apps");
+  const [indexJs, helperJs] = await Promise.all([
+    readFile(join(appsDir, input.entryFile), "utf8"),
+    readFile(join(appsDir, input.helperFile), "utf8"),
+  ]);
+  const res = await fetch(`${input.baseUrl}/_kernel/publish`, {
+    body: JSON.stringify({
+      author: "web-e2e",
+      files: { [input.helperFile]: helperJs, "index.js": indexJs },
+      mount: input.mount,
+      note: `e2e ${input.mount}`,
+    }),
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to publish ${input.mount}: ${await res.text()}`);
+  }
+}
+
+async function seedFabricProbeWorld(baseUrl: string): Promise<void> {
+  await publishFabricApp({ baseUrl, entryFile: "board.js", helperFile: "board-helpers.js", mount: "/" });
+  await publishFabricApp({
+    baseUrl,
+    entryFile: "projections.js",
+    helperFile: "projections-helpers.js",
+    mount: "/projections",
+  });
+  const cardRes = await fetch(`${baseUrl}/v1/cards`, {
+    body: JSON.stringify({ column: "doing", title: "fabric-probe card" }),
+    headers: { "content-type": "application/json" },
+    method: "POST",
+  });
+  if (!cardRes.ok) {
+    throw new Error(`Failed to seed fabric card: ${await cardRes.text()}`);
+  }
+  const planRes = await fetch(`${baseUrl}/api/plans/fabric-probe/publish`, {
+    body: JSON.stringify({ spec: FABRIC_PROBE_SPEC }),
+    headers: { "content-type": "application/json" },
+    method: "PUT",
+  });
+  if (!planRes.ok) {
+    throw new Error(`Failed to seed fabric plan: ${await planRes.text()}`);
+  }
+}
+
+async function ensureFabricPublicReady(): Promise<void> {
+  await stat(resolve(REPO_ROOT, "fabric", "public", "board", "index.html"));
+  await stat(resolve(REPO_ROOT, "fabric", "public", "projections", "projections.html"));
+}
+
+function launchWranglerServer(persistDir: string): { readonly getLogs: () => string; readonly stop: () => void } {
+  const spec = buildWranglerCommand(persistDir);
+  const child = spawn(spec.cmd, spec.args, { cwd: resolve(REPO_ROOT, "fabric"), stdio: ["ignore", "pipe", "pipe"] });
+  let logs = "";
+  child.stdout.on("data", (chunk: Readonly<Buffer>) => {
+    logs += chunk.toString();
+  });
+  child.stderr.on("data", (chunk: Readonly<Buffer>) => {
+    logs += chunk.toString();
+  });
+  return {
+    getLogs: () => logs,
+    stop: (): void => {
+      if (child.exitCode !== null) {
+        return;
+      }
+      if (process.platform === "win32" && typeof child.pid === "number") {
+        spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" });
+        return;
+      }
+      child.kill("SIGTERM");
+    },
+  };
+}
+
+async function waitAndSeedFabric(baseUrl: string, getLogs: () => string): Promise<void> {
+  await waitForFabricHealth(baseUrl, Date.now(), getLogs);
+  await seedFabricProbeWorld(baseUrl);
+}
+
+async function startFabricServer(): Promise<{ readonly baseUrl: string; readonly close: () => Promise<void> }> {
+  await ensureFabricPublicReady();
+  const persistDir = await mkdtemp(join(tmpdir(), "tkitchen-fabric-e2e-"));
+  const proc = launchWranglerServer(persistDir);
+  const baseUrl = `http://127.0.0.1:${String(FABRIC_E2E_PORT)}`;
+  try {
+    await waitAndSeedFabric(baseUrl, proc.getLogs);
+  } catch (error) {
+    proc.stop();
+    await removeDirQuietly(persistDir);
+    throw error;
+  }
+  return {
+    baseUrl,
+    close: async (): Promise<void> => {
+      proc.stop();
+      await removeDirQuietly(persistDir);
+    },
+  };
+}
+
+function evidenceFilePath(fileName: string): string {
+  return resolve(REPO_ROOT, ".verification-evidence", "shared-ui-kit", fileName);
+}
+
+async function openFabricLightView(
+  page: Readonly<BrowserPage>,
+  baseUrl: string,
+): Promise<{ readonly lightParity: unknown; readonly lightSaved: boolean }> {
+  await page.setViewport(FABRIC_VIEWPORT_WIDTH, FABRIC_VIEWPORT_HEIGHT);
+  await page.addInitScript(FABRIC_DOM_READY_SCRIPT);
+  await page.navigate(`${baseUrl}/`);
+  await page.waitForText("fabric-probe card");
+  await page.clickSelector('[data-testid^="card-plan-btn-"]');
+  await page.waitFor(WAIT_PROJECTIONS_IFRAME_EXPR);
+  const lightParity = await page.evaluate(READ_FABRIC_PARITY_EXPR);
+  const bytes = await page.screenshotToFile(evidenceFilePath("fabric-light.png"));
+  return { lightParity, lightSaved: bytes > ZERO_BYTES };
+}
+
+async function flipFabricToDark(
+  page: Readonly<BrowserPage>,
+): Promise<{ readonly darkParity: unknown; readonly darkSaved: boolean }> {
+  await page.clickSelector('button[data-slot="theme-toggle"]');
+  await page.waitFor(WAIT_BOTH_DARK_EXPR);
+  const darkParity = await page.evaluate(READ_FABRIC_PARITY_EXPR);
+  const bytes = await page.screenshotToFile(evidenceFilePath("fabric-dark.png"));
+  return { darkParity, darkSaved: bytes > ZERO_BYTES };
+}
+
+async function reloadFabricDarkView(
+  page: Readonly<BrowserPage>,
+): Promise<{ readonly domReadyTheme: unknown; readonly reloadedParity: unknown }> {
+  await page.evaluate("window.__beforeFabricReload = true");
+  await page.reload();
+  await page.waitFor("typeof window.__beforeFabricReload === 'undefined'");
+  await page.waitFor("document.readyState === 'complete'");
+  await page.waitForText("fabric-probe card");
+  await page.clickSelector('[data-testid^="card-plan-btn-"]');
+  await page.waitFor(WAIT_PROJECTIONS_IFRAME_EXPR);
+  const domReadyTheme = await page.evaluate("window.__domReadyTheme");
+  const reloadedParity = await page.evaluate(READ_FABRIC_PARITY_EXPR);
+  return { domReadyTheme, reloadedParity };
+}
+
+async function runFabricThemeParityTest(): Promise<{
+  readonly darkParity: unknown;
+  readonly domReadyTheme: unknown;
+  readonly evidenceSaved: { readonly dark: boolean; readonly light: boolean };
+  readonly lightParity: unknown;
+  readonly reloadedParity: unknown;
+}> {
+  const fabric = await startFabricServer();
+  try {
+    const page = await browser.newPage();
+    const light = await openFabricLightView(page, fabric.baseUrl);
+    const dark = await flipFabricToDark(page);
+    const reloaded = await reloadFabricDarkView(page);
+    return {
+      darkParity: dark.darkParity,
+      domReadyTheme: reloaded.domReadyTheme,
+      evidenceSaved: { dark: dark.darkSaved, light: light.lightSaved },
+      lightParity: light.lightParity,
+      reloadedParity: reloaded.reloadedParity,
+    };
+  } finally {
+    await fabric.close();
+  }
 }
 
 describe("board web UI E2E", () => {
@@ -953,6 +1277,43 @@ describe("board web UI E2E", () => {
         hasChatCardSlot: true,
         hasTextareaSlot: true,
       });
+    },
+  );
+
+  it(
+    "live iframe storage sync, reload persistence, single toggle, and Dynamic Fabric theme parity evidence capture",
+    { timeout: 120_000 },
+    async () => {
+      expect.hasAssertions();
+      const outcome = await runFabricThemeParityTest();
+      const expectedDarkParity = {
+        iframeDarkAttr: "dark",
+        iframeToggleCount: ZERO_TOGGLES,
+        iframeWorkspaceBg: "rgb(24, 24, 22)",
+        outerBodyBg: "rgb(24, 24, 22)",
+        outerDarkAttr: "dark",
+        outerHasDarkClass: true,
+        outerToggleCount: ONE_TOGGLE,
+        storedMode: "dark",
+      };
+      expect(outcome.lightParity).toStrictEqual({
+        iframeDarkAttr: "",
+        iframeToggleCount: ZERO_TOGGLES,
+        iframeWorkspaceBg: "rgb(239, 238, 233)",
+        outerBodyBg: "rgb(239, 238, 233)",
+        outerDarkAttr: null,
+        outerHasDarkClass: false,
+        outerToggleCount: ONE_TOGGLE,
+        storedMode: null,
+      });
+      expect(outcome.darkParity).toStrictEqual(expectedDarkParity);
+      expect(outcome.domReadyTheme).toStrictEqual({
+        bodyBg: "rgb(24, 24, 22)",
+        dataTheme: "dark",
+        hasDarkClass: true,
+      });
+      expect(outcome.reloadedParity).toStrictEqual(expectedDarkParity);
+      expect(outcome.evidenceSaved).toStrictEqual({ dark: true, light: true });
     },
   );
 });

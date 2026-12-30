@@ -9,7 +9,7 @@ import {
   removeCardMemberFromList,
   upsertCard,
 } from "@/lib/board-state";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "tstack-ui-kit";
 import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../modules/cards/web";
 import { CardProjectionsEmbed, projectionsBadgeCount, useProjectionsIndex } from "@/components/card-projections-embed";
 import { LIVE_FRAME_KINDS, parseLiveFrame } from "../modules/live/web";

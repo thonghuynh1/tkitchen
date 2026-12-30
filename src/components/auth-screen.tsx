@@ -1,5 +1,5 @@
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "tstack-ui-kit";
 import { LogIn } from "@/components/ui/icons";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
 export interface AuthScreenProps {
   readonly returnTo: string;

@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { expect } from "vitest";
 
 type CdpSessionId = string & { readonly cdpSessionIdBrand: "CdpSessionId" };
@@ -112,6 +112,8 @@ class CdpClient {
   }
 }
 
+const DEFAULT_DEVICE_SCALE = 1;
+
 export class BrowserPage {
   private readonly client: CdpClient;
   private readonly session: CdpSessionId;
@@ -133,6 +135,27 @@ export class BrowserPage {
 
   public async reload(): Promise<void> {
     await this.client.send("Page.reload", {}, this.session);
+  }
+
+  public async setViewport(width: number, height: number): Promise<void> {
+    await this.client.send(
+      "Emulation.setDeviceMetricsOverride",
+      { deviceScaleFactor: DEFAULT_DEVICE_SCALE, height, mobile: false, width },
+      this.session,
+    );
+  }
+
+  public async screenshotToFile(outputPath: string): Promise<number> {
+    const reply = await this.client.send("Page.captureScreenshot", { format: "png" }, this.session);
+    const encoded = reply["data"];
+    if (typeof encoded !== "string" || encoded === "") {
+      throw new Error("Empty screenshot payload");
+    }
+    await mkdir(dirname(outputPath), { recursive: true });
+    const bytes = Buffer.from(encoded, "base64");
+    await writeFile(outputPath, bytes);
+    const info = await stat(outputPath);
+    return info.size;
   }
 
   async evaluate(expression: string): Promise<unknown> {
@@ -338,3 +361,5 @@ export async function launchHeadlessBrowser(): Promise<HeadlessBrowser> {
     },
   };
 }
+
+export { sleep };

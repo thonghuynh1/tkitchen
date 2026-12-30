@@ -60,17 +60,21 @@ function injectBackLink(html) {
 
 async function serveProjectionsShell(request, env, url) {
   const res = await env.ASSETS.fetch(new Request(new URL("/projections/projections.html", url), request));
+  const linkValue = '</projections/_fabric>; rel="fabric"';
+  if (res.status !== HTTP_OK) {
+    return withLinkHeader(res, linkValue);
+  }
   const rawHtml = await res.text();
   const html = injectBackLink(rawHtml.replaceAll('"/assets/', '"/projections/assets/'));
   const headers = new Headers(res.headers);
-  headers.set("link", '</projections/_fabric>; rel="fabric"');
+  headers.set("link", linkValue);
   headers.delete("content-length");
   return new Response(html, { headers, status: res.status });
 }
 
 async function serveRootAsset(request, env, url) {
   const boardAsset = await env.ASSETS.fetch(new Request(new URL(`/board${url.pathname}`, url), request));
-  if (boardAsset.status === HTTP_OK) {
+  if (boardAsset.status !== HTTP_NOT_FOUND) {
     return boardAsset;
   }
   return env.ASSETS.fetch(new Request(new URL(`/projections${url.pathname}`, url), request));
