@@ -202,13 +202,11 @@ export class BrowserPage {
   }
 
   async clickSelector(selector: string): Promise<void> {
-    await this.waitFor("document.querySelector(" + JSON.stringify(selector) + ") !== null");
-    const clicked = await this.evaluate(
+    const expr =
       "(() => { const el = document.querySelector(" +
-        JSON.stringify(selector) +
-        "); if (!el) return false; el.click(); return true; })()",
-    );
-    expect(clicked).toBe(true);
+      JSON.stringify(selector) +
+      "); if (!el) return false; el.click(); return true; })()";
+    await this.waitFor(expr);
   }
 
   async clickButtonByText(label: string): Promise<void> {

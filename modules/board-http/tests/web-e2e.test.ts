@@ -193,6 +193,9 @@ async function startWorld(withJudge: boolean): Promise<void> {
   await router?.start();
 }
 
+const RM_MAX_RETRIES = 10;
+const RM_RETRY_DELAY_MS = 100;
+
 afterEach(async () => {
   await router?.stop();
   deliverer.stop();
@@ -204,7 +207,7 @@ afterEach(async () => {
   chatStore.close();
   cardStore.close();
   identityStore.close();
-  await rm(home, { recursive: true, force: true });
+  await rm(home, { force: true, maxRetries: RM_MAX_RETRIES, recursive: true, retryDelay: RM_RETRY_DELAY_MS });
 });
 
 interface ThemeE2ePage {
@@ -387,8 +390,6 @@ const FABRIC_VIEWPORT_HEIGHT = 900;
 const ZERO_BYTES = 0;
 const ZERO_TOGGLES = 0;
 const ONE_TOGGLE = 1;
-const RM_MAX_RETRIES = 10;
-const RM_RETRY_DELAY_MS = 100;
 
 const READ_FABRIC_PARITY_EXPR = `(() => {
   const frame = document.querySelector('iframe[data-testid="card-projections-frame"]');
