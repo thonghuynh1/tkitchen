@@ -19,6 +19,7 @@
     "fabric:dev": "node fabric/scripts/sync-assets.mjs && npx wrangler dev --config fabric/wrangler.jsonc --port 8790",
     "fabric:seed": "node fabric/scripts/seed.mjs",
     "fabric:verify": "node fabric/scripts/sync-assets.mjs && node fabric/scripts/verify.mjs",
+    "fabric:e2e": "pnpm run build:web && vitest run --config vitest.fabric.config.ts",
     "verify:structure": "node scripts/check-module-structure.mjs",
     "verify:ui": "node scripts/verify-board-ui.ts",
     "seams": "depcruise modules index.ts src sim scripts deploy fixtures --config .dependency-cruiser.mjs",

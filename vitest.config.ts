@@ -26,6 +26,7 @@ const shared = defineConfig({
       ".verification-evidence/**",
       ".verification-skills/**",
       ".playwright-mcp/**",
+      "modules/board-http/tests/fabric-theme-e2e.test.ts",
     ],
     maxWorkers: resolveMaxSlots(concurrencyMode()),
     provide: { dstTracing: traceOutput !== "" },

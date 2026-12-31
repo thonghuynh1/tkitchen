@@ -140,7 +140,9 @@
         "fabric/scripts/*.mjs",
         "vitest.config.ts",
         "vitest.sim.config.ts",
-        "vite.config.ts"
+        "vite.config.ts",
+        "modules/board-http/tests/fabric-theme-e2e-spec.ts",
+        "modules/board-http/tests/fabric-theme-e2e-helpers.ts"
       ],
       "rules": {
         "import/no-nodejs-modules": "off",
@@ -158,7 +160,8 @@
         "fabric/src/boot.js",
         ".dependency-cruiser.mjs",
         ".dependency-cruiser.aliases.mjs",
-        "vitest.sim.config.ts"
+        "vitest.sim.config.ts",
+        "vitest.fabric.config.ts"
       ],
       "rules": {
         "import/no-default-export": "off"

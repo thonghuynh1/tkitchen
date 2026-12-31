@@ -33,6 +33,7 @@
     "deploy",
     "vitest.config.ts",
     "vitest.sim.config.ts",
+    "vitest.fabric.config.ts",
     "vite.config.ts"
   ]
 }
