@@ -295,7 +295,7 @@ export async function launchHeadlessBrowser(): Promise<HeadlessBrowser> {
     let stderrText = "";
     const timer = setTimeout(() => {
       rejectUrl(new Error("Timed out waiting for headless browser DevTools URL: " + stderrText));
-    }, 15_000);
+    }, 30_000);
     proc.once("exit", (code) => {
       clearTimeout(timer);
       rejectUrl(new Error("Headless browser exited early with code " + String(code) + ": " + stderrText));
