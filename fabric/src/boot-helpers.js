@@ -5,6 +5,7 @@ const HTTP_NO_CONTENT = 204;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
 const PROJECTIONS_PREFIX = "/projections";
+const UI_KIT_PREFIX = "/ui-kit";
 
 function fabricLinkHeader(mount) {
   if (mount === "/") {
@@ -72,12 +73,38 @@ async function serveProjectionsShell(request, env, url) {
   return new Response(html, { headers, status: res.status });
 }
 
+async function serveUiKitShell(request, env, url) {
+  const res = await env.ASSETS.fetch(new Request(new URL("/ui-kit/index.html", url), request));
+  if (res.status !== HTTP_OK) {
+    return res;
+  }
+  const rawHtml = await res.text();
+  const html = injectBackLink(
+    rawHtml.replaceAll('"./assets/', '"/ui-kit/assets/').replaceAll('"/assets/', '"/ui-kit/assets/'),
+  );
+  const headers = new Headers(res.headers);
+  headers.delete("content-length");
+  return new Response(html, { headers, status: res.status });
+}
+
 async function serveRootAsset(request, env, url) {
   const boardAsset = await env.ASSETS.fetch(new Request(new URL(`/board${url.pathname}`, url), request));
   if (boardAsset.status !== HTTP_NOT_FOUND) {
     return boardAsset;
   }
   return env.ASSETS.fetch(new Request(new URL(`/projections${url.pathname}`, url), request));
+}
+
+async function serveMountedAsset(request, env, url) {
+  if (url.pathname.startsWith("/projections/assets/")) {
+    const rel = url.pathname.slice(PROJECTIONS_PREFIX.length);
+    return env.ASSETS.fetch(new Request(new URL(`/projections${rel}`, url), request));
+  }
+  if (url.pathname.startsWith("/ui-kit/assets/")) {
+    const rel = url.pathname.slice(UI_KIT_PREFIX.length);
+    return env.ASSETS.fetch(new Request(new URL(`/ui-kit${rel}`, url), request));
+  }
+  return null;
 }
 
 async function serveStaticAssets(request, env, url) {
@@ -90,15 +117,25 @@ async function serveStaticAssets(request, env, url) {
   if (url.pathname.startsWith("/assets/")) {
     return serveRootAsset(request, env, url);
   }
-  if (url.pathname.startsWith("/projections/assets/")) {
-    const rel = url.pathname.slice(PROJECTIONS_PREFIX.length);
-    return env.ASSETS.fetch(new Request(new URL(`/projections${rel}`, url), request));
-  }
-  return null;
+  return serveMountedAsset(request, env, url);
 }
 
 function isProjectionsShellPath(pathname) {
   return pathname === PROJECTIONS_PREFIX || pathname === `${PROJECTIONS_PREFIX}/`;
+}
+
+function isUiKitShellPath(pathname) {
+  return pathname === UI_KIT_PREFIX || pathname === `${UI_KIT_PREFIX}/`;
+}
+
+async function serveMountedShell(request, env, url) {
+  if (isProjectionsShellPath(url.pathname)) {
+    return serveProjectionsShell(request, env, url);
+  }
+  if (isUiKitShellPath(url.pathname)) {
+    return serveUiKitShell(request, env, url);
+  }
+  return null;
 }
 
 async function serveHtmlShells(request, env, url) {
@@ -109,10 +146,7 @@ async function serveHtmlShells(request, env, url) {
     const res = await env.ASSETS.fetch(new Request(new URL("/board/index.html", url), request));
     return withLinkHeader(res, '</_fabric>; rel="fabric"');
   }
-  if (isProjectionsShellPath(url.pathname)) {
-    return serveProjectionsShell(request, env, url);
-  }
-  return null;
+  return serveMountedShell(request, env, url);
 }
 
 async function handleKernelSource(boot, url) {

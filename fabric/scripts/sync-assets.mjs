@@ -9,6 +9,7 @@ const PROJECTIONS_CANDIDATES = [
   env.FABRIC_CODE_VIEWER_WEB ?? "",
   path.resolve(REPO_ROOT, "..", "code-viewer", "dist", "web"),
 ];
+const UI_KIT_CANDIDATES = [env.FABRIC_UI_KIT_WEB ?? "", path.resolve(REPO_ROOT, "..", "tstack-ui-kit", "dist-preview")];
 
 function copyClean(src, dst) {
   if (existsSync(dst)) {
@@ -18,9 +19,9 @@ function copyClean(src, dst) {
   cpSync(src, dst, { recursive: true });
 }
 
-function findProjectionsWeb() {
-  for (const candidate of PROJECTIONS_CANDIDATES) {
-    if (candidate !== "" && existsSync(path.join(candidate, "projections.html"))) {
+function findDirWithFile(candidates, markerFile) {
+  for (const candidate of candidates) {
+    if (candidate !== "" && existsSync(path.join(candidate, markerFile))) {
       return candidate;
     }
   }
@@ -34,7 +35,7 @@ if (!existsSync(path.join(BOARD_SRC, "index.html"))) {
 copyClean(BOARD_SRC, path.join(PUBLIC_ROOT, "board"));
 console.log(`Synced board UI -> ${path.join(PUBLIC_ROOT, "board")}`);
 
-const projSrc = findProjectionsWeb();
+const projSrc = findDirWithFile(PROJECTIONS_CANDIDATES, "projections.html");
 if (projSrc === null) {
   console.log(
     "Skipped projections UI (code-viewer/dist/web not found; set FABRIC_CODE_VIEWER_WEB if located elsewhere).",
@@ -42,4 +43,14 @@ if (projSrc === null) {
 } else {
   copyClean(projSrc, path.join(PUBLIC_ROOT, "projections"));
   console.log(`Synced projections UI -> ${path.join(PUBLIC_ROOT, "projections")}`);
+}
+
+const uiKitSrc = findDirWithFile(UI_KIT_CANDIDATES, "index.html");
+if (uiKitSrc === null) {
+  console.log(
+    "Skipped ui-kit workbench (tstack-ui-kit/dist-preview not found; run 'pnpm run preview:build' in tstack-ui-kit or set FABRIC_UI_KIT_WEB).",
+  );
+} else {
+  copyClean(uiKitSrc, path.join(PUBLIC_ROOT, "ui-kit"));
+  console.log(`Synced ui-kit workbench -> ${path.join(PUBLIC_ROOT, "ui-kit")}`);
 }
