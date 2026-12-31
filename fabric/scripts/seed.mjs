@@ -26,6 +26,14 @@ async function publishApp(mount, files, note) {
   console.log(`Published ${mount} v${String(body.version)} in ${String(body.deployMs)}ms`);
 }
 
+async function loadSingleApp(entryFile) {
+  const indexJs = await readFile(path.join(APPS_DIR, entryFile), "utf8");
+  return { "index.js": indexJs };
+}
+
 await publishApp("/", await loadAppFiles("board.js", "board-helpers.js"), "Seed Waiter Board");
 await publishApp("/projections", await loadAppFiles("projections.js", "projections-helpers.js"), "Seed Projections");
-console.log(`Ready:\n  Board:       ${BASE}/\n  Projections: ${BASE}/projections\n  Kernel apps: ${BASE}/_kernel/apps`);
+await publishApp("/ui-kit", await loadSingleApp("ui-kit.js"), "Seed UI Kit Workbench");
+console.log(
+  `Ready:\n  Board:       ${BASE}/\n  Projections: ${BASE}/projections\n  UI Kit:      ${BASE}/ui-kit\n  Kernel apps: ${BASE}/_kernel/apps`,
+);

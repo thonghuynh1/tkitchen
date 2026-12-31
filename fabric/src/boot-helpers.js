@@ -75,14 +75,16 @@ async function serveProjectionsShell(request, env, url) {
 
 async function serveUiKitShell(request, env, url) {
   const res = await env.ASSETS.fetch(new Request(new URL("/ui-kit/index.html", url), request));
+  const linkValue = '</ui-kit/_fabric>; rel="fabric"';
   if (res.status !== HTTP_OK) {
-    return res;
+    return withLinkHeader(res, linkValue);
   }
   const rawHtml = await res.text();
   const html = injectBackLink(
     rawHtml.replaceAll('"./assets/', '"/ui-kit/assets/').replaceAll('"/assets/', '"/ui-kit/assets/'),
   );
   const headers = new Headers(res.headers);
+  headers.set("link", linkValue);
   headers.delete("content-length");
   return new Response(html, { headers, status: res.status });
 }
