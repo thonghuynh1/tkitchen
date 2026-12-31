@@ -1,3 +1,3 @@
-import { cn } from "../../../src/lib/utils.ts";
+import { Bot } from "../../../src/components/ui/icons.tsx";
 
-export const classes = cn;
+export const icon = Bot;

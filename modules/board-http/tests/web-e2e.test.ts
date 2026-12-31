@@ -579,32 +579,81 @@ async function seedFabricProbeWorld(baseUrl: string): Promise<void> {
   }
 }
 
+const EXIT_SUCCESS = 0;
+const CHILD_WAIT_STEP_MS = 50;
+const WRANGLER_STOP_TIMEOUT_MS = 5000;
+
+async function waitUntilCondition(check: () => boolean, deadline: number): Promise<boolean> {
+  if (check()) {
+    return true;
+  }
+  if (Date.now() >= deadline) {
+    return false;
+  }
+  await sleep(CHILD_WAIT_STEP_MS);
+  return waitUntilCondition(check, deadline);
+}
+
+async function runAssetScript(scriptPath: string): Promise<void> {
+  const child = spawn(process.execPath, [scriptPath], { cwd: REPO_ROOT, stdio: ["ignore", "pipe", "pipe"] });
+  let output = "";
+  let closed = false;
+  child.stdout.on("data", (chunk: Readonly<Buffer>) => {
+    output += chunk.toString();
+  });
+  child.stderr.on("data", (chunk: Readonly<Buffer>) => {
+    output += chunk.toString();
+  });
+  child.once("close", () => {
+    closed = true;
+  });
+  await waitUntilCondition(() => closed, Date.now() + FABRIC_WAIT_TIMEOUT_MS);
+  if (child.exitCode !== EXIT_SUCCESS) {
+    throw new Error(`fabric:assets failed (code ${String(child.exitCode)}):\n${output}`);
+  }
+}
+
 async function ensureFabricPublicReady(): Promise<void> {
+  await runAssetScript(resolve(REPO_ROOT, "fabric", "scripts", "sync-assets.mjs"));
   await stat(resolve(REPO_ROOT, "fabric", "public", "board", "index.html"));
   await stat(resolve(REPO_ROOT, "fabric", "public", "projections", "projections.html"));
 }
 
-function launchWranglerServer(persistDir: string): { readonly getLogs: () => string; readonly stop: () => void } {
+function signalPidStop(pid: number | undefined, fallbackKill: () => void): void {
+  if (process.platform === "win32" && typeof pid === "number") {
+    spawn("taskkill", ["/pid", String(pid), "/t", "/f"], { stdio: "ignore" });
+    return;
+  }
+  fallbackKill();
+}
+
+function launchWranglerServer(persistDir: string): {
+  readonly getLogs: () => string;
+  readonly stop: () => Promise<void>;
+} {
   const spec = buildWranglerCommand(persistDir);
   const child = spawn(spec.cmd, spec.args, { cwd: resolve(REPO_ROOT, "fabric"), stdio: ["ignore", "pipe", "pipe"] });
   let logs = "";
+  let exited = false;
   child.stdout.on("data", (chunk: Readonly<Buffer>) => {
     logs += chunk.toString();
   });
   child.stderr.on("data", (chunk: Readonly<Buffer>) => {
     logs += chunk.toString();
   });
+  child.once("exit", () => {
+    exited = true;
+  });
   return {
     getLogs: () => logs,
-    stop: (): void => {
-      if (child.exitCode !== null) {
+    stop: async (): Promise<void> => {
+      if (exited || child.exitCode !== null) {
         return;
       }
-      if (process.platform === "win32" && typeof child.pid === "number") {
-        spawn("taskkill", ["/pid", String(child.pid), "/t", "/f"], { stdio: "ignore" });
-        return;
-      }
-      child.kill("SIGTERM");
+      signalPidStop(child.pid, () => {
+        child.kill("SIGTERM");
+      });
+      await waitUntilCondition(() => exited || child.exitCode !== null, Date.now() + WRANGLER_STOP_TIMEOUT_MS);
     },
   };
 }
@@ -622,14 +671,14 @@ async function startFabricServer(): Promise<{ readonly baseUrl: string; readonly
   try {
     await waitAndSeedFabric(baseUrl, proc.getLogs);
   } catch (error) {
-    proc.stop();
+    await proc.stop();
     await removeDirQuietly(persistDir);
     throw error;
   }
   return {
     baseUrl,
     close: async (): Promise<void> => {
-      proc.stop();
+      await proc.stop();
       await removeDirQuietly(persistDir);
     },
   };
