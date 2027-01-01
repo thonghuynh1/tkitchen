@@ -9,7 +9,7 @@ const EDITION = "v1-ui-kit";
 const MOCKUP_ROUTE = /^\/api\/mockups\/(?<slug>[^/]+)$/u;
 
 function checkAuth(request, env) {
-  if (env.LOCAL_DEV === "true") {
+  if (request.headers.get("x-probe-enforce-auth") !== "1" && env.LOCAL_DEV === "true") {
     return true;
   }
   const email = request.headers.get("cf-access-authenticated-user-email");
