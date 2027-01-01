@@ -13,8 +13,10 @@
   "durable_objects": {
     "bindings": [{ "name": "BOOT", "class_name": "Boot" }],
   },
+  "r2_buckets": [{ "binding": "AINHO_R2", "bucket_name": "ainho-memory" }],
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Boot"] }],
   "vars": {
+    "AINHO_R2_PREFIX": "ainho-live-verify",
     "LOCAL_DEV": "true",
   },
 }

@@ -1,3 +1,4 @@
+import { checkPublishAccess } from "./boot-policy.js";
 import { stripMount } from "./boot-gates.js";
 
 const HTTP_OK = 200;
@@ -122,19 +123,15 @@ async function serveStaticAssets(request, env, url) {
   return serveMountedAsset(request, env, url);
 }
 
-function isProjectionsShellPath(pathname) {
-  return pathname === PROJECTIONS_PREFIX || pathname === `${PROJECTIONS_PREFIX}/`;
-}
-
-function isUiKitShellPath(pathname) {
-  return pathname === UI_KIT_PREFIX || pathname === `${UI_KIT_PREFIX}/`;
+function isExactMountShell(pathname, prefix) {
+  return pathname === prefix || pathname === `${prefix}/`;
 }
 
 async function serveMountedShell(request, env, url) {
-  if (isProjectionsShellPath(url.pathname)) {
+  if (isExactMountShell(url.pathname, PROJECTIONS_PREFIX)) {
     return serveProjectionsShell(request, env, url);
   }
-  if (isUiKitShellPath(url.pathname)) {
+  if (isExactMountShell(url.pathname, UI_KIT_PREFIX)) {
     return serveUiKitShell(request, env, url);
   }
   return null;
@@ -163,7 +160,8 @@ async function handleKernelSource(boot, url) {
 
 async function handleKernelApps(boot, pathname) {
   if (pathname === "/_kernel/health") {
-    return Response.json({ apps: await boot.listApps(), kernel: "tkitchen-fabric", ok: true });
+    const [apps, capabilities] = await Promise.all([boot.listApps(), boot.listCapabilities()]);
+    return Response.json({ apps, capabilities, kernel: "tkitchen-fabric", ok: true });
   }
   if (pathname === "/_kernel/apps") {
     return Response.json({ apps: await boot.listApps(), ok: true });
@@ -186,26 +184,33 @@ async function handleKernelRead(boot, url) {
   return null;
 }
 
-async function handleKernelWrite(request, boot, url) {
-  if (url.pathname === "/_kernel/publish") {
-    const body = await request.json().catch(() => null);
-    const outcome = await boot.publish(body ?? {});
-    return Response.json(outcome, { status: statusFromOutcome(outcome) });
+async function dispatchKernelWrite(boot, pathname, body) {
+  if (pathname === "/_kernel/publish") {
+    return boot.publish(body);
   }
-  if (url.pathname === "/_kernel/rollback") {
-    const body = await request.json().catch(() => null);
-    const outcome = await boot.rollback(body ?? {});
-    return Response.json(outcome, { status: statusFromOutcome(outcome) });
-  }
-  return null;
+  return boot.rollback(body);
 }
 
-async function tryHandleKernel(request, boot, url) {
-  if (request.method === "GET") {
-    return handleKernelRead(boot, url);
+async function handleKernelWrite(ctx) {
+  const { boot, env, request, url } = ctx;
+  if (url.pathname !== "/_kernel/publish" && url.pathname !== "/_kernel/rollback") {
+    return null;
   }
-  if (request.method === "POST") {
-    return handleKernelWrite(request, boot, url);
+  const auth = checkPublishAccess(request, env);
+  if (!auth.ok) {
+    return Response.json({ error: auth.error, ok: false }, { status: auth.status });
+  }
+  const body = (await request.json().catch(() => null)) ?? {};
+  const outcome = await dispatchKernelWrite(boot, url.pathname, body);
+  return Response.json(outcome, { status: statusFromOutcome(outcome) });
+}
+
+async function tryHandleKernel(ctx) {
+  if (ctx.request.method === "GET") {
+    return handleKernelRead(ctx.boot, ctx.url);
+  }
+  if (ctx.request.method === "POST") {
+    return handleKernelWrite(ctx);
   }
   return null;
 }
@@ -250,7 +255,7 @@ function dispatchToBoot(boot, request, url) {
 async function routeEdgeRequest(request, env) {
   const url = new URL(request.url);
   const boot = env.BOOT.getByName("main-world");
-  const kernelRes = await tryHandleKernel(request, boot, url);
+  const kernelRes = await tryHandleKernel({ boot, env, request, url });
   if (kernelRes !== null) {
     return kernelRes;
   }

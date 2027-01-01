@@ -1,11 +1,16 @@
+import { mkdirSync, rmSync } from "node:fs";
 import assert from "node:assert/strict";
 import { env } from "node:process";
 import path from "node:path";
 import { readFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import { spawn } from "node:child_process";
+import { verifyMemoryModeC2 } from "./verify-memory.mjs";
 
 const FABRIC_ROOT = path.resolve(import.meta.dirname, "..");
+const PERSIST_REL = `.wrangler/verify-state-${String(Date.now())}`;
+const PERSIST_DIR = path.join(FABRIC_ROOT, PERSIST_REL);
+mkdirSync(PERSIST_DIR, { recursive: true });
 const PORT = 8794;
 const BASE = `http://127.0.0.1:${String(PORT)}`;
 const HTTP_OK = 200;
@@ -65,13 +70,23 @@ function wranglerCommand() {
         "/d",
         "/s",
         "/c",
-        `npx wrangler dev --port ${String(PORT)} --ip 127.0.0.1 --show-interactive-dev-session=false`,
+        `npx wrangler dev --port ${String(PORT)} --ip 127.0.0.1 --persist-to ${PERSIST_REL} --show-interactive-dev-session=false`,
       ],
       cmd: "cmd.exe",
     };
   }
   return {
-    args: ["wrangler", "dev", "--port", String(PORT), "--ip", "127.0.0.1", "--show-interactive-dev-session=false"],
+    args: [
+      "wrangler",
+      "dev",
+      "--port",
+      String(PORT),
+      "--ip",
+      "127.0.0.1",
+      "--persist-to",
+      PERSIST_REL,
+      "--show-interactive-dev-session=false",
+    ],
     cmd: "npx",
   };
 }
@@ -220,10 +235,11 @@ async function runSuite() {
   const initial = await publishInitialApps();
   const cardKey = await seedBoardAndPlan();
   await verifyGates();
+  await verifyMemoryModeC2({ baseUrl: BASE, fabricRoot: FABRIC_ROOT, fetchJson, publishFiles });
   const swapMs = await verifyHotSwap(initial.boardFiles, cardKey);
   const rbMs = await verifyRollback(initial.boardVersion, cardKey);
   console.log(
-    `FABRIC VERIFY: PASS (hot-swap ${String(swapMs)}ms, rollback ${String(rbMs)}ms, card ${cardKey} preserved)`,
+    `FABRIC VERIFY: PASS (hot-swap ${String(swapMs)}ms, rollback ${String(rbMs)}ms, card ${cardKey} preserved, /memory Mode C2 verified)`,
   );
 }
 
@@ -234,4 +250,10 @@ try {
   await runSuite();
 } finally {
   stopChild(server.child);
+  await setTimeout(WAIT_STEP_MS);
+  try {
+    rmSync(PERSIST_DIR, { force: true, maxRetries: 20, recursive: true, retryDelay: 100 });
+  } catch {
+    console.warn(`Note: verify temp dir left for next cleanup: ${PERSIST_REL}`);
+  }
 }

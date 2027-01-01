@@ -1,13 +1,22 @@
 import {
+  buildFacetConfig,
   checkCandidateFacet,
   errorDetail,
   facetKey,
   normalizeMount,
   readObjectField,
   safeCleanText,
-  toModules,
+  stripMount,
   validatePublishPayload,
 } from "./boot-gates.js";
+import { checkRequestedCapability, checkViewerAccess, formatAppSummary, listHostCapabilities } from "./boot-policy.js";
+import {
+  ensureBootSchema,
+  insertVersionWithAssets,
+  selectActiveVersion,
+  selectVersionByTag,
+  tryServePublishedAsset,
+} from "./boot-assets.js";
 import { forwardToFacet, isMountMatch, routeEdgeRequest } from "./boot-helpers.js";
 import { DurableObject } from "cloudflare:workers";
 
@@ -24,35 +33,18 @@ class Boot extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      this.ctx.storage.sql.exec(
-        "CREATE TABLE IF NOT EXISTS apps (mount TEXT PRIMARY KEY, active_version INTEGER NOT NULL, updated_at TEXT NOT NULL)",
-      );
-      this.ctx.storage.sql.exec(
-        "CREATE TABLE IF NOT EXISTS versions (id INTEGER PRIMARY KEY AUTOINCREMENT, mount TEXT NOT NULL, files_json TEXT NOT NULL, note TEXT NOT NULL, author TEXT NOT NULL, created_at TEXT NOT NULL)",
-      );
+      ensureBootSchema(this.ctx.storage.sql);
     });
   }
 
   #loadClass(mount, cacheTag, files) {
-    return this.env.LOADER.get(`fabric/${facetKey(mount)}/${cacheTag}`, async () => ({
-      compatibilityDate: "2026-12-27",
-      env: { APP_MOUNT: mount, APP_VERSION: String(cacheTag), LOCAL_DEV: this.env.LOCAL_DEV ?? "false" },
-      mainModule: "index.js",
-      modules: toModules(files),
-    })).getDurableObjectClass("App");
+    return this.env.LOADER.get(`fabric/${facetKey(mount)}/${cacheTag}`, () =>
+      buildFacetConfig({ cacheTag, files, hostEnv: this.env, hostExports: this.ctx.exports, mount }),
+    ).getDurableObjectClass("App");
   }
 
   #getActiveVersion(mount) {
-    const rows = this.ctx.storage.sql
-      .exec(
-        "SELECT v.id, v.mount, v.files_json, v.note, v.author, v.created_at FROM apps a JOIN versions v ON v.id = a.active_version WHERE a.mount = ?",
-        mount,
-      )
-      .toArray();
-    if (rows.length > ZERO) {
-      return rows[ZERO];
-    }
-    return null;
+    return selectActiveVersion(this.ctx.storage.sql, mount);
   }
 
   #tryCloneLive(mount, checkName) {
@@ -117,30 +109,23 @@ class Boot extends DurableObject {
     }
     const current = this.live.get(mount);
     if (current && current.versionNumber === active.id) {
-      return current;
+      return { active, facet: current.facet, versionNumber: active.id };
     }
     const facet = this.#swapFacet(mount, active.id, JSON.parse(active.files_json));
-    return { facet, versionNumber: active.id };
+    return { active, facet, versionNumber: active.id };
   }
 
   #insertVersionRow(mount, payload, now) {
-    const [inserted] = this.ctx.storage.sql
-      .exec(
-        "INSERT INTO versions (mount, files_json, note, author, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id",
-        mount,
-        JSON.stringify(payload.files),
-        safeCleanText(payload.note, "publish"),
-        safeCleanText(payload.author, "local-owner"),
-        now,
-      )
-      .toArray();
-    this.ctx.storage.sql.exec(
-      "INSERT INTO apps (mount, active_version, updated_at) VALUES (?, ?, ?) ON CONFLICT(mount) DO UPDATE SET active_version = excluded.active_version, updated_at = excluded.updated_at",
+    return insertVersionWithAssets({
+      assets: readObjectField(payload, "assets"),
+      author: safeCleanText(payload.author, "local-owner"),
+      files: payload.files,
       mount,
-      inserted.id,
+      note: safeCleanText(payload.note, "publish"),
       now,
-    );
-    return inserted.id;
+      spaFallback: readObjectField(payload, "spaFallback") === true,
+      sql: this.ctx.storage.sql,
+    });
   }
 
   async listApps() {
@@ -149,13 +134,11 @@ class Boot extends DurableObject {
         "SELECT a.mount, a.active_version, a.updated_at, v.note, v.author FROM apps a JOIN versions v ON v.id = a.active_version ORDER BY length(a.mount) DESC, a.mount ASC",
       )
       .toArray();
-    return rows.map((row) => ({
-      activeVersion: row.active_version,
-      author: row.author,
-      mount: row.mount,
-      note: row.note,
-      updatedAt: row.updated_at,
-    }));
+    return rows.map((row) => formatAppSummary(this.env, row));
+  }
+
+  async listCapabilities() {
+    return listHostCapabilities(this.env);
   }
 
   async listVersions(mount) {
@@ -169,26 +152,12 @@ class Boot extends DurableObject {
     return { mount: clean, ok: true, versions: rows };
   }
 
-  #selectVersionRow(clean, versionTag) {
-    if (versionTag === "live") {
-      return this.#getActiveVersion(clean);
-    }
-    const rows = this.ctx.storage.sql
-      .exec(
-        "SELECT id, mount, files_json, note, author, created_at FROM versions WHERE mount = ? AND id = ?",
-        clean,
-        Number(versionTag),
-      )
-      .toArray();
-    return rows[ZERO] ?? null;
-  }
-
   async getSource(mount, versionTag) {
     const clean = normalizeMount(mount);
     if (clean === null) {
       return null;
     }
-    const row = this.#selectVersionRow(clean, versionTag);
+    const row = selectVersionByTag(this.ctx.storage.sql, clean, versionTag);
     if (row === null) {
       return null;
     }
@@ -202,9 +171,21 @@ class Boot extends DurableObject {
     };
   }
 
+  #validatePublishRequest(payload) {
+    const checked = validatePublishPayload(payload);
+    if (!checked.ok) {
+      return checked;
+    }
+    const capCheck = checkRequestedCapability(this.env, checked.mount, readObjectField(payload, "requiresCapability"));
+    if (!capCheck.ok) {
+      return capCheck;
+    }
+    return checked;
+  }
+
   async publish(payload) {
     const startedAt = Date.now();
-    const checked = validatePublishPayload(payload);
+    const checked = this.#validatePublishRequest(payload);
     if (!checked.ok) {
       return checked;
     }
@@ -255,6 +236,38 @@ class Boot extends DurableObject {
     return this.#applyRollbackRow(mount, rows[ZERO], startedAt);
   }
 
+  async #serveLoadedMount(ctx) {
+    const subPath = stripMount(ctx.url, ctx.mount).pathname;
+    const assetRes = tryServePublishedAsset({
+      active: ctx.loaded.active,
+      request: ctx.request,
+      sql: this.ctx.storage.sql,
+      subPath,
+    });
+    if (assetRes !== null) {
+      return assetRes;
+    }
+    return forwardToFacet({
+      facet: ctx.loaded.facet,
+      mount: ctx.mount,
+      request: ctx.request,
+      url: ctx.url,
+      versionNumber: ctx.loaded.versionNumber,
+    });
+  }
+
+  async #serveMatchedMount(mount, request, url) {
+    const access = checkViewerAccess(request, this.env, mount);
+    if (!access.ok) {
+      return Response.json({ error: access.error, ok: false }, { status: access.status });
+    }
+    const loaded = this.#ensureFacet(mount);
+    if (loaded === null) {
+      return Response.json({ error: "App version missing", ok: false }, { status: HTTP_INTERNAL });
+    }
+    return this.#serveLoadedMount({ loaded, mount, request, url });
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const apps = await this.listApps();
@@ -265,17 +278,7 @@ class Boot extends DurableObject {
         { status: HTTP_NOT_FOUND },
       );
     }
-    const loaded = this.#ensureFacet(match.mount);
-    if (loaded === null) {
-      return Response.json({ error: "App version missing", ok: false }, { status: HTTP_INTERNAL });
-    }
-    return forwardToFacet({
-      facet: loaded.facet,
-      mount: match.mount,
-      request,
-      url,
-      versionNumber: loaded.versionNumber,
-    });
+    return this.#serveMatchedMount(match.mount, request, url);
   }
 }
 
@@ -285,5 +288,6 @@ const edgeEntry = {
   },
 };
 
+export { MemoryR2Gateway } from "./memory-gateway.js";
 export { Boot };
 export default edgeEntry;

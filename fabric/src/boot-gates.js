@@ -1,3 +1,5 @@
+import { isHostCapabilityAvailable, readOwnerEmail, resolveMountPolicy } from "./boot-policy.js";
+
 const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_UNAUTHORIZED = 401;
@@ -118,7 +120,32 @@ function validatePublishPayload(payload) {
   return { files, mount, ok: true };
 }
 
+function buildFacetConfig(args) {
+  const { capability } = resolveMountPolicy(args.hostEnv, args.mount);
+  const baseEnv = {
+    APP_MOUNT: args.mount,
+    APP_VERSION: String(args.cacheTag),
+    LOCAL_DEV: args.hostEnv.LOCAL_DEV ?? "false",
+  };
+  const cfg = {
+    compatibilityDate: "2026-12-27",
+    env: baseEnv,
+    globalOutbound: null,
+    mainModule: "index.js",
+    modules: toModules(args.files),
+  };
+  if (capability === "ainho-r2" && isHostCapabilityAvailable(args.hostEnv, capability)) {
+    return {
+      ...cfg,
+      env: { ...baseEnv, AINHO_OWNER_EMAIL: readOwnerEmail(args.hostEnv), AINHO_STORE_ENABLED: "true" },
+      globalOutbound: args.hostExports.MemoryR2Gateway,
+    };
+  }
+  return cfg;
+}
+
 export {
+  buildFacetConfig,
   checkCandidateFacet,
   errorDetail,
   facetKey,
