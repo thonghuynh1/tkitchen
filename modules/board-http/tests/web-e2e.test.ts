@@ -905,7 +905,7 @@ describe("board web UI E2E", () => {
       const page = await browser.newPage();
       const lightState = await readLightThemeState(page);
       expect(lightState).toStrictEqual({
-        bodyBg: "rgb(239, 238, 233)",
+        bodyBg: "rgb(249, 248, 245)",
         dataTheme: null,
         hasDarkClass: false,
         hasToggle: true,
@@ -913,7 +913,7 @@ describe("board web UI E2E", () => {
       });
       const darkState = await toggleToDarkTheme(page);
       expect(darkState).toStrictEqual({
-        bodyBg: "rgb(24, 24, 22)",
+        bodyBg: "rgb(25, 25, 27)",
         dataTheme: "dark",
         hasDarkClass: true,
         hasToggle: true,
@@ -921,7 +921,7 @@ describe("board web UI E2E", () => {
       });
       const domReadyTheme = await reloadAndReadTheme(page);
       expect(domReadyTheme).toStrictEqual({
-        bodyBg: "rgb(24, 24, 22)",
+        bodyBg: "rgb(25, 25, 27)",
         dataTheme: "dark",
         hasDarkClass: true,
       });

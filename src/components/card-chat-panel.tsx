@@ -1,4 +1,19 @@
-import { Badge, Button, Card, CardContent, CardFooter, CardHeader, CardTitle, Textarea } from "tstack-ui-kit";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  EmptyState,
+  EmptyStateDescription,
+  SegmentedControl,
+  SegmentedControlItem,
+  Textarea,
+} from "tstack-ui-kit";
 import {
   ChatReplyIcon,
   Check,
@@ -18,11 +33,11 @@ import type { WebChatEntry, WebChatEntryId, WebWaiterLabel } from "../../modules
 
 type CardPanelTab = "chat" | "plan";
 
-function tabButtonVariant(activeTab: CardPanelTab, tab: CardPanelTab): "default" | "ghost" {
-  if (activeTab === tab) {
-    return "default";
+function parseCardPanelTab(raw: string): CardPanelTab {
+  if (raw === "plan") {
+    return "plan";
   }
-  return "ghost";
+  return "chat";
 }
 
 function CardViewTabs({
@@ -38,32 +53,20 @@ function CardViewTabs({
     return null;
   }
   return (
-    <div role="tablist" aria-label="Card views" className="flex items-center gap-1 rounded-md border p-0.5">
-      <Button
-        variant={tabButtonVariant(activeTab, "chat")}
-        size="sm"
-        role="tab"
-        aria-selected={activeTab === "chat"}
-        data-testid="card-tab-chat"
-        onClick={() => {
-          onSelect("chat");
-        }}
-      >
+    <SegmentedControl
+      aria-label="Card views"
+      value={activeTab}
+      onValueChange={(next) => {
+        onSelect(parseCardPanelTab(next));
+      }}
+    >
+      <SegmentedControlItem data-testid="card-tab-chat" value="chat">
         Chat
-      </Button>
-      <Button
-        variant={tabButtonVariant(activeTab, "plan")}
-        size="sm"
-        role="tab"
-        aria-selected={activeTab === "plan"}
-        data-testid="card-tab-plan"
-        onClick={() => {
-          onSelect("plan");
-        }}
-      >
+      </SegmentedControlItem>
+      <SegmentedControlItem data-testid="card-tab-plan" value="plan">
         Plan
-      </Button>
-    </div>
+      </SegmentedControlItem>
+    </SegmentedControl>
   );
 }
 
@@ -281,7 +284,9 @@ function CardChatPanel({
           <CardContent className="flex max-h-96 flex-col gap-3 overflow-y-auto py-4">
             {loading ? <p className="text-sm text-muted-foreground">Loading thread...</p> : null}
             {!loading && threads.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No entries yet. Start the thread or mention @waiter.</p>
+              <EmptyState size="sm">
+                <EmptyStateDescription>No entries yet. Start the thread or mention @waiter.</EmptyStateDescription>
+              </EmptyState>
             ) : null}
             {threads.map(({ root, replies }) => (
               <div key={root.id} className="flex flex-col gap-1.5">
@@ -297,7 +302,11 @@ function CardChatPanel({
                 ))}
               </div>
             ))}
-            {errorNotice !== null ? <p className="text-xs text-destructive">{errorNotice}</p> : null}
+            {errorNotice !== null ? (
+              <Alert variant="destructive">
+                <AlertDescription>{errorNotice}</AlertDescription>
+              </Alert>
+            ) : null}
           </CardContent>
           <CardFooter className="flex-col items-stretch gap-2">
             {replyingTo !== null ? (

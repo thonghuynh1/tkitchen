@@ -1,4 +1,4 @@
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "tstack-ui-kit";
+import { Badge, Button, ButtonGroup, Card, CardContent, CardHeader, CardTitle } from "tstack-ui-kit";
 import { ChatBubbleIcon, Link2, Lock, Trash2, UserMinus } from "@/components/ui/icons";
 import { useState } from "react";
 import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../../modules/cards/web";
@@ -108,7 +108,7 @@ function CardItem({
             </Button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1" aria-label="Move column">
+        <ButtonGroup aria-label="Move column">
           {BOARD_COLUMNS.map(({ column, title }) => (
             <Button
               key={column}
@@ -122,7 +122,7 @@ function CardItem({
               {title}
             </Button>
           ))}
-        </div>
+        </ButtonGroup>
       </CardHeader>
       {isOwner ? (
         <CardContent className="flex flex-col gap-2 border-t pt-2.5">

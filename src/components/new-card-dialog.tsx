@@ -1,4 +1,4 @@
-import { Button, Dialog, Input } from "tstack-ui-kit";
+import { Button, Dialog, Input, Label } from "tstack-ui-kit";
 import { useState } from "react";
 
 export interface NewCardDialogProps {
@@ -40,9 +40,7 @@ export function NewCardDialog({ busy, errorNotice, onCancel, onCreate }: NewCard
   return (
     <Dialog open={true} onOpenChange={handleOpenChange} title="New card" footer={footer}>
       <form id="new-card-form" onSubmit={submitForm} className="flex flex-col gap-3">
-        <label htmlFor="new-card-title" className="text-sm font-medium">
-          Title
-        </label>
+        <Label htmlFor="new-card-title">Title</Label>
         <Input
           id="new-card-title"
           autoFocus

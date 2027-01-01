@@ -9,7 +9,18 @@ import {
   removeCardMemberFromList,
   upsertCard,
 } from "@/lib/board-state";
-import { Card, CardContent, CardHeader } from "tstack-ui-kit";
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  EmptyState,
+  EmptyStateDescription,
+  EmptyStateTitle,
+} from "tstack-ui-kit";
 import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../modules/cards/web";
 import { CardProjectionsEmbed, projectionsBadgeCount, useProjectionsIndex } from "@/components/card-projections-embed";
 import { LIVE_FRAME_KINDS, parseLiveFrame } from "../modules/live/web";
@@ -444,30 +455,27 @@ export function App(): React.JSX.Element {
       />
 
       {boardNotice !== null ? (
-        <div
-          role="status"
-          data-testid="board-notice"
-          className="flex items-center justify-between rounded-md border bg-muted px-4 py-2.5 text-sm"
-        >
-          <span>{boardNotice}</span>
-          <button
-            type="button"
-            className="cursor-pointer text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              setBoardNotice(null);
-            }}
-          >
-            Dismiss
-          </button>
-        </div>
+        <Alert data-testid="board-notice" role="status">
+          <AlertDescription className="pr-16">{boardNotice}</AlertDescription>
+          <AlertAction>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setBoardNotice(null);
+              }}
+            >
+              Dismiss
+            </Button>
+          </AlertAction>
+        </Alert>
       ) : null}
 
       {showEmptyInviteeNotice ? (
-        <Card data-testid="empty-invitee-notice">
-          <CardContent className="py-8 text-center">
-            <p className="text-sm text-muted-foreground">No cards yet — ask the owner for an invite.</p>
-          </CardContent>
-        </Card>
+        <EmptyState data-testid="empty-invitee-notice">
+          <EmptyStateTitle>No cards yet</EmptyStateTitle>
+          <EmptyStateDescription>No cards yet — ask the owner for an invite.</EmptyStateDescription>
+        </EmptyState>
       ) : (
         <section aria-label="Board" className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-3">
           {BOARD_COLUMNS.map(({ column, title }) => {
@@ -481,7 +489,9 @@ export function App(): React.JSX.Element {
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
                   {columnCards.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">No cards yet.</p>
+                    <EmptyState size="sm">
+                      <EmptyStateDescription>No cards yet.</EmptyStateDescription>
+                    </EmptyState>
                   ) : (
                     columnCards.map((card) => (
                       <CardItem
