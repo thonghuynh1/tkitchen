@@ -19,4 +19,20 @@
     "AINHO_R2_PREFIX": "ainho-live-verify",
     "LOCAL_DEV": "true",
   },
+  "env": {
+    "prod": {
+      "name": "tkitchen-fabric",
+      "worker_loaders": [{ "binding": "LOADER" }],
+      "durable_objects": {
+        "bindings": [{ "name": "BOOT", "class_name": "Boot" }],
+      },
+      "r2_buckets": [{ "binding": "AINHO_R2", "bucket_name": "ainho-memory" }],
+      "vars": {
+        "AINHO_R2_PREFIX": "ainho-live-verify",
+        "FABRIC_OIDC_AUD": "https://fabric.ailau.org/_kernel/oidc/publish",
+        "FABRIC_OIDC_POLICY": "{\"thonghuynh1/aiNho\":[\"/memory\"],\"thonghuynh1/code-viewer\":[\"/projections\"],\"thonghuynh1/tkitchen\":[\"/\"],\"thonghuynh1/tstack-ui-kit\":[\"/ui-kit\"]}",
+        "LOCAL_DEV": "false",
+      },
+    },
+  },
 }

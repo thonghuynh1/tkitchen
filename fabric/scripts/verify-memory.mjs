@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { verifyJwtAuth } from "./verify-auth.mjs";
 
 const HTTP_OK = 200;
 const HTTP_UNAUTHORIZED = 401;
@@ -243,6 +244,7 @@ async function verifyAinhoSelfPublish(ctx) {
 }
 
 async function verifyMemoryModeC2(ctx) {
+  await verifyJwtAuth(ctx.baseUrl);
   const v1Version = await verifySandboxPermissions(ctx);
   await verifyAtomicAssetRollback(ctx, v1Version);
   await verifyAinhoSelfPublish(ctx);

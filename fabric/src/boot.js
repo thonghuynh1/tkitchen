@@ -257,7 +257,7 @@ class Boot extends DurableObject {
   }
 
   async #serveMatchedMount(mount, request, url) {
-    const access = checkViewerAccess(request, this.env, mount);
+    const access = await checkViewerAccess(request, this.env, mount);
     if (!access.ok) {
       return Response.json({ error: access.error, ok: false }, { status: access.status });
     }

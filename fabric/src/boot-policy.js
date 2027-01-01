@@ -1,3 +1,5 @@
+import { extractAccessToken, extractBearerToken, verifyAccessJwt, verifyGitHubOidcJwt } from "./boot-auth.js";
+
 const HTTP_UNAUTHORIZED = 401;
 const HTTP_FORBIDDEN = 403;
 const MEMORY_PREFIX = "/memory";
@@ -7,8 +9,7 @@ function isPlainObject(value) {
   return typeof value === "object" && value !== null;
 }
 
-function parseMountPolicyMap(env) {
-  const raw = env.FABRIC_MOUNT_POLICY;
+function parseJsonObjectEnv(raw) {
   if (typeof raw !== "string" || raw.trim() === "") {
     return {};
   }
@@ -62,7 +63,7 @@ function readOverrideCapability(override) {
 }
 
 function resolveMountPolicy(env, mount) {
-  const table = parseMountPolicyMap(env);
+  const table = parseJsonObjectEnv(env.FABRIC_MOUNT_POLICY);
   const override = table[mount];
   if (!isPlainObject(override)) {
     return defaultPolicyForMount(env, mount);
@@ -96,7 +97,7 @@ function checkRequestedCapability(env, mount, requested) {
   return { ok: true };
 }
 
-function readRequestEmail(request) {
+function readHeaderEmail(request) {
   const header = request.headers.get("cf-access-authenticated-user-email");
   if (typeof header !== "string") {
     return "";
@@ -104,35 +105,98 @@ function readRequestEmail(request) {
   return header.trim().toLowerCase();
 }
 
+function hasAccessJwtConfig(env) {
+  const domain = env.CF_ACCESS_TEAM_DOMAIN;
+  const aud = env.CF_ACCESS_AUD;
+  return typeof domain === "string" && domain.trim() !== "" && typeof aud === "string" && aud.trim() !== "";
+}
+
+async function verifyHeaderAccessToken(request, env, fetchFn) {
+  const token = extractAccessToken(request);
+  if (token === "") {
+    return { email: "", error: "missing access jwt" };
+  }
+  try {
+    const verified = await verifyAccessJwt(token, env, fetchFn);
+    return { email: verified.email, error: "" };
+  } catch {
+    return { email: "", error: "invalid access jwt" };
+  }
+}
+
+async function resolveVerifiedEmail(request, env, fetchFn = fetch) {
+  if (hasAccessJwtConfig(env)) {
+    return verifyHeaderAccessToken(request, env, fetchFn);
+  }
+  if (env.LOCAL_DEV === "true") {
+    return { email: readHeaderEmail(request), error: "" };
+  }
+  return { email: "", error: "access jwt verifier not configured" };
+}
+
 function isLocalBypass(request, env) {
   return request.headers.get("x-probe-enforce-auth") !== "1" && env.LOCAL_DEV === "true";
 }
 
-function checkOwnerAccess(email, owner) {
+function checkOwnerEmail(email, owner) {
   if (email === "") {
     return { error: "unauthorized", ok: false, status: HTTP_UNAUTHORIZED };
   }
   if (owner !== "" && email !== owner) {
     return { error: "forbidden: owner-only mount", ok: false, status: HTTP_FORBIDDEN };
   }
-  return { ok: true };
+  return { email, ok: true };
 }
 
-function checkPublishAccess(request, env) {
+async function checkPublishAccess(request, env, fetchFn = fetch) {
   if (isLocalBypass(request, env)) {
     return { ok: true };
   }
-  return checkOwnerAccess(readRequestEmail(request), readOwnerEmail(env));
+  const { email } = await resolveVerifiedEmail(request, env, fetchFn);
+  return checkOwnerEmail(email, readOwnerEmail(env));
 }
 
-function checkTeamAccess(email) {
+function isOidcMountAllowed(env, repository, mount) {
+  const policy = parseJsonObjectEnv(env.FABRIC_OIDC_POLICY);
+  const allowed = policy[repository];
+  return Array.isArray(allowed) && allowed.includes(mount);
+}
+
+function oidcErrorDetail(error) {
+  if (error instanceof Error) {
+    return error.message;
+  }
+  return "invalid oidc token";
+}
+
+async function checkOidcPublishAccess(args) {
+  const token = extractBearerToken(args.request);
+  if (token === "") {
+    return { error: "missing bearer oidc token", ok: false, status: HTTP_UNAUTHORIZED };
+  }
+  try {
+    const verified = await verifyGitHubOidcJwt(token, args.env, args.fetchFn);
+    if (!isOidcMountAllowed(args.env, verified.repository, args.mount)) {
+      return {
+        error: `repo '${verified.repository}' is not allowed to publish mount '${args.mount}'`,
+        ok: false,
+        status: HTTP_FORBIDDEN,
+      };
+    }
+    return { author: verified.author, ok: true, repository: verified.repository };
+  } catch (error) {
+    return { error: oidcErrorDetail(error), ok: false, status: HTTP_UNAUTHORIZED };
+  }
+}
+
+function checkTeamEmail(email) {
   if (email === "") {
     return { error: "unauthorized", ok: false, status: HTTP_UNAUTHORIZED };
   }
-  return { ok: true };
+  return { email, ok: true };
 }
 
-function checkViewerAccess(request, env, mount) {
+async function checkViewerAccess(request, env, mount) {
   if (isLocalBypass(request, env)) {
     return { ok: true };
   }
@@ -140,11 +204,11 @@ function checkViewerAccess(request, env, mount) {
   if (visibility === "public") {
     return { ok: true };
   }
-  const email = readRequestEmail(request);
+  const { email } = await resolveVerifiedEmail(request, env);
   if (visibility === "team") {
-    return checkTeamAccess(email);
+    return checkTeamEmail(email);
   }
-  return checkOwnerAccess(email, readOwnerEmail(env));
+  return checkOwnerEmail(email, readOwnerEmail(env));
 }
 
 function listHostCapabilities(env) {
@@ -169,6 +233,7 @@ function formatAppSummary(env, row) {
 }
 
 export {
+  checkOidcPublishAccess,
   checkPublishAccess,
   checkRequestedCapability,
   checkViewerAccess,

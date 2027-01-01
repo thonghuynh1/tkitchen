@@ -1,5 +1,5 @@
-import { checkPublishAccess } from "./boot-policy.js";
-import { stripMount } from "./boot-gates.js";
+import { checkOidcPublishAccess, checkPublishAccess } from "./boot-policy.js";
+import { normalizeMount, stripMount } from "./boot-gates.js";
 
 const HTTP_OK = 200;
 const HTTP_NO_CONTENT = 204;
@@ -191,18 +191,39 @@ async function dispatchKernelWrite(boot, pathname, body) {
   return boot.rollback(body);
 }
 
-async function handleKernelWrite(ctx) {
-  const { boot, env, request, url } = ctx;
-  if (url.pathname !== "/_kernel/publish" && url.pathname !== "/_kernel/rollback") {
-    return null;
+async function handleOidcPublish(ctx) {
+  const body = (await ctx.request.json().catch(() => null)) ?? {};
+  const mount = normalizeMount(body.mount);
+  if (mount === null) {
+    return Response.json({ error: "invalid mount", ok: false }, { status: HTTP_BAD_REQUEST });
   }
-  const auth = checkPublishAccess(request, env);
+  const auth = await checkOidcPublishAccess({ env: ctx.env, mount, request: ctx.request });
+  if (!auth.ok) {
+    return Response.json({ error: auth.error, ok: false }, { status: auth.status });
+  }
+  const outcome = await ctx.boot.publish({ ...body, author: auth.author });
+  return Response.json(outcome, { status: statusFromOutcome(outcome) });
+}
+
+async function handleOwnerKernelWrite(ctx) {
+  const { boot, env, request, url } = ctx;
+  const auth = await checkPublishAccess(request, env);
   if (!auth.ok) {
     return Response.json({ error: auth.error, ok: false }, { status: auth.status });
   }
   const body = (await request.json().catch(() => null)) ?? {};
   const outcome = await dispatchKernelWrite(boot, url.pathname, body);
   return Response.json(outcome, { status: statusFromOutcome(outcome) });
+}
+
+async function handleKernelWrite(ctx) {
+  if (ctx.url.pathname === "/_kernel/oidc/publish") {
+    return handleOidcPublish(ctx);
+  }
+  if (ctx.url.pathname === "/_kernel/publish" || ctx.url.pathname === "/_kernel/rollback") {
+    return handleOwnerKernelWrite(ctx);
+  }
+  return null;
 }
 
 async function tryHandleKernel(ctx) {
