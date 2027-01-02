@@ -19,6 +19,7 @@ tkitchen also hosts the waiter board (`.scratch/waiter-board/map.md`): a local k
 - Never loosen a lint rule, a seam rule, a `tsconfig.json` flag or a test to get the check green. Fix the code. Every lint category is an error; a rule is turned off only for a contradiction or a false positive, with its reason in [docs/lint-opt-outs.md](docs/lint-opt-outs.md), in the same commit. An inline `oxlint-disable`, `@ts-expect-error`, `oxfmt-ignore` or `prettier-ignore` passes only when [lint/allowed-directives.json](lint/allowed-directives.json) lists it for that file with a reason.
 - Each guard has a canary in `lint/canary/`: a planted violation that `pnpm canaries` expects its guard to report. A new local rule in `lint/rules/` needs its canary at `lint/canary/modules/canary/lib/<rule>.ts`; `scripts/canaries.ts` finds it by the rule's name.
 - `pnpm lint` refuses any increase in violations per file and rule against [lint/baseline.json](lint/baseline.json). Regenerate the baseline with `pnpm lint:baseline` when paying down existing debt; do not raise allowances to make a check pass.
+- Local Fabric (`pnpm run fabric:dev` on `http://127.0.0.1:8790`): `/` hosts the persistent Fabric Shell + Home landing page and `/board` hosts Waiter Board (`pnpm run build:web && pnpm run fabric:sync` updates host assets). Sibling apps (`/ui-kit`, `/projections`, `/memory`) self-publish UI + API directly into `Boot` SQLite `version_assets` via their own `fabric:publish` / `fabric/publish.mjs` scripts.
 
 ## Agent skills
 

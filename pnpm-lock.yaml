@@ -18,8 +18,8 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
       tstack-ui-kit:
-        specifier: github:thonghuynh1/tstack-ui-kit#v0.2.0
-        version: https://codeload.github.com/thonghuynh1/tstack-ui-kit/tar.gz/87a8270135b626896d3a63e934bb7e60235100f3(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1))
+        specifier: github:thonghuynh1/tstack-ui-kit#v0.3.0
+        version: https://codeload.github.com/thonghuynh1/tstack-ui-kit/tar.gz/6d5f5f698e4e3d470a2747ab2d4085cfa272a85a(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1))
       typebox:
         specifier: 1.3.27
         version: 1.3.27
@@ -2244,9 +2244,9 @@ packages:
   tslib@2.9.1:
     resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
-  tstack-ui-kit@https://codeload.github.com/thonghuynh1/tstack-ui-kit/tar.gz/87a8270135b626896d3a63e934bb7e60235100f3:
-    resolution: {tarball: https://codeload.github.com/thonghuynh1/tstack-ui-kit/tar.gz/87a8270135b626896d3a63e934bb7e60235100f3}
-    version: 0.2.0
+  tstack-ui-kit@https://codeload.github.com/thonghuynh1/tstack-ui-kit/tar.gz/6d5f5f698e4e3d470a2747ab2d4085cfa272a85a:
+    resolution: {tarball: https://codeload.github.com/thonghuynh1/tstack-ui-kit/tar.gz/6d5f5f698e4e3d470a2747ab2d4085cfa272a85a}
+    version: 0.3.0
     engines: {node: '>=22.18'}
     peerDependencies:
       react: '>=19'
@@ -4254,7 +4254,7 @@ snapshots:
 
   tslib@2.9.1: {}
 
-  tstack-ui-kit@https://codeload.github.com/thonghuynh1/tstack-ui-kit/tar.gz/87a8270135b626896d3a63e934bb7e60235100f3(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1)):
+  tstack-ui-kit@https://codeload.github.com/thonghuynh1/tstack-ui-kit/tar.gz/6d5f5f698e4e3d470a2747ab2d4085cfa272a85a(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.1(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       '@tailwindcss/vite': 4.3.5(vite@8.4.1(@types/node@22.20.7)(jiti@2.7.0)(yaml@2.9.1))
       '@ui-sdk/core': 0.1.0-beta.20

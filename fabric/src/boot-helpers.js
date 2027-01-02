@@ -1,12 +1,11 @@
 import { checkOidcPublishAccess, checkPublishAccess } from "./boot-policy.js";
 import { normalizeMount, stripMount } from "./boot-gates.js";
+import { tryHostStaticOrShell, tryLegacyMountedFallback } from "./boot-shells.js";
 
 const HTTP_OK = 200;
-const HTTP_NO_CONTENT = 204;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
 const PROJECTIONS_PREFIX = "/projections";
-const UI_KIT_PREFIX = "/ui-kit";
 
 function fabricLinkHeader(mount) {
   if (mount === "/") {
@@ -26,18 +25,8 @@ function isMountMatch(mount, pathname) {
   return pathname === mount || pathname.startsWith(`${mount}/`);
 }
 
-function isHtmlAccept(request) {
-  return (request.headers.get("accept") ?? "").includes("text/html");
-}
-
 function isProjectionsApiPath(pathname) {
   return pathname === "/api/events" || pathname === "/api/plans" || pathname.startsWith("/api/plans/");
-}
-
-function withLinkHeader(res, linkValue) {
-  const headers = new Headers(res.headers);
-  headers.set("link", linkValue);
-  return new Response(res.body, { headers, status: res.status });
 }
 
 function statusFromOutcome(outcome) {
@@ -48,104 +37,6 @@ function statusFromOutcome(outcome) {
     return outcome.status;
   }
   return HTTP_BAD_REQUEST;
-}
-
-const PROJECTIONS_BACK_LINK_SCRIPT =
-  '<script>(function(){if(window.self!==window.top){return;}function mount(){var a=document.createElement("a");a.href="/";a.textContent="\u2190 Waiter Board";a.setAttribute("data-testid","back-to-board");a.style.cssText="position:fixed;bottom:14px;left:14px;z-index:9999;padding:7px 13px;border-radius:999px;background:#111827;color:#fff;font:600 12px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.22)";document.body.appendChild(a);}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",mount);}else{mount();}})();</script>';
-
-function injectBackLink(html) {
-  if (html.includes("</body>")) {
-    return html.replace("</body>", `${PROJECTIONS_BACK_LINK_SCRIPT}</body>`);
-  }
-  return `${html}${PROJECTIONS_BACK_LINK_SCRIPT}`;
-}
-
-async function serveProjectionsShell(request, env, url) {
-  const res = await env.ASSETS.fetch(new Request(new URL("/projections/projections.html", url), request));
-  const linkValue = '</projections/_fabric>; rel="fabric"';
-  if (res.status !== HTTP_OK) {
-    return withLinkHeader(res, linkValue);
-  }
-  const rawHtml = await res.text();
-  const html = injectBackLink(rawHtml.replaceAll('"/assets/', '"/projections/assets/'));
-  const headers = new Headers(res.headers);
-  headers.set("link", linkValue);
-  headers.delete("content-length");
-  return new Response(html, { headers, status: res.status });
-}
-
-async function serveUiKitShell(request, env, url) {
-  const res = await env.ASSETS.fetch(new Request(new URL("/ui-kit/index.html", url), request));
-  const linkValue = '</ui-kit/_fabric>; rel="fabric"';
-  if (res.status !== HTTP_OK) {
-    return withLinkHeader(res, linkValue);
-  }
-  const rawHtml = await res.text();
-  const html = injectBackLink(
-    rawHtml.replaceAll('"./assets/', '"/ui-kit/assets/').replaceAll('"/assets/', '"/ui-kit/assets/'),
-  );
-  const headers = new Headers(res.headers);
-  headers.set("link", linkValue);
-  headers.delete("content-length");
-  return new Response(html, { headers, status: res.status });
-}
-
-async function serveRootAsset(request, env, url) {
-  const boardAsset = await env.ASSETS.fetch(new Request(new URL(`/board${url.pathname}`, url), request));
-  if (boardAsset.status !== HTTP_NOT_FOUND) {
-    return boardAsset;
-  }
-  return env.ASSETS.fetch(new Request(new URL(`/projections${url.pathname}`, url), request));
-}
-
-async function serveMountedAsset(request, env, url) {
-  if (url.pathname.startsWith("/projections/assets/")) {
-    const rel = url.pathname.slice(PROJECTIONS_PREFIX.length);
-    return env.ASSETS.fetch(new Request(new URL(`/projections${rel}`, url), request));
-  }
-  if (url.pathname.startsWith("/ui-kit/assets/")) {
-    const rel = url.pathname.slice(UI_KIT_PREFIX.length);
-    return env.ASSETS.fetch(new Request(new URL(`/ui-kit${rel}`, url), request));
-  }
-  return null;
-}
-
-async function serveStaticAssets(request, env, url) {
-  if (request.method !== "GET") {
-    return null;
-  }
-  if (url.pathname === "/favicon.ico") {
-    return new Response(null, { status: HTTP_NO_CONTENT });
-  }
-  if (url.pathname.startsWith("/assets/")) {
-    return serveRootAsset(request, env, url);
-  }
-  return serveMountedAsset(request, env, url);
-}
-
-function isExactMountShell(pathname, prefix) {
-  return pathname === prefix || pathname === `${prefix}/`;
-}
-
-async function serveMountedShell(request, env, url) {
-  if (isExactMountShell(url.pathname, PROJECTIONS_PREFIX)) {
-    return serveProjectionsShell(request, env, url);
-  }
-  if (isExactMountShell(url.pathname, UI_KIT_PREFIX)) {
-    return serveUiKitShell(request, env, url);
-  }
-  return null;
-}
-
-async function serveHtmlShells(request, env, url) {
-  if (request.method !== "GET" || !isHtmlAccept(request)) {
-    return null;
-  }
-  if (url.pathname === "/") {
-    const res = await env.ASSETS.fetch(new Request(new URL("/board/index.html", url), request));
-    return withLinkHeader(res, '</_fabric>; rel="fabric"');
-  }
-  return serveMountedShell(request, env, url);
 }
 
 async function handleKernelSource(boot, url) {
@@ -256,14 +147,6 @@ async function forwardToFacet(args) {
   return new Response(res.body, { headers: outHeaders, status: res.status });
 }
 
-async function tryStaticOrShell(request, env, url) {
-  const assetRes = await serveStaticAssets(request, env, url);
-  if (assetRes !== null) {
-    return assetRes;
-  }
-  return serveHtmlShells(request, env, url);
-}
-
 function dispatchToBoot(boot, request, url) {
   if (isProjectionsApiPath(url.pathname)) {
     const rewritten = new URL(url.toString());
@@ -273,6 +156,15 @@ function dispatchToBoot(boot, request, url) {
   return boot.fetch(request);
 }
 
+async function dispatchWithFallback(ctx) {
+  const bootRes = await dispatchToBoot(ctx.boot, ctx.request, ctx.url);
+  if (bootRes.status !== HTTP_NOT_FOUND) {
+    return bootRes;
+  }
+  const fallbackRes = await tryLegacyMountedFallback(ctx.request, ctx.env, ctx.url);
+  return fallbackRes ?? bootRes;
+}
+
 async function routeEdgeRequest(request, env) {
   const url = new URL(request.url);
   const boot = env.BOOT.getByName("main-world");
@@ -280,11 +172,11 @@ async function routeEdgeRequest(request, env) {
   if (kernelRes !== null) {
     return kernelRes;
   }
-  const staticRes = await tryStaticOrShell(request, env, url);
-  if (staticRes !== null) {
-    return staticRes;
+  const hostRes = await tryHostStaticOrShell(request, env, url);
+  if (hostRes !== null) {
+    return hostRes;
   }
-  return dispatchToBoot(boot, request, url);
+  return dispatchWithFallback({ boot, env, request, url });
 }
 
 export { forwardToFacet, isMountMatch, routeEdgeRequest };

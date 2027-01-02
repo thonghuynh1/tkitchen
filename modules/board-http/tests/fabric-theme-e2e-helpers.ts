@@ -200,7 +200,7 @@ async function openFabricLightView(
 ): Promise<{ readonly lightParity: unknown; readonly lightSaved: boolean }> {
   await page.setViewport(FABRIC_VIEWPORT_WIDTH, FABRIC_VIEWPORT_HEIGHT);
   await page.addInitScript(FABRIC_DOM_READY_SCRIPT);
-  await page.navigate(`${baseUrl}/`);
+  await page.navigate(`${baseUrl}/board?embed=1`);
   await page.waitForText("fabric-probe card");
   await page.clickSelector('[data-testid^="card-plan-btn-"]');
   await page.waitFor(WAIT_PROJECTIONS_IFRAME_EXPR);

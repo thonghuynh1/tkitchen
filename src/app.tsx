@@ -9,18 +9,7 @@ import {
   removeCardMemberFromList,
   upsertCard,
 } from "@/lib/board-state";
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  EmptyState,
-  EmptyStateDescription,
-  EmptyStateTitle,
-} from "tstack-ui-kit";
+import { Card, CardContent, CardHeader, EmptyState, EmptyStateDescription, EmptyStateTitle } from "tstack-ui-kit";
 import type { CardColumn, CardMemberId, WebCard, WebCardId } from "../modules/cards/web";
 import { CardProjectionsEmbed, projectionsBadgeCount, useProjectionsIndex } from "@/components/card-projections-embed";
 import { LIVE_FRAME_KINDS, parseLiveFrame } from "../modules/live/web";
@@ -41,11 +30,11 @@ import {
   removeCardMember,
   retryWaiterPing,
 } from "@/lib/board-api";
+import { BoardHeader, BoardNotice } from "@/components/board-header";
 import { isCardMemberId, isWebCardId, parseWebCard } from "../modules/cards/web";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AppSession } from "@/lib/board-state";
 import { AuthScreen } from "@/components/auth-screen";
-import { BoardHeader } from "@/components/board-header";
 import { CardChatPanel } from "@/components/card-chat-panel";
 import type { CardPanelTab } from "@/components/card-chat-panel";
 import { CardItem } from "@/components/card-item";
@@ -440,9 +429,15 @@ export function App(): React.JSX.Element {
   const openCard = openCardId === null ? null : (cards.find((card) => card.id === openCardId) ?? null);
   const showEmptyInviteeNotice = !session.user.isOwner && cards.length === 0;
 
+  function closeCard(): void {
+    setOpenCardId(null);
+  }
+
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-6xl flex-col gap-6 p-6">
+    <div className="flex min-h-screen w-full flex-col">
       <BoardHeader
+        activeCard={openCard}
+        onClearActiveCard={closeCard}
         user={session.user}
         projectionsCount={projectionsBadgeCount(projections)}
         onOpenNewCard={() => {
@@ -453,106 +448,95 @@ export function App(): React.JSX.Element {
           void onSignOut();
         }}
       />
-
-      {boardNotice !== null ? (
-        <Alert data-testid="board-notice" role="status">
-          <AlertDescription className="pr-16">{boardNotice}</AlertDescription>
-          <AlertAction>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                setBoardNotice(null);
-              }}
-            >
-              Dismiss
-            </Button>
-          </AlertAction>
-        </Alert>
-      ) : null}
-
-      {showEmptyInviteeNotice ? (
-        <EmptyState data-testid="empty-invitee-notice">
-          <EmptyStateTitle>No cards yet</EmptyStateTitle>
-          <EmptyStateDescription>No cards yet — ask the owner for an invite.</EmptyStateDescription>
-        </EmptyState>
-      ) : (
-        <section aria-label="Board" className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-3">
-          {BOARD_COLUMNS.map(({ column, title }) => {
-            const columnCards = cards.filter((card) => card.column === column);
-            return (
-              <Card key={column} data-testid={"column-" + column}>
-                <CardHeader>
-                  <h2 className="text-base leading-snug font-medium">
-                    {title} ({columnCards.length})
-                  </h2>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-3">
-                  {columnCards.length === 0 ? (
-                    <EmptyState size="sm">
-                      <EmptyStateDescription>No cards yet.</EmptyStateDescription>
-                    </EmptyState>
-                  ) : (
-                    columnCards.map((card) => (
-                      <CardItem
-                        key={card.id}
-                        card={card}
-                        isOwner={session.user.isOwner}
-                        isSelected={openCardId === card.id}
-                        copiedInviteUrl={copiedInvites[card.id] ?? null}
-                        loginByUserId={loginByUserId}
-                        matchedPlan={matchPlanForCard(card.title, projections.plans)}
-                        onOpenChat={openChatForCard}
-                        onOpenPlan={openPlanForCard}
-                        onMoveColumn={onMoveColumn}
-                        onCopyInvite={onCopyInvite}
-                        onRemoveMember={onRemoveMember}
-                        onCloseSharing={onCloseSharing}
-                        onDeleteCard={onDeleteCard}
-                      />
-                    ))
-                  )}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </section>
-      )}
-
-      {openCard !== null ? (
-        <CardChatPanel
-          key={`${openCard.id}:${openCardTab}`}
-          card={openCard}
-          entries={entriesByCard[openCard.id] ?? []}
-          loading={chatLoading}
-          errorNotice={chatError}
-          initialTab={openCardTab}
-          planSlot={
-            projections.available && (
-              <CardProjectionsEmbed
-                matchedPlan={matchPlanForCard(openCard.title, projections.plans)}
-                plans={projections.plans}
-              />
-            )
-          }
-          onClose={() => {
-            setOpenCardId(null);
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-6">
+        <BoardNotice
+          notice={boardNotice}
+          onDismiss={() => {
+            setBoardNotice(null);
           }}
-          onPostEntry={onPostEntry}
-          onRetryWaiter={(entryId) => onRetryWaiterPing(openCard.id, entryId)}
         />
-      ) : null}
 
-      {newCardOpen ? (
-        <NewCardDialog
-          busy={newCardBusy}
-          errorNotice={newCardError}
-          onCancel={() => {
-            setNewCardOpen(false);
-          }}
-          onCreate={onCreateCard}
-        />
-      ) : null}
-    </main>
+        {showEmptyInviteeNotice ? (
+          <EmptyState data-testid="empty-invitee-notice">
+            <EmptyStateTitle>No cards yet</EmptyStateTitle>
+            <EmptyStateDescription>No cards yet — ask the owner for an invite.</EmptyStateDescription>
+          </EmptyState>
+        ) : (
+          <section aria-label="Board" className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-3">
+            {BOARD_COLUMNS.map(({ column, title }) => {
+              const columnCards = cards.filter((card) => card.column === column);
+              return (
+                <Card key={column} data-testid={"column-" + column}>
+                  <CardHeader>
+                    <h2 className="text-base leading-snug font-medium">
+                      {title} ({columnCards.length})
+                    </h2>
+                  </CardHeader>
+                  <CardContent className="flex flex-col gap-3">
+                    {columnCards.length === 0 ? (
+                      <EmptyState size="sm">
+                        <EmptyStateDescription>No cards yet.</EmptyStateDescription>
+                      </EmptyState>
+                    ) : (
+                      columnCards.map((card) => (
+                        <CardItem
+                          key={card.id}
+                          card={card}
+                          isOwner={session.user.isOwner}
+                          isSelected={openCardId === card.id}
+                          copiedInviteUrl={copiedInvites[card.id] ?? null}
+                          loginByUserId={loginByUserId}
+                          matchedPlan={matchPlanForCard(card.title, projections.plans)}
+                          onOpenChat={openChatForCard}
+                          onOpenPlan={openPlanForCard}
+                          onMoveColumn={onMoveColumn}
+                          onCopyInvite={onCopyInvite}
+                          onRemoveMember={onRemoveMember}
+                          onCloseSharing={onCloseSharing}
+                          onDeleteCard={onDeleteCard}
+                        />
+                      ))
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </section>
+        )}
+
+        {openCard !== null ? (
+          <CardChatPanel
+            key={`${openCard.id}:${openCardTab}`}
+            card={openCard}
+            entries={entriesByCard[openCard.id] ?? []}
+            loading={chatLoading}
+            errorNotice={chatError}
+            initialTab={openCardTab}
+            planSlot={
+              projections.available && (
+                <CardProjectionsEmbed
+                  matchedPlan={matchPlanForCard(openCard.title, projections.plans)}
+                  plans={projections.plans}
+                />
+              )
+            }
+            onClose={closeCard}
+            onPostEntry={onPostEntry}
+            onRetryWaiter={(entryId) => onRetryWaiterPing(openCard.id, entryId)}
+          />
+        ) : null}
+
+        {newCardOpen ? (
+          <NewCardDialog
+            busy={newCardBusy}
+            errorNotice={newCardError}
+            onCancel={() => {
+              setNewCardOpen(false);
+            }}
+            onCreate={onCreateCard}
+          />
+        ) : null}
+      </main>
+    </div>
   );
 }
