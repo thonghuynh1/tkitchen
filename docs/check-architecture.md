@@ -6,11 +6,13 @@ This repository separates fast task verification from full merge verification.
 
 `pnpm check` is the fast task gate:
 
-- Static checks (`lint`, `types`, `seams`, `structure`, `knip`, `format`, `canaries`, and `web`) run in parallel using local binaries from `node_modules/.bin`.
+- Static checks (`lint`, `types`, `seams`, `structure`, `knip`, `format`, `canaries`, `gate`, and `web`) run in parallel using local binaries from `node_modules/.bin`.
+- `gate` (`scripts/gate-integrity.ts`) fails on test files Vitest would never run (`*.spec.ts`, files outside include paths), hollow test files with no assertion, `.skip`/`.only`, altered controls whose command names a missing or non-gate test, and extra `vitest.*.config.ts` files no gate script references (`vitest.fabric.config.ts` is a declared opt-in run by `pnpm run fabric:e2e`).
+- `canaries` also runs the verifier self-tests: artifact freshness, altered outcome/verdict evaluation, DST tri-state verdicts, and gate integrity.
 - Unit tests run through `scripts/test-changed.ts` without V8 `--coverage`, selecting only tests affected by changed files.
 - Deterministic simulation tests run through `scripts/sim-changed.ts` with the fast Hegel profile.
 
-`pnpm check --all` is the full merge gate. It runs the full unit suite with V8 `--coverage` and full deterministic simulation tests with the deep Hegel profile. The `pre-push` hook on `main` enforces a full simulation pass before push.
+`pnpm check --all` is the full merge gate. It runs the full unit suite with V8 `--coverage` and full deterministic simulation tests with the deep Hegel profile, and adds the Tier-2 `altered` step (`node scripts/altered.ts --changed`). `altered --json=<path>` writes a receipt (`codeHash`, `headSha`, `verdict`) that `scripts/artifact-freshness.ts` can verify; zero changed controls reports `INCONCLUSIVE` (exit 0, or exit 1 with `--strict`). The `pre-push` hook on `main` enforces a full simulation pass before push.
 
 ## Why `.tstack/checks.json` runs one command
 

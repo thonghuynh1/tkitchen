@@ -8,7 +8,7 @@ const CARDS_UNIT_CMD: readonly string[] = [
   "app",
   "modules/cards/tests/cards.test.ts",
 ];
-const CARDS_SIM_CMD: readonly string[] = ["node", "scripts/dst.ts", "smoke", "sim/cards-hegel.sim.ts", "--seeds=25"];
+const CARDS_SIM_CMD: readonly string[] = ["node", "scripts/dst.ts", "smoke", "sim/cards-hegel.sim.ts", "--seeds=100"];
 
 const controls: readonly BehavioralControl[] = [
   {

@@ -36,6 +36,8 @@ function makeViewer(numeric: number, login: string, ownerFlag: boolean): Viewer 
   };
 }
 
+const RM_RETRIES = 20;
+const RM_RETRY_DELAY_MS = 100;
 const OWNER = makeViewer(1, "owner", true);
 const ALICE = makeViewer(2, "alice", false);
 const CHARLIE = makeViewer(3, "charlie", false);
@@ -59,7 +61,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   store.close();
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { force: true, maxRetries: RM_RETRIES, recursive: true, retryDelay: RM_RETRY_DELAY_MS });
 });
 
 describe("guards", () => {
