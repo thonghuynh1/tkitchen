@@ -11,6 +11,7 @@ function concurrencyMode(): "coverage" | "unit" {
 }
 
 const traceOutput = env["DST_TRACE_OUT"] ?? "";
+const statsOutput = env["DST_STATS_OUT"] ?? "";
 
 const shared = defineConfig({
   test: {
@@ -29,7 +30,7 @@ const shared = defineConfig({
     ],
     maxWorkers: resolveMaxSlots(concurrencyMode()),
     provide: { dstTracing: traceOutput !== "" },
-    reporters: ["default", createDstTraceReporter(traceOutput)],
+    reporters: ["default", createDstTraceReporter({ statsOutput, traceOutput })],
   },
 });
 

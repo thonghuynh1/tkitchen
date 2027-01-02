@@ -1,1 +1,1 @@
-export type { CliOutput } from "./lib/contract.ts";
+export type { BehavioralControl, CliOutput } from "./lib/contract.ts";

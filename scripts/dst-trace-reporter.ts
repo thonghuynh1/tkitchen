@@ -2,6 +2,16 @@ import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import type { TaskMeta } from "vitest";
 import path from "node:path";
 
+interface DstReporterOutputs {
+  readonly statsOutput?: string;
+  readonly traceOutput: string;
+}
+
+interface NormalizedOutputs {
+  readonly statsOutput: string;
+  readonly traceOutput: string;
+}
+
 type CaseHook = "onTestCaseResult";
 type DstTraceReporter = Readonly<
   Record<CaseHook, (testCase: { readonly meta: () => Readonly<TaskMeta> }) => void> & {
@@ -11,9 +21,18 @@ type DstTraceReporter = Readonly<
 >;
 type SingleTrace = NonNullable<TaskMeta["dstTrace"]>;
 type TraceFileSet = NonNullable<TaskMeta["dstTraceFiles"]>;
+type SingleStats = NonNullable<TaskMeta["dstStats"]>;
 
 const SINGLE_TRACE = 1;
 const NONE = 0;
+const INDENT = 2;
+
+function normalizeOutputs(outputs: string | DstReporterOutputs): NormalizedOutputs {
+  if (typeof outputs === "string") {
+    return { statsOutput: "", traceOutput: outputs };
+  }
+  return { statsOutput: outputs.statsOutput ?? "", traceOutput: outputs.traceOutput };
+}
 
 function writeJsonl(filePath: string, trace: SingleTrace): void {
   const jsonl = trace.map((entry) => JSON.stringify(entry)).join("\n");
@@ -54,36 +73,60 @@ function finishSingleTrace(output: string, traces: readonly SingleTrace[]): void
   writeJsonl(output, trace);
 }
 
-function createDstTraceReporter(output: string): DstTraceReporter {
+function flushStats(statsOutput: string, stats: readonly SingleStats[]): void {
+  if (!statsOutput || stats.length === NONE) {
+    return;
+  }
+  mkdirSync(path.dirname(statsOutput), { recursive: true });
+  writeFileSync(statsOutput, `${JSON.stringify(stats, null, INDENT)}\n`);
+}
+
+function resetOutput(filePath: string): void {
+  if (filePath && existsSync(filePath) && !statSync(filePath).isDirectory()) {
+    rmSync(filePath, { force: true });
+  }
+}
+
+function createDstTraceReporter(outputs: string | DstReporterOutputs): DstTraceReporter {
+  const { statsOutput, traceOutput } = normalizeOutputs(outputs);
   const traces: SingleTrace[] = [];
   const traceFileSets: TraceFileSet[] = [];
+  const stats: SingleStats[] = [];
+  function recordTraces(meta: Readonly<TaskMeta>): void {
+    if (!traceOutput) {
+      return;
+    }
+    if (meta.dstTrace) {
+      traces.push(meta.dstTrace);
+    }
+    if (meta.dstTraceFiles) {
+      traceFileSets.push(meta.dstTraceFiles);
+    }
+  }
   return {
     onTestCaseResult(testCase: { readonly meta: () => Readonly<TaskMeta> }): void {
-      if (!output) {
-        return;
-      }
-      const { dstTrace, dstTraceFiles } = testCase.meta();
-      if (dstTrace) {
-        traces.push(dstTrace);
-      }
-      if (dstTraceFiles) {
-        traceFileSets.push(dstTraceFiles);
+      const meta = testCase.meta();
+      recordTraces(meta);
+      if (statsOutput && meta.dstStats) {
+        stats.push(meta.dstStats);
       }
     },
     onTestRunEnd(): void {
-      if (!output || finishFileSet(output, traceFileSets, traces.length)) {
+      flushStats(statsOutput, stats);
+      if (!traceOutput || finishFileSet(traceOutput, traceFileSets, traces.length)) {
         return;
       }
-      finishSingleTrace(output, traces);
+      finishSingleTrace(traceOutput, traces);
     },
     onTestRunStart(): void {
-      traces.length = 0;
-      traceFileSets.length = 0;
-      if (output && existsSync(output) && !statSync(output).isDirectory()) {
-        rmSync(output, { force: true });
-      }
+      traces.length = NONE;
+      traceFileSets.length = NONE;
+      stats.length = NONE;
+      resetOutput(traceOutput);
+      resetOutput(statsOutput);
     },
   };
 }
 
+export type { DstReporterOutputs };
 export { createDstTraceReporter };

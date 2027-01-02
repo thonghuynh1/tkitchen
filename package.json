@@ -29,6 +29,7 @@
     "types": "tsc --noEmit --incremental && tsc -p src/tsconfig.json --noEmit --incremental",
     "knip": "knip --production --include exports,types,files,dependencies",
     "canaries": "node scripts/canaries.ts",
+    "altered": "node scripts/altered.ts",
     "lint:raw": "oxlint --disable-nested-config"
   },
   "dependencies": {

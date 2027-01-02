@@ -1,5 +1,5 @@
 import { cleanHeadSha, writeSimStamp } from "./sim-stamp.ts";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { finishDstRun, runWithStatsFile } from "./dst-stats.ts";
 import { env } from "node:process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -19,15 +19,6 @@ type DstCommand =
   | { readonly kind: "help" }
   | { readonly files: readonly string[]; readonly kind: "replay"; readonly seed: string }
   | { readonly files: readonly string[]; readonly kind: "smoke"; readonly seeds: string };
-
-interface DstReceipt {
-  readonly durationMs: number;
-  readonly exitCode: number;
-  readonly files: readonly string[];
-  readonly head: string | null;
-  readonly profile: "deep" | "fast" | "smoke";
-  readonly seeds: string;
-}
 
 interface ParsedFlags {
   readonly baseRef: string;
@@ -149,21 +140,6 @@ function runVitest(cwd: string, args: readonly string[], extraEnv: Readonly<Node
   return outcome.status ?? FAILURE;
 }
 
-function writeReceipt(receiptPath: string, receipt: DstReceipt): void {
-  if (receiptPath === "") {
-    return;
-  }
-  mkdirSync(path.dirname(receiptPath), { recursive: true });
-  writeFileSync(receiptPath, `${JSON.stringify(receipt, null, TWO)}\n`, "utf8");
-}
-
-function verdictLabel(exitCode: number): string {
-  if (exitCode === SUCCESS) {
-    return "PASS";
-  }
-  return "FAIL";
-}
-
 function seedLabel(explicit: string, fallback: string): string {
   if (explicit !== "") {
     return explicit;
@@ -188,11 +164,19 @@ function buildSmokeEnv(seeds: string): Record<string, string> {
 function runSmoke(cwd: string, command: Extract<DstCommand, { readonly kind: "smoke" }>): number {
   const args = ["run", ...SIM_PROJECT_ARGS, "--testTimeout", SMOKE_TIMEOUT_MS, ...command.files];
   const started = performance.now();
-  const exitCode = runVitest(cwd, args, buildSmokeEnv(command.seeds));
-  const durationMs = Math.round(performance.now() - started);
-  const seeds = seedLabel(command.seeds, DEFAULT_SMOKE_SEEDS);
-  console.log(`dst: ${verdictLabel(exitCode)} profile=smoke seeds=${seeds} durationMs=${String(durationMs)}`);
-  return exitCode;
+  const baseEnv = buildSmokeEnv(command.seeds);
+  const { exitCode, stats } = runWithStatsFile((statsPath) =>
+    runVitest(cwd, args, { ...baseEnv, DST_STATS_OUT: statsPath }),
+  );
+  return finishDstRun("", {
+    durationMs: Math.round(performance.now() - started),
+    exitCode,
+    files: command.files,
+    head: null,
+    profile: "smoke",
+    seeds: seedLabel(command.seeds, DEFAULT_SMOKE_SEEDS),
+    stats,
+  });
 }
 
 function runReplay(cwd: string, command: Extract<DstCommand, { readonly kind: "replay" }>): number {
@@ -245,13 +229,19 @@ function stampDeepPass(cwd: string, exitCode: number, files: readonly string[]):
 function runDeepUnlocked(cwd: string, command: Extract<DstCommand, { readonly kind: "deep" }>): number {
   const started = performance.now();
   const args = ["run", ...SIM_PROJECT_ARGS, "--testTimeout", DEEP_TIMEOUT_MS, ...command.files];
-  const exitCode = runVitest(cwd, args, buildDeepEnv(command));
-  const durationMs = Math.round(performance.now() - started);
-  const head = stampDeepPass(cwd, exitCode, command.files);
-  const seeds = seedLabel(command.seeds, DEFAULT_DEEP_SEEDS);
-  writeReceipt(command.jsonPath, { durationMs, exitCode, files: command.files, head, profile: "deep", seeds });
-  console.log(`dst: ${verdictLabel(exitCode)} profile=deep seeds=${seeds} durationMs=${String(durationMs)}`);
-  return exitCode;
+  const baseEnv = buildDeepEnv(command);
+  const { exitCode, stats } = runWithStatsFile((statsPath) =>
+    runVitest(cwd, args, { ...baseEnv, DST_STATS_OUT: statsPath }),
+  );
+  return finishDstRun(command.jsonPath, {
+    durationMs: Math.round(performance.now() - started),
+    exitCode,
+    files: command.files,
+    head: stampDeepPass(cwd, exitCode, command.files),
+    profile: "deep",
+    seeds: seedLabel(command.seeds, DEFAULT_DEEP_SEEDS),
+    stats,
+  });
 }
 
 function runDeep(cwd: string, command: Extract<DstCommand, { readonly kind: "deep" }>): number {
@@ -285,4 +275,5 @@ if (isMainModule()) {
 }
 
 export { executeDst, parseDstArgs };
-export type { DstCommand, DstReceipt };
+export type { DstCommand };
+export type { DstReceipt } from "./dst-stats.ts";

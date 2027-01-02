@@ -1,3 +1,4 @@
+import type { CounterBook, DstInvariant, DstStats, InvariantTracker } from "./dst-accounting.ts";
 import {
   HealthCheck,
   Hegel,
@@ -8,15 +9,23 @@ import {
   stateful,
 } from "@hegeldev/hegel";
 import { TestRunner, assert, inject } from "vitest";
+import {
+  assertInvariantFloors,
+  buildTrackers,
+  createCounterBook,
+  invariantStatsOf,
+  resolveInvariantFloors,
+} from "./dst-accounting.ts";
 import type { RunnerTestCase } from "vitest";
+import type { TraceEntry } from "./dst-trace.ts";
 
 type TestCase = Readonly<HegelTestCase>;
 type Rule<State> = (tc: TestCase, state: State) => void | Promise<void>;
 
-interface DstInvariant<State> {
-  readonly armed: (state: State) => boolean;
-  readonly holds: (state: State) => boolean;
-  readonly says: string;
+interface TraceConfig<State> {
+  readonly projectState: (state: State) => unknown;
+  readonly rules: Readonly<Record<string, Rule<State>>>;
+  readonly takeEffects: ((state: State) => readonly string[]) | undefined;
 }
 
 interface DstMachine<State> {
@@ -26,16 +35,15 @@ interface DstMachine<State> {
   readonly rules: Readonly<Record<string, Rule<State>>>;
   readonly invariants: Readonly<Record<string, DstInvariant<State>>>;
   readonly armedFloors?: Readonly<Record<string, number>>;
+  readonly optionalInvariants?: readonly string[];
+  readonly pathFloors?: Readonly<Record<string, number>>;
+  readonly paths?: (state: State) => Readonly<Record<string, number>>;
   readonly projectState?: (state: State) => unknown;
+  readonly ruleFloors?: Readonly<Record<string, number>>;
   readonly stepCount?: number;
+  readonly takeEffects?: (state: State) => readonly string[];
   readonly testCases?: number;
   readonly traceRuns?: number;
-}
-
-interface TraceEntry {
-  readonly action: string | null;
-  readonly state: unknown;
-  readonly stutter?: true;
 }
 
 declare module "vitest" {
@@ -45,18 +53,14 @@ declare module "vitest" {
   }
 
   interface TaskMeta {
+    dstStats?: DstStats;
     dstTrace?: readonly TraceEntry[];
     dstTraceFiles?: Readonly<Record<string, readonly TraceEntry[]>>;
   }
 }
 
-interface Tracker<State> {
-  readonly assertFloor: (floor: number) => void;
-  readonly wrapped: Readonly<stateful.InvariantOptions<State>>;
-}
-
 interface Example<State> {
-  readonly keepTrace?: () => void;
+  readonly finishCase: () => void;
   readonly machine: stateful.StateMachine<State>;
   readonly state: State;
 }
@@ -72,11 +76,20 @@ interface CaseTrace<State> {
   readonly rules: Readonly<Record<string, Rule<State>>>;
 }
 
+interface StartContext<State> {
+  readonly countedRules: Readonly<Record<string, Rule<State>>>;
+  readonly invariants: Readonly<Record<string, Readonly<stateful.InvariantOptions<State>>>>;
+  readonly maxTraces: number;
+  readonly onPaths: (entries: Readonly<Record<string, number>>) => void;
+  readonly onTrace: (entries: readonly TraceEntry[]) => void;
+  readonly traceCount: () => number;
+  readonly tracing: boolean;
+}
+
 const PROFILE = {
   nondeterminismStrictness: NondeterminismStrictness.Error,
   suppressHealthCheck: [HealthCheck.TooSlow],
 };
-const ONE = 1;
 const SMOKE_CASES = 20;
 const FAST_CASES = 100;
 const DEEP_CASES = 2000;
@@ -86,30 +99,6 @@ registerProfile("smoke", { ...PROFILE, phases: [Phase.Generate], testCases: SMOK
 registerProfile("fast", { ...PROFILE, testCases: FAST_CASES });
 registerProfile("deep", { ...PROFILE, testCases: DEEP_CASES });
 
-function trackInvariant<State>(name: string, invariant: DstInvariant<State>): Tracker<State> {
-  let evaluated = 0;
-  let armed = 0;
-  let fired = 0;
-  function check(_tc: TestCase, state: State): void {
-    evaluated += ONE;
-    if (invariant.armed(state)) {
-      armed += ONE;
-      if (!invariant.holds(state)) {
-        fired += ONE;
-        throw new Error(`${name}: ${invariant.says}`);
-      }
-    }
-  }
-  function assertFloor(floor: number): void {
-    if (armed < floor) {
-      throw new Error(
-        `${name} did not reach armed floor ${floor}: evaluated=${evaluated}, armed=${armed}, fired=${fired}`,
-      );
-    }
-  }
-  return { assertFloor, wrapped: { alwaysCheck: true, check } };
-}
-
 async function recordAfter(pending: Readonly<Promise<void>>, record: () => void): Promise<void> {
   await pending;
   record();
@@ -117,44 +106,33 @@ async function recordAfter(pending: Readonly<Promise<void>>, record: () => void)
 
 function traceRule<State>(rule: Rule<State>, record: () => void): Rule<State> {
   function apply(tc: TestCase, state: State): void | Promise<void> {
-    const pending = rule(tc, state);
-    if (pending instanceof Promise) {
-      return recordAfter(pending, record);
+    const outcome = rule(tc, state);
+    if (outcome instanceof Promise) {
+      return recordAfter(outcome, record);
     }
     record();
   }
   return apply;
 }
 
-function caseTrace<State>(
-  projectState: (state: State) => unknown,
-  rules: Readonly<Record<string, Rule<State>>>,
-  state: State,
-): CaseTrace<State> {
-  const entries: TraceEntry[] = [{ action: null, state: projectState(state) }];
+function stepEntry<State>(name: string, state: State, config: TraceConfig<State>): TraceEntry {
+  if (config.takeEffects) {
+    return { action: name, effects: config.takeEffects(state), state: config.projectState(state) };
+  }
+  return { action: name, state: config.projectState(state) };
+}
+
+function caseTrace<State>(config: TraceConfig<State>, state: State): CaseTrace<State> {
+  const entries: TraceEntry[] = [{ action: null, state: config.projectState(state) }];
   const wrapped = Object.fromEntries(
-    Object.entries(rules).map(([name, rule]: readonly [string, Rule<State>]) => [
+    Object.entries(config.rules).map(([name, rule]: readonly [string, Rule<State>]) => [
       name,
       traceRule(rule, () => {
-        entries.push({ action: name, state: projectState(state) });
+        entries.push(stepEntry(name, state, config));
       }),
     ]),
   );
   return { entries, rules: wrapped };
-}
-
-function assertFloors<State>(
-  machineName: string,
-  floors: Readonly<Record<string, number>>,
-  trackers: ReadonlyMap<string, Tracker<State>>,
-): void {
-  for (const [name, floor] of Object.entries(floors)) {
-    const tracker = trackers.get(name);
-    if (!tracker) {
-      throw new Error(`${machineName}: Unknown invariant in armed floors: ${name}`);
-    }
-    tracker.assertFloor(floor);
-  }
 }
 
 function isTracingEnabled(): boolean {
@@ -173,42 +151,96 @@ function isFloorSkipped(): boolean {
   }
 }
 
-function prepareRun<State>(machine: DstMachine<State>): Run<State> {
-  const trackers = new Map(
-    Object.entries(machine.invariants).map(([name, invariant]: readonly [string, DstInvariant<State>]) => [
+function countRules<State>(
+  rules: Readonly<Record<string, Rule<State>>>,
+  onRule: (name: string) => void,
+): Readonly<Record<string, Rule<State>>> {
+  return Object.fromEntries(
+    Object.entries(rules).map(([name, rule]: readonly [string, Rule<State>]) => [
       name,
-      trackInvariant(`${machine.name}: ${name}`, invariant),
+      traceRule(rule, () => {
+        onRule(name);
+      }),
     ]),
   );
-  const invariants = Object.fromEntries(
-    [...trackers].map(([name, tracker]: readonly [string, Tracker<State>]) => [name, tracker.wrapped]),
+}
+
+function startCase<State>(machine: DstMachine<State>, state: State, context: StartContext<State>): Example<State> {
+  function collectPaths(): void {
+    if (machine.paths) {
+      context.onPaths(machine.paths(state));
+    }
+  }
+  if (!context.tracing || !machine.projectState || context.traceCount() >= context.maxTraces) {
+    return {
+      finishCase: collectPaths,
+      machine: { invariants: context.invariants, rules: context.countedRules },
+      state,
+    };
+  }
+  const { entries, rules } = caseTrace(
+    { projectState: machine.projectState, rules: context.countedRules, takeEffects: machine.takeEffects },
+    state,
   );
-  const options = { stepCount: machine.stepCount ?? stateful.DEFAULT_STEP_COUNT };
-  const { projectState } = machine;
+  function finishCase(): void {
+    collectPaths();
+    context.onTrace(entries);
+  }
+  return { finishCase, machine: { invariants: context.invariants, rules }, state };
+}
+
+function verifyFloors<State>(
+  machine: DstMachine<State>,
+  trackers: ReadonlyMap<string, InvariantTracker<State>>,
+  books: { readonly pathCounts: CounterBook; readonly ruleCounts: CounterBook },
+): void {
+  const floors = resolveInvariantFloors(
+    Object.keys(machine.invariants),
+    machine.armedFloors ?? {},
+    machine.optionalInvariants ?? [],
+  );
+  assertInvariantFloors(machine.name, floors, trackers);
+  books.ruleCounts.assertFloors(machine.ruleFloors ?? {});
+  books.pathCounts.assertFloors(machine.pathFloors ?? {});
+}
+
+function prepareRun<State>(machine: DstMachine<State>): Run<State> {
+  const { invariants, trackers } = buildTrackers(machine.name, machine.invariants);
+  const ruleCounts = createCounterBook(machine.name, "rule", new Set(Object.keys(machine.rules)));
+  const pathCounts = createCounterBook(machine.name, "path");
+  const countedRules = countRules(machine.rules, ruleCounts.record);
   const tracing = isTracingEnabled();
-  const maxTraces = machine.traceRuns ?? DEFAULT_TRACE_RUNS;
   const traces: (readonly TraceEntry[])[] = [];
   function finish(): void {
+    const task = TestRunner.getCurrentTest<RunnerTestCase>();
+    task.meta.dstStats = {
+      invariants: invariantStatsOf(trackers),
+      machine: machine.name,
+      paths: pathCounts.snapshot(),
+      rules: ruleCounts.snapshot(),
+    };
     if (!isFloorSkipped()) {
-      assertFloors(machine.name, machine.armedFloors ?? {}, trackers);
+      verifyFloors(machine, trackers, { pathCounts, ruleCounts });
     }
-    if (tracing && projectState) {
-      const task = TestRunner.getCurrentTest<RunnerTestCase>();
+    if (tracing && machine.projectState) {
       task.meta.dstTrace = traces.flat();
     }
   }
   async function start(tc: TestCase): Promise<Example<State>> {
     const state = await machine.initial(tc);
-    if (!tracing || !projectState || traces.length >= maxTraces) {
-      return { machine: { invariants, rules: machine.rules }, state };
-    }
-    const { entries, rules } = caseTrace(projectState, machine.rules, state);
-    function keepTrace(): void {
-      traces.push(entries);
-    }
-    return { keepTrace, machine: { invariants, rules }, state };
+    return startCase(machine, state, {
+      countedRules,
+      invariants,
+      maxTraces: machine.traceRuns ?? DEFAULT_TRACE_RUNS,
+      onPaths: pathCounts.merge,
+      onTrace: (entries: readonly TraceEntry[]) => {
+        traces.push(entries);
+      },
+      traceCount: () => traces.length,
+      tracing,
+    });
   }
-  return { finish, options, start };
+  return { finish, options: { stepCount: machine.stepCount ?? stateful.DEFAULT_STEP_COUNT }, start };
 }
 
 async function runDstAsync<State>(machine: DstMachine<State>): Promise<void> {
@@ -218,9 +250,7 @@ async function runDstAsync<State>(machine: DstMachine<State>): Promise<void> {
     const example = await run.start(tc);
     try {
       await stateful.runAsync(tc, example.machine, example.state, run.options);
-      if (example.keepTrace) {
-        example.keepTrace();
-      }
+      example.finishCase();
     } finally {
       if (machine.teardown) {
         await machine.teardown(example.state);
@@ -234,5 +264,5 @@ async function runDstAsync<State>(machine: DstMachine<State>): Promise<void> {
   run.finish();
 }
 
-export type { DstInvariant, DstMachine, TestCase };
+export type { DstMachine, TestCase };
 export { runDstAsync };
