@@ -6,8 +6,8 @@ const HTTP_FORBIDDEN = 403;
 const HTTP_NOT_FOUND = 404;
 const TWO = 2;
 const ALLOWED_READ_KEYS =
-  /^(?:web\/sessions-index\.json|web\/pulse-snapshot\.json|web\/sessions\/[a-zA-Z0-9_-]+\.json|reflex-state\.json)$/u;
-const ALLOWED_PROD_WRITE_KEYS = /^reflex-state\.json$/u;
+  /^(?:web\/sessions-index\.json|web\/pulse-snapshot\.json|web\/workers-snapshot\.json|web\/sessions\/[a-zA-Z0-9_-]+\.json|reflex-state\.json|workers-state\.json)$/u;
+const ALLOWED_PROD_WRITE_KEYS = /^(?:reflex-state|workers-state)\.json$/u;
 
 function scopedKey(env, relKey) {
   let raw = "";

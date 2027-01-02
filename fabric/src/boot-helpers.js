@@ -6,6 +6,9 @@ const HTTP_OK = 200;
 const HTTP_BAD_REQUEST = 400;
 const HTTP_NOT_FOUND = 404;
 const PROJECTIONS_PREFIX = "/projections";
+const MEMORY_PREFIX = "/memory";
+const MEMORY_API_PREFIX = "/memory/api/";
+const MEMORY_DEV_API_PREFIX = "/memory/api/dev/";
 
 function fabricLinkHeader(mount) {
   if (mount === "/") {
@@ -165,6 +168,64 @@ async function dispatchWithFallback(ctx) {
   return fallbackRes ?? bootRes;
 }
 
+function readLocalMemoryOrigin(env) {
+  if (env.LOCAL_DEV !== "true" || typeof env.AINHO_LOCAL_API !== "string") {
+    return null;
+  }
+  const trimmed = env.AINHO_LOCAL_API.trim().replaceAll(/\/+$/gu, "");
+  if (trimmed === "") {
+    return null;
+  }
+  return trimmed;
+}
+
+function shouldProxyLocalMemoryApi(request, url) {
+  if (request.headers.get("x-probe-enforce-auth") === "1") {
+    return false;
+  }
+  if (!url.pathname.startsWith(MEMORY_API_PREFIX)) {
+    return false;
+  }
+  return !url.pathname.startsWith(MEMORY_DEV_API_PREFIX);
+}
+
+async function fetchLocalMemoryProxy(origin, request, url) {
+  const apiPath = url.pathname.slice(MEMORY_PREFIX.length);
+  const apiUrl = `${origin}${apiPath}${url.search}`;
+  const headers = new Headers(request.headers);
+  headers.delete("host");
+  const proxied = await fetch(buildInnerRequest(apiUrl, request, headers));
+  const outHeaders = new Headers(proxied.headers);
+  outHeaders.set("x-fabric-mount", MEMORY_PREFIX);
+  outHeaders.set("x-fabric-source", "local-live");
+  outHeaders.set("link", fabricLinkHeader(MEMORY_PREFIX));
+  return new Response(proxied.body, { headers: outHeaders, status: proxied.status });
+}
+
+async function tryProxyLocalMemoryApi(request, env, url) {
+  const origin = readLocalMemoryOrigin(env);
+  if (origin === null || !shouldProxyLocalMemoryApi(request, url)) {
+    return null;
+  }
+  try {
+    return await fetchLocalMemoryProxy(origin, request, url);
+  } catch {
+    return null;
+  }
+}
+
+async function dispatchEdgeFallback(ctx) {
+  const hostRes = await tryHostStaticOrShell(ctx.request, ctx.env, ctx.url);
+  if (hostRes !== null) {
+    return hostRes;
+  }
+  const localMemoryRes = await tryProxyLocalMemoryApi(ctx.request, ctx.env, ctx.url);
+  if (localMemoryRes !== null) {
+    return localMemoryRes;
+  }
+  return dispatchWithFallback(ctx);
+}
+
 async function routeEdgeRequest(request, env) {
   const url = new URL(request.url);
   const boot = env.BOOT.getByName("main-world");
@@ -172,11 +233,7 @@ async function routeEdgeRequest(request, env) {
   if (kernelRes !== null) {
     return kernelRes;
   }
-  const hostRes = await tryHostStaticOrShell(request, env, url);
-  if (hostRes !== null) {
-    return hostRes;
-  }
-  return dispatchWithFallback({ boot, env, request, url });
+  return dispatchEdgeFallback({ boot, env, request, url });
 }
 
 export { forwardToFacet, isMountMatch, routeEdgeRequest };

@@ -70,7 +70,7 @@ function wranglerCommand() {
         "/d",
         "/s",
         "/c",
-        `npx wrangler dev --port ${String(PORT)} --ip 127.0.0.1 --persist-to ${PERSIST_REL} --show-interactive-dev-session=false`,
+        `npx wrangler dev --port ${String(PORT)} --ip 127.0.0.1 --persist-to ${PERSIST_REL} --var AINHO_LOCAL_API: --show-interactive-dev-session=false`,
       ],
       cmd: "cmd.exe",
     };
@@ -85,6 +85,8 @@ function wranglerCommand() {
       "127.0.0.1",
       "--persist-to",
       PERSIST_REL,
+      "--var",
+      "AINHO_LOCAL_API:",
       "--show-interactive-dev-session=false",
     ],
     cmd: "npx",

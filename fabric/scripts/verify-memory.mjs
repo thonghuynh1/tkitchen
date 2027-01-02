@@ -1,3 +1,4 @@
+import { sampleFeedbackSnapshot, verifyFeedbackWriteBack } from "./verify-memory-feedback.mjs";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import path from "node:path";
@@ -183,6 +184,10 @@ async function seedSampleR2(fetchJson, baseUrl) {
     },
   });
   await seedMemoryObject(fetchJson, baseUrl, { key: "web/pulse-snapshot.json", payload: samplePulseSnapshot() });
+  await seedMemoryObject(fetchJson, baseUrl, {
+    key: "web/workers-snapshot.json",
+    payload: sampleFeedbackSnapshot(SAMPLE_SID),
+  });
 }
 
 async function verifySessionReads(fetchJson, baseUrl) {
@@ -225,6 +230,7 @@ async function verifyMemoryShellAndData(ctx) {
   await seedSampleR2(ctx.fetchJson, ctx.baseUrl);
   await verifySessionReads(ctx.fetchJson, ctx.baseUrl);
   await verifyPulseWriteBack(ctx.fetchJson, ctx.baseUrl);
+  await verifyFeedbackWriteBack(ctx.fetchJson, ctx.baseUrl);
 }
 
 async function verifyAinhoSelfPublish(ctx) {
