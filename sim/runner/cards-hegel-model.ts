@@ -1,8 +1,8 @@
 import type { CardColumn, CardId, InviteToken } from "../../modules/cards/index.ts";
 import { CardService, isCardId, isInviteToken } from "../../modules/cards/index.ts";
 import type { IdentityUser, UserId, Viewer } from "../../modules/identities/index.ts";
+import { createPathTracker, createVirtualClock } from "../dst/index.ts";
 import { SimCardStore } from "../doubles/sim-board-stores.ts";
-import { createVirtualClock } from "../dst/index.ts";
 import { userIdFromGithub } from "../../modules/identities/index.ts";
 
 interface ModelCard {
@@ -46,7 +46,9 @@ interface CardsSimulation {
   readonly invites: () => ReadonlyMap<InviteToken, ModelInvite>;
   readonly noteArchive: () => void;
   readonly noteAudit: (next: Audit) => void;
+  readonly notePath: (name: string) => void;
   readonly noteRevocation: () => void;
+  readonly pathCounts: () => Readonly<Record<string, number>>;
   readonly putCard: (card: ModelCard) => void;
   readonly putInvite: (invite: ModelInvite) => void;
   readonly revocationCount: () => number;
@@ -222,29 +224,31 @@ function projectCardsState(state: CardsSimulation): Readonly<Record<string, numb
   return state.storeSnapshot();
 }
 
+function createSimBackend(clock: ReturnType<typeof createVirtualClock>): {
+  readonly service: CardService;
+  readonly store: SimCardStore;
+} {
+  let seq = 0;
+  const store = new SimCardStore(loginByUserId);
+  function next(): string {
+    seq += ONE;
+    return `id${String(seq).padStart(ID_PAD_LENGTH, "0")}`;
+  }
+  const service = new CardService({ clock: { now: (): Date => new Date(clock.now()) }, ids: { next }, store });
+  return { service, store };
+}
+
 function createCardsSimulation(): CardsSimulation {
   const clock = createVirtualClock(INITIAL_MS);
+  const pathTracker = createPathTracker();
   const cards = new Map<CardId, ModelCard>();
   const invites = new Map<InviteToken, ModelInvite>();
-  let seq = 0;
   let archives = 0;
   let revocations = 0;
   let lastAudit: Audit = { actual: "ok", expected: "ok" };
-  const store = new SimCardStore(loginByUserId);
-  const service = new CardService({
-    clock: { now: (): Date => new Date(clock.now()) },
-    ids: {
-      next: (): string => {
-        seq += ONE;
-        return `id${String(seq).padStart(ID_PAD_LENGTH, "0")}`;
-      },
-    },
-    store,
-  });
+  const { service, store } = createSimBackend(clock);
   return {
-    advance: (ms): void => {
-      clock.advance(ms);
-    },
+    advance: clock.advance,
     archiveCount: () => archives,
     audit: () => lastAudit,
     cardIds: () => [...cards.keys()],
@@ -256,9 +260,11 @@ function createCardsSimulation(): CardsSimulation {
     noteAudit: (next): void => {
       lastAudit = next;
     },
+    notePath: pathTracker.hit,
     noteRevocation: (): void => {
       revocations += ONE;
     },
+    pathCounts: pathTracker.counts,
     putCard: (card): void => {
       cards.set(card.id, card);
     },
@@ -276,6 +282,7 @@ export type { CardsSimulation, ModelCard, ModelInvite };
 export {
   MISSING_CARD_ID,
   MISSING_TOKEN,
+  OWNER,
   VIEWERS,
   activeInvite,
   allVisibleCardsMatch,

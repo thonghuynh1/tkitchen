@@ -1,9 +1,17 @@
+import {
+  CARD_ARMED_FLOORS,
+  CARD_PATH_FLOORS,
+  CARD_RULE_FLOORS,
+  invitePathName,
+  movePathName,
+} from "./runner/cards-hegel-paths.ts";
 import type { CardId, InviteToken } from "../modules/cards/index.ts";
-import type { CardsSimulation, ModelInvite } from "./runner/cards-hegel-model.ts";
+import type { CardsSimulation, ModelCard, ModelInvite } from "./runner/cards-hegel-model.ts";
 import type { DstInvariant, DstMachine, TestCase } from "./dst/index.ts";
 import {
   MISSING_CARD_ID,
   MISSING_TOKEN,
+  OWNER,
   VIEWERS,
   activeInvite,
   allVisibleCardsMatch,
@@ -25,7 +33,6 @@ import type { UserId } from "../modules/identities/index.ts";
 
 const MAX_DELAY_MS = 60_000;
 const NONE = 0;
-const MIN_FLOOR = 1;
 const VIEWER_GEN = gs.sampledFrom(VIEWERS);
 const COLUMN_GEN = gs.sampledFrom(CARD_COLUMNS);
 const TITLE_GEN = gs.sampledFrom(["Alpha", "Beta", "   "] as const);
@@ -65,12 +72,21 @@ function ownerIdOf(state: CardsSimulation, cardId: CardId): UserId | null {
   return null;
 }
 
+function recordRule(
+  state: CardsSimulation,
+  step: Readonly<{ readonly actual: string; readonly expected: string; readonly pathName: string }>,
+): void {
+  state.notePath(step.pathName);
+  state.noteAudit({ actual: step.actual, expected: step.expected });
+}
+
 function createCardRule(tc: TestCase, state: CardsSimulation): void {
-  const viewer = tc.draw(VIEWER_GEN, "creator");
+  const viewer = drawActorForCard(tc, OWNER.user.id, "creator");
   const title = tc.draw(TITLE_GEN, "title");
   const trimmed = title.trim();
   const outcome = state.service.createCard(viewer, { title });
-  state.noteAudit({ actual: outcomeCode(outcome), expected: expectedCreate(viewer, trimmed) });
+  const actual = outcomeCode(outcome);
+  recordRule(state, { actual, expected: expectedCreate(viewer, trimmed), pathName: `create:${actual}` });
   if (outcome.ok) {
     state.putCard({
       archived: false,
@@ -84,12 +100,17 @@ function createCardRule(tc: TestCase, state: CardsSimulation): void {
 }
 
 function moveCardRule(tc: TestCase, state: CardsSimulation): void {
-  const viewer = tc.draw(VIEWER_GEN, "mover");
   const cardId = drawCardId(tc, state);
+  const viewer = drawActorForCard(tc, ownerIdOf(state, cardId), "mover");
   const column = tc.draw(COLUMN_GEN, "column");
   const card = state.cards().get(cardId);
   const outcome = state.service.moveCard(viewer, { cardId, column });
-  state.noteAudit({ actual: outcomeCode(outcome), expected: expectedMove(viewer, card) });
+  const actual = outcomeCode(outcome);
+  recordRule(state, {
+    actual,
+    expected: expectedMove(viewer, card),
+    pathName: movePathName(card, viewer.user.id, actual),
+  });
   if (outcome.ok && card) {
     state.putCard({ ...card, column });
   }
@@ -115,9 +136,11 @@ function getOrCreateInviteRule(tc: TestCase, state: CardsSimulation): void {
   const viewer = drawActorForCard(tc, ownerIdOf(state, cardId), "inviter");
   const existing = activeInvite(state, cardId);
   const outcome = state.service.getOrCreateInvite(viewer, { cardId });
-  state.noteAudit({
-    actual: inviteOutcomeCode(outcome, existing),
+  const actual = inviteOutcomeCode(outcome, existing);
+  recordRule(state, {
+    actual,
     expected: expectedOwnerCard(viewer, card),
+    pathName: invitePathName(actual, outcome.ok, existing),
   });
   if (outcome.ok && !existing) {
     state.putInvite({ cardId, revoked: false, token: outcome.invite.token });
@@ -130,10 +153,16 @@ function redeemInviteRule(tc: TestCase, state: CardsSimulation): void {
   const invite = state.invites().get(token);
   const card = invite && state.cards().get(invite.cardId);
   const outcome = state.service.redeemInvite(viewer, { token });
-  state.noteAudit({ actual: outcomeCode(outcome), expected: expectedRedeem(invite, card) });
+  const actual = outcomeCode(outcome);
+  recordRule(state, { actual, expected: expectedRedeem(invite, card), pathName: `redeem:${actual}` });
   if (outcome.ok && card) {
     state.putCard({ ...card, members: new Set<UserId>([...card.members, viewer.user.id]) });
   }
+}
+
+function applyRemovedMember(state: CardsSimulation, card: ModelCard, memberId: UserId): void {
+  state.putCard({ ...card, members: new Set<UserId>([...card.members].filter((id) => id !== memberId)) });
+  revokeCardInvites(state, card.id);
 }
 
 function removeMemberRule(tc: TestCase, state: CardsSimulation): void {
@@ -143,10 +172,10 @@ function removeMemberRule(tc: TestCase, state: CardsSimulation): void {
   const viewer = drawActorForCard(tc, ownerId, "remover");
   const memberId = drawActorForCard(tc, ownerId, "member").user.id;
   const outcome = state.service.removeMember(viewer, { cardId, memberId });
-  state.noteAudit({ actual: outcomeCode(outcome), expected: expectedRemove(viewer, card, memberId) });
+  const actual = outcomeCode(outcome);
+  recordRule(state, { actual, expected: expectedRemove(viewer, card, memberId), pathName: `remove:${actual}` });
   if (outcome.ok && card) {
-    state.putCard({ ...card, members: new Set<UserId>([...card.members].filter((id) => id !== memberId)) });
-    revokeCardInvites(state, cardId);
+    applyRemovedMember(state, card, memberId);
   }
 }
 
@@ -155,7 +184,8 @@ function closeSharingRule(tc: TestCase, state: CardsSimulation): void {
   const card = state.cards().get(cardId);
   const viewer = drawActorForCard(tc, ownerIdOf(state, cardId), "closer");
   const outcome = state.service.closeSharing(viewer, { cardId });
-  state.noteAudit({ actual: outcomeCode(outcome), expected: expectedOwnerCard(viewer, card) });
+  const actual = outcomeCode(outcome);
+  recordRule(state, { actual, expected: expectedOwnerCard(viewer, card), pathName: `closeSharing:${actual}` });
   if (outcome.ok && card) {
     state.putCard({ ...card, members: new Set<UserId>([card.ownerId]) });
     revokeCardInvites(state, cardId);
@@ -167,7 +197,8 @@ function archiveCardRule(tc: TestCase, state: CardsSimulation): void {
   const card = state.cards().get(cardId);
   const viewer = drawActorForCard(tc, ownerIdOf(state, cardId), "archiver");
   const outcome = state.service.archiveCard(viewer, { cardId });
-  state.noteAudit({ actual: outcomeCode(outcome), expected: expectedOwnerCard(viewer, card) });
+  const actual = outcomeCode(outcome);
+  recordRule(state, { actual, expected: expectedOwnerCard(viewer, card), pathName: `archive:${actual}` });
   if (outcome.ok && card) {
     state.putCard({ ...card, archived: true, members: new Set<UserId>([card.ownerId]) });
     revokeCardInvites(state, cardId);
@@ -184,18 +215,7 @@ function refusalInvariant(expected: string): DstInvariant<CardsSimulation> {
 }
 
 const machine: DstMachine<CardsSimulation> = {
-  armedFloors: {
-    archivesMatch: MIN_FLOOR,
-    cannotRemoveOwner: MIN_FLOOR,
-    forbiddenRefused: MIN_FLOOR,
-    goneInviteRefused: MIN_FLOOR,
-    invalidTitleRefused: MIN_FLOOR,
-    membershipAgrees: MIN_FLOOR,
-    notFoundRefused: MIN_FLOOR,
-    outcomesAgree: MIN_FLOOR,
-    revocationsMatch: MIN_FLOOR,
-    visibleCardsAgree: MIN_FLOOR,
-  },
+  armedFloors: CARD_ARMED_FLOORS,
   initial: createCardsSimulation,
   invariants: {
     archivesMatch: {
@@ -230,7 +250,10 @@ const machine: DstMachine<CardsSimulation> = {
     },
   },
   name: "cards-service-stateful-dst",
+  pathFloors: CARD_PATH_FLOORS,
+  paths: (state) => state.pathCounts(),
   projectState: projectCardsState,
+  ruleFloors: CARD_RULE_FLOORS,
   rules: {
     advanceClock: (tc, state) => {
       state.advance(pickDelayMs(tc, MAX_DELAY_MS));
