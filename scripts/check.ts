@@ -42,13 +42,16 @@ interface RunContext {
 }
 
 const CACHE_POLICY: CachePolicy = {
-  canaryFiles:
-    ".oxlintrc.json .dependency-cruiser.mjs GLOSSARY.md tsconfig.json scripts/canaries.ts scripts/lint-ratchet.ts".split(
-      " ",
-    ),
+  canaryFiles: [
+    ".oxlintrc.json .dependency-cruiser.mjs GLOSSARY.md tsconfig.json scripts/canaries.ts scripts/lint-ratchet.ts",
+    "scripts/altered-eval.ts scripts/altered-receipt.ts scripts/artifact-freshness.ts scripts/check-cache.ts",
+    "scripts/dst-stats.ts scripts/gate-integrity.ts scripts/gate-integrity-rules.ts scripts/sim-stamp.ts",
+  ].flatMap((line) => line.split(" ")),
   extraCodeFiles: ["GLOSSARY.md"],
 };
-const PARALLEL_STEPS: ReadonlySet<string> = new Set("lint types seams structure knip format canaries web".split(" "));
+const PARALLEL_STEPS: ReadonlySet<string> = new Set(
+  "lint types seams structure knip format canaries gate web".split(" "),
+);
 const STEPS: ReadonlyMap<string, string> = new Map([
   ["lint", "node scripts/lint-ratchet.ts"],
   ["types", "tsc --noEmit --incremental && tsc -p src/tsconfig.json --noEmit --incremental"],
@@ -57,10 +60,13 @@ const STEPS: ReadonlyMap<string, string> = new Map([
   ["knip", "knip --production --include exports,types,files,dependencies"],
   ["format", "oxfmt --check ."],
   ["canaries", "node scripts/canaries.ts"],
+  ["gate", "node scripts/gate-integrity.ts"],
   ["web", "vite build"],
   ["tests", "node scripts/test-scope.ts --unit"],
   ["sim", "node scripts/test-scope.ts --sim"],
+  ["altered", "node scripts/altered.ts --changed"],
 ]);
+const TIER2_ONLY_STEPS: ReadonlySet<string> = new Set(["altered"]);
 const STEP_BUCKETS: ReadonlyMap<string, StepCacheBucket> = new Map([
   ["lint", "code"],
   ["types", "code"],
@@ -69,9 +75,11 @@ const STEP_BUCKETS: ReadonlyMap<string, StepCacheBucket> = new Map([
   ["knip", "code"],
   ["format", "all-non-scratch"],
   ["canaries", "canaries"],
+  ["gate", "code"],
   ["web", "web"],
   ["tests", "code"],
   ["sim", "code"],
+  ["altered", "code"],
 ]);
 const ALL = "--all";
 const MERGE = "--merge";
@@ -86,10 +94,14 @@ const USE_CACHE = !process.argv.includes(NO_CACHE_FLAG);
 
 function requestedSteps(): readonly string[] {
   const job = process.argv.find((argument) => argument.startsWith(JOB)) ?? "";
-  if (job === "") {
-    return [...STEPS.keys()];
+  if (job !== "") {
+    return [job.slice(JOB.length)];
   }
-  return [job.slice(JOB.length)];
+  const allSteps = [...STEPS.keys()];
+  if (RUN_ALL) {
+    return allSteps;
+  }
+  return allSteps.filter((step) => !TIER2_ONLY_STEPS.has(step));
 }
 function envWithLocalBin(baseEnv: Readonly<NodeJS.ProcessEnv>): Readonly<NodeJS.ProcessEnv> {
   const binDir = path.resolve("node_modules", ".bin");

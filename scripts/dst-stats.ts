@@ -3,6 +3,8 @@ import path from "node:path";
 import { removeTempDir } from "./temp-dir.ts";
 import { tmpdir } from "node:os";
 
+type DstVerdict = "FAIL" | "INCONCLUSIVE" | "PASS";
+
 interface DstMachineStats {
   readonly invariants: Readonly<
     Record<string, { readonly armed: number; readonly evaluated: number; readonly fired: number }>
@@ -20,6 +22,10 @@ interface DstReceipt {
   readonly profile: "deep" | "fast" | "smoke";
   readonly seeds: string;
   readonly stats: readonly DstMachineStats[];
+}
+
+interface DstReceiptFile extends DstReceipt {
+  readonly verdict: DstVerdict;
 }
 
 interface StatsRunOutcome {
@@ -84,29 +90,59 @@ function runWithStatsFile(execute: (statsPath: string) => number): StatsRunOutco
   }
 }
 
-function verdictLabel(exitCode: number): string {
-  if (exitCode === ZERO) {
-    return "PASS";
+function resolveDstVerdict(exitCode: number, stats: readonly DstMachineStats[]): DstVerdict {
+  if (exitCode !== ZERO) {
+    return "FAIL";
   }
-  return "FAIL";
+  if (stats.length === ZERO) {
+    return "INCONCLUSIVE";
+  }
+  return "PASS";
 }
 
 function writeJsonReceipt(receiptPath: string, payload: DstReceipt): void {
   if (receiptPath === "") {
     return;
   }
+  const stamped: DstReceiptFile = { ...payload, verdict: resolveDstVerdict(payload.exitCode, payload.stats) };
   mkdirSync(path.dirname(receiptPath), { recursive: true });
-  writeFileSync(receiptPath, `${JSON.stringify(payload, null, INDENT)}\n`, "utf8");
+  writeFileSync(receiptPath, `${JSON.stringify(stamped, null, INDENT)}\n`, "utf8");
 }
 
 function finishDstRun(receiptPath: string, receipt: DstReceipt): number {
   writeJsonReceipt(receiptPath, receipt);
   printStatsSummary(receipt.stats);
   console.log(
-    `dst: ${verdictLabel(receipt.exitCode)} profile=${receipt.profile} seeds=${receipt.seeds} durationMs=${String(receipt.durationMs)}`,
+    `dst: ${resolveDstVerdict(receipt.exitCode, receipt.stats)} profile=${receipt.profile} seeds=${receipt.seeds} durationMs=${String(receipt.durationMs)}`,
   );
   return receipt.exitCode;
 }
 
-export type { DstMachineStats, DstReceipt, StatsRunOutcome };
-export { finishDstRun, printStatsSummary, readStatsFile, runWithStatsFile, writeJsonReceipt };
+function assertDstVerdict(label: string, actual: DstVerdict, expected: DstVerdict): void {
+  if (actual !== expected) {
+    throw new Error(`dst-stats self-test failed: ${label} (got ${actual})`);
+  }
+}
+
+function selfTestDstStats(): void {
+  const sample: DstMachineStats = {
+    invariants: { ok: { armed: ONE, evaluated: ONE, fired: ZERO } },
+    machine: "demo",
+    paths: { hit: ONE },
+    rules: { step: ONE },
+  };
+  assertDstVerdict("nonzero exit fails", resolveDstVerdict(ONE, [sample]), "FAIL");
+  assertDstVerdict("zero stats inconclusive", resolveDstVerdict(ZERO, []), "INCONCLUSIVE");
+  assertDstVerdict("recorded stats pass", resolveDstVerdict(ZERO, [sample]), "PASS");
+}
+
+export type { DstMachineStats, DstReceipt, DstReceiptFile, DstVerdict, StatsRunOutcome };
+export {
+  finishDstRun,
+  printStatsSummary,
+  readStatsFile,
+  resolveDstVerdict,
+  runWithStatsFile,
+  selfTestDstStats,
+  writeJsonReceipt,
+};

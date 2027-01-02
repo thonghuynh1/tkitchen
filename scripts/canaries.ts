@@ -2,6 +2,10 @@ import { env } from "node:process";
 import { once } from "node:events";
 import path from "node:path";
 import { readdirSync } from "node:fs";
+import { selfTestAlteredEval } from "./altered-receipt.ts";
+import { selfTestArtifactFreshness } from "./artifact-freshness.ts";
+import { selfTestDstStats } from "./dst-stats.ts";
+import { selfTestGateIntegrity } from "./gate-integrity.ts";
 import { spawn } from "node:child_process";
 import { text } from "node:stream/consumers";
 
@@ -131,6 +135,10 @@ const missed = [
   ...escaped(tscCanaries, tscSeen),
   ...escaped(seamCanaries, [...seamsRootSeen, ...seamsModulesSeen]),
 ];
+selfTestArtifactFreshness(process.cwd());
+selfTestAlteredEval();
+selfTestDstStats();
+selfTestGateIntegrity();
 for (const canary of missed) {
   console.error(`canaries: no ${canary.code} for the planted violation in ${canary.file}`);
 }

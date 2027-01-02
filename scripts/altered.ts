@@ -9,6 +9,7 @@ import {
   summarizeFailure,
 } from "./altered-eval.ts";
 import { cpSync, existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { readJsonFlag, writeAlteredReceipt } from "./altered-receipt.ts";
 import { env } from "node:process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -239,7 +240,18 @@ async function runSelectedControls(
   const selectors = args.filter((arg) => !arg.startsWith("-"));
   const started = performance.now();
   const outcomes = await runAlteredSuite(cwd, selectors, { controls: pool });
-  return printOutcomes(outcomes, Math.round(performance.now() - started));
+  const durationMs = Math.round(performance.now() - started);
+  writeAlteredReceipt({ cwd, durationMs, jsonPath: readJsonFlag(args), outcomes });
+  return printOutcomes(outcomes, durationMs);
+}
+
+function handleEmptyChanged(cwd: string, args: readonly string[]): number {
+  writeAlteredReceipt({ cwd, durationMs: ZERO, jsonPath: readJsonFlag(args), outcomes: [] });
+  console.log("altered: INCONCLUSIVE (0 changed controls)");
+  if (args.includes("--strict")) {
+    return FAILURE;
+  }
+  return SUCCESS;
 }
 
 async function runCli(cwd: string, args: readonly string[]): Promise<number> {
@@ -250,8 +262,7 @@ async function runCli(cwd: string, args: readonly string[]): Promise<number> {
   const mode = selectionMode(args);
   const pool = resolvePool(cwd, discovered, mode);
   if (mode === "changed" && pool.length === ZERO) {
-    console.log("altered: PASS (0 changed controls)");
-    return SUCCESS;
+    return handleEmptyChanged(cwd, args);
   }
   return runSelectedControls(cwd, pool, args);
 }

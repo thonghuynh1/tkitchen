@@ -167,12 +167,50 @@ function checkArtifactFreshness(cwd: string, artifactPath: string): FreshnessVer
   return verifyParsedArtifact(cwd, parsed);
 }
 
-function runFreshnessCli(cwd: string, argv: readonly string[]): number {
-  const artifactArg = argv[FIRST] ?? "";
-  if (artifactArg === "") {
-    console.error("Usage: node scripts/artifact-freshness.ts <artifact.json>");
-    return FAILURE;
+function freshnessLabel(verdict: FreshnessVerdict): "fresh" | "stale" {
+  if (verdict.fresh) {
+    return "fresh";
   }
+  return "stale";
+}
+
+function assertFreshControl(label: string, verdict: FreshnessVerdict, expected: "fresh" | "stale"): void {
+  const actual = freshnessLabel(verdict);
+  if (actual !== expected) {
+    throw new Error(`artifact-freshness self-test failed: ${label} (got ${actual}: ${verdict.reason})`);
+  }
+}
+
+function selfTestArtifactFreshness(cwd: string): void {
+  const head = cleanHeadSha(cwd) ?? "0000000000000000000000000000000000000000";
+  const currentCode = computeCodeFingerprint(cwd, { extraCodeFiles: ["GLOSSARY.md"] });
+  assertFreshControl("missing headSha rejected", verifyParsedArtifact(cwd, {}), "stale");
+  assertFreshControl("wrong headSha rejected", verifyParsedArtifact(cwd, { headSha: "deadbeef" }), "stale");
+  assertFreshControl(
+    "wrong codeHash rejected",
+    verifyParsedArtifact(cwd, { codeHash: "deadbeef", headSha: head }),
+    "stale",
+  );
+  assertFreshControl(
+    "missing tracked input rejected",
+    verifyParsedArtifact(cwd, { headSha: head, inputHashes: { "nonexistent-self-test-file.txt": "00" } }),
+    "stale",
+  );
+  assertFreshControl(
+    "missing artifact file rejected",
+    checkArtifactFreshness(cwd, path.join(cwd, "no-such-self-test.json")),
+    "stale",
+  );
+  if (currentCode.clean) {
+    assertFreshControl(
+      "matching codeHash accepted",
+      verifyParsedArtifact(cwd, { codeHash: currentCode.hash, headSha: head }),
+      "fresh",
+    );
+  }
+}
+
+function checkSingleArtifact(cwd: string, artifactArg: string): number {
   const verdict = checkArtifactFreshness(cwd, path.resolve(cwd, artifactArg));
   if (!verdict.fresh) {
     console.error(verdict.reason);
@@ -182,9 +220,23 @@ function runFreshnessCli(cwd: string, argv: readonly string[]): number {
   return SUCCESS;
 }
 
+function runFreshnessCli(cwd: string, argv: readonly string[]): number {
+  if (argv.includes("--self-test")) {
+    selfTestArtifactFreshness(cwd);
+    console.log("artifact-freshness: self-test PASS");
+    return SUCCESS;
+  }
+  const artifactArg = argv[FIRST] ?? "";
+  if (artifactArg === "") {
+    console.error("Usage: node scripts/artifact-freshness.ts [--self-test | <artifact.json>]");
+    return FAILURE;
+  }
+  return checkSingleArtifact(cwd, artifactArg);
+}
+
 if ((process.argv[ONE] ?? "") !== "" && import.meta.url === pathToFileURL(path.resolve(process.argv[ONE] ?? "")).href) {
   process.exitCode = runFreshnessCli(process.cwd(), process.argv.slice(TWO));
 }
 
-export { checkArtifactFreshness, runFreshnessCli };
+export { checkArtifactFreshness, runFreshnessCli, selfTestArtifactFreshness };
 export type { FreshnessVerdict };
